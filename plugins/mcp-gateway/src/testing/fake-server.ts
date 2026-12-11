@@ -27,6 +27,7 @@ export interface FakeServer {
   received: ReceivedRequest[];
 
   cancelled: string[];
+  started: string[];
 
   setExtraTool(present: boolean): void;
   close(): Promise<void>;
@@ -55,6 +56,7 @@ export function createFakeServer(input: {
   const url = `http://${name}.test/mcp`;
   const received: ReceivedRequest[] = [];
   const cancelled: string[] = [];
+  const started: string[] = [];
   let extraTool = false;
   const legacyServers = new Set<McpServer>();
 
@@ -85,6 +87,7 @@ export function createFakeServer(input: {
       },
       async ({ steps, delayMs }, context) => {
         const token = context.mcpReq._meta?.progressToken;
+        started.push("slow_count");
         for (let step = 1; step <= steps; step += 1) {
           await new Promise((resolve) => setTimeout(resolve, delayMs));
           if (context.mcpReq.signal.aborted) {
@@ -341,6 +344,7 @@ export function createFakeServer(input: {
     fetch: (resource, init) => handle(new Request(resource, init)),
     received,
     cancelled,
+    started,
     setExtraTool(present) {
       if (extraTool === present) return;
       extraTool = present;

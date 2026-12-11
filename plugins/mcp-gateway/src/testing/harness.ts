@@ -12,6 +12,8 @@ import { createSecretBox } from "../secrets.js";
 import type { Principal } from "../tokens.js";
 import { createFakeServer } from "./fake-server.js";
 import type { FakeServer, FakeServerMode } from "./fake-server.js";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 
 export interface TestRig {
   gateway: Gateway;
@@ -80,9 +82,9 @@ export function createTestRig(input: {
       return Promise.reject(new Error(`no fake server at ${request.url}`));
     const delayMs =
       request.method === "GET" ? (input.standaloneStreamDelayMs ?? 0) : 0;
-    if (delayMs === 0) return server.fetch(request);
+    if (delayMs === 0) return server.fetch(resource, init);
     return new Promise((resolve) => {
-      setTimeout(() => resolve(server.fetch(request)), delayMs);
+      setTimeout(() => resolve(server.fetch(resource, init)), delayMs);
     });
   };
   const events: TestRig["events"] = [];
@@ -213,4 +215,13 @@ export async function modernRequest(
     .filter((line) => line !== "")
     .at(-1);
   return rpcReplySchema.parse(JSON.parse(data ?? body));
+}
+
+export async function collectGarbage(): Promise<void> {
+  setFlagsFromString("--expose-gc");
+  const gc = z.function().parse(runInNewContext("gc"));
+  for (let round = 0; round < 3; round += 1) {
+    gc();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }
