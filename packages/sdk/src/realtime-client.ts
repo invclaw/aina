@@ -401,6 +401,9 @@ export class BbRealtimeClient implements BbRealtime {
     };
 
     socket.onmessage = (event) => {
+      if (this.socket !== socket) {
+        return;
+      }
       this.handleSocketMessage(event);
     };
 
