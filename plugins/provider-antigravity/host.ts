@@ -47,17 +47,22 @@ export const experimental_providerBridge = experimental_defineProviderBridge({
   },
 });
 
+export async function diagnoseAgyHost(input: {
+  action: "status" | "redetect" | "repair";
+  env: Record<string, string>;
+}) {
+  const { stdout } = await experimental_execHostFile(
+    join(bin, "bb-agy"),
+    [input.action],
+    { env: { ...process.env, ...input.env }, timeout: 30_000 },
+  );
+  return agyDiagnosticSchema.parse(JSON.parse(stdout));
+}
+
 export default experimental_defineHostEntry({
   contract: antigravityHostContract,
   handlers: {
-    diagnoseAgy: async (input) => {
-      const { stdout } = await experimental_execHostFile(
-        join(bin, "bb-agy"),
-        [input.action],
-        { env: { ...process.env, ...input.env }, timeout: 30_000 },
-      );
-      return agyDiagnosticSchema.parse(JSON.parse(stdout));
-    },
+    diagnoseAgy: diagnoseAgyHost,
     resolveNativeRoots: (input) =>
       resolveAntigravityNativeRoots({
         cwd: input.cwd,

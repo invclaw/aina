@@ -139,9 +139,12 @@ Start with `bb thread spawn --provider acp-agy --prompt "..."` and continue with
 `bb thread tell <thread-id> "..."`.
 
 Antigravity diagnostics use the execution host's resolved CLI for every check.
-Settings → Providers shows the effective path, version, sign-in state, Full
-access permission, and independent chat, fork, steering, and scheduling
-capabilities. The same operations are available without editing launcher files:
+The provider row in Settings → Providers controls availability and default order.
+The SDK currently has no provider-detail settings slot, so the diagnostic panel
+is rendered under Settings → Plugins → Antigravity. It shows the effective path,
+version, sign-in state, Full access permission, and independent chat, fork,
+steering, and scheduling capabilities. The same operations are available without
+editing launcher files:
 
   bb antigravity status [--host <host-id>] [--json]
   bb antigravity path <absolute-path> [--host <host-id>] [--json]

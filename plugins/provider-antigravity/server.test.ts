@@ -36,9 +36,7 @@ it("offers Antigravity independently with full native skill roots, manual compac
         ],
       },
       experimental_resolvesNativeRoots: true,
-      experimental_bridgeOptions: {
-        acpDialect: "agy",
-      },
+      experimental_bridgeOptions: { acpDialect: "agy" },
       capabilities: {
         permissionModes: ["full"],
         supportsManualCompaction: true,
@@ -69,4 +67,131 @@ it("offers Antigravity independently with full native skill roots, manual compac
       },
     },
   });
+});
+
+const healthyDiagnostic = {
+  status: "ready",
+  statusMessage: null,
+  resolution: {
+    ok: true,
+    path: "/custom/agy",
+    source: "explicit",
+    configuredPath: "/custom/agy",
+  },
+  executablePath: "/custom/agy",
+  executableSource: "explicit",
+  configuredPath: "/custom/agy",
+  installedVersion: "1.6.1",
+  baselineVersion: "1.5.28",
+  meetsBaseline: true,
+  outdated: false,
+  loginCommand: "/custom/agy login",
+  capabilities: {
+    chat: { available: true, reason: null },
+    tipFork: { available: true, reason: null },
+    checkpointFork: { available: true, reason: null },
+    steering: { available: true, reason: null },
+    scheduling: { available: true, reason: null },
+  },
+  forkProbe: null,
+  hookProbe: { available: true, status: "ready", entry: null, reason: null },
+  modelsProbe: { ok: true, authenticated: true, models: [], reason: null },
+};
+
+it("returns the same host diagnostic through RPC and CLI and applies a selected path to launches", async () => {
+  const calls: Array<{ action: string; env: Record<string, string> }> = [];
+  const { bb, harness } = createFakePluginHost({
+    pluginId: "bb--provider-antigravity",
+    sdk: {
+      hosts: {
+        list: () => [{ id: "host-1", name: "Host", status: "connected" }],
+      },
+    },
+    experimental_callHostRpc: (call) => {
+      calls.push(call.input as { action: string; env: Record<string, string> });
+      return healthyDiagnostic;
+    },
+  });
+  await antigravity(bb);
+  const rpcResult = await harness.callRpc("redetect", {});
+  const cliResult = await harness.registrations.cli!.run(
+    ["redetect", "--json"],
+    {},
+  );
+  expect(JSON.parse(cliResult.stdout ?? "")).toEqual(rpcResult);
+  await harness.callRpc("setPath", { path: "/custom/agy" });
+  expect(calls.at(-1)).toEqual({
+    action: "redetect",
+    env: { AGY_BIN: "/custom/agy" },
+  });
+  expect(harness.registrations.providerRegistrations.at(-1)).toMatchObject({
+    experimental_bridgeOptions: {
+      acpLaunchSpec: { env: { AGY_BIN: "/custom/agy" } },
+    },
+  });
+});
+
+it("keeps degraded and repaired diagnostics consistent and rejects invalid explicit paths", async () => {
+  const degraded = {
+    ...healthyDiagnostic,
+    status: "unknown",
+    statusMessage: "Explicit AGY path is not executable.",
+    resolution: {
+      ok: false,
+      kind: "invalid_explicit",
+      reason: "not_executable",
+      configuredPath: "/broken/agy",
+      message: "not executable",
+    },
+    executablePath: null,
+    executableSource: null,
+    configuredPath: "/broken/agy",
+    capabilities: Object.fromEntries(
+      Object.keys(healthyDiagnostic.capabilities).map((key) => [
+        key,
+        { available: false, reason: "Explicit AGY path is not executable." },
+      ]),
+    ),
+    hookProbe: null,
+    modelsProbe: null,
+  };
+  const repaired = {
+    ...healthyDiagnostic,
+    hookProbe: {
+      available: true,
+      status: "ready",
+      entry: null,
+      reason: null,
+      repair: "repaired",
+    },
+  };
+  const { bb, harness } = createFakePluginHost({
+    pluginId: "bb--provider-antigravity",
+    sdk: {
+      hosts: {
+        list: () => [{ id: "host-1", name: "Host", status: "connected" }],
+      },
+    },
+    experimental_callHostRpc: (call) =>
+      (call.input as { action: string }).action === "repair"
+        ? repaired
+        : degraded,
+  });
+  await antigravity(bb);
+  const degradedRpc = await harness.callRpc("status", {});
+  const degradedCli = await harness.registrations.cli!.run(
+    ["status", "--json"],
+    {},
+  );
+  expect(JSON.parse(degradedCli.stdout ?? "")).toEqual(degradedRpc);
+  await expect(
+    harness.callRpc("setPath", { path: "relative/agy" }),
+  ).rejects.toThrow("absolute");
+  const repairedRpc = await harness.callRpc("repair", {});
+  const repairedCli = await harness.registrations.cli!.run(
+    ["repair", "--json"],
+    {},
+  );
+  expect(JSON.parse(repairedCli.stdout ?? "")).toEqual(repairedRpc);
+  expect((repairedRpc as typeof repaired).hookProbe.repair).toBe("repaired");
 });

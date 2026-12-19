@@ -13,15 +13,12 @@ function capabilityLabel(
 export function AntigravitySettings() {
   const rpc = useRpc<typeof antigravityRpcContract>();
   const settings = useSettings();
-  const [path, setPath] = useState("");
+  const [draftPath, setDraftPath] = useState<string | null>(null);
   const [diagnostic, setDiagnostic] = useState<AgyDiagnostic | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const saved = settings.values?.agyPath;
-    if (typeof saved === "string") setPath(saved);
-  }, [settings.values?.agyPath]);
+  const savedPath =
+    typeof settings.values?.cliPath === "string" ? settings.values.cliPath : "";
 
   const run = useCallback(
     async (action: "status" | "redetect" | "repair" | "setPath") => {
@@ -30,16 +27,19 @@ export function AntigravitySettings() {
       try {
         const result =
           action === "setPath"
-            ? await rpc.call("setPath", { path: path.trim() || null })
+            ? await rpc.call("setPath", {
+                path: (draftPath ?? savedPath).trim() || null,
+              })
             : await rpc.call(action, {});
         setDiagnostic(result);
+        if (action === "setPath") setDraftPath(null);
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : String(reason));
       } finally {
         setBusy(null);
       }
     },
-    [path, rpc],
+    [draftPath, rpc, savedPath],
   );
 
   useEffect(() => {
@@ -69,8 +69,8 @@ export function AntigravitySettings() {
       <label className="block space-y-1 text-sm">
         <span>AGY CLI path</span>
         <input
-          value={path}
-          onChange={(event) => setPath(event.target.value)}
+          value={draftPath ?? savedPath}
+          onChange={(event) => setDraftPath(event.target.value)}
           placeholder="Leave empty to use agy on the host PATH"
           aria-label="Antigravity CLI path"
           className="min-h-10 w-full rounded border px-3 text-base"

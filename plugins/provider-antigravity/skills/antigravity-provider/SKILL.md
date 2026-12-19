@@ -27,7 +27,7 @@ does not hide capabilities that remain available.
 bb antigravity path /absolute/path/to/agy --json
 ```
 
-Leave the path empty in Settings → Providers to use `agy` from the execution
+Leave the path empty in Settings → Plugins → Antigravity to use `agy` from the execution
 host PATH. The setting is applied to subsequent provider launches immediately. There
 is no need to edit a launcher configuration.
 

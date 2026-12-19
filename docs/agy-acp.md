@@ -25,14 +25,14 @@ bb antigravity repair --json
 bb antigravity path /absolute/path/to/agy --json
 ```
 
-Settings → Providers and the SDK plugin RPC expose the same status and actions.
+Settings → Plugins → Antigravity and the SDK plugin RPC expose the same status and actions. Settings → Providers currently controls the provider's availability and default order only because the SDK has no provider-detail settings slot.
 Clear the path in Settings, or pass an empty value to `path`, to return to
 `agy` on the host PATH. The result reports the effective executable, version,
 sign-in state, Full access permission, and independent capability reasons.
 
 ## 3. Choose Antigravity
 
-Select **Antigravity** in Settings → Providers and in the new thread composer. It supports **Full access** only. The official plugin owns `acp-agy` independently of `provider-acp`. The first enhanced upgrade adopts recognized `bb-agy` and Bun `agy-entry.mjs` profiles, including explicit CLI, account home and history paths, and preserves unrelated agents. Profiles with additional environment variables stay in ACP settings for reference. The official launcher does not inherit arbitrary command flags. The official plugin's saved paths take precedence. An existing provider disablement carries over to `acp-agy`.
+Select **Antigravity** in Settings → Providers and in the new thread composer. Open Settings → Plugins → Antigravity for diagnostics and repair. It supports **Full access** only. The official plugin owns `acp-agy` independently of `provider-acp`. The first enhanced upgrade adopts recognized `bb-agy` and Bun `agy-entry.mjs` profiles, including explicit CLI, account home and history paths, and preserves unrelated agents. Profiles with additional environment variables stay in ACP settings for reference. The official launcher does not inherit arbitrary command flags. The official plugin's saved paths take precedence. An existing provider disablement carries over to `acp-agy`.
 
 ### Continue an existing thread
 
