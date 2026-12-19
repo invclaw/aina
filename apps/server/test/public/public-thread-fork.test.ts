@@ -76,7 +76,9 @@ import {
   withTestHarness,
   type TestAppHarness,
 } from "../helpers/test-app.js";
-import { registerConfiguredAcpProvider } from "../helpers/provider-registry.js";
+import { acpProviderDeclarationsFromSetting } from "../helpers/provider-registry.js";
+import { validatePluginProviderDeclaration } from "@get-bb/plugin-sdk/internal/host-policy";
+import { buildPluginProviderRegistration } from "../../src/services/providers/plugin-provider-registration.js";
 import { listEvents } from "@bb/db/testing";
 
 function seedForkSource(
@@ -1461,6 +1463,7 @@ function seedHistoryUserRequest(
     sequence: number;
     text: string;
     threadId: string;
+    permissionMode?: "accept-edits" | "auto" | "full";
     model?: string;
     reasoningLevel?: string;
     serviceTier?: string;
@@ -1481,7 +1484,7 @@ function seedHistoryUserRequest(
         model: args.model ?? "gpt-5",
         serviceTier: args.serviceTier ?? "default",
         reasoningLevel: args.reasoningLevel ?? "medium",
-        permissionMode: "full",
+        permissionMode: args.permissionMode ?? "full",
         source: "client/turn/requested",
       },
       initiator: "user",
@@ -1495,6 +1498,7 @@ function seedHistoryUserRequest(
 function seedConversationForkSource(
   harness: TestAppHarness,
   args: {
+    permissionMode?: "accept-edits" | "auto" | "full";
     providerId?: string;
     runningThirdTurn?: boolean;
     laterExecution?: {
@@ -1504,6 +1508,7 @@ function seedConversationForkSource(
     };
   } = {},
 ) {
+  const permissionMode = args.permissionMode ?? "full";
   const { host } = seedHostSession(harness.deps);
   const { project } = seedProjectWithSource(harness.deps, {
     hostId: host.id,
@@ -1522,7 +1527,7 @@ function seedConversationForkSource(
   seedThreadRuntimeState(harness.deps, {
     environmentId: environment.id,
     inputText: "Reply only with ok.",
-    permissionMode: "full",
+    permissionMode,
     providerThreadId: HISTORY_PROVIDER_THREAD_ID,
     threadId: sourceThread.id,
   });
@@ -1561,6 +1566,7 @@ function seedConversationForkSource(
     requestId: secondRequestId,
     sequence: 6,
     text: "Reply only with the word second.",
+    permissionMode,
     ...args.laterExecution,
   });
   seedEvent(harness.deps, {
@@ -2365,6 +2371,52 @@ describe("fork branch point and inherited history", () => {
     });
   });
 
+  async function registerTestAcpProvider(
+    server: Awaited<ReturnType<typeof startTestServer>>,
+    opts: {
+      id: string;
+      displayName: string;
+      command: string;
+      supportsCheckpoint: boolean;
+      permissionModes: readonly ("accept-edits" | "full")[];
+      strictHistoricalFork?: boolean;
+    },
+  ) {
+    const [base] = await acpProviderDeclarationsFromSetting([
+      {
+        id: opts.id,
+        displayName: opts.displayName,
+        command: opts.command,
+        fork: opts.supportsCheckpoint ? "checkpoint" : "tip",
+        permissionModes: [...opts.permissionModes],
+      },
+    ]);
+    if (base === undefined) {
+      throw new Error(`Expected ACP declaration for ${opts.id}`);
+    }
+    const declaration = validatePluginProviderDeclaration({
+      ...base,
+      capabilities: {
+        ...base.capabilities,
+        ...(opts.strictHistoricalFork === true
+          ? { experimental_strictHistoricalFork: true }
+          : {}),
+      },
+    });
+    server.deps.providerRegistry.register({
+      reportBridgeFailure: () => undefined,
+      ...buildPluginProviderRegistration({
+        available: true,
+        pluginId: "provider-acp",
+        declaration,
+        iconHash: null,
+        readSettings: () => ({}),
+      }),
+      pluginId: "provider-acp",
+      iconNames: new Set<string>(),
+    });
+  }
+
   async function registerTestAgyProvider(
     server: Awaited<ReturnType<typeof startTestServer>>,
     opts: { supportsCheckpoint: boolean },
@@ -2376,12 +2428,13 @@ describe("fork branch point and inherited history", () => {
     expect(acpPlugin.status, acpPlugin.statusDetail ?? undefined).toBe(
       "running",
     );
-    await registerConfiguredAcpProvider(server.deps.providerRegistry, {
+    await registerTestAcpProvider(server, {
       id: "agy",
       displayName: "Antigravity",
       command: "bb-agy",
-      fork: opts.supportsCheckpoint ? "checkpoint" : "tip",
+      supportsCheckpoint: opts.supportsCheckpoint,
       permissionModes: ["full"],
+      strictHistoricalFork: true,
     });
   }
 
@@ -2600,6 +2653,67 @@ describe("fork branch point and inherited history", () => {
         "Reply only with the word second.",
         "second",
       ]);
+    } finally {
+      await server.pluginService.stop();
+      await server.close();
+    }
+  });
+
+  it("keeps the previous tip fallback for degraded acp-cursor-sdk Side Chat", async () => {
+    const server = await startTestServer({ seedFirstPartyProviders: false });
+    try {
+      server.pluginService.bindSdk({ baseUrl: server.baseUrl });
+      const sideChat = await server.pluginService.install("builtin:side-chat", {
+        kind: "root",
+      });
+      expect(sideChat.status, sideChat.statusDetail ?? undefined).toBe(
+        "running",
+      );
+      const acpPlugin = await server.pluginService.install(
+        "builtin:provider-acp",
+        { kind: "root" },
+      );
+      expect(acpPlugin.status, acpPlugin.statusDetail ?? undefined).toBe(
+        "running",
+      );
+      await registerTestAcpProvider(server, {
+        id: "cursor-sdk",
+        displayName: "Cursor SDK",
+        command: "bb-cursor",
+        supportsCheckpoint: false,
+        permissionModes: ["accept-edits"],
+      });
+      const { sourceThread: cursorSource } = seedConversationForkSource(
+        server,
+        {
+          permissionMode: "accept-edits",
+          providerId: "acp-cursor-sdk",
+          runningThirdTurn: false,
+        },
+      );
+      const degradedCursorSideChat = await server.app.request(
+        "/api/v1/plugins/side-chat/rpc/createSideChat",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            sourceThreadId: cursorSource.id,
+            sourceSeqEnd: 5,
+            anchorText: "ok",
+          }),
+        },
+      );
+      expect(degradedCursorSideChat.status).toBe(200);
+      const { result: cursorSideChatResult } = z
+        .object({ result: z.object({ threadId: z.string() }) })
+        .parse(await readJson(degradedCursorSideChat));
+      const cursorSideChatStart = await waitForForkStart(
+        server,
+        cursorSideChatResult.threadId,
+      );
+      expect(cursorSideChatStart.fork).toEqual({
+        sourceProviderThreadId: HISTORY_PROVIDER_THREAD_ID,
+      });
     } finally {
       await server.pluginService.stop();
       await server.close();

@@ -17,7 +17,11 @@ it("offers Antigravity independently with only Full access and its own logo", ()
       displayName: "Antigravity",
       family: "acp",
       icon: "./icons/antigravity.svg",
-      capabilities: { permissionModes: ["full"] },
+      capabilities: {
+        permissionModes: ["full"],
+        fork: "checkpoint",
+        experimental_strictHistoricalFork: true,
+      },
       experimental_nativeSkillRoots: {
         user: [{ path: ".gemini/config/skills" }],
       },

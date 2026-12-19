@@ -164,8 +164,10 @@ export default async function plugin(bb: BbPluginApi) {
         const providers = await bb.sdk.providers.catalog();
         const info = providers.find(({ id }) => id === source.providerId)?.info;
         if (
-          info?.family === "acp" &&
-          info.capabilities.permissionModes.length === 1
+          info?.capabilities.strictHistoricalFork === true ||
+          (info?.family === "acp" &&
+            info.capabilities.supportsSessionRewind &&
+            info.capabilities.permissionModes.length === 1)
         )
           throw error;
         const fork = await bb.sdk.threads.fork(forkArgs);

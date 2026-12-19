@@ -10,19 +10,30 @@ it("keeps the SDK review mode, AGY full access and downgrades old AGY to tip", (
   expect(acpProviderDeclaration(agy).capabilities.permissionModes).toEqual([
     "full",
   ]);
+  expect(
+    acpProviderDeclaration(agy).capabilities.experimental_strictHistoricalFork,
+  ).toBe(true);
   expect(acpProviderDeclaration(cursor).capabilities.permissionModes).toEqual([
     "accept-edits",
   ]);
+  expect(
+    acpProviderDeclaration(cursor).capabilities
+      .experimental_strictHistoricalFork,
+  ).toBeUndefined();
   expect(cursor.launch.args).toEqual([]);
   expect(cursor.fork).toBe("checkpoint");
   expect(cursor.signInCommand).toBe("'/runtime/bin/bb-cursor' login");
+  const downgradedAgy = applyAcpAgentProbe(agy, {
+    reachable: true,
+    fork: true,
+    checkpointFork: false,
+  })?.agent;
+  expect(downgradedAgy?.fork).toBe("tip");
   expect(
-    applyAcpAgentProbe(agy, {
-      reachable: true,
-      fork: true,
-      checkpointFork: false,
-    })?.agent.fork,
-  ).toBe("tip");
+    downgradedAgy &&
+      acpProviderDeclaration(downgradedAgy).capabilities
+        .experimental_strictHistoricalFork,
+  ).toBe(true);
   expect(
     applyAcpAgentProbe(agy, { reachable: true, fork: false })?.agent.fork,
   ).toBe("none");

@@ -216,9 +216,9 @@ describe("createSideChat rpc", () => {
 
   it.each([
     {
-      label: "old CLI / tip-only probe (provider-antigravity)",
+      label: "old CLI / tip-only probe (bb--provider-antigravity)",
       providerId: "acp-agy",
-      pluginId: "provider-antigravity",
+      pluginId: "bb--provider-antigravity",
       permissionModes: ["full"],
     },
     {
@@ -227,14 +227,8 @@ describe("createSideChat rpc", () => {
       pluginId: "provider-acp",
       permissionModes: ["full"],
     },
-    {
-      label: "degraded single-mode ACP provider without checkpoint capability",
-      providerId: "acp-cursor-sdk",
-      pluginId: "provider-acp",
-      permissionModes: ["accept-edits"],
-    },
   ])(
-    "never converts a historical Side Chat into a tip fork when single-mode ACP lacks checkpoint capability ($label)",
+    "never converts a historical Side Chat into a tip fork when strictHistoricalFork is declared ($label)",
     async ({ providerId, pluginId, permissionModes }) => {
       const unavailable = new experimental_BbHttpError({
         status: 400,
@@ -255,6 +249,7 @@ describe("createSideChat rpc", () => {
             family: "acp",
             capabilities: {
               supportsSessionRewind: false,
+              strictHistoricalFork: true,
               permissionModes,
             },
           },
@@ -271,12 +266,48 @@ describe("createSideChat rpc", () => {
     },
   );
 
+  it("keeps the previous tip fallback for degraded acp-cursor-sdk when strictHistoricalFork is not declared", async () => {
+    const unavailable = new experimental_BbHttpError({
+      status: 400,
+      code: "fork_source_session_unavailable",
+      message:
+        "Provider acp-cursor-sdk can only fork at the end of a session, not from an earlier point in it",
+      body: null,
+    });
+    const fork = vi
+      .fn()
+      .mockRejectedValueOnce(unavailable)
+      .mockResolvedValueOnce(makeThreadResponse({ id: "thr_cursor_tip" }));
+    const { harness } = await loadPlugin({
+      fork,
+      get: async () =>
+        makeThreadResponse({ id: "thr_src", providerId: "acp-cursor-sdk" }),
+    });
+    harness.sdk.stub("providers.catalog", async () => [
+      {
+        id: "acp-cursor-sdk",
+        pluginId: "provider-acp",
+        info: {
+          family: "acp",
+          capabilities: {
+            supportsSessionRewind: false,
+            permissionModes: ["accept-edits"],
+          },
+        },
+      },
+    ]);
+    const result = await harness.callRpc("createSideChat", {
+      sourceThreadId: "thr_src",
+      sourceSeqEnd: 5,
+      anchorText: "earlier",
+    });
+    expect(result).toEqual({ threadId: "thr_cursor_tip" });
+    expect(fork).toHaveBeenCalledTimes(2);
+    expect(fork.mock.calls[1]?.[0]).not.toHaveProperty("sourceSeqEnd");
+  });
+
   it.each([
-    {
-      family: "acp",
-      supportsSessionRewind: false,
-      permissionModes: ["full", "accept-edits"],
-    },
+    { family: "acp", supportsSessionRewind: false, permissionModes: ["full"] },
     {
       family: "acp",
       supportsSessionRewind: true,

@@ -1548,6 +1548,13 @@ export interface PluginProviderCapabilities {
    * may narrow this declaration but never widen it.
    */
   fork: ProviderFork;
+  /**
+   * When true, historical fork requests (such as Side Chat anchored to an
+   * earlier completed turn) must fail rather than falling back to a tip fork,
+   * even when runtime capability probing downgrades `fork` from `"checkpoint"`
+   * to `"tip"`.
+   */
+  experimental_strictHistoricalFork?: boolean;
   /** The provider accepts an explicit context-compaction request — gates the
    * compact affordance. */
   supportsManualCompaction: boolean;

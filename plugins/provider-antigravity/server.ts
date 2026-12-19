@@ -38,6 +38,7 @@ export default function antigravity(bb: BbPluginApi) {
       supportsThreadArchive: false,
       supportsThreadRename: false,
       fork: "checkpoint",
+      experimental_strictHistoricalFork: true,
       permissionModes: ["full"],
       reasoningLevels: ["medium"],
     },

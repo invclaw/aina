@@ -108,6 +108,25 @@ describe("buildPluginProviderRegistration", () => {
     ).toStrictEqual({});
   });
 
+  it("projects experimental_strictHistoricalFork onto ProviderInfo even when fork is downgraded to tip", () => {
+    const registration = buildPluginProviderRegistration({
+      iconHash: null,
+      available: true,
+      pluginId: "bb--provider-antigravity",
+      declaration: declaration({
+        capabilities: {
+          ...declaration().capabilities,
+          fork: "tip",
+          experimental_strictHistoricalFork: true,
+        },
+      }),
+      readSettings: NO_SETTINGS,
+    });
+    expect(registration.info.capabilities.supportsFork).toBe(true);
+    expect(registration.info.capabilities.supportsSessionRewind).toBe(false);
+    expect(registration.info.capabilities.strictHistoricalFork).toBe(true);
+  });
+
   it("projects the target-state declaration fields onto ProviderInfo", () => {
     const registration = buildPluginProviderRegistration({
       iconHash: null,
