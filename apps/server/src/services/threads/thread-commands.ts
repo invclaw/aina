@@ -337,7 +337,8 @@ export async function buildThreadStartCommand(
   await deps.providerRegistry.whenRegistrationsSettled();
   if (
     args.providerId === "acp-agy" &&
-    checkAntigravityAccess(deps.db, args.thread.id, args.environment.hostId)
+    checkAntigravityAccess(deps.db, args.thread.id, args.environment.hostId) &&
+    args.fork === null
   )
     throw new ApiError(
       409,

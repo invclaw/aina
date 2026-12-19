@@ -42,7 +42,7 @@ export class SessionManager {
     cwd: string,
   ): Promise<Session> {
     if (sessionId.startsWith("native:")) {
-      const id = sessionId.slice(7);
+      const id = sessionId.slice("native:".length);
       if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))
         throw new Error("Invalid native AGY history identity");
       const lastStepIdx = verifyHistory(dir, id);

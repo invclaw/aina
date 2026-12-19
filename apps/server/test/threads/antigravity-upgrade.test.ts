@@ -1,7 +1,11 @@
 import { expect, it } from "vitest";
 import { configuredAcpProvider } from "../helpers/provider-registry.js";
 import { textInput } from "../helpers/prompt-input.js";
-import { prepareTurnSubmitCommandPayload } from "../../src/services/threads/thread-commands.js";
+import { createClientTurnRequestId } from "../../src/services/threads/thread-events.js";
+import {
+  buildThreadStartCommand,
+  prepareTurnSubmitCommandPayload,
+} from "../../src/services/threads/thread-commands.js";
 import { resolveExistingThreadExecutionPlan } from "../../src/services/threads/thread-execution-plan.js";
 import { resolveThreadForkPoint } from "../../src/services/threads/thread-fork-history.js";
 import {
@@ -116,6 +120,30 @@ it("resumes an existing Full access conversation on its original execution host 
           input: {},
           executionSource: "client/turn/requested",
         });
+      const fork = resolveThreadForkPoint(deps, {
+        sourceThread: migrated,
+        sourceSeqEnd: undefined,
+      });
+      expect(fork?.descriptor.sourceProviderThreadId).toBe(
+        `native:${nativeId}`,
+      );
+      const start = (sourceProviderThreadId: string | null) =>
+        buildThreadStartCommand(deps, {
+          thread: migrated,
+          projectId: thread.projectId,
+          providerId: migrated.providerId,
+          requestId: createClientTurnRequestId(),
+          syncGeneratedTitle: false,
+          permissionEscalation: "ask",
+          execution,
+          environment,
+          input: textInput("recall"),
+          fork: sourceProviderThreadId ? { sourceProviderThreadId } : null,
+        });
+      await expect(start(null)).rejects.toThrow(/verified resume/);
+      expect(await start(`native:${nativeId}`)).toMatchObject({
+        fork: { sourceProviderThreadId: `native:${nativeId}` },
+      });
       const submit = (hostId: string) =>
         prepareTurnSubmitCommandPayload(deps, {
           thread: migrated,

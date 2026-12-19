@@ -55,7 +55,10 @@ import { parseStoredEventPayload } from "./thread-data.js";
 import type { DbNotifier, DbQueryConnection, DbTransaction } from "@bb/db";
 import type { AppendStoredThreadEventArgs as AppendThreadEventArgs } from "@bb/db";
 
-import { checkAntigravityAccess } from "./antigravity-access.js";
+import {
+  adapterSessionId,
+  checkAntigravityAccess,
+} from "./antigravity-access.js";
 
 interface ThreadEventReadDeps {
   db: DbQueryConnection;
@@ -931,9 +934,7 @@ export function requireDispatchableProviderThreadId(
         );
       return null;
     case "owned":
-      return upgrade?.nativeId === session.providerThreadId
-        ? `native:${session.providerThreadId}`
-        : session.providerThreadId;
+      return adapterSessionId(upgrade, session.providerThreadId);
     case "invalid":
     case "ambiguous":
     case "foreign":

@@ -19,7 +19,10 @@ import { ApiError } from "../../errors.js";
 import { parseStoredEvent } from "./thread-data.js";
 import { parseStoredTurnRequestEvent } from "./thread-events.js";
 import { resolveTurnProviderCheckpointId } from "./thread-edit-message.js";
-import { checkAntigravityAccess } from "./antigravity-access.js";
+import {
+  adapterSessionId,
+  checkAntigravityAccess,
+} from "./antigravity-access.js";
 import type { ThreadForkDescriptor } from "./thread-startup-store.js";
 
 export interface ThreadForkPoint {
@@ -183,12 +186,15 @@ export function resolveThreadForkPoint(
       : undefined;
   const point = readThreadForkPoint(deps, args);
   if (state && !point) forkPointUnavailable("Missing Antigravity history");
-  if (point && state?.nativeId === point.descriptor.sourceProviderThreadId)
+  if (point && state)
     return {
       ...point,
       descriptor: {
         ...point.descriptor,
-        sourceProviderThreadId: `native:${state.nativeId}`,
+        sourceProviderThreadId: adapterSessionId(
+          state,
+          point.descriptor.sourceProviderThreadId,
+        ),
       },
     };
   return point;

@@ -13,6 +13,7 @@ import {
   type DbTransaction,
 } from "@bb/db";
 import { z } from "zod";
+import { savedAgents, encodeSavedAgents } from "./plugin-succession.js";
 
 export const ANTIGRAVITY_PLUGIN = "bb--provider-antigravity";
 const legacyAgent = z.object({
@@ -27,14 +28,8 @@ function adoptManualLaunch(db: DbTransaction, source: string) {
     "customAgents",
   ]).customAgents;
   if (!encoded) return;
-  let entries: unknown[];
-  try {
-    entries = z
-      .array(z.unknown())
-      .parse(JSON.parse(z.string().parse(JSON.parse(encoded))));
-  } catch {
-    return;
-  }
+  const entries = savedAgents(encoded);
+  if (!entries) return;
   const matches = entries.flatMap((entry, index) => {
     const result = legacyAgent.safeParse(entry);
     if (!result.success) return [];
@@ -62,7 +57,7 @@ function adoptManualLaunch(db: DbTransaction, source: string) {
   setPluginSettingsValues(db, ANTIGRAVITY_PLUGIN, values);
   entries.splice(match.index, 1);
   setPluginSettingsValues(db, source, {
-    customAgents: JSON.stringify(JSON.stringify(entries)),
+    customAgents: encodeSavedAgents(entries),
   });
 }
 

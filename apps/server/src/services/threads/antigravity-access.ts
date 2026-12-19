@@ -41,6 +41,13 @@ export function checkAntigravityAccess(
   return state;
 }
 
+export function adapterSessionId(
+  state: ReturnType<typeof checkAntigravityAccess>,
+  id: string,
+): string {
+  return state?.nativeId === id ? `native:${id}` : id;
+}
+
 export function withAntigravityAccess(
   db: DbQueryConnection,
   thread: Pick<Thread, "id" | "providerId">,

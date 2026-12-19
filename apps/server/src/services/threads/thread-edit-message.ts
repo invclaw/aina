@@ -45,6 +45,10 @@ import {
 } from "./thread-events.js";
 import { parseStoredEvent } from "./thread-data.js";
 import {
+  adapterSessionId,
+  checkAntigravityAccess,
+} from "./antigravity-access.js";
+import {
   buildExecutionOptions,
   buildThreadStartCommand,
 } from "./thread-commands.js";
@@ -452,6 +456,14 @@ export async function editThreadMessage(
   }
   const initialThread = getThread(deps.db, args.thread.id);
   if (!initialThread) conflict("Thread not found");
+  const upgrade =
+    initialThread.providerId === "acp-agy"
+      ? checkAntigravityAccess(
+          deps.db,
+          initialThread.id,
+          args.environment.hostId,
+        )
+      : undefined;
   const senderThreadId = resolveMessageSenderThreadId(deps, {
     senderThreadId: args.payload.senderThreadId,
     targetThread: initialThread,
@@ -508,10 +520,14 @@ export async function editThreadMessage(
     if (target.sourceProviderThreadId === null) {
       conflict("This earlier turn has no provider session");
     }
+    const sourceProviderThreadId = adapterSessionId(
+      upgrade,
+      target.sourceProviderThreadId,
+    );
     rewindLeaseId = randomUUID();
     const startCommand = await buildThreadStartCommand(deps, {
       thread: editableThread,
-      fork: null,
+      fork: { sourceProviderThreadId },
       input: [],
       requestId: createClientTurnRequestId(),
       execution,
@@ -528,7 +544,7 @@ export async function editThreadMessage(
         command: rewindPrepareCommandFromStart(startCommand, {
           leaseId: rewindLeaseId,
           retainThroughProviderCheckpoint: target.precedingProviderCheckpoint,
-          sourceProviderThreadId: target.sourceProviderThreadId,
+          sourceProviderThreadId,
         }),
         hostId: readyEnvironment.hostId,
         timeoutMs: LIVE_DAEMON_COMMAND_TIMEOUT_MS,
