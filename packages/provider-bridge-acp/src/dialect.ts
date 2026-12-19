@@ -786,21 +786,6 @@ export const FX_ACP_DIALECT: AcpDialect = {
       : undefined,
 };
 
-const antigravitySystemPromptAppendSchema = z.object({
-  antigravity: z.object({
-    systemPrompt: z.object({ append: z.literal(true) }),
-  }),
-});
-
-export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
-  id: "antigravity",
-  deferBridgeTools: true,
-  systemPromptParams: (instructions, capabilities) =>
-    antigravitySystemPromptAppendSchema.safeParse(capabilities.meta).success
-      ? { _meta: { antigravity: { systemPrompt: { append: instructions } } } }
-      : undefined,
-};
-
 const agyReasoningEffortSchema = z
   .object({
     value: z.string().min(1),
@@ -894,7 +879,6 @@ const BUILT_IN_DIALECTS: readonly AcpDialect[] = [
   OMP_ACP_DIALECT,
   OPENCODE_ACP_DIALECT,
   FX_ACP_DIALECT,
-  ANTIGRAVITY_ACP_DIALECT,
   AGY_ACP_DIALECT,
 ];
 
@@ -916,7 +900,6 @@ export function registerAcpDialect(dialect: AcpDialect): void {
 
 const DIALECT_IDS_BY_COMMAND: Readonly<Record<string, string>> = {
   devin: DEVIN_ACP_DIALECT.id,
-  agy: ANTIGRAVITY_ACP_DIALECT.id,
   "bb-agy": AGY_ACP_DIALECT.id,
   fx: FX_ACP_DIALECT.id,
   grok: GROK_ACP_DIALECT.id,

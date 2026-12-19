@@ -1,6 +1,5 @@
 import { resolveCursorNativeRoots } from "./native-roots/cursor.js";
 import type { AcpAgentDefinition } from "./agents.js";
-import { resolveAntigravityNativeRoots } from "./native-roots/antigravity.js";
 import { resolveFxNativeRoots } from "./native-roots/fx.js";
 import { resolveGrokNativeRoots } from "./native-roots/grok.js";
 import { resolveHermesNativeRoots } from "./native-roots/hermes.js";
@@ -225,39 +224,6 @@ export const KNOWN_ACP_AGENTS: readonly AcpAgentDefinition[] = [
     nativeRootsResolver: resolveHermesNativeRoots,
   },
   {
-    id: "acp-antigravity",
-    displayName: "Antigravity",
-    icon: declaredIcon("registry-antigravity-acp"),
-    iconTint: { light: "#3186FF", dark: "#60A5FA" },
-    signInCommand: "agy acp --login",
-    installUrl: "https://antigravity.google/docs/cli",
-    visibility: "installed",
-    dialect: "antigravity",
-    providerUsage: true,
-    supportsManualCompaction: true,
-    fork: "tip",
-    reasoningLevels: ["low", "medium", "high", "xhigh"],
-    launch: {
-      displayName: "Antigravity",
-      command: "agy",
-      args: ["acp"],
-      env: {},
-      permissionCli: {
-        full: ["--dangerously-skip-permissions"],
-        insertAfterArgs: 1,
-      },
-      nativeSkillRoots: {
-        user: plainRoots([
-          ".gemini/config/skills",
-          ".gemini/skills",
-          ".agents/skills",
-        ]),
-        project: ancestorRoots([".agents/skills", ".agent/skills"]),
-      },
-    },
-    nativeRootsResolver: resolveAntigravityNativeRoots,
-  },
-  {
     id: "acp-fx",
     displayName: "fx",
     icon: declaredIcon("fx"),
@@ -299,11 +265,12 @@ export const KNOWN_ACP_AGENTS: readonly AcpAgentDefinition[] = [
   },
 ];
 
-export const RESERVED_ACP_PROVIDER_IDS: ReadonlySet<string> = new Set(
-  KNOWN_ACP_AGENTS.filter(
+export const RESERVED_ACP_PROVIDER_IDS: ReadonlySet<string> = new Set([
+  "acp-agy",
+  ...KNOWN_ACP_AGENTS.filter(
     (agent) =>
       (agent.visibility ?? "always") === "always" &&
       agent.id !== "acp-grok" &&
       agent.id !== "acp-cursor",
   ).map((agent) => agent.id),
-);
+]);

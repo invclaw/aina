@@ -9,7 +9,7 @@ assert.ok(
   project &&
     machine &&
     model &&
-    ["acp-agy", "acp-antigravity", "acp-cursor-sdk"].includes(provider),
+    ["acp-agy", "acp-cursor-sdk"].includes(provider),
 );
 const bb = (...args) =>
   JSON.parse(
@@ -76,13 +76,11 @@ const execution = log(id).find(
   (event) => event.type === "client/turn/requested",
 ).data.execution;
 assert.equal(execution.model, model);
-if (provider !== "acp-antigravity") {
-  assert.equal(
-    execution.permissionMode,
-    provider === "acp-agy" ? "full" : "accept-edits",
-  );
-  assert.ok(last.data.providerCheckpointId, id);
-}
+assert.equal(
+  execution.permissionMode,
+  provider === "acp-agy" ? "full" : "accept-edits",
+);
+assert.ok(last.data.providerCheckpointId, id);
 assert.ok(reply.includes(first), id);
 tell(id, remember(second));
 const next = finish(id);
@@ -105,13 +103,6 @@ if (provider !== "acp-cursor-sdk") {
     first,
     second,
   );
-}
-if (provider === "acp-antigravity") {
-  const tip = bb("thread", "fork", id, "--prompt", recall).id;
-  const { reply } = finish(tip);
-  assert.ok(reply.includes(first) && reply.includes(second), tip);
-  console.log("Verified native tip", id, tip);
-  process.exit(0);
 }
 const history = bb(
   "thread",

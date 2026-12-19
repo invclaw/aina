@@ -1,4 +1,3 @@
-import { AntigravityProviderIcon } from "./src/antigravity-icon.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   definePluginApp,
@@ -227,10 +226,5 @@ export default definePluginApp((app) => {
     description:
       "Agents from the official ACP registry. Adding one makes it a provider in the thread composer; it runs through npx or uvx on the machine that hosts the thread.",
     component: AcpRegistrySettings,
-  });
-  app.slots.experimental_providerIcon({
-    providerKind: "agent",
-    providerId: "acp-antigravity",
-    icon: AntigravityProviderIcon,
   });
 });

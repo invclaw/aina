@@ -13,7 +13,7 @@
 
 ## 保留用户选择
 
-用户可分别关闭 AGY 或 Cursor 增强。重启、重新检测和升级都保留关闭状态。已有同名配置时保留原接入并提示如何切换。首版优先保证全新安装的体验。
+Users can disable Antigravity and Cursor independently. Preserve these choices across restarts, detection and upgrades. [ADR 0006](0006-single-antigravity-provider.md) supersedes the original AGY launcher selection policy.
 
 ## 能力与故障处理
 

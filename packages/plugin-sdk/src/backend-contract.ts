@@ -1341,8 +1341,7 @@ export interface PluginAgentToolRegistrationBase {
    */
   presentation?: PluginRowPresentation;
   /**
-   * Some agents keep only part of a long tool list (Antigravity caps the total
-   * size of its MCP tool definitions). For those, bb lists only a few tools
+   * Some agents keep only part of a long tool list. For those, bb lists only a few tools
    * directly and serves the rest through `bb_search_tools` and
    * `bb_call_tool`. Set this for a tool the agent must see without searching,
    * such as a question tool. Keep it small: bb lists marked tools only while

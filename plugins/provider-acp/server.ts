@@ -68,12 +68,6 @@ export default async function acpProvidersPlugin(
   const shippedAgents = [...KNOWN_ACP_AGENTS, ...extras];
   const host = bb.hosts.experimental_client({ contract: acpHostContract });
   const settings = bb.settings.define({
-    preferBundledAgy: {
-      type: "boolean",
-      label: "Use bundled AGY for an existing AGY profile",
-      description: "Legacy setting. The Antigravity plugin now owns acp-agy.",
-      default: false,
-    },
     customAgents: {
       type: "string",
       label: "Custom agents",
@@ -169,7 +163,6 @@ export default async function acpProvidersPlugin(
   type Settings = Awaited<ReturnType<typeof settings.get>>;
   async function resolveAndReconcile({
     customAgents: settingValue,
-    preferBundledAgy,
   }: Settings): Promise<void> {
     external = await externalProviderIds(bb);
     if (probeAbort.signal.aborted) return;
@@ -196,34 +189,15 @@ export default async function acpProvidersPlugin(
         agent.icon === "Zap";
       agents.set(
         agent.id,
-        preferBundledAgy && bundled?.enhanced === "agy"
+        bundled?.enhanced !== undefined && useBundledIcon
           ? {
-              ...bundled,
-              displayName: agent.displayName,
-              icon: useBundledIcon ? bundled.icon : agent.icon,
-              iconTint:
-                agent.iconTint ??
-                (useBundledIcon ? bundled.iconTint : undefined),
-              launch: {
-                ...bundled.launch,
-                displayName: agent.displayName,
-                env: agent.launch.env,
-                ...(agent.launch.cwd ? { cwd: agent.launch.cwd } : {}),
-                nativeSkillRoots:
-                  agent.launch.nativeSkillRoots ??
-                  bundled.launch.nativeSkillRoots,
-              },
+              ...agent,
+              icon: bundled.icon,
+              iconTint: agent.iconTint ?? bundled.iconTint,
             }
-          : bundled?.enhanced !== undefined && useBundledIcon
-            ? {
-                ...agent,
-                icon: bundled.icon,
-                iconTint: agent.iconTint ?? bundled.iconTint,
-              }
-            : agent,
+          : agent,
       );
     }
-    if (bin) agents.delete("acp-agy");
     for (const id of external) agents.delete(id);
     const keys = new Set([...agents.values()].map(probeKey));
     for (const byLaunch of probes.values())
@@ -301,6 +275,7 @@ export default async function acpProvidersPlugin(
         );
       return new Set([
         ...external,
+        ...RESERVED_ACP_PROVIDER_IDS,
         ...shippedAgents.map((agent) => agent.id),
         ...REGISTRY_PROVIDER_IDS_OF_SHIPPED_AGENTS,
       ]);

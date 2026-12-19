@@ -87,28 +87,4 @@ describe("ACP agent registry settings", () => {
     );
     expect(slot.getByRole("button", { name: "Add Goose" })).toBeTruthy();
   });
-
-  it("registers the four-color Antigravity mark with a monochrome fallback for the native provider", () => {
-    const providerId = "acp-antigravity";
-    const registration = app.providerIcons.find(
-      (entry) =>
-        entry.providerKind === "agent" && entry.providerId === providerId,
-    );
-    expect(registration).toBeDefined();
-    const Icon = registration!.icon;
-    const view = render(<Icon className="size-4" />);
-    expect(
-      view.container.querySelector("[data-antigravity-icon]"),
-    ).not.toBeNull();
-    expect(
-      view.container.querySelector(".bb-provider-multicolor-art"),
-    ).not.toBeNull();
-    expect(
-      view.container.querySelector(".bb-provider-monochrome-art"),
-    ).not.toBeNull();
-    expect(
-      view.container.querySelectorAll("radialGradient").length,
-    ).toBeGreaterThanOrEqual(4);
-    view.unmount();
-  });
 });

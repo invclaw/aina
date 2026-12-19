@@ -1,27 +1,13 @@
 # ACP providers
 
 First-party plugin for ACP (Agent Client Protocol) agent providers: Grok Build,
-opencode, omp, Hermes Agent, native Antigravity (`acp-antigravity`) and fx.
+opencode, omp, Hermes Agent and fx.
 
 The enhanced Linux distribution ships [Antigravity](../provider-antigravity)
 (`acp-agy`) as an independent plugin. Its bundle imports the icon, usage
 source, enhanced runtime detection and maintenance helpers at build time.
-Disabling ACP providers leaves these bundled copies available. Saved `agy`
-entries stay in `customAgents` for migration. On installations without the
-bundled adapter, custom `agy` entries continue to use their configured command.
-
-Antigravity usage appears for the selected machine when `agy` 1.5.22 or later
-is installed and signed in (`agy acp --login`). BB runs `agy usage --json`,
-which reads the account quota and starts no conversation. It reports each model
-group's quota consumption and reset times through the Provider usage panel,
-`bb settings usage --json`, and
-`bb.sdk.system.usageLimits({ hostId, providerId: "acp-antigravity" })`.
-The CLI owns authentication; BB does not read Google credentials or call
-undocumented quota endpoints. A signed-out CLI shows as signed out, and an older
-CLI shows a message to update it. Other failures show a fixed error message
-that points to `agy usage` and are never zero consumption. A custom entry opts
-in with `providerUsage: true`, and with `dialect: "antigravity"` when its
-command is not named `agy`. Its command must accept `usage --json`.
+Disabling ACP providers leaves Antigravity available. The `agy` ID is reserved.
+See [setup and migration](../../docs/agy-acp.md).
 
 OpenCode Go usage appears under OpenCode in the Provider usage panel for the
 selected machine. It reads the official Go endpoint using the machine's OpenCode

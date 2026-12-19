@@ -34,7 +34,7 @@ Linux ships one `bb-<tag>-linux-<arch>.tar.gz` per architecture (x64 and arm64).
 
 - 复用 BB 的 Agent 发现、启停和模型选择入口。内置 `provider-acp` 和外置 `acp-extensions` 有重叠的提供方 ID。增强包只需注册增强接入，保留其他 ACP 提供方及其配置。
 - The official `bb--provider-antigravity` plugin owns `acp-agy` even when `provider-acp` is disabled. Saved custom AGY commands cannot take over this ID. See [Antigravity setup](agy-acp.md).
-- 新装时避免在新会话选择器里重复展示 AGY。BB 的 `hiddenProviders` 可以隐藏原版入口，旧会话仍需保留其原提供方。已有用户选择优先。
+- BB migrates verified Antigravity conversations in place and preserves unresolved transcripts as read-only.
 - Cursor 登录可复用首次引导的终端。还要覆盖跳过引导和登录过期两种情况，提供可再次访问的登录入口与随包登录命令。
 - AGY 启动器和 Hook 必须能在没有系统 Bun 的环境中找到随包运行时。Hook 仅处理由增强版发起的任务，单独运行官方 CLI 时保持原有行为。
 
@@ -77,7 +77,7 @@ See the [optional plugin list](../scripts/fork-release/enhanced/README.md#option
 
 ## 发布验证
 
-See the [Antigravity conversation baseline](antigravity-baseline.md) for offline fixtures and native comparison results.
+See the [Antigravity conversation baseline](antigravity-baseline.md) for offline fixtures and signed-in results.
 
 The archive smoke checks the checksum, adapter versions, CLI and SDK conversation continuity with ACP providers on and off, and independent disablement across relocation. For live checks, use an isolated instance, an empty project and a signed-in account. These commands consume model quota. Put the archive’s `bin` first on PATH, unset `BB_CLI`, set `BB_SERVER_URL` to the test instance and supply the appropriate model IDs.
 

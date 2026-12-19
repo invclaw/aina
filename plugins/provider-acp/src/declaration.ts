@@ -96,18 +96,13 @@ export function acpProviderDeclaration(
     capabilities: {
       ...ACP_BASE_CAPABILITIES,
       fork: agent.fork ?? DEFAULT_FORK,
-      ...(agent.enhanced === "agy"
-        ? { experimental_strictHistoricalFork: true }
-        : {}),
       permissionModes:
-        agent.enhanced === "agy"
-          ? ["full"]
-          : agent.enhanced === "cursor"
-            ? ["accept-edits"]
-            : [
-                ...(agent.permissionModes ??
-                  ACP_BASE_CAPABILITIES.permissionModes),
-              ],
+        agent.enhanced === "cursor"
+          ? ["accept-edits"]
+          : [
+              ...(agent.permissionModes ??
+                ACP_BASE_CAPABILITIES.permissionModes),
+            ],
       supportsServiceTier,
       ...(agent.supportsManualCompaction === true
         ? { supportsManualCompaction: true }

@@ -2384,7 +2384,7 @@ describe("fork branch point and inherited history", () => {
   ) {
     const [base] = await acpProviderDeclarationsFromSetting([
       {
-        id: opts.id,
+        id: "fork-fixture",
         displayName: opts.displayName,
         command: opts.command,
         fork: opts.supportsCheckpoint ? "checkpoint" : "tip",
@@ -2396,6 +2396,7 @@ describe("fork branch point and inherited history", () => {
     }
     const declaration = validatePluginProviderDeclaration({
       ...base,
+      id: "acp-" + opts.id,
       capabilities: {
         ...base.capabilities,
         ...(opts.strictHistoricalFork === true
@@ -2403,16 +2404,18 @@ describe("fork branch point and inherited history", () => {
           : {}),
       },
     });
+    const pluginId =
+      opts.id === "agy" ? "bb--provider-antigravity" : "provider-acp";
     server.deps.providerRegistry.register({
       reportBridgeFailure: () => undefined,
       ...buildPluginProviderRegistration({
         available: true,
-        pluginId: "provider-acp",
+        pluginId,
         declaration,
         iconHash: null,
         readSettings: () => ({}),
       }),
-      pluginId: "provider-acp",
+      pluginId,
       iconNames: new Set<string>(),
     });
   }
@@ -2422,7 +2425,7 @@ describe("fork branch point and inherited history", () => {
     opts: { supportsCheckpoint: boolean },
   ) {
     const acpPlugin = await server.pluginService.install(
-      "builtin:provider-acp",
+      "builtin:provider-antigravity",
       { kind: "root" },
     );
     expect(acpPlugin.status, acpPlugin.statusDetail ?? undefined).toBe(

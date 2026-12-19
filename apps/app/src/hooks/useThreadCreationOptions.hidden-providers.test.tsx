@@ -121,12 +121,12 @@ afterEach(() => {
 });
 
 describe("useThreadCreationOptions with hiddenProviders", () => {
-  function seedEnhanced(pluginId = "provider-acp") {
+  it("shows Full access for the official Antigravity plugin", async () => {
     seedConfig([]);
     const enhanced = makeProviderInfo({
       id: "acp-agy",
-      pluginId,
-      displayName: "Antigravity (AGY)",
+      pluginId: "bb--provider-antigravity",
+      displayName: "Antigravity",
       capabilities: {
         ...provider("acp-agy").capabilities,
         permissionModes: ["full"],
@@ -134,44 +134,19 @@ describe("useThreadCreationOptions with hiddenProviders", () => {
       logoUrl: null,
     });
     mocks.executionOptions.mockResolvedValue(
-      executionOptionsResponse([provider("acp-antigravity"), enhanced]),
+      executionOptionsResponse([enhanced]),
     );
-  }
-
-  it.each(["bb--provider-antigravity", "provider-acp", "acp-extensions"])(
-    "shows AGY once with Full access for %s",
-    async (pluginId) => {
-      seedEnhanced(pluginId);
-      const fresh = renderCreationOptions();
-      await waitFor(() =>
-        expect(
-          fresh.result.current.providerOptions.map((item) => item.value),
-        ).toEqual(["acp-agy"]),
-      );
-      expect(fresh.result.current.selectedProviderId).toBe("acp-agy");
-      expect(fresh.result.current.supportsPermissionModeSelection).toBe(true);
+    const fresh = renderCreationOptions();
+    await waitFor(() =>
       expect(
-        fresh.result.current.permissionModeOptions.map(
-          (option) => option.value,
-        ),
-      ).toEqual(["full"]);
-    },
-  );
-
-  it("keeps a stored native AGY choice and its model catalog", async () => {
-    seedEnhanced();
-    window.localStorage.setItem("bb.promptbox.provider", "acp-antigravity");
-    const stored = renderCreationOptions();
-    await waitFor(() =>
-      expect(stored.result.current.selectedProviderId).toBe("acp-antigravity"),
+        fresh.result.current.providerOptions.map((item) => item.value),
+      ).toEqual(["acp-agy"]),
     );
-    const old = renderCreationOptions({
-      scope: "component-local",
-      initialProviderId: "acp-antigravity",
-    });
-    await waitFor(() =>
-      expect(old.result.current.selectedProviderId).toBe("acp-antigravity"),
-    );
+    expect(fresh.result.current.selectedProviderId).toBe("acp-agy");
+    expect(fresh.result.current.supportsPermissionModeSelection).toBe(true);
+    expect(
+      fresh.result.current.permissionModeOptions.map((option) => option.value),
+    ).toEqual(["full"]);
   });
 
   it("keeps every provider selectable when nothing is hidden", async () => {

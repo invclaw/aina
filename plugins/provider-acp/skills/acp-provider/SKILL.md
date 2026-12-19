@@ -7,8 +7,8 @@ description: "Configure or troubleshoot ACP agent discovery, custom models, skil
 
 Grok Build (`acp-grok`, the `grok` CLI) is always listed. Other known agents
 are discovered automatically when their CLI is installed on the host: `opencode`,
-`omp`, `hermes`, `agy`, and `fx` appear as `acp-opencode`, `acp-omp`,
-`acp-hermes-agent`, `acp-antigravity`, and `acp-fx`. Inspect the target host's catalog with
+`omp`, `hermes`, and `fx` appear as `acp-opencode`, `acp-omp`,
+`acp-hermes-agent`, and `acp-fx`. Inspect the target host's catalog with
 `bb provider list` and `bb provider models <provider-id>` using its environment
 or machine selector.
 
@@ -27,8 +27,8 @@ be reached the saved copy is shown with the reason.
 To hide a detected ACP agent, use `bb provider disable acp-opencode`, or Disable
 on Settings → Providers. Restore it with `bb provider enable acp-opencode`.
 This leaves other ACP agents and the host CLI intact. `bb provider list --all`
-includes disabled agents. The first time an opencode, omp, Hermes Agent or
-Antigravity thread runs on a machine, bb asks that agent whether it supports
+includes disabled agents. The first time an opencode, omp or Hermes Agent
+thread runs on a machine, bb asks that agent whether it supports
 forking and hides Fork if it does not.
 
 ACP agents report their own models and may reject unlisted model IDs.
@@ -117,18 +117,6 @@ names one of them in its tool `name` field (`mcp_bb-bridge_<tool>` or
 names the tool only in its title still asks, because titles can carry text
 the model chose.
 
-Antigravity (`agy`) keeps only part of a long MCP tool list: it takes tool
-definitions smallest first up to a size budget shared by every MCP server, and
-does not say which it dropped. So in an Antigravity thread `bb-bridge` lists
-only `update_environment_directory`, `AskUserQuestion` (and other tools whose
-plugin marks them always listed), plus `bb_search_tools` and `bb_call_tool`.
-Every other bb tool is still available: the agent finds it with
-`bb_search_tools`, which returns names, descriptions and input schemas, and
-runs it with `bb_call_tool` (`{ name, arguments }`). The thread's
-instructions name the tools reached this way, and the timeline shows each
-call as the tool it ran. Other agents list every bb tool. Folder `.mcp.json`
-servers and plugin MCP servers still share agy's budget.
-
 Approving a request "for session" is remembered by BB for that thread's ACP
 session: the agent is answered with its allow-once option, and later requests
 with the same subject (the same command, write scope, or tool) are approved
@@ -160,7 +148,7 @@ keeps running:
 - Grok Build, through `x.ai/interject`.
 - fx 0.0.18+ (`agentCapabilities._meta.fx.steering`), text only.
 
-For every other agent, such as Antigravity, a message that must not interrupt
+For every other agent a message that must not interrupt
 (a bb notice such as a child thread finishing, or a `bb thread tell` from
 another agent thread) waits until the running prompt ends and is sent as the
 next prompt in the same turn, with no cancel. A steer from a person (the
@@ -175,7 +163,7 @@ settings. The registry's Grok Build (`grok-build`), which
 launches through npx, gets the `grok` dialect from its registry id; a custom
 agent can set `dialect` (`grok` or `fx`) itself.
 
-OpenCode, Grok Build, and Antigravity ACP support the core `bb thread compact`
+OpenCode and Grok Build support the core `bb thread compact`
 command; fx ACP does not expose compatible compaction (fx answers `/compact` with a summary but keeps the context). Check the actual agent's capabilities
 before attempting provider-specific recovery.
 
@@ -251,25 +239,6 @@ environment. A custom OpenCode wrapper must declare
 Missing credentials, rejected keys, and collection errors remain unavailable
 states rather than zero usage. Never print API keys when diagnosing setup.
 
-## Antigravity usage
-
-Install Google's Antigravity CLI (`agy`) 1.5.22 or later on the thread's host
-and sign in with `agy acp --login`. The detected `acp-antigravity` provider
-exposes model-group quotas and reset times in Provider usage,
-`bb settings usage --machine <id> --json`, and
-`bb.sdk.system.usageLimits({ hostId, providerId: "acp-antigravity" })`.
-The collector runs `agy usage --json`, which starts no conversation, and
-converts remaining fractions to percentage consumed. It does not infer a plan
-or account identity from the quota groups. A signed-out `agy` reports
-`unauthenticated`. An `agy` older than 1.5.22 reports an error that asks for an
-update. Other failures return a fixed error message that points to `agy usage`,
-without raw CLI diagnostics, and are never zero usage.
-Custom launch environment values take precedence over the host
-environment. A custom Antigravity entry, including one replacing the detected
-agent, needs `providerUsage: true`, and `dialect: "antigravity"` when its
-command is not named `agy`. Its command must accept `usage --json` as well as
-`acp`.
-
 ## Custom ACP agents
 
 Register another ACP agent in the ACP providers plugin's `customAgents`
@@ -301,7 +270,7 @@ Check `bin/bb-agy status` and use `bin/bb-agy repair` to reinstall the hook.
 - Required: `id` (lowercase letters, digits, and dashes; permanent),
   `displayName`, and `command`. The provider id is `acp-<id>`. An
   entry with id `cursor`, `grok`, `dsh`, `opencode`, `omp`, `hermes-agent`,
-  `antigravity`, or `fx` replaces the shipped agent.
+  or `fx` replaces the shipped agent.
 - Launch: `args`, `env`, and `cwd`.
 - `modelCli` for CLI model listing and selection, `reasoningCli` for
   launch-time reasoning flags, `nativeReasoning` for ACP
@@ -317,17 +286,14 @@ Check `bin/bb-agy status` and use `bin/bb-agy repair` to reinstall the hook.
   rejects it, and exits before the agent starts.
   `insertAfterArgs` moves only the `permissionCli` flags; bb puts `modelCli`
   and `reasoningCli` flags before all `args`.
-- `dialect` (`grok`, `opencode`, `omp`, `fx`, or `antigravity`) selects the
-  vendor side channels bb reads; `antigravity` also lists bb tools behind
-  search as above. A custom agent whose command is `agy` gets it by default.
+- `dialect` (`grok`, `opencode`, `omp`, or `fx`) selects vendor side channels.
 - `nativeSkillRoots` adds native skills to the composer: a `user` list resolved
   from the target host's home directory and a `project` list resolved from the
   thread's folder, each a relative path without dot segments.
 - `supportsManualCompaction` (default `false`) shows `/compact` only for agents
   that accept an explicit compaction request.
 - Declare supported controls with `permissionModes`, `reasoningLevels` and
-  `supportsServiceTier`. Use `providerUsage: true` for usage reporting and
-  `dialect: "agy"` for custom AGY wrappers using the local AGY CLI.
+  `supportsServiceTier`. Use `providerUsage: true` for usage reporting.
 - Set `fork` to `none`, `tip` or `checkpoint` to cap fork support. Omit it
   to discover support when a thread runs on a host.
 - Set `steeringMode` to `auto`, `interrupt` or `prompt`. When using a launch

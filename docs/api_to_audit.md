@@ -1636,7 +1636,7 @@ Successful probe replies include optional `checkpointFork` for the `cursor-acp/c
 `experimental_registerAcpDialect` adds a dialect. A plugin calls it at module
 load in its `bb.host` artifact with an `AcpDialect` and names the id as
 `acpDialect` in its registration. Empty and built-in ids (`acp`, `grok`,
-`omp`, `opencode`, `fx`, `antigravity`) throw, re-registering an id replaces it, and an
+`omp`, `opencode`, `fx`, `agy`) throw, re-registering an id replaces it, and an
 unregistered id resolves to the generic dialect. bb's own dialects resolve
 through the same registry (`resolveAcpDialect`).
 

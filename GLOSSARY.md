@@ -19,3 +19,11 @@ The project distinguishes ownership of a capability from how people install and 
 **Plugin compatibility baseline**: The upstream bb version whose stable public plugin capabilities this distribution commits to supporting.
 
 **Distribution extension**: A capability beyond the **plugin compatibility baseline**. Plugins that depend on it may require this distribution.
+
+**Antigravity**: The official plugin through which BB users work with the Antigravity agent, also known as AGY.
+
+**Steer**: A follow-up instruction delivered to the agent during the current turn. Delivery confirmation means the instruction entered that turn's context. It does not guarantee that the agent followed it.
+
+**Queued input**: A message waiting for a later turn in the same conversation.
+
+**Checkpoint fork**: A new conversation that inherits the original conversation through a selected completed turn and excludes all later turns.

@@ -15,9 +15,8 @@ and model requests need network access.
 - Control each provider independently in Settings → Providers. Keep existing
   custom agents and disabled providers across upgrades. Antigravity owns
   `acp-agy` independently of ACP providers. To switch a custom Cursor SDK
-  agent to the bundled adapter, back up the provider settings, remove only
-  its conflicting entry and restart when idle. Continue existing native
-  Antigravity conversations with their original provider.
+  agent to the bundled adapter, remove its conflicting entry and restart when idle. BB verifies the original history
+  before resuming migrated Antigravity threads.
 
 Check Settings → Updates or `bin/bb updates app status`. Use
 `bin/bb updates app apply --when-idle` to install and restart. Older installations

@@ -1,4 +1,4 @@
-import { verifyEdition } from "./enhanced/smoke.mjs";
+import { verifyEdition, verifyAntigravity } from "./enhanced/smoke.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -265,9 +265,10 @@ try {
       providers.find((p) => p.id === "acp-cursor-sdk").enabled,
       false,
     );
+    assert.equal(verifyAntigravity(providers).available, true);
     assert.equal(
-      providers.find((p) => p.id === "acp-agy").displayName,
-      "Antigravity",
+      providers.find((p) => p.id === "acp-work")?.displayName,
+      "Work",
     );
     console.log("Linux rollback, retry and restart passed", manifest.tag);
   }

@@ -335,27 +335,6 @@ describe("the ACP plugin's capability probe", () => {
     expect(forkOf(host, "acp-omp")).toBe("tip");
   });
 
-  it("offers Antigravity fork until an agy without session/fork runs", async () => {
-    const probed: string[] = [];
-    const host = await loadPlugin({
-      probe: (command) => {
-        probed.push(command);
-        return { reachable: true, fork: false };
-      },
-    });
-    expect(forkOf(host, "acp-antigravity")).toBe("tip");
-
-    await host.harness.emitThreadEvent(
-      "thread.active",
-      activeThread("acp-antigravity"),
-    );
-
-    await vi.waitFor(() =>
-      expect(forkOf(host, "acp-antigravity")).toBe("none"),
-    );
-    expect(probed).toEqual(["agy"]);
-  });
-
   it("probes an agent once per host however often its threads run", async () => {
     const host = await loadPlugin({
       probe: () => ({ reachable: false, reason: "not installed" }),
@@ -821,10 +800,10 @@ it("leaves shared and custom IDs to enabled acp-extensions while serving other a
     },
   }));
   await acpProvidersPlugin(host.bb);
-  expect(registeredIds(host).sort()).toEqual(["acp-antigravity", "acp-fx"]);
+  expect(registeredIds(host).sort()).toEqual(["acp-fx"]);
 });
 
-it("keeps custom AGY usable on installations without the bundled adapter", async () => {
+it("reserves AGY for the official plugin on installations without the bundled adapter", async () => {
   const host = await loadPlugin({
     customAgents: customAgents({
       id: "agy",
@@ -832,36 +811,30 @@ it("keeps custom AGY usable on installations without the bundled adapter", async
       command: "custom",
     }),
   });
-  expect(registeredIds(host)).toContain("acp-agy");
+  expect(registeredIds(host)).not.toContain("acp-agy");
 });
 
-it("leaves AGY to its official plugin even when a legacy profile changes", async () => {
+it("leaves AGY to its official plugin while loading other profiles beside a legacy entry", async () => {
   vi.mocked(enhancedBin).mockReturnValueOnce("/bin");
   const host = createFakePluginHost({
     pluginId: PLUGIN_ID,
     experimental_declaredIconNames: DECLARED_ICON_NAMES,
     settings: {
-      preferBundledAgy: true,
-      customAgents: customAgents({
-        id: "agy",
-        displayName: "Work",
-        command: "custom",
-        env: { PROFILE: "work" },
-      }),
+      customAgents: customAgents(
+        {
+          id: "agy",
+          displayName: "Work",
+          command: "custom",
+          env: { PROFILE: "work" },
+        },
+        { id: "work", displayName: "Work", command: "work" },
+      ),
     },
   });
   host.harness.sdk.stub("plugins.list", async () => ({ plugins: [] }));
   await acpProvidersPlugin(host.bb);
   expect(registeredIds(host)).not.toContain("acp-agy");
-  await host.harness.setSettings({
-    preferBundledAgy: false,
-    customAgents: customAgents(
-      { id: "agy", displayName: "Custom", command: "custom" },
-      { id: "work", displayName: "Work", command: "work" },
-    ),
-  });
-  await vi.waitFor(() => expect(registeredIds(host)).toContain("acp-work"));
-  expect(registeredIds(host)).not.toContain("acp-agy");
+  expect(registeredIds(host)).toContain("acp-work");
   expect(registeredIds(host)).toContain("acp-cursor-sdk");
   expect(
     host.harness.registrations.providerRegistrations.find(

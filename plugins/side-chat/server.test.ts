@@ -170,9 +170,7 @@ describe("createSideChat rpc", () => {
 
   it.each([
     ["acp-agy", "bb--provider-antigravity"],
-    ["acp-agy", "provider-acp"],
     ["acp-cursor-sdk", "provider-acp"],
-    ["acp-agy", "acp-extensions"],
     ["acp-cursor-sdk", "acp-extensions"],
   ])(
     "never substitutes the tip for unavailable %s history via %s",
@@ -214,57 +212,44 @@ describe("createSideChat rpc", () => {
     },
   );
 
-  it.each([
-    {
-      label: "old CLI / tip-only probe (bb--provider-antigravity)",
-      providerId: "acp-agy",
-      pluginId: "bb--provider-antigravity",
-      permissionModes: ["full"],
-    },
-    {
-      label: "old CLI / tip-only probe (provider-acp)",
-      providerId: "acp-agy",
-      pluginId: "provider-acp",
-      permissionModes: ["full"],
-    },
-  ])(
-    "never converts a historical Side Chat into a tip fork when strictHistoricalFork is declared ($label)",
-    async ({ providerId, pluginId, permissionModes }) => {
-      const unavailable = new experimental_BbHttpError({
-        status: 400,
-        code: "fork_source_session_unavailable",
-        message: `Provider ${providerId} can only fork at the end of a session, not from an earlier point in it`,
-        body: null,
-      });
-      const fork = vi.fn().mockRejectedValue(unavailable);
-      const { harness } = await loadPlugin({
-        fork,
-        get: async () => makeThreadResponse({ id: "thr_src", providerId }),
-      });
-      harness.sdk.stub("providers.catalog", async () => [
-        {
-          id: providerId,
-          pluginId,
-          info: {
-            family: "acp",
-            capabilities: {
-              supportsSessionRewind: false,
-              strictHistoricalFork: true,
-              permissionModes,
-            },
+  it("never converts an Antigravity historical Side Chat into a tip fork on a tip-only CLI", async () => {
+    const providerId = "acp-agy";
+    const pluginId = "bb--provider-antigravity";
+    const permissionModes = ["full"];
+    const unavailable = new experimental_BbHttpError({
+      status: 400,
+      code: "fork_source_session_unavailable",
+      message: `Provider ${providerId} can only fork at the end of a session, not from an earlier point in it`,
+      body: null,
+    });
+    const fork = vi.fn().mockRejectedValue(unavailable);
+    const { harness } = await loadPlugin({
+      fork,
+      get: async () => makeThreadResponse({ id: "thr_src", providerId }),
+    });
+    harness.sdk.stub("providers.catalog", async () => [
+      {
+        id: providerId,
+        pluginId,
+        info: {
+          family: "acp",
+          capabilities: {
+            supportsSessionRewind: false,
+            strictHistoricalFork: true,
+            permissionModes,
           },
         },
-      ]);
-      await expect(
-        harness.callRpc("createSideChat", {
-          sourceThreadId: "thr_src",
-          sourceSeqEnd: 5,
-          anchorText: "earlier",
-        }),
-      ).rejects.toThrow("can only fork at the end of a session");
-      expect(fork).toHaveBeenCalledTimes(1);
-    },
-  );
+      },
+    ]);
+    await expect(
+      harness.callRpc("createSideChat", {
+        sourceThreadId: "thr_src",
+        sourceSeqEnd: 5,
+        anchorText: "earlier",
+      }),
+    ).rejects.toThrow("can only fork at the end of a session");
+    expect(fork).toHaveBeenCalledTimes(1);
+  });
 
   it("keeps the previous tip fallback for degraded acp-cursor-sdk when strictHistoricalFork is not declared", async () => {
     const unavailable = new experimental_BbHttpError({

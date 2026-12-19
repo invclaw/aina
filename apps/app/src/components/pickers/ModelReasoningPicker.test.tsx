@@ -355,8 +355,8 @@ describe("ModelReasoningPicker", () => {
             pickerProviderOptions: [
               {
                 value: "acp-agy",
-                label: "Antigravity (AGY)",
-                pluginId: "provider-acp",
+                label: "Antigravity",
+                pluginId: "bb--provider-antigravity",
                 icon: SampleIcon,
               },
               {
@@ -384,11 +384,11 @@ describe("ModelReasoningPicker", () => {
           const trigger = screen.getByRole("button", {
             name: "Provider, model and reasoning",
           });
-          expect(trigger.textContent).toContain("Antigravity (AGY)");
+          expect(trigger.textContent).toContain("Antigravity");
           fireEvent.click(trigger);
 
           const agyTab = await screen.findByRole("button", {
-            name: "Antigravity (AGY)",
+            name: "Antigravity",
           });
           const workTab = screen.getByRole("button", {
             name: "Codex · Work",
@@ -400,9 +400,7 @@ describe("ModelReasoningPicker", () => {
           expect(agyTab.textContent).toBe("");
           expect(workTab.textContent).toBe("");
           expect(personalTab.textContent).toBe("");
-          expect(
-            agyTab.querySelector('[title="Antigravity (AGY)"]'),
-          ).not.toBeNull();
+          expect(agyTab.querySelector('[title="Antigravity"]')).not.toBeNull();
           expect(
             agyTab.querySelector("[data-provider-profile-hue]"),
           ).toBeNull();

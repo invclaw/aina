@@ -1,8 +1,4 @@
-import {
-  distinctProviderOptions,
-  selectReadyProvider,
-  showFixedPermission,
-} from "bb-plugin-provider-acp/enhanced-policy";
+import { showFixedPermission } from "bb-plugin-provider-acp/enhanced-policy";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   AvailableModel,
@@ -454,7 +450,7 @@ export function useThreadCreationOptions(
         (provider) => provider.providerId,
       ).filter((provider) => provider.status === "ready")
     : [];
-  const queriedReadyProviderId = selectReadyProvider(readyProviders);
+  const queriedReadyProviderId = readyProviders[0]?.providerId;
   const readyProviderId =
     initialReadyProvider.status === "resolved"
       ? visibleProviderId(
@@ -491,20 +487,12 @@ export function useThreadCreationOptions(
   const hostsQuery = useHosts();
   const providers = executionOptionsQuery.data?.providers ?? EMPTY_PROVIDERS;
   const visibleProviders = useMemo(() => {
-    const visible = selectVisibleProviders(
+    return selectVisibleProviders(
       providers,
       hiddenProviderIds,
       (provider) => provider.id,
     );
-    return prefersVisibleProviderSelection
-      ? distinctProviderOptions(visible, rawSelectedProviderId)
-      : visible;
-  }, [
-    providers,
-    hiddenProviderIds,
-    prefersVisibleProviderSelection,
-    rawSelectedProviderId,
-  ]);
+  }, [providers, hiddenProviderIds]);
   const isLoadingModels =
     executionOptionsQueryEnabled &&
     (executionOptionsQuery.isLoading ||

@@ -156,7 +156,7 @@ await test("workspace-built AGY adapter uses one CLI, ignores stale private bin/
   assert.equal(repaired.hookProbe.repair, "installed");
   writeFileSync(join(installedHook, "bb-version"), "a".repeat(40));
   const upgraded = JSON.parse(
-    execFileSync(process.execPath, [wrapper, "status"], {
+    execFileSync(process.execPath, [wrapper, "repair"], {
       env,
       encoding: "utf8",
     }),

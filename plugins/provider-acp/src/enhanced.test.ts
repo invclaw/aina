@@ -1,18 +1,10 @@
 import { expect, it, vi } from "vitest";
 import { enhancedAgents } from "./enhanced.js";
 import { acpProviderDeclaration } from "./declaration.js";
-import { applyAcpAgentProbe } from "./probe-capabilities.js";
 
-it("keeps the SDK review mode, AGY full access and downgrades old AGY to tip", () => {
+it("keeps the SDK review mode", () => {
   const agents = enhancedAgents("/runtime/bin");
-  const agy = agents.find((agent) => agent.id === "acp-agy")!;
   const cursor = agents.find((agent) => agent.id === "acp-cursor-sdk")!;
-  expect(acpProviderDeclaration(agy).capabilities.permissionModes).toEqual([
-    "full",
-  ]);
-  expect(
-    acpProviderDeclaration(agy).capabilities.experimental_strictHistoricalFork,
-  ).toBe(true);
   expect(acpProviderDeclaration(cursor).capabilities.permissionModes).toEqual([
     "accept-edits",
   ]);
@@ -23,20 +15,6 @@ it("keeps the SDK review mode, AGY full access and downgrades old AGY to tip", (
   expect(cursor.launch.args).toEqual([]);
   expect(cursor.fork).toBe("checkpoint");
   expect(cursor.signInCommand).toBe("'/runtime/bin/bb-cursor' login");
-  const downgradedAgy = applyAcpAgentProbe(agy, {
-    reachable: true,
-    fork: true,
-    checkpointFork: false,
-  })?.agent;
-  expect(downgradedAgy?.fork).toBe("tip");
-  expect(
-    downgradedAgy &&
-      acpProviderDeclaration(downgradedAgy).capabilities
-        .experimental_strictHistoricalFork,
-  ).toBe(true);
-  expect(
-    applyAcpAgentProbe(agy, { reachable: true, fork: false })?.agent.fork,
-  ).toBe("none");
 });
 
 it("offers SDK login on missing credentials without invoking an overridden provider", async () => {
@@ -111,7 +89,7 @@ it("offers SDK login on missing credentials without invoking an overridden provi
               command: agyAdapter,
               args: [],
               env: {},
-              displayName: "Antigravity (AGY)",
+              displayName: "Antigravity",
             },
           },
         },
@@ -126,7 +104,6 @@ it("offers SDK login on missing credentials without invoking an overridden provi
 
 it("preserves resolved AGY CLI diagnostics, baseline version, capabilities and login command through provider/health", async () => {
   const { withEnhancedMaintenance } = await import("./enhanced-maintenance.js");
-  const { selectReadyProvider } = await import("./enhanced-policy.js");
   const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -178,7 +155,7 @@ it("preserves resolved AGY CLI diagnostics, baseline version, capabilities and l
               command: agyAdapter,
               args: [],
               env: { AGY_BIN: "/opt/agy/bin/agy" },
-              displayName: "Antigravity (AGY)",
+              displayName: "Antigravity",
             },
           },
         },
@@ -197,12 +174,6 @@ it("preserves resolved AGY CLI diagnostics, baseline version, capabilities and l
         steering: { available: true, reason: null },
       },
     });
-    expect(
-      selectReadyProvider([
-        { providerId: "acp-antigravity", loginCommand: "agy login" },
-        { providerId: "acp-agy", loginCommand: "/opt/agy/bin/agy login" },
-      ]),
-    ).toBe("acp-agy");
   } finally {
     rmSync(bin, { recursive: true, force: true });
   }

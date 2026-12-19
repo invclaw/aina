@@ -18,9 +18,8 @@ if (process.argv[2] === "status") {
   );
   process.exit(0);
 }
-const native = process.argv[2] === "acp";
 assert.ok(
-  native || process.argv.length === 2,
+  process.argv.length === 2,
   `Unexpected CLI command ${process.argv[2]}`,
 );
 const checkpoint = "cursor-acp/checkpoint";
@@ -77,10 +76,10 @@ for await (const line of createInterface({ input: process.stdin })) {
         loadSession: true,
         sessionCapabilities: {
           resume: {},
-          fork: native ? {} : { _meta: { [checkpoint]: true } },
+          fork: { _meta: { [checkpoint]: true } },
         },
       },
-      ...(!native && { _meta: { midTurnSteering: true } }),
+      _meta: { midTurnSteering: true },
     });
   } else if (method === "session/new" || method === "session/fork") {
     const state =
@@ -90,7 +89,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     const point = p._meta?.[checkpoint];
     if (point !== undefined) {
       assert.match(point, /^[1-9][0-9]*$/);
-      assert.ok(!native && Number(point) <= state.turns.length);
+      assert.ok(Number(point) <= state.turns.length);
       state.turns = state.turns.slice(0, Number(point));
     }
     const sessionId = randomUUID();
@@ -141,7 +140,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       id: pending?.id ?? id,
       result: {
         stopReason: "end_turn",
-        ...(!native && { _meta: { [checkpoint]: String(state.turns.length) } }),
+        _meta: { [checkpoint]: String(state.turns.length) },
       },
     });
     pending = undefined;

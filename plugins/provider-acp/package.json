@@ -22,7 +22,6 @@
         "fx": "./icons/fx.svg",
         "registry-agoragentic-acp": "./icons/registry-agoragentic-acp.svg",
         "registry-amp-acp": "./icons/registry-amp-acp.svg",
-        "registry-antigravity-acp": "./icons/registry-antigravity-acp.svg",
         "registry-auggie": "./icons/registry-auggie.svg",
         "registry-autohand": "./icons/registry-autohand.svg",
         "registry-bob": "./icons/registry-bob.svg",
@@ -101,11 +100,6 @@
         "kind": "agent",
         "id": "acp-hermes-agent",
         "displayName": "Hermes"
-      },
-      {
-        "kind": "agent",
-        "id": "acp-antigravity",
-        "displayName": "Antigravity"
       },
       {
         "kind": "agent",

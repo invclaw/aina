@@ -41,6 +41,17 @@ export async function verifyPluginInstructions(directory) {
     assert.ok(instructions.includes(`bin/bb plugin install ${id}`), id);
 }
 
+export function verifyAntigravity(providers) {
+  const matches = providers.filter(
+    (p) => p.id === "acp-agy" || /antigravity/i.test(p.displayName),
+  );
+  assert.deepEqual(
+    matches.map((p) => [p.id, p.pluginId, p.displayName]),
+    [["acp-agy", "bb--provider-antigravity", "Antigravity"]],
+  );
+  return matches[0];
+}
+
 export async function verifyEdition({
   runtime,
   manifest,
@@ -51,19 +62,16 @@ export async function verifyEdition({
   const list = () =>
     JSON.parse(invoke("bb", ["provider", "list", "--all", "--json"]));
   const providers = list();
-  const agy = providers.find((p) => p.id === "acp-agy");
   const cursor = providers.find((p) => p.id === "acp-cursor-sdk");
-  assert.deepEqual(
-    providers.find((p) => p.id === "acp-antigravity").info.capabilities
-      .permissionModes,
-    ["accept-edits", "full"],
-  );
   assert.deepEqual(
     providers.find((p) => p.id === "codex").info.capabilities.permissionModes,
     ["accept-edits", "auto", "full"],
   );
   if (manifest.platform !== "linux") {
-    assert.equal(agy?.available ?? false, false);
+    assert.equal(
+      providers.find((p) => p.id === "acp-agy")?.available ?? false,
+      false,
+    );
     assert.equal(cursor, undefined);
     return;
   }
@@ -110,8 +118,7 @@ export async function verifyEdition({
     );
   }
   await verifyPluginInstructions(join(runtime, "enhanced"));
-  assert.equal(agy.pluginId, "bb--provider-antigravity");
-  assert.equal(agy.displayName, "Antigravity");
+  const agy = verifyAntigravity(providers);
   assert.ok(agy.logoUrl);
   assert.deepEqual(agy.info.capabilities.permissionModes, ["full"]);
   assert.deepEqual(cursor.info.capabilities.permissionModes, ["accept-edits"]);
@@ -135,7 +142,12 @@ export async function verifyEdition({
   await verifyPackagedConversation({ runtime, env, invoke });
   invoke("bb", ["provider", "disable", "acp-cursor-sdk", "--json"]);
   const custom = JSON.stringify([
-    { id: "agy", command: "custom-agy", displayName: "My AGY" },
+    {
+      id: "work",
+      command: "custom-work",
+      displayName: "Work",
+      env: { PROFILE: "work" },
+    },
   ]);
   invoke("bb", [
     "plugin",
@@ -157,13 +169,12 @@ export async function verifyEdition({
     /switch to the bundled adapter/,
   );
   const current = list();
-  const owners = current.filter((p) => p.id === agy.id);
-  assert.equal(owners.length, 1);
-  assert.equal(owners[0].pluginId, agy.pluginId);
-  assert.equal(owners[0].pluginEnabled, false);
-  assert.equal(owners[0].available, false);
+  assert.equal(current.find((p) => p.id === "acp-work")?.displayName, "Work");
+  const disabled = verifyAntigravity(current);
+  assert.equal(disabled.pluginEnabled, false);
+  assert.equal(disabled.available, false);
   invoke("bb", ["provider", "enable", agy.id, "--json"]);
-  assert.equal(list().find((p) => p.id === agy.id)?.available, true);
+  assert.equal(verifyAntigravity(list()).available, true);
   assert.equal(current.find((p) => p.id === cursor.id)?.enabled, false);
 }
 
@@ -206,7 +217,7 @@ esac
     JSON.parse(
       execFileSync(command, [action], { env: fake, encoding: "utf8" }),
     );
-  const degraded = status("status");
+  const degraded = status("repair");
   assert.equal(degraded.status, "ready");
   assert.match(degraded.statusMessage, /1.5.28.*fixture disk full.*repair/);
   assert.equal(degraded.capabilities.chat.available, true);
@@ -215,10 +226,10 @@ esac
   assert.deepEqual(old.agentCapabilities.sessionCapabilities.fork, {});
   assert.ok(!old._meta?.midTurnSteering);
   fake.FIXTURE_VERSION = "1.5.28";
-  const recovered = status("status");
+  const recovered = status("repair");
   assert.equal(recovered.hookProbe.repair, "repaired");
   assert.equal(recovered.capabilities.scheduling.available, true);
-  assert.equal(status("repair").statusMessage, null);
+  assert.equal(status("status").statusMessage, null);
   const healthy = await initialize(command, fake);
   assert.equal(
     healthy.agentCapabilities.sessionCapabilities.fork._meta[
@@ -261,7 +272,6 @@ esac
       true,
     );
   }
-  return repaired;
 }
 
 export async function verifyPackagedConversation({ runtime, env, invoke }) {
@@ -280,7 +290,7 @@ export async function verifyPackagedConversation({ runtime, env, invoke }) {
     { mode: 0o755 },
   );
   try {
-    const status = JSON.parse(invoke("bb-agy", ["status"]));
+    const status = JSON.parse(invoke("bb-agy", ["repair"]));
     assert.equal(status.status, "ready");
     assert.equal(status.statusMessage, null);
 
@@ -346,10 +356,7 @@ export async function verifyPackagedConversation({ runtime, env, invoke }) {
         catalog.find((p) => p.id === "acp-cursor")?.pluginEnabled,
         generic,
       );
-      assert.deepEqual(
-        catalog.filter((p) => p.id === "acp-agy").map((p) => p.pluginId),
-        ["bb--provider-antigravity"],
-      );
+      verifyAntigravity(catalog);
       const first = randomBytes(5).toString("hex").toUpperCase();
       const second = randomBytes(5).toString("hex").toUpperCase();
       const { id } = bb(

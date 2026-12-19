@@ -672,8 +672,8 @@ it("shortens model-scoped window labels in the sidebar card", async () => {
               error: null,
               providers: [
                 {
-                  id: "acp-antigravity",
-                  providerId: "acp-antigravity",
+                  id: "acp-agy",
+                  providerId: "acp-agy",
                   accountLabel: null,
                   displayName: "Antigravity",
                   logoUrl: null,

@@ -31,7 +31,7 @@
  * `_meta["x.ai/tool"]` on every tool event; other agents report sub-agents
  * through a vendor request. A dialect is a small module that reads those
  * channels; the bridge ships `acp` (the generic one), `grok`, `omp`,
- * `opencode`, `fx` and `antigravity`, named by id in the registration's bridge
+ * `opencode`, `fx` and `agy`, named by id in the registration's bridge
  * options (`acpDialect`). A plugin supplies its own with
  * `experimental_registerAcpDialect`, called at module load in the same
  * `bb.host` artifact that re-exports the bridge:
@@ -64,7 +64,7 @@
  * instructions are prepended to the first prompt.
  *
  * `deferBridgeTools: true` is for an agent that keeps only part of a long
- * MCP tool list (the `antigravity` dialect sets it): bb's `bb-bridge` server
+ * MCP tool list: bb's `bb-bridge` server
  * then lists only always-listed tools plus `bb_search_tools` and
  * `bb_call_tool`, and every other bb tool stays callable through the latter.
  *
