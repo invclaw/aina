@@ -405,10 +405,18 @@ esac
       expect(diag.capabilities.chat.available).toBe(true);
       expect(diag.capabilities.tipFork.available).toBe(true);
       expect(diag.capabilities.checkpointFork.available).toBe(false);
-      expect(diag.capabilities.checkpointFork.reason).toContain("1.5.28");
+      expect(diag.capabilities.checkpointFork.reason).toContain("1.6.1");
+      expect(diag.capabilities.checkpointFork.reason).toContain(
+        "historical checkpoint forks are unavailable",
+      );
+      expect(diag.capabilities.checkpointFork.reason).not.toContain(
+        "upgrade agy to 1.5.28",
+      );
       expect(diag.capabilities.steering.available).toBe(true);
       expect(diag.capabilities.scheduling.available).toBe(true);
-      expect(diag.statusMessage).toContain("1.5.28");
+      expect(diag.statusMessage).toContain(
+        "historical checkpoint forks are unavailable",
+      );
     });
 
     test("probes checkpoint support independently when hooks fail, are missing, or are disabled", async () => {

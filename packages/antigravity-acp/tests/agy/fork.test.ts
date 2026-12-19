@@ -107,14 +107,36 @@ test.skipIf(process.platform === "win32")(
   "refuses historical checkpoint forks without calling session/fork on old CLI or missing checkpoint capability",
   async () => {
     const cases = [
-      { name: "old CLI 1.5.24", version: "1.5.24", forkCap: {} },
+      {
+        name: "old CLI 1.5.24",
+        version: "1.5.24",
+        forkCap: {},
+        expectedError: /1\.5\.28/,
+      },
       {
         name: "explicit checkpoint=false on 1.6.1",
         version: "1.6.1",
         forkCap: { _meta: { "cursor-acp/checkpoint": false } },
+        expectedError: /historical checkpoint forks are unavailable/,
       },
-      { name: "missing fork capability", version: "1.6.1", forkCap: undefined },
-      { name: "missing ACP version", version: null, forkCap: {} },
+      {
+        name: "missing fork capability on old CLI",
+        version: "1.5.22",
+        forkCap: undefined,
+        expectedError: /1\.5\.28/,
+      },
+      {
+        name: "missing fork capability on 1.6.1",
+        version: "1.6.1",
+        forkCap: undefined,
+        expectedError: /did not advertise ACP session\/fork support/,
+      },
+      {
+        name: "missing ACP version",
+        version: null,
+        forkCap: {},
+        expectedError: /1\.5\.28/,
+      },
     ];
     for (const tc of cases) {
       const dir = mkdtempSync(join(tmpdir(), "agy-fork-refuse-"));
@@ -130,7 +152,7 @@ test.skipIf(process.platform === "win32")(
             HOME: dir,
             PATH: process.env.PATH,
           }),
-        ).rejects.toThrow(/1\.5\.28/);
+        ).rejects.toThrow(tc.expectedError);
         const calls = existsSync(logFile)
           ? readFileSync(logFile, "utf8")
               .trim()

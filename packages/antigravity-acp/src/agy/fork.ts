@@ -12,6 +12,41 @@ import {
 
 export const checkpointKey = AGY_CHECKPOINT_KEY;
 
+const STEP_TYPE_USER_PROMPT = 14;
+const STEP_TYPE_AGENT_TEXT = 15;
+
+export interface AgyCheckpoint {
+  readonly id: string;
+  readonly stepIdx: number;
+}
+
+function isAgyCheckpoint(value: unknown): value is AgyCheckpoint {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    "stepIdx" in value &&
+    typeof value.id === "string" &&
+    typeof value.stepIdx === "number" &&
+    /^step-\d+$/.test(value.id) &&
+    Number.isInteger(value.stepIdx) &&
+    value.stepIdx >= 0
+  );
+}
+
+export function parseAgyCheckpoint(value: unknown): AgyCheckpoint | undefined {
+  if (value === undefined) return undefined;
+  if (isAgyCheckpoint(value)) return value;
+  if (typeof value !== "string") {
+    throw RequestError.invalidParams(undefined, "Invalid AGY checkpoint");
+  }
+  const match = /^step-(\d+)$/.exec(value);
+  if (!match) {
+    throw RequestError.invalidParams(undefined, "Invalid AGY checkpoint");
+  }
+  return { id: value, stepIdx: Number(match[1]) };
+}
+
 export function supportsTurnFork(version: string) {
   return meetsAgyBaseline(version);
 }
@@ -40,13 +75,8 @@ export function assertForkCheckpointBoundary(
   dir: string,
   sourceId: string,
   forkedId: string,
-  checkpoint: string,
+  checkpoint: AgyCheckpoint,
 ): void {
-  const match = /^step-(\d+)$/.exec(checkpoint);
-  if (!match) {
-    throw RequestError.invalidParams(undefined, "Invalid AGY checkpoint");
-  }
-  const stepIdx = Number(match[1]);
   const sourceFile = conversationDbPath(dir, sourceId);
   const forkedFile = conversationDbPath(dir, forkedId);
   if (!existsSync(sourceFile) || !existsSync(forkedFile)) return;
@@ -56,23 +86,31 @@ export function assertForkCheckpointBoundary(
     const sourceCounts = sourceDb
       .query<
         { user_count: number | null; agent_count: number | null },
-        [number]
+        [number, number, number]
       >(
-        "SELECT SUM(CASE WHEN step_type = 14 THEN 1 ELSE 0 END) AS user_count, SUM(CASE WHEN step_type = 15 THEN 1 ELSE 0 END) AS agent_count FROM steps WHERE idx <= ?",
+        "SELECT SUM(CASE WHEN step_type = ? THEN 1 ELSE 0 END) AS user_count, SUM(CASE WHEN step_type = ? THEN 1 ELSE 0 END) AS agent_count FROM steps WHERE idx <= ?",
       )
-      .get(stepIdx);
+      .get(STEP_TYPE_USER_PROMPT, STEP_TYPE_AGENT_TEXT, checkpoint.stepIdx);
     const forkedCounts = forkedDb
-      .query<{ user_count: number | null; agent_count: number | null }, []>(
-        "SELECT SUM(CASE WHEN step_type = 14 THEN 1 ELSE 0 END) AS user_count, SUM(CASE WHEN step_type = 15 THEN 1 ELSE 0 END) AS agent_count FROM steps",
+      .query<
+        { user_count: number | null; agent_count: number | null },
+        [number, number]
+      >(
+        "SELECT SUM(CASE WHEN step_type = ? THEN 1 ELSE 0 END) AS user_count, SUM(CASE WHEN step_type = ? THEN 1 ELSE 0 END) AS agent_count FROM steps",
       )
-      .get();
+      .get(STEP_TYPE_USER_PROMPT, STEP_TYPE_AGENT_TEXT);
     const sourceUsers = sourceCounts?.user_count ?? 0;
     const sourceAgents = sourceCounts?.agent_count ?? 0;
     const forkedUsers = forkedCounts?.user_count ?? 0;
     const forkedAgents = forkedCounts?.agent_count ?? 0;
     if (forkedUsers > sourceUsers || forkedAgents > sourceAgents) {
       throw new Error(
-        `AGY forked past requested checkpoint ${checkpoint} instead of preserving the checkpoint boundary; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer.`,
+        `AGY forked past requested checkpoint ${checkpoint.id} instead of preserving the checkpoint boundary; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer.`,
+      );
+    }
+    if (forkedUsers < sourceUsers || forkedAgents < sourceAgents) {
+      throw new Error(
+        `AGY omitted history before requested checkpoint ${checkpoint.id} instead of preserving the checkpoint boundary.`,
       );
     }
   } finally {
@@ -92,11 +130,14 @@ export function turnCheckpoint(
   const db = new Database(file, { readonly: true });
   try {
     const row = db
-      .query<{ idx: number; step_type: number }, [number, number]>(
-        "SELECT idx, step_type FROM steps WHERE idx > ? AND idx <= ? AND step_type IN (14,15) ORDER BY idx DESC LIMIT 1",
+      .query<
+        { idx: number; step_type: number },
+        [number, number, number, number]
+      >(
+        "SELECT idx, step_type FROM steps WHERE idx > ? AND idx <= ? AND step_type IN (?, ?) ORDER BY idx DESC LIMIT 1",
       )
-      .get(after, end);
-    if (row?.step_type === 15) {
+      .get(after, end, STEP_TYPE_USER_PROMPT, STEP_TYPE_AGENT_TEXT);
+    if (row?.step_type === STEP_TYPE_AGENT_TEXT) {
       return `step-${row.idx}`;
     }
   } finally {
@@ -108,15 +149,10 @@ export async function forkConversation(
   binary: string,
   cwd: string,
   sessionId: string,
-  messageId: unknown,
+  messageId: AgyCheckpoint | unknown,
   env?: NodeJS.ProcessEnv,
 ) {
-  if (
-    messageId !== undefined &&
-    (typeof messageId !== "string" || !/^step-\d+$/.test(messageId))
-  ) {
-    throw RequestError.invalidParams(undefined, "Invalid AGY checkpoint");
-  }
+  const checkpoint = parseAgyCheckpoint(messageId);
   const child = Bun.spawn([binary, "acp"], {
     cwd,
     env: buildAgyExecutionEnv(env ?? process.env, binary),
@@ -149,7 +185,7 @@ export async function forkConversation(
               `AGY does not advertise ACP session/fork support. Upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer.`,
           );
         }
-        if (messageId !== undefined && !forkEval.checkpointSupported) {
+        if (checkpoint !== undefined && !forkEval.checkpointSupported) {
           throw new Error(
             forkEval.reason ??
               `AGY does not support historical checkpoint forks. Upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer.`,
@@ -159,10 +195,12 @@ export async function forkConversation(
           sessionId,
           cwd,
           mcpServers: [],
-          ...(messageId === undefined
+          ...(checkpoint === undefined
             ? {}
             : {
-                _meta: { jetbrains: { air: { fork: { messageId } } } },
+                _meta: {
+                  jetbrains: { air: { fork: { messageId: checkpoint.id } } },
+                },
               }),
         });
         if (!result.sessionId || result.sessionId === sessionId) {

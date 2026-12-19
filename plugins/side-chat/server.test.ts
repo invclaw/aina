@@ -217,57 +217,49 @@ describe("createSideChat rpc", () => {
   it.each([
     {
       label: "old CLI / tip-only probe (provider-antigravity)",
-      catalog: [
-        {
-          id: "acp-agy",
-          pluginId: "provider-antigravity",
-          info: {
-            family: "acp",
-            capabilities: {
-              supportsSessionRewind: false,
-              permissionModes: ["full"],
-            },
-          },
-        },
-      ],
+      providerId: "acp-agy",
+      pluginId: "provider-antigravity",
+      permissionModes: ["full"],
     },
     {
       label: "old CLI / tip-only probe (provider-acp)",
-      catalog: [
-        {
-          id: "acp-agy",
-          pluginId: "provider-acp",
-          info: {
-            family: "acp",
-            capabilities: {
-              supportsSessionRewind: false,
-              permissionModes: ["full"],
-            },
-          },
-        },
-      ],
+      providerId: "acp-agy",
+      pluginId: "provider-acp",
+      permissionModes: ["full"],
     },
     {
-      label: "missing from provider catalog",
-      catalog: [],
+      label: "degraded single-mode ACP provider without checkpoint capability",
+      providerId: "acp-cursor-sdk",
+      pluginId: "provider-acp",
+      permissionModes: ["accept-edits"],
     },
   ])(
-    "never converts a historical acp-agy Side Chat into a tip fork ($label)",
-    async ({ catalog }) => {
+    "never converts a historical Side Chat into a tip fork when single-mode ACP lacks checkpoint capability ($label)",
+    async ({ providerId, pluginId, permissionModes }) => {
       const unavailable = new experimental_BbHttpError({
         status: 400,
         code: "fork_source_session_unavailable",
-        message:
-          "Provider acp-agy can only fork at the end of a session, not from an earlier point in it",
+        message: `Provider ${providerId} can only fork at the end of a session, not from an earlier point in it`,
         body: null,
       });
       const fork = vi.fn().mockRejectedValue(unavailable);
       const { harness } = await loadPlugin({
         fork,
-        get: async () =>
-          makeThreadResponse({ id: "thr_src", providerId: "acp-agy" }),
+        get: async () => makeThreadResponse({ id: "thr_src", providerId }),
       });
-      harness.sdk.stub("providers.catalog", async () => catalog);
+      harness.sdk.stub("providers.catalog", async () => [
+        {
+          id: providerId,
+          pluginId,
+          info: {
+            family: "acp",
+            capabilities: {
+              supportsSessionRewind: false,
+              permissionModes,
+            },
+          },
+        },
+      ]);
       await expect(
         harness.callRpc("createSideChat", {
           sourceThreadId: "thr_src",
@@ -280,7 +272,11 @@ describe("createSideChat rpc", () => {
   );
 
   it.each([
-    { family: "acp", supportsSessionRewind: false, permissionModes: ["full"] },
+    {
+      family: "acp",
+      supportsSessionRewind: false,
+      permissionModes: ["full", "accept-edits"],
+    },
     {
       family: "acp",
       supportsSessionRewind: true,

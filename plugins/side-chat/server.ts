@@ -161,14 +161,10 @@ export default async function plugin(bb: BbPluginApi) {
           throw error;
         }
         const source = await bb.sdk.threads.get({ threadId: sourceThreadId });
-        if (source.providerId === "acp-agy") {
-          throw error;
-        }
         const providers = await bb.sdk.providers.catalog();
         const info = providers.find(({ id }) => id === source.providerId)?.info;
         if (
           info?.family === "acp" &&
-          info.capabilities.supportsSessionRewind &&
           info.capabilities.permissionModes.length === 1
         )
           throw error;

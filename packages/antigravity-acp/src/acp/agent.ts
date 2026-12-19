@@ -30,6 +30,7 @@ import {
   checkpointKey,
   forkConversation,
   forkLastStep,
+  parseAgyCheckpoint,
   turnCheckpoint,
 } from "../agy/fork";
 import { formatUsageOutput } from "../agy/usage-format";
@@ -237,20 +238,20 @@ export class AgyAcpAgent {
     if (!source?.conversationId)
       throw RequestError.resourceNotFound(params.sessionId);
     const cwd = params.cwd || source.cwd;
-    const requestedCheckpoint = params._meta?.[checkpointKey];
+    const checkpoint = parseAgyCheckpoint(params._meta?.[checkpointKey]);
     const conversationId = await forkConversation(
       this.config.binary,
       cwd,
       source.conversationId,
-      requestedCheckpoint,
+      checkpoint,
       this.config.env,
     );
-    if (typeof requestedCheckpoint === "string") {
+    if (checkpoint !== undefined) {
       assertForkCheckpointBoundary(
         this.config.conversationsDir,
         source.conversationId,
         conversationId,
-        requestedCheckpoint,
+        checkpoint,
       );
     }
     const lastStepIdx = forkLastStep(

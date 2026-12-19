@@ -531,10 +531,18 @@ export function evaluateAgyForkInitializeResult(
 
   let reason: string | null = null;
   if (!supported) {
-    reason = `Resolved AGY CLI (${acpVersion ?? options.cliVersion ?? options.binary}) did not advertise ACP session/fork support. Upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for fork and historical checkpoint support.`;
+    const version = acpVersion ?? options.cliVersion;
+    reason =
+      version && meetsAgyBaseline(version)
+        ? `Resolved AGY CLI (${version}) did not advertise ACP session/fork support; forks are unavailable on this CLI build.`
+        : `Resolved AGY CLI (${version ?? options.binary}) did not advertise ACP session/fork support. Upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for fork and historical checkpoint support.`;
   } else if (!checkpointSupported) {
     if (explicitCheckpoint === false) {
-      reason = `Resolved AGY CLI (${acpVersion ?? options.cliVersion ?? options.binary}) reported that historical checkpoint forks are unavailable; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`;
+      const version = acpVersion ?? options.cliVersion;
+      reason =
+        version && meetsAgyBaseline(version)
+          ? `Resolved AGY CLI (${version}) reported that historical checkpoint forks are unavailable; tip forks remain available.`
+          : `Resolved AGY CLI (${version ?? options.binary}) reported that historical checkpoint forks are unavailable; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`;
     } else if (acpVersion) {
       reason = `AGY ${acpVersion} supports tip forks only; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`;
     } else {

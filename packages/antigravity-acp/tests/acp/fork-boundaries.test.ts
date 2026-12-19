@@ -2,9 +2,15 @@ import { afterEach, describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { SessionUpdate } from "@agentclientprotocol/sdk";
+import type {
+  AgentContext,
+  ForkSessionRequest,
+  InitializeResponse,
+  PromptResponse,
+  SessionUpdate,
+} from "@agentclientprotocol/sdk";
 import { AgyAcpAgent } from "../../src/acp/agent";
-import type { AcpClient } from "../../src/acp/client";
+import { AcpClient } from "../../src/acp/client";
 
 const tempDirs: string[] = [];
 
@@ -20,11 +26,35 @@ afterEach(() => {
   }
 });
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readCheckpointFromPrompt(
+  response: PromptResponse,
+): string | undefined {
+  const meta = isRecord(response._meta) ? response._meta : null;
+  const value = meta?.["cursor-acp/checkpoint"];
+  return typeof value === "string" ? value : undefined;
+}
+
+function readForkCheckpointCap(init: InitializeResponse): boolean | undefined {
+  const fork = init.agentCapabilities?.sessionCapabilities?.fork;
+  if (!isRecord(fork) || !isRecord(fork._meta)) return undefined;
+  const value = fork._meta["cursor-acp/checkpoint"];
+  return typeof value === "boolean" ? value : undefined;
+}
+
+function readMidTurnSteering(init: InitializeResponse): boolean {
+  const meta = isRecord(init._meta) ? init._meta : null;
+  return meta?.midTurnSteering === true;
+}
+
 interface FakeAgyOptions {
   version: string;
   acpFork?: "default" | "checkpoint" | "checkpoint_false" | "none";
   hooks?: "enabled" | "missing" | "disabled" | "fail";
-  ignoreCheckpointOnFork?: boolean;
+  forkBehavior?: "exact" | "ignore_checkpoint" | "drop_selected_turn";
   rpcLogFile?: string;
 }
 
@@ -34,7 +64,7 @@ function writeStatefulFakeAgy(dir: string, opts: FakeAgyOptions): string {
     version: opts.version,
     acpFork: opts.acpFork ?? "default",
     hooks: opts.hooks ?? "enabled",
-    ignoreCheckpointOnFork: opts.ignoreCheckpointOnFork ?? false,
+    forkBehavior: opts.forkBehavior ?? "exact",
     rpcLogFile: opts.rpcLogFile ?? null,
   };
   fs.writeFileSync(
@@ -42,7 +72,7 @@ function writeStatefulFakeAgy(dir: string, opts: FakeAgyOptions): string {
     `#!/usr/bin/env bun
 import { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -147,10 +177,16 @@ if (args[0] === "acp") {
       const srcDb = new Database(join(convDir, sourceId + ".db"), { readonly: true });
       const dstDb = new Database(join(convDir, newId + ".db"));
       dstDb.exec("CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)");
-      const maxIdx =
-        !cfg.ignoreCheckpointOnFork && typeof messageId === "string" && /^step-\\d+$/.test(messageId)
+      const parsedIdx =
+        typeof messageId === "string" && /^step-\\d+$/.test(messageId)
           ? Number(messageId.slice(5))
-          : Number.MAX_SAFE_INTEGER;
+          : null;
+      const maxIdx =
+        parsedIdx === null || cfg.forkBehavior === "ignore_checkpoint"
+          ? Number.MAX_SAFE_INTEGER
+          : cfg.forkBehavior === "drop_selected_turn"
+            ? parsedIdx - 1
+            : parsedIdx;
       const rows = srcDb
         .query("SELECT idx, step_type, status, step_payload, error_details, permissions, task_details FROM steps WHERE idx <= ? ORDER BY idx ASC")
         .all(maxIdx);
@@ -229,18 +265,22 @@ db.close();
 
 function createRecordingClient() {
   const chunksBySession = new Map<string, string[]>();
-  const client: AcpClient = {
-    async update(sessionId: string, update: SessionUpdate) {
+  const ctx = {
+    notify: async (_method: string, params: unknown) => {
+      if (!isRecord(params) || typeof params.sessionId !== "string") return;
+      const update = params.update as SessionUpdate | undefined;
       if (
-        update.sessionUpdate === "agent_message_chunk" &&
+        update?.sessionUpdate === "agent_message_chunk" &&
         update.content.type === "text"
       ) {
-        const list = chunksBySession.get(sessionId) ?? [];
+        const list = chunksBySession.get(params.sessionId) ?? [];
         list.push(update.content.text);
-        chunksBySession.set(sessionId, list);
+        chunksBySession.set(params.sessionId, list);
       }
     },
-  } as AcpClient;
+    request: async () => ({}),
+  } as unknown as AgentContext;
+  const client = new AcpClient(ctx);
 
   return {
     client,
@@ -252,51 +292,64 @@ function createRecordingClient() {
   };
 }
 
+function createTestAgyHarness(prefix: string, opts: FakeAgyOptions) {
+  const dir = makeTempDir(prefix);
+  const home = path.join(dir, "home");
+  const convDir = path.join(
+    home,
+    ".gemini",
+    "antigravity-cli",
+    "conversations",
+  );
+  const stateDir = path.join(dir, "state");
+  const rpcLogFile = path.join(dir, "acp-rpc.jsonl");
+  fs.mkdirSync(home, { recursive: true });
+  const binary = writeStatefulFakeAgy(dir, { ...opts, rpcLogFile });
+  const env = {
+    HOME: home,
+    PATH: process.env.PATH ?? "/usr/bin:/bin",
+    AGY_CONVERSATIONS_DIR: convDir,
+  };
+  const agent = new AgyAcpAgent({
+    binary,
+    conversationsDir: convDir,
+    workingDir: dir,
+    skipNarration: false,
+    version: "test",
+    stateDir,
+    env,
+  });
+  return { agent, dir, rpcLogFile, recorder: createRecordingClient() };
+}
+
+function forkRequest(
+  sessionId: string,
+  cwd: string,
+  checkpoint?: string,
+): ForkSessionRequest {
+  return {
+    sessionId,
+    cwd,
+    mcpServers: [],
+    ...(checkpoint === undefined
+      ? {}
+      : { _meta: { "cursor-acp/checkpoint": checkpoint } }),
+  };
+}
+
 describe.skipIf(process.platform === "win32")(
   "AGY checkpoint fork boundaries and branch independence",
   () => {
     test("preserves checkpoint boundaries for checkpoint fork and Side Chat, includes both in tip fork, and keeps continued branches independent", async () => {
-      const dir = makeTempDir("agy-fork-e2e-");
-      const home = path.join(dir, "home");
-      const convDir = path.join(
-        home,
-        ".gemini",
-        "antigravity-cli",
-        "conversations",
+      const { agent, dir, rpcLogFile, recorder } = createTestAgyHarness(
+        "agy-fork-e2e-",
+        { version: "1.6.1", hooks: "missing" },
       );
-      const stateDir = path.join(dir, "state");
-      const rpcLogFile = path.join(dir, "acp-rpc.jsonl");
-      fs.mkdirSync(home, { recursive: true });
-      const binary = writeStatefulFakeAgy(dir, {
-        version: "1.6.1",
-        hooks: "missing",
-        rpcLogFile,
-      });
-
-      const env = {
-        HOME: home,
-        PATH: process.env.PATH ?? "/usr/bin:/bin",
-        AGY_CONVERSATIONS_DIR: convDir,
-      };
-      const agent = new AgyAcpAgent({
-        binary,
-        conversationsDir: convDir,
-        workingDir: dir,
-        skipNarration: false,
-        version: "test",
-        stateDir,
-        env,
-      });
 
       const init = await agent.initialize();
-      expect((init as any)._meta?.midTurnSteering).not.toBe(true);
-      expect(
-        (init.agentCapabilities?.sessionCapabilities?.fork as any)?._meta?.[
-          "cursor-acp/checkpoint"
-        ],
-      ).toBe(true);
+      expect(readMidTurnSteering(init)).toBe(false);
+      expect(readForkCheckpointCap(init)).toBe(true);
 
-      const recorder = createRecordingClient();
       const created = agent.newSession({ cwd: dir }, recorder.client);
       const rootSessionId = created.sessionId;
 
@@ -308,7 +361,7 @@ describe.skipIf(process.platform === "win32")(
         recorder.client,
       );
       expect(recorder.takeReply(rootSessionId)).toContain("ALPHA-1111");
-      const turn1Checkpoint = (turn1 as any)._meta?.["cursor-acp/checkpoint"];
+      const turn1Checkpoint = readCheckpointFromPrompt(turn1);
       expect(turn1Checkpoint).toBe("step-1");
 
       const turn2 = await agent.prompt(
@@ -319,15 +372,10 @@ describe.skipIf(process.platform === "win32")(
         recorder.client,
       );
       expect(recorder.takeReply(rootSessionId)).toContain("BRAVO-2222");
-      expect((turn2 as any)._meta?.["cursor-acp/checkpoint"]).toBe("step-3");
+      expect(readCheckpointFromPrompt(turn2)).toBe("step-3");
 
       const checkpointFork = await agent.forkSession(
-        {
-          sessionId: rootSessionId,
-          cwd: dir,
-          mcpServers: [],
-          _meta: { "cursor-acp/checkpoint": turn1Checkpoint },
-        } as any,
+        forkRequest(rootSessionId, dir, turn1Checkpoint),
         recorder.client,
       );
       await agent.prompt(
@@ -342,12 +390,7 @@ describe.skipIf(process.platform === "win32")(
       expect(checkpointReply).not.toContain("BRAVO-2222");
 
       const sideChatFork = await agent.forkSession(
-        {
-          sessionId: rootSessionId,
-          cwd: dir,
-          mcpServers: [],
-          _meta: { "cursor-acp/checkpoint": turn1Checkpoint },
-        } as any,
+        forkRequest(rootSessionId, dir, turn1Checkpoint),
         recorder.client,
       );
       await agent.prompt(
@@ -362,11 +405,7 @@ describe.skipIf(process.platform === "win32")(
       expect(sideChatReply).not.toContain("BRAVO-2222");
 
       const tipFork = await agent.forkSession(
-        {
-          sessionId: rootSessionId,
-          cwd: dir,
-          mcpServers: [],
-        } as any,
+        forkRequest(rootSessionId, dir),
         recorder.client,
       );
       await agent.prompt(
@@ -454,121 +493,81 @@ describe.skipIf(process.platform === "win32")(
         .readFileSync(rpcLogFile, "utf8")
         .trim()
         .split("\n")
-        .map((line) => JSON.parse(line))
+        .map(
+          (line) => JSON.parse(line) as { method?: string; params?: unknown },
+        )
         .filter((call) => call.method === "session/fork");
       expect(forkCalls).toHaveLength(3);
-      expect(forkCalls[0]?.params?._meta).toEqual({
+      expect((forkCalls[0]?.params as Record<string, unknown>)?._meta).toEqual({
         jetbrains: { air: { fork: { messageId: "step-1" } } },
       });
-      expect(forkCalls[1]?.params?._meta).toEqual({
+      expect((forkCalls[1]?.params as Record<string, unknown>)?._meta).toEqual({
         jetbrains: { air: { fork: { messageId: "step-1" } } },
       });
-      expect(forkCalls[2]?.params?._meta).toBeUndefined();
+      expect(
+        (forkCalls[2]?.params as Record<string, unknown>)?._meta,
+      ).toBeUndefined();
     });
 
-    test("rejects a silently converted tip fork when agy acp ignores jetbrains.air.fork.messageId", async () => {
-      const dir = makeTempDir("agy-fork-silent-tip-");
-      const home = path.join(dir, "home");
-      const convDir = path.join(
-        home,
-        ".gemini",
-        "antigravity-cli",
-        "conversations",
-      );
-      const stateDir = path.join(dir, "state");
-      fs.mkdirSync(home, { recursive: true });
-      const binary = writeStatefulFakeAgy(dir, {
-        version: "1.6.1",
-        ignoreCheckpointOnFork: true,
-      });
-      const env = {
-        HOME: home,
-        PATH: process.env.PATH ?? "/usr/bin:/bin",
-        AGY_CONVERSATIONS_DIR: convDir,
-      };
-      const agent = new AgyAcpAgent({
-        binary,
-        conversationsDir: convDir,
-        workingDir: dir,
-        skipNarration: false,
-        version: "test",
-        stateDir,
-        env,
-      });
-
-      await agent.initialize();
-      const recorder = createRecordingClient();
-      const { sessionId } = agent.newSession({ cwd: dir }, recorder.client);
-
-      const turn1 = await agent.prompt(
+    test("rejects forks that silently convert to tip or drop the selected completed turn", async () => {
+      for (const tc of [
         {
-          sessionId,
-          prompt: [{ type: "text", text: "Remember marker ALPHA-1111." }],
+          forkBehavior: "ignore_checkpoint" as const,
+          expected: /forked past requested checkpoint/i,
         },
-        recorder.client,
-      );
-      const checkpoint1 = (turn1 as any)._meta?.["cursor-acp/checkpoint"];
-      expect(checkpoint1).toBe("step-1");
-
-      await agent.prompt(
         {
-          sessionId,
-          prompt: [{ type: "text", text: "Remember marker BRAVO-2222." }],
+          forkBehavior: "drop_selected_turn" as const,
+          expected: /omitted history before requested checkpoint/i,
         },
-        recorder.client,
-      );
+      ]) {
+        const { agent, dir, recorder } = createTestAgyHarness(
+          `agy-fork-${tc.forkBehavior}-`,
+          { version: "1.6.1", forkBehavior: tc.forkBehavior },
+        );
 
-      const sessionsBefore = (await agent.listSessions({})).sessions.length;
-      await expect(
-        agent.forkSession(
+        await agent.initialize();
+        const { sessionId } = agent.newSession({ cwd: dir }, recorder.client);
+
+        const turn1 = await agent.prompt(
           {
             sessionId,
-            cwd: dir,
-            mcpServers: [],
-            _meta: { "cursor-acp/checkpoint": checkpoint1 },
-          } as any,
+            prompt: [{ type: "text", text: "Remember marker ALPHA-1111." }],
+          },
           recorder.client,
-        ),
-      ).rejects.toThrow(/checkpoint boundary/i);
-      const sessionsAfter = (await agent.listSessions({})).sessions.length;
-      expect(sessionsAfter).toBe(sessionsBefore);
+        );
+        const checkpoint1 = readCheckpointFromPrompt(turn1);
+        expect(checkpoint1).toBe("step-1");
+
+        await agent.prompt(
+          {
+            sessionId,
+            prompt: [{ type: "text", text: "Remember marker BRAVO-2222." }],
+          },
+          recorder.client,
+        );
+
+        const sessionsBefore = (await agent.listSessions({})).sessions.length;
+        await expect(
+          agent.forkSession(
+            forkRequest(sessionId, dir, checkpoint1),
+            recorder.client,
+          ),
+        ).rejects.toThrow(tc.expected);
+        const sessionsAfter = (await agent.listSessions({})).sessions.length;
+        expect(sessionsAfter).toBe(sessionsBefore);
+      }
     });
 
     test("on old CLI 1.5.24 omits checkpoint metadata, refuses historical fork, and preserves tip fork and steering", async () => {
-      const dir = makeTempDir("agy-fork-old-cli-");
-      const home = path.join(dir, "home");
-      const convDir = path.join(
-        home,
-        ".gemini",
-        "antigravity-cli",
-        "conversations",
+      const { agent, dir, recorder } = createTestAgyHarness(
+        "agy-fork-old-cli-",
+        { version: "1.5.24", hooks: "enabled" },
       );
-      const stateDir = path.join(dir, "state");
-      fs.mkdirSync(home, { recursive: true });
-      const binary = writeStatefulFakeAgy(dir, {
-        version: "1.5.24",
-        hooks: "enabled",
-      });
-      const env = {
-        HOME: home,
-        PATH: process.env.PATH ?? "/usr/bin:/bin",
-        AGY_CONVERSATIONS_DIR: convDir,
-      };
-      const agent = new AgyAcpAgent({
-        binary,
-        conversationsDir: convDir,
-        workingDir: dir,
-        skipNarration: false,
-        version: "test",
-        stateDir,
-        env,
-      });
 
       const init = await agent.initialize();
-      expect((init as any)._meta?.midTurnSteering).toBe(true);
+      expect(readMidTurnSteering(init)).toBe(true);
       expect(init.agentCapabilities?.sessionCapabilities?.fork).toEqual({});
 
-      const recorder = createRecordingClient();
       const { sessionId } = agent.newSession({ cwd: dir }, recorder.client);
 
       const turn1 = await agent.prompt(
@@ -578,7 +577,7 @@ describe.skipIf(process.platform === "win32")(
         },
         recorder.client,
       );
-      expect((turn1 as any)._meta?.["cursor-acp/checkpoint"]).toBeUndefined();
+      expect(readCheckpointFromPrompt(turn1)).toBeUndefined();
       recorder.takeReply(sessionId);
 
       await agent.prompt(
@@ -592,22 +591,13 @@ describe.skipIf(process.platform === "win32")(
 
       await expect(
         agent.forkSession(
-          {
-            sessionId,
-            cwd: dir,
-            mcpServers: [],
-            _meta: { "cursor-acp/checkpoint": "step-1" },
-          } as any,
+          forkRequest(sessionId, dir, "step-1"),
           recorder.client,
         ),
       ).rejects.toThrow(/1\.5\.28/);
 
       const tipFork = await agent.forkSession(
-        {
-          sessionId,
-          cwd: dir,
-          mcpServers: [],
-        } as any,
+        forkRequest(sessionId, dir),
         recorder.client,
       );
       await agent.prompt(

@@ -2366,10 +2366,17 @@ describe("fork branch point and inherited history", () => {
   });
 
   async function registerTestAgyProvider(
-    harness: TestAppHarness,
+    server: Awaited<ReturnType<typeof startTestServer>>,
     opts: { supportsCheckpoint: boolean },
   ) {
-    await registerConfiguredAcpProvider(harness.deps.providerRegistry, {
+    const acpPlugin = await server.pluginService.install(
+      "builtin:provider-acp",
+      { kind: "root" },
+    );
+    expect(acpPlugin.status, acpPlugin.statusDetail ?? undefined).toBe(
+      "running",
+    );
+    await registerConfiguredAcpProvider(server.deps.providerRegistry, {
       id: "agy",
       displayName: "Antigravity",
       command: "bb-agy",
@@ -2379,7 +2386,7 @@ describe("fork branch point and inherited history", () => {
   }
 
   it("preserves checkpoint boundaries for acp-agy checkpoint fork, Side Chat, and tip fork without contaminating the original", async () => {
-    const server = await startTestServer();
+    const server = await startTestServer({ seedFirstPartyProviders: false });
     try {
       server.pluginService.bindSdk({ baseUrl: server.baseUrl });
       const entry = await server.pluginService.install("builtin:side-chat", {
@@ -2536,7 +2543,7 @@ describe("fork branch point and inherited history", () => {
   });
 
   it("refuses historical acp-agy fork and Side Chat when checkpoint capability is missing instead of converting to tip", async () => {
-    const server = await startTestServer();
+    const server = await startTestServer({ seedFirstPartyProviders: false });
     try {
       server.pluginService.bindSdk({ baseUrl: server.baseUrl });
       const entry = await server.pluginService.install("builtin:side-chat", {
