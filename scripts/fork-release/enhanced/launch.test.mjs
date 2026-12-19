@@ -153,6 +153,16 @@ await test("workspace-built AGY adapter uses one CLI, ignores stale private bin/
   assert.equal(repaired.installedVersion, "1.5.28");
   assert.equal(repaired.capabilities.checkpointFork.available, true);
   assert.equal(repaired.capabilities.steering.available, true);
+  assert.equal(repaired.hookProbe.repair, "installed");
+  writeFileSync(join(installedHook, "bb-version"), "a".repeat(40));
+  const upgraded = JSON.parse(
+    execFileSync(process.execPath, [wrapper, "status"], {
+      env,
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(upgraded.hookProbe.repair, "repaired");
+  assert.equal(upgraded.capabilities.scheduling.available, true);
 
   const loginOut = execFileSync(process.execPath, [wrapper, "login"], {
     env,
@@ -260,7 +270,7 @@ await test("reports invalid explicit paths clearly without falling back to PATH 
   assert.equal(oldPathStatus.capabilities.tipFork.available, true);
   assert.equal(oldPathStatus.capabilities.checkpointFork.available, false);
   assert.match(oldPathStatus.statusMessage, /1\.5\.28/);
-  assert.match(oldPathStatus.statusMessage, /bb-agy repair/);
+  assert.match(oldPathStatus.statusMessage, /hook repair/);
 
   writeFixtureAgy(pathAgy, {
     version: "2.0.0",

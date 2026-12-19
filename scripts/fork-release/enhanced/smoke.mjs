@@ -182,7 +182,7 @@ case "$1 $2" in
     if [ "$FIXTURE_HOOK" = disabled ]; then enabled=false; fi
     printf '[{"name":"agy-acp-steer","enabled":%s,"path":"%s/hook","hooks":["agy-acp-steer"]}]' "$enabled" "$HOME";;
   "plugin install")
-    if [ "$FIXTURE_HOOK" = missing ]; then exit 1; fi
+    if [ "$FIXTURE_HOOK" = missing ] || [ "$FIXTURE_VERSION" = 1.5.24 ]; then echo 'fixture disk full' >&2; exit 1; fi
     /bin/cp "$3/hooks.json" "$HOME/hook/hooks.json";;
   "acp ")
     read -r _line
@@ -198,11 +198,16 @@ esac
     );
   const degraded = status("status");
   assert.equal(degraded.status, "ready");
-  assert.match(degraded.statusMessage, /1.5.28.*repair/);
+  assert.match(degraded.statusMessage, /1.5.28.*fixture disk full.*repair/);
+  assert.equal(degraded.capabilities.chat.available, true);
+  assert.equal(degraded.capabilities.scheduling.available, false);
   const old = await initialize(command, fake);
   assert.deepEqual(old.agentCapabilities.sessionCapabilities.fork, {});
   assert.ok(!old._meta?.midTurnSteering);
   fake.FIXTURE_VERSION = "1.5.28";
+  const recovered = status("status");
+  assert.equal(recovered.hookProbe.repair, "repaired");
+  assert.equal(recovered.capabilities.scheduling.available, true);
   assert.equal(status("repair").statusMessage, null);
   const healthy = await initialize(command, fake);
   assert.equal(

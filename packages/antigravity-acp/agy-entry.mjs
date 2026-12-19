@@ -49,5 +49,4 @@ if (!isVersionFlag) {
   }
 }
 
-process.env.AGY_ACP_USE_BB_AUTOMATIONS = "1";
 await import("./index.ts");

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   copyFileSync,
   mkdirSync,
@@ -8,10 +7,9 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { hookVersion, pluginFiles } from "../src/agy/hooks.ts";
 
 const PACKAGE_ROOT = resolve(import.meta.dirname, "..");
-
-const PLUGIN_FILES = ["plugin.json", "steer-hook.ts", "schedule-hook.ts"];
 const NOTICE_FILES = ["LICENSE", "NOTICE", "BB-PLUGINS-LICENSE"];
 
 export function adaptHookManifest(rawHooks) {
@@ -82,7 +80,7 @@ export async function buildAntigravityAcp({
   });
 
   const sourcePluginDir = join(sourceDir, "plugin");
-  for (const file of PLUGIN_FILES) {
+  for (const file of pluginFiles) {
     copyFileSync(join(sourcePluginDir, file), join(pluginOutDir, file));
   }
   const adaptedHooks = adaptHookManifest(
@@ -91,14 +89,7 @@ export async function buildAntigravityAcp({
   const serializedHooks = JSON.stringify(adaptedHooks);
   writeFileSync(join(pluginOutDir, "hooks.json"), serializedHooks);
 
-  const hash = createHash("sha256");
-  for (const file of [...PLUGIN_FILES, "hooks.json"].sort()) {
-    hash.update(file);
-    hash.update("\0");
-    hash.update(readFileSync(join(pluginOutDir, file)));
-    hash.update("\0");
-  }
-  const bbVersion = `sha256:${hash.digest("hex")}`;
+  const bbVersion = hookVersion(pluginOutDir);
   writeFileSync(join(pluginOutDir, "bb-version"), bbVersion);
 
   for (const file of NOTICE_FILES) {

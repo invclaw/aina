@@ -81,6 +81,7 @@ describe("workspace antigravity-acp build", () => {
     try {
       const outDir = join(work, "staged");
       const home = join(work, "home");
+      mkdirSync(home);
       const stateDir = join(work, "state");
       await buildAntigravityAcp({ outDir, esbuildBuild: build });
 
@@ -127,7 +128,11 @@ esac
 case "$1 $2" in
   "--version ") echo 1.5.28;;
   "models ") printf 'gemini-3.6-flash-medium Gemini 3.6 Flash\\n';;
-  "plugin list") printf '[{"name":"agy-acp-steer","enabled":true,"path":"%s","hooks":["agy-acp-steer"]}]' "${pluginDir}";;
+  "plugin list")
+    if [ -d "$HOME/hook" ]; then
+      printf '[{"name":"agy-acp-steer","enabled":true,"path":"%s/hook","hooks":["agy-acp-steer"]}]' "$HOME"
+    else echo '[]'; fi;;
+  "plugin install") cp -R "$3" "$HOME/hook";;
   "acp ")
     read -r _line
     printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"1.5.28"},"agentCapabilities":{"sessionCapabilities":{"fork":{}}}}}\\n';;
@@ -157,6 +162,9 @@ esac
 
       const initMeta = isRecord(init._meta) ? init._meta : undefined;
       expect(initMeta?.midTurnSteering).toBe(true);
+      expect(readFileSync(join(home, "hook", "bb-version"), "utf8")).toBe(
+        bbVersion,
+      );
 
       const cachedRaw: unknown = JSON.parse(
         readFileSync(join(stateDir, "models.json"), "utf8"),
@@ -183,7 +191,7 @@ esac
       expect(invalidExplicit.stderr.toString()).toContain("missing-agy");
 
       const hooksRaw: unknown = JSON.parse(
-        readFileSync(join(pluginDir, "hooks.json"), "utf8"),
+        readFileSync(join(home, "hook", "hooks.json"), "utf8"),
       );
       const steerSection =
         isRecord(hooksRaw) && isRecord(hooksRaw["agy-acp-steer"])
@@ -203,7 +211,7 @@ esac
       expect(scheduleCommand).toContain("$BB_AGY_BUN");
 
       const bbHookResult = Bun.spawnSync(["/bin/sh", "-c", scheduleCommand], {
-        cwd: pluginDir,
+        cwd: join(home, "hook"),
         stdin: new TextEncoder().encode("{}"),
         env: {
           PATH: "/usr/bin:/bin",
@@ -214,16 +222,22 @@ esac
       expect(bbHookResult.exitCode).toBe(0);
       expect(JSON.parse(bbHookResult.stdout.toString()).decision).toBe("deny");
 
-      const standaloneResult = Bun.spawnSync(
-        ["/bin/sh", "-c", scheduleCommand],
-        {
-          cwd: pluginDir,
+      const commands = [scheduleCommand];
+      for (const event of ["PreInvocation", "PostInvocation"]) {
+        const rules = steerSection?.[event];
+        if (!Array.isArray(rules) || typeof rules[0]?.command !== "string")
+          throw new Error(`Missing ${event}`);
+        commands.push(rules[0].command);
+      }
+      for (const command of commands) {
+        const standaloneResult = Bun.spawnSync(["/bin/sh", "-c", command], {
+          cwd: join(home, "hook"),
           stdin: new TextEncoder().encode("{}"),
           env: { PATH: "/usr/bin:/bin" },
-        },
-      );
-      expect(standaloneResult.exitCode).toBe(0);
-      expect(JSON.parse(standaloneResult.stdout.toString())).toEqual({});
+        });
+        expect(standaloneResult.exitCode).toBe(0);
+        expect(JSON.parse(standaloneResult.stdout.toString())).toEqual({});
+      }
     } finally {
       rmSync(work, { recursive: true, force: true });
     }

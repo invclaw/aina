@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
-import { toStringEnv } from "../agy/cli";
+import { buildAgyExecutionEnv } from "../agy/cli";
 import {
   buildAgyArgs,
   extraArgsFromEnv,
@@ -250,18 +250,16 @@ export class Adapter {
     }
 
     const ipc = run.ipc;
-    const spawnEnv =
-      this.config.env || ipc
-        ? {
-            ...toStringEnv(this.config.env ?? process.env),
-            ...(ipc
-              ? {
-                  AGY_ACP_STEER_IPC: ipc.socketPath,
-                  AGY_ACP_STEER_OWNER: owner,
-                }
-              : {}),
-          }
-        : undefined;
+    const spawnEnv = buildAgyExecutionEnv(
+      this.config.env ?? process.env,
+      this.config.binary,
+      {
+        BB_AGY_BUN: this.steerAvailable ? process.execPath : undefined,
+        AGY_ACP_USE_BB_AUTOMATIONS: this.steerAvailable ? "1" : undefined,
+        AGY_ACP_STEER_IPC: ipc?.socketPath,
+        AGY_ACP_STEER_OWNER: ipc ? owner : undefined,
+      },
+    );
     let child: Bun.Subprocess;
     try {
       child = spawnAgy(this.config.binary, args, effectiveCwd, spawnEnv);

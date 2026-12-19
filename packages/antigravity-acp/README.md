@@ -23,6 +23,23 @@ lifecycle hooks, and tests.
 - Preserves ACP protocol fields required by BB and the `agy` CLI, including
   `cursor-acp/checkpoint` and `jetbrains.air.fork.messageId`.
 
+## Hook management
+
+ACP initialization installs the bundled plugin on the execution host and checks
+its registration and content hash. Only BB prompt processes receive the runtime
+path and automation flag. The CLI copies plugin files, so moving BB requires no
+path rewrite. A stale version or damaged BB copy triggers a verified reinstall.
+A matching manual copy is adopted through the same install operation. Disabled
+plugins and unrecognized same-name installations are left alone.
+
+Host diagnostics and repair use `probeAgyCli({ env, hookBundleDir })` with the
+absolute `plugin` directory beside the bundled entry. Omitting `hookBundleDir`
+performs a read-only registration probe. `hookProbe.repair` reports `installed`,
+`adopted`, `repaired`, or `failed` when intervention was needed. On failure,
+`capabilities.steering` and `capabilities.scheduling` share the cause and retry
+instruction. Chat and forks are probed independently. Retry after resolving the
+cause to verify recovery, then start a fresh ACP connection for new capabilities.
+
 ## Workspace Commands
 
 - Build: `pnpm exec turbo run build --filter=@bb/antigravity-acp`

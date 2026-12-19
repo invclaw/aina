@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { createInterface } from "node:readline";
+import { requiredHookRepair, verifiedBundleVersion } from "./hooks.ts";
 
 export const AGY_FULL_SUPPORT_BASELINE = "1.5.28";
 export const AGY_STEER_PLUGIN_NAME = "agy-acp-steer";
@@ -26,11 +27,6 @@ interface AgyProbeOptions {
   cwd?: string;
   timeoutMs?: number;
 }
-
-type AgyHookVerifier = (entry: AgyHookEntry) => {
-  ok: boolean;
-  reason?: string | null;
-};
 
 export function parseAgyVersion(raw: string): ParsedAgyVersion | null {
   const match = SEMVER_RE.exec(raw.trim());
@@ -653,7 +649,8 @@ export interface AgyHookEntry {
   hooks: string[];
 }
 
-interface AgyHookProbeResult {
+export interface AgyHookProbeResult {
+  repair?: "installed" | "adopted" | "repaired" | "failed";
   available: boolean;
   status: "ready" | "missing" | "disabled" | "invalid" | "error";
   entry: AgyHookEntry | null;
@@ -662,7 +659,50 @@ interface AgyHookProbeResult {
 
 export async function probeAgyHook(
   binary: string,
-  options: AgyProbeOptions & { verifyHook?: AgyHookVerifier } = {},
+  options: AgyProbeOptions & { hookBundleDir?: string } = {},
+): Promise<AgyHookProbeResult> {
+  let probe = await inspectAgyHook(binary, options);
+  const bundle = options.hookBundleDir;
+  if (!bundle || probe.status === "disabled") return probe;
+  try {
+    if (!probe.entry && probe.status !== "missing")
+      throw new Error(probe.reason ?? "Invalid AGY plugin list.");
+    const version = verifiedBundleVersion(bundle);
+    const repair = requiredHookRepair(probe, version);
+    if (!repair) return probe;
+    const result = await runCommand(binary, ["plugin", "install", bundle], {
+      env: buildAgyExecutionEnv(options.env ?? process.env, binary),
+      cwd: options.cwd,
+      timeoutMs: options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS,
+    });
+    if (!result.ok)
+      throw new Error(
+        result.stderr.trim() ||
+          result.errorMessage ||
+          "AGY plugin install failed.",
+      );
+    probe = await inspectAgyHook(binary, options);
+    if (!probe.available || requiredHookRepair(probe, version)) {
+      throw new Error(
+        probe.reason ?? "Installed hook files do not match the BB bundle.",
+      );
+    }
+    return { ...probe, repair };
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    return {
+      available: false,
+      entry: probe.entry,
+      status: "error",
+      repair: "failed",
+      reason: `Steering and scheduling unavailable. ${cause} Retry Antigravity hook repair.`,
+    };
+  }
+}
+
+async function inspectAgyHook(
+  binary: string,
+  options: AgyProbeOptions,
 ): Promise<AgyHookProbeResult> {
   const env = buildAgyExecutionEnv(options.env ?? process.env, binary);
   if (env.AGY_ACP_DISABLE_STEER === "1") {
@@ -705,17 +745,25 @@ export async function probeAgyHook(
       reason: "AGY plugin list did not return an array.",
     };
   }
-  const match = entries.find(
+  const matches = entries.filter(
     (entry): entry is Record<string, unknown> =>
       isRecord(entry) && entry.name === AGY_STEER_PLUGIN_NAME,
   );
+  const [match] = matches;
+  if (matches.length > 1 || (match && typeof match.enabled !== "boolean")) {
+    return {
+      available: false,
+      status: "invalid",
+      entry: null,
+      reason: "Ambiguous or invalid agy-acp-steer registration.",
+    };
+  }
   if (!match) {
     return {
       available: false,
       status: "missing",
       entry: null,
-      reason:
-        "Steer or scheduling unavailable. Enable agy-acp-steer and run bb-agy repair.",
+      reason: "The agy-acp-steer plugin is missing.",
     };
   }
   const enabled = match.enabled !== false;
@@ -735,7 +783,7 @@ export async function probeAgyHook(
       status: "disabled",
       entry: parsedEntry,
       reason:
-        "Steer or scheduling unavailable. Enable agy-acp-steer and run bb-agy repair.",
+        "Steering and scheduling unavailable. Enable agy-acp-steer and retry hook repair.",
     };
   }
   if (!hooks.includes(AGY_STEER_PLUGIN_NAME)) {
@@ -743,22 +791,8 @@ export async function probeAgyHook(
       available: false,
       status: "invalid",
       entry: parsedEntry,
-      reason:
-        "Steer or scheduling unavailable. Enable agy-acp-steer and run bb-agy repair.",
+      reason: "Missing agy-acp-steer hook registration.",
     };
-  }
-  if (options.verifyHook) {
-    const verification = options.verifyHook(parsedEntry);
-    if (!verification.ok) {
-      return {
-        available: false,
-        status: "invalid",
-        entry: parsedEntry,
-        reason:
-          verification.reason ??
-          "Steer or scheduling unavailable. Enable agy-acp-steer and run bb-agy repair.",
-      };
-    }
   }
   return {
     available: true,
@@ -827,7 +861,7 @@ export async function probeAgyCapabilities(
   binary: string,
   options: AgyProbeOptions & {
     platform?: NodeJS.Platform;
-    verifyHook?: AgyHookVerifier;
+    hookBundleDir?: string;
   } = {},
 ): Promise<AgyProbedCapabilities> {
   const platform = options.platform ?? process.platform;
@@ -902,7 +936,7 @@ function unavailableCapabilities(reason: string): AgyCliCapabilities {
 export async function probeAgyCli(
   options: ResolveAgyCliOptions & {
     timeoutMs?: number;
-    verifyHook?: AgyHookVerifier;
+    hookBundleDir?: string;
   } = {},
 ): Promise<AgyCliDiagnostic> {
   const platform = options.platform ?? process.platform;
@@ -972,7 +1006,7 @@ export async function probeAgyCli(
       env: execEnv,
       cwd: options.cwd,
       timeoutMs: options.timeoutMs,
-      verifyHook: options.verifyHook,
+      hookBundleDir: options.hookBundleDir,
     }),
     probeAgyModels(resolution.path, {
       env: execEnv,

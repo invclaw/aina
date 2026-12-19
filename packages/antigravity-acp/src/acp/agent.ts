@@ -57,6 +57,7 @@ export interface AgentConfig {
   skipNarration: boolean;
   version: string;
   stateDir?: string;
+  hookBundleDir?: string;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -156,6 +157,7 @@ export class AgyAcpAgent {
       ? await probeAgyCapabilities(this.config.binary, {
           env: this.config.env,
           cwd: this.config.workingDir,
+          hookBundleDir: this.config.hookBundleDir,
         })
       : null;
     const steerAvailable = probed?.steerAvailable ?? false;

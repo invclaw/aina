@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { agent, methods, ndJsonStream } from "@agentclientprotocol/sdk";
 import pkg from "../../package.json";
 import { resolveAgyBinary } from "../agy/binary";
@@ -35,6 +36,7 @@ export function runAcp() {
     skipNarration,
     version: pkg.version ?? "0.0.0",
     stateDir,
+    hookBundleDir: join(import.meta.dirname, "plugin"),
     env,
   });
 
