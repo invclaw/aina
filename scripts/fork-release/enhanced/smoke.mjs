@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { readFile, writeFile, cp } from "node:fs/promises";
+import { readFile, writeFile, cp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 
 export async function initialize(command, env) {
   const child = spawn(command, [], {
@@ -95,6 +97,18 @@ export async function verifyEdition({
     manifest.adapters,
     JSON.parse(await readFile(join(runtime, "enhanced/versions.json"), "utf8")),
   );
+  assert.equal("agy" in manifest.adapters, false);
+  assert.equal("plugins" in manifest.adapters, false);
+  for (const notice of [
+    "ANTIGRAVITY-ACP-LICENSE",
+    "ANTIGRAVITY-ACP-NOTICE",
+    "BB-PLUGINS-LICENSE",
+  ]) {
+    assert.ok(
+      (await readFile(join(runtime, "enhanced", notice), "utf8")).length > 0,
+      notice,
+    );
+  }
   await verifyPluginInstructions(join(runtime, "enhanced"));
   assert.deepEqual(agy.info.capabilities.permissionModes, ["full"]);
   assert.deepEqual(cursor.info.capabilities.permissionModes, ["accept-edits"]);
@@ -115,6 +129,7 @@ export async function verifyEdition({
     true,
   );
   await verifyRecovery(runtime, env);
+  await verifyPackagedConversation({ runtime, env, invoke });
   invoke("bb", ["provider", "disable", "acp-cursor-sdk", "--json"]);
   const custom = JSON.stringify([
     { id: "agy", command: "custom-agy", displayName: "My AGY" },
@@ -145,10 +160,7 @@ export async function verifyEdition({
 export async function verifyRecovery(runtime, env) {
   const binary = join(env.HOME, "agy");
   const installed = join(env.HOME, "hook");
-  const plugin = join(
-    runtime,
-    "enhanced/agy-launch/node_modules/antigravity-acp/plugin",
-  );
+  const plugin = join(runtime, "enhanced/antigravity-acp/plugin");
   const command = join(runtime, "bin/bb-agy");
   const fake = {
     ...env,
@@ -213,4 +225,113 @@ esac
     );
   }
   return repaired;
+}
+
+export async function verifyPackagedConversation({ runtime, env, invoke }) {
+  const fixtureScript = fileURLToPath(
+    new URL("./agy-cli-fixture.mjs", import.meta.url),
+  );
+  const agyShim = join(env.PATH, "agy");
+  const hookDir = join(env.HOME, "hook");
+  const projectRoot = join(env.HOME, "packaged-agy-project");
+  await rm(hookDir, { recursive: true, force: true });
+  await rm(join(env.HOME, ".agy-acp"), { recursive: true, force: true });
+  await mkdir(projectRoot, { recursive: true });
+  await writeFile(
+    agyShim,
+    `#!/bin/sh\nexec "${runtime}/bin/node" "${fixtureScript}" "$@"\n`,
+    { mode: 0o755 },
+  );
+  try {
+    const status = JSON.parse(invoke("bb-agy", ["status"]));
+    assert.equal(status.status, "ready");
+    assert.equal(status.statusMessage, null);
+
+    const bb = (...args) => JSON.parse(invoke("bb", [...args, "--json"]));
+    const [machine] = bb("machine", "list");
+    const project = bb(
+      "project",
+      "create",
+      "--name",
+      "Packaged AGY",
+      "--root",
+      projectRoot,
+      "--machine",
+      machine.id,
+    );
+    const models = bb("provider", "models", "acp-agy", "--machine", machine.id);
+    assert.ok(
+      models.some((entry) => entry.model === "selected"),
+      "Packaged bb-agy should expose fixture models",
+    );
+
+    const first = randomBytes(5).toString("hex").toUpperCase();
+    const second = randomBytes(5).toString("hex").toUpperCase();
+    const log = (id) => bb("thread", "log", id, "--all");
+    const replies = (events) =>
+      events
+        .filter(
+          (event) =>
+            event.type === "item/completed" &&
+            event.data.item.type === "agentMessage",
+        )
+        .map((event) => event.data.item.text);
+    const finish = (id) => {
+      invoke("bb", ["thread", "wait", id, "--timeout", "120s"]);
+      const events = log(id);
+      const last = events.findLast((event) => event.type === "turn/completed");
+      assert.equal(last?.data?.status, "completed", id);
+      const previous = events.findLast(
+        (event) => event.type === "turn/completed" && event.seq < last.seq,
+      );
+      const reply = replies(
+        events.filter(
+          (event) => event.seq > (previous?.seq ?? -1) && event.seq < last.seq,
+        ),
+      ).at(-1);
+      assert.ok(reply, `No reply in ${id}`);
+      return { last, reply };
+    };
+
+    const { id } = bb(
+      "thread",
+      "spawn",
+      "--project",
+      project.id,
+      "--machine",
+      machine.id,
+      "--provider",
+      "acp-agy",
+      "--model",
+      "selected",
+      "--prompt",
+      `Remember token ${first}.`,
+    );
+    const turn1 = finish(id);
+    assert.ok(turn1.reply.includes(first), id);
+    assert.ok(turn1.last.data.providerCheckpointId, id);
+
+    bb("thread", "tell", id, `Remember token ${second}.`, "--mode", "auto");
+    const turn2 = finish(id);
+    assert.ok(turn2.reply.includes(second), id);
+
+    bb("thread", "stop", id);
+    bb("thread", "tell", id, "List remembered tokens.", "--mode", "auto");
+    const resumed = finish(id);
+    assert.ok(
+      resumed.last.seq > turn2.last.seq &&
+        resumed.reply.includes(first) &&
+        resumed.reply.includes(second),
+      `Packaged acp-agy resume failed to recall both tokens for ${id}: ${resumed.reply}`,
+    );
+    console.log(
+      "Verified packaged workspace acp-agy conversation and resume",
+      id,
+      first,
+      second,
+    );
+  } finally {
+    await rm(agyShim, { force: true });
+    await rm(hookDir, { recursive: true, force: true });
+  }
 }

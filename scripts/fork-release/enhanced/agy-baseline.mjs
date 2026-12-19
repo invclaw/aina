@@ -6,10 +6,7 @@ import { initialize, verifyRecovery } from "./smoke.mjs";
 
 export async function prepareBaseline(runtime, env) {
   await mkdir(env.HOME, { recursive: true });
-  const bin = join(
-    runtime,
-    "enhanced/agy-launch/node_modules/antigravity-acp/bin",
-  );
+  const bin = join(runtime, "enhanced/antigravity-acp/bin");
   await mkdir(bin, { recursive: true });
   await rm(join(bin, "agy"), { force: true });
   const repaired = await verifyRecovery(runtime, env);

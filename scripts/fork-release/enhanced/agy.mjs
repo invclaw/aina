@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { execve } from "node:process";
 
 const root = import.meta.dirname;
-const launcher = join(root, "agy-launch");
-const plugin = join(launcher, "node_modules/antigravity-acp/plugin");
+const adapter = join(root, "antigravity-acp");
+const plugin = join(adapter, "plugin");
 const binary = process.env.AGY_BIN || "agy";
 const action = process.argv[2];
 const run = (...args) =>
@@ -113,7 +113,7 @@ if (action === "status" || action === "repair") {
   if (action !== "--version" && !ensureHook()) env.AGY_ACP_DISABLE_STEER = "1";
   execve(
     bun,
-    [bun, join(launcher, "agy-entry.mjs"), ...process.argv.slice(2)],
+    [bun, join(adapter, "agy-entry.mjs"), ...process.argv.slice(2)],
     env,
   );
 }

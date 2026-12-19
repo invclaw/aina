@@ -39,14 +39,14 @@ to the external `todo` plugin.
 
 ## Package sources
 
-The verified bb checkout owns the wrappers, the hook command adaptation and
-the AGY quota query. Staging bundles `plugins/provider-acp/src/agy-usage.ts`
-with the Plugin SDK process helper. The release manifest records that checkout
-as `source` and copies the [adapter pins](versions.json) into `adapters`.
+The verified bb checkout owns the wrappers, the Antigravity ACP launcher,
+adapter, hooks, and AGY quota query. Staging builds `packages/antigravity-acp`
+and bundles `plugins/provider-acp/src/agy-usage.ts` with the Plugin SDK process
+helper. The release manifest records that checkout as `source` and copies the
+[adapter pins](versions.json) into `adapters`.
 
-| Component                                                   | Source of truth                                                                                                                                                                                                            |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AGY launcher and its LICENSE                                | [bb-plugins tools/agy-launch](https://github.com/invclaw/bb-plugins/tree/9fe587c0cf22be8fe6e93e36951722fc49f488f1/tools/agy-launch), pinned by `plugins`. Its repository LICENSE ships separately as `BB-PLUGINS-LICENSE`. |
-| Antigravity ACP and steering hooks                          | [antigravity-acp](https://github.com/hxy91819/antigravity-acp/tree/8f824572046a7f659ace1b584470a234f1f77360), pinned by `agy` and the launcher's npm lockfile. Staging points hook commands to the bundled Bun.            |
-| Cursor adapter, auth, attribution patch, LICENSE and NOTICE | [cursor-acp](https://github.com/hxy91819/cursor-acp/tree/d1cbf7dd1a4d5d7fcf99ef87cb59a41e8910cd5d), pinned by `cursor`.                                                                                                    |
-| Cursor SDK, ACP SDK, Bun and esbuild                        | [Enhanced npm lockfile](package-lock.json) in the verified checkout.                                                                                                                                                       |
+| Component                                                   | Source of truth                                                                                                                                                                                                         |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Antigravity launcher, ACP adapter, steering hooks, notices  | `packages/antigravity-acp` in the verified bb checkout (imported from `hxy91819/antigravity-acp` and `invclaw/bb-plugins`; licenses ship as `ANTIGRAVITY-ACP-LICENSE`, `ANTIGRAVITY-ACP-NOTICE`, `BB-PLUGINS-LICENSE`). |
+| Cursor adapter, auth, attribution patch, LICENSE and NOTICE | [cursor-acp](https://github.com/hxy91819/cursor-acp/tree/d1cbf7dd1a4d5d7fcf99ef87cb59a41e8910cd5d), pinned by `cursor`.                                                                                                 |
+| Cursor SDK, ACP SDK, Bun and esbuild                        | [Enhanced npm lockfile](package-lock.json) in the verified checkout.                                                                                                                                                    |
