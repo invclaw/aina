@@ -23,6 +23,10 @@ function fixture() {
     binary,
     `#!${process.execPath}
 import { Database } from 'bun:sqlite';
+if (process.argv.includes('models')) {
+ console.log('fixture-model Fixture Model');
+ process.exit(0);
+}
 if (process.argv.includes('--conversation')) {
  const id = process.argv[process.argv.indexOf('--conversation') + 1];
  const { StepPayload } = await import(${JSON.stringify(join(import.meta.dir, "../../src/gen/steps.ts"))});
@@ -71,6 +75,11 @@ test("only the original host history can establish a native mapping, and restart
   await Promise.all([resume(), resume()]);
   const restarted = agent();
   await restarted.resumeSession({ sessionId, cwd: dir }, client);
+  await restarted.setConfigOption({
+    sessionId,
+    configId: "model",
+    value: "fixture-model",
+  });
   const replies: string[] = [];
   await restarted.prompt(
     { sessionId, prompt: [{ type: "text", text: "recall" }] },

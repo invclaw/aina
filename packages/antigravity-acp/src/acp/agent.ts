@@ -323,11 +323,28 @@ export class AgyAcpAgent {
     return { sessionId, ...this.configResult(session) };
   }
 
+  private async restoreVerifiedSession(
+    sessionId: string,
+    cwd: string,
+  ): Promise<Session> {
+    if (sessionId.startsWith("native:")) {
+      return this.sessions.restoreHistory(
+        sessionId,
+        this.config.conversationsDir,
+        cwd,
+      );
+    }
+    const session = await this.sessions.ensure(sessionId);
+    if (!session) throw RequestError.resourceNotFound(sessionId);
+    if (!session.conversationId && !session.modelId)
+      throw new Error("Missing AGY session history mapping");
+    return session;
+  }
+
   async forkSession(params: ForkSessionRequest, client: AcpClient) {
     await this.ensureAuthenticatedModels();
-    const source = await this.sessions.restoreHistory(
+    const source = await this.restoreVerifiedSession(
       params.sessionId,
-      this.config.conversationsDir,
       this.config.workingDir,
     );
     if (!source?.conversationId)
@@ -378,9 +395,8 @@ export class AgyAcpAgent {
     client: AcpClient,
   ): Promise<LoadSessionResponse> {
     const sessionId = this.requireSessionId(params.sessionId);
-    const session = await this.sessions.restoreHistory(
+    const session = await this.restoreVerifiedSession(
       sessionId,
-      this.config.conversationsDir,
       params.cwd ?? this.config.workingDir,
     );
 
@@ -427,9 +443,8 @@ export class AgyAcpAgent {
     client: AcpClient,
   ): Promise<ResumeSessionResponse> {
     const sessionId = this.requireSessionId(params.sessionId);
-    const session = await this.sessions.restoreHistory(
+    const session = await this.restoreVerifiedSession(
       sessionId,
-      this.config.conversationsDir,
       params.cwd ?? this.config.workingDir,
     );
 

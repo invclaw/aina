@@ -103,6 +103,10 @@ describe("AgyAcpAgent", () => {
   });
 
   test("resume refuses a stored session without a conversation", async () => {
+    spyOn(SessionManager.prototype, "ensure").mockResolvedValueOnce({
+      cwd: process.cwd(),
+      modelId: null,
+    } as any);
     await expect(
       agent.resumeSession({ sessionId: "s1", cwd: "/tmp" }, clientMock),
     ).rejects.toThrow(/history mapping/);
