@@ -159,7 +159,9 @@ usable for capabilities that are still marked available. The SDK exposes the
 same results through `bb.sdk.plugins.callRpc` with plugin ID
 `bb--provider-antigravity` and methods `status`, `setPath`, `redetect`, and
 `repair`. Each method accepts `{ hostId? }`, while `setPath` also accepts
-`{ path: string | null }`.
+`{ path: string | null }`. SDK callers must also pass an `outputSchema` to
+`callRpc`, such as `z.unknown()` when the caller does not need to narrow the
+result.
 
 Grok Build (provider acp-grok, the grok CLI) is always listed. Other known ACP
 agents appear automatically when their CLI is installed on the host. For

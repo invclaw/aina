@@ -97,7 +97,10 @@ export default async function antigravity(bb: BbPluginApi) {
     return host.call(
       "diagnoseAgy",
       { action, env: executionEnv(value) },
-      { hostId: await selectHost(hostId) },
+      {
+        hostId: await selectHost(hostId),
+        timeoutMs: action === "repair" ? 60_000 : 30_000,
+      },
     );
   }
 

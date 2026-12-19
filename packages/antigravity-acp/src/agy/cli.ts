@@ -1059,19 +1059,19 @@ export async function probeAgyCli(
     };
   }
 
-  const [forkProbe, hookProbe, modelsProbe] = await Promise.all([
+  const hookProbe = await probeAgyHook(resolution.path, {
+    env: execEnv,
+    cwd: options.cwd,
+    timeoutMs: options.timeoutMs,
+    hookBundleDir: options.hookBundleDir,
+    repairHooks: options.repairHooks,
+  });
+  const [forkProbe, modelsProbe] = await Promise.all([
     probeAgyFork(resolution.path, {
       env: execEnv,
       cwd: options.cwd,
       timeoutMs: options.timeoutMs,
       cliVersion: versionProbe.installedVersion,
-    }),
-    probeAgyHook(resolution.path, {
-      env: execEnv,
-      cwd: options.cwd,
-      timeoutMs: options.timeoutMs,
-      hookBundleDir: options.hookBundleDir,
-      repairHooks: options.repairHooks,
     }),
     probeAgyModels(resolution.path, {
       env: execEnv,

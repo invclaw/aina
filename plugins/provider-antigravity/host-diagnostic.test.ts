@@ -37,17 +37,21 @@ vi.mock("@get-bb/plugin-sdk/process", () => ({
 
 it("runs the selected action on the host with the selected environment and validates the result", async () => {
   const { diagnoseAgyHost } = await import("./host.js");
-  const result = await diagnoseAgyHost({
-    action: "repair",
-    env: { AGY_BIN: "/custom/agy" },
-  });
+  const result = await diagnoseAgyHost(
+    {
+      action: "repair",
+      env: { AGY_BIN: "/custom/agy" },
+    },
+    { signal: new AbortController().signal },
+  );
   expect(result.status).toBe("ready");
   expect(executeHostFile).toHaveBeenCalledWith(
     expect.stringMatching(/bb-agy$/),
     ["repair"],
     expect.objectContaining({
       env: expect.objectContaining({ AGY_BIN: "/custom/agy" }),
-      timeout: 30_000,
+      timeout: 60_000,
+      signal: expect.any(AbortSignal),
     }),
   );
 });

@@ -43,19 +43,23 @@ the failure reason and identifies steering and scheduling as unavailable.
 
 ## SDK
 
-The same actions are available to headless callers through the plugin RPC:
+The same actions are available to headless callers through the plugin RPC. The
+caller supplies the output schema required by `callRpc`:
 
 ```ts
+import { z } from "zod";
 const status = await bb.sdk.plugins.callRpc({
   pluginId: "bb--provider-antigravity",
   method: "status",
   input: { hostId },
+  outputSchema: z.unknown(),
 });
 
 await bb.sdk.plugins.callRpc({
   pluginId: "bb--provider-antigravity",
   method: "setPath",
   input: { hostId, path: "/absolute/path/to/agy" },
+  outputSchema: z.unknown(),
 });
 ```
 

@@ -47,14 +47,21 @@ export const experimental_providerBridge = experimental_defineProviderBridge({
   },
 });
 
-export async function diagnoseAgyHost(input: {
-  action: "status" | "redetect" | "repair";
-  env: Record<string, string>;
-}) {
+export async function diagnoseAgyHost(
+  input: {
+    action: "status" | "redetect" | "repair";
+    env: Record<string, string>;
+  },
+  context: { signal: AbortSignal },
+) {
   const { stdout } = await experimental_execHostFile(
     join(bin, "bb-agy"),
     [input.action],
-    { env: { ...process.env, ...input.env }, timeout: 30_000 },
+    {
+      env: { ...process.env, ...input.env },
+      signal: context.signal,
+      timeout: input.action === "repair" ? 60_000 : 30_000,
+    },
   );
   return agyDiagnosticSchema.parse(JSON.parse(stdout));
 }
