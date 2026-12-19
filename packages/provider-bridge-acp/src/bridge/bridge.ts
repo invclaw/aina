@@ -3928,7 +3928,7 @@ function drainReceipts(session: AcpThreadSession, ctx: AcpTurnContext): void {
         rejectSteerInput(
           session,
           pending,
-          "steer_unconfirmed",
+          "steer_delivery_unknown",
           "Delivery unknown. Check conversation history before resending.",
         );
         break;
@@ -4009,7 +4009,7 @@ function acceptTurnInput(
 function rejectSteerInput(
   session: AcpThreadSession,
   pending: AcpPendingTurnInput,
-  reason: "steer_not_sent" | "steer_unconfirmed",
+  reason: "steer_not_sent" | "steer_unconfirmed" | "steer_delivery_unknown",
   message: string,
 ): void {
   if (!pending.steeringDeltas) return;

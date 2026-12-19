@@ -475,7 +475,7 @@ export function parseRejectedUsersFromClientRequest(
     decoded,
     meta,
     requestStatus:
-      args.reason === "steer_unconfirmed" ? "unconfirmed" : "rejected",
+      args.reason === "steer_delivery_unknown" ? "unconfirmed" : "rejected",
   });
 }
 

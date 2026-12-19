@@ -5855,9 +5855,9 @@ describe("acp bridge", () => {
       [],
     ],
     ["queueRequired,queueRequired", ["queued", "queued"], []],
-    ["stopTimeout,notSent", [], ["steer_unconfirmed", "steer_not_sent"]],
-    ["stop,notSent", [], ["steer_unconfirmed", "steer_not_sent"]],
-    ["unknown,queueRequired", [], ["steer_unconfirmed", "steer_not_sent"]],
+    ["stopTimeout,notSent", [], ["steer_delivery_unknown", "steer_not_sent"]],
+    ["stop,notSent", [], ["steer_delivery_unknown", "steer_not_sent"]],
+    ["unknown,queueRequired", [], ["steer_delivery_unknown", "steer_not_sent"]],
     ["notSent,notSent", [], ["steer_not_sent", "steer_not_sent"]],
   ] as const)(
     "orders steer receipts for %s",
