@@ -10,7 +10,7 @@ const root = import.meta.dirname;
 const adapter = join(root, "antigravity-acp");
 const action = process.argv[2];
 
-if (action === "status" || action === "repair") {
+if (action === "status" || action === "redetect" || action === "repair") {
   const diagnostic = await probeAgyCli({
     hookBundleDir: join(adapter, "plugin"),
   });

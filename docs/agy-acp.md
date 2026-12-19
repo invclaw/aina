@@ -13,7 +13,24 @@ bin/bb-agy status
 
 BB indexes user skills under `~/.gemini/config/skills`, `~/.gemini/skills`, `~/.agents/skills`, and enabled plugins under `~/.gemini/config/plugins` and `~/.gemini/plugins`. It also discovers project ancestor skills under `.agents/skills` and `.agent/skills`, and enabled project plugins under `.agents/plugins` and `.agent/plugins`. Run `bin/bb-agy repair` to reinstall the bundled hook.
 
-## 2. Choose Antigravity
+## 2. Diagnose and repair Antigravity
+
+Use the official provider surface to inspect the execution host and recover a
+broken installation without editing launcher files.
+
+```sh
+bb antigravity status --json
+bb antigravity redetect --json
+bb antigravity repair --json
+bb antigravity path /absolute/path/to/agy --json
+```
+
+Settings → Providers and the SDK plugin RPC expose the same status and actions.
+Clear the path in Settings, or pass an empty value to `path`, to return to
+`agy` on the host PATH. The result reports the effective executable, version,
+sign-in state, Full access permission, and independent capability reasons.
+
+## 3. Choose Antigravity
 
 Select **Antigravity** in Settings → Providers and in the new thread composer. It supports **Full access** only. The official plugin owns `acp-agy` independently of `provider-acp`. The first enhanced upgrade adopts recognized `bb-agy` and Bun `agy-entry.mjs` profiles, including explicit CLI, account home and history paths, and preserves unrelated agents. Profiles with additional environment variables stay in ACP settings for reference. The official launcher does not inherit arbitrary command flags. The official plugin's saved paths take precedence. An existing provider disablement carries over to `acp-agy`.
 
@@ -33,7 +50,7 @@ bb thread tell "$THREAD" "What word did I ask you to remember?"
 
 Use `bb provider disable acp-agy` to hide the provider or `bb plugin disable bb--provider-antigravity` to unload the plugin. These choices survive restarts and leave Cursor and other agents unchanged. With the BB SDK, use `bb.providers.setEnabled({ providerId: "acp-agy", enabled: false })` or `bb.plugins.disable({ pluginId: "bb--provider-antigravity" })`. Create and continue threads with `bb.threads.spawn` and `bb.threads.send`.
 
-## 3. Verify model discovery and execution
+## 4. Verify model discovery and execution
 
 ```sh
 agy models
@@ -55,7 +72,7 @@ Models with multiple effort variants (`low`, `medium`, `high`, `xhigh`) expose p
 - `antigravity-acp` keeps the selected model bound during `newSession`, `loadSession`, `resumeSession`, and `prompt`. A missing model is rejected immediately. `AGY_ACP_STATE_DIR` isolates the cache directory. After each turn, BB reads the executed model from the transcript and conversation database and reports drift through `provider.modelFallback`.
 - Keep a different default model in `~/.gemini/antigravity-cli/settings.json` to verify that a BB-selected model is used in the session and transcript. Passing an unknown model ID must fail before creating a conversation.
 
-## 4. Schedule continuations and recover a stuck Working card
+## 5. Schedule continuations and recover a stuck Working card
 
 To continue work at a later time, create an **agent automation** targeting the current thread. Replace `project_id`, `thread_id`, and `model_id` with the actual project, thread, and target-host model IDs.
 
@@ -72,7 +89,7 @@ With `AGY_ACP_USE_BB_AUTOMATIONS=1`, the `PreToolUse` hook intercepts `schedule`
 
 When an older version leaves a card stuck, check whether AGY finished its reply and still has a native timer in `RUNNING`. Inspect the queue after the old turn is resolved. If a message is still pending, continue it in order with `bb thread queue send "$thread_id" "$message_id" --mode auto`.
 
-## 5. Diagnose a host that only shows Gemini
+## 6. Diagnose a host that only shows Gemini
 
 Compare `agy --version`, the execution user, the configured executable and `bin/bb-agy status` on each host.
 

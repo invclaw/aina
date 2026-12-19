@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { experimental_execHostFile } from "@get-bb/plugin-sdk/process";
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk/host";
 import { antigravityHostContract } from "./src/host-contract.js";
+import { agyDiagnosticSchema } from "./src/rpc.js";
 import { experimental_defineProviderBridge } from "@get-bb/plugin-sdk/provider-bridge";
 import { experimental_steeringAcpProviderBridge } from "@get-bb/plugin-sdk/provider-bridge/acp";
 import { withEnhancedMaintenance } from "bb-plugin-provider-acp/enhanced-maintenance";
@@ -55,7 +56,7 @@ export default experimental_defineHostEntry({
         [input.action],
         { env: { ...process.env, ...input.env }, timeout: 30_000 },
       );
-      return JSON.parse(stdout);
+      return agyDiagnosticSchema.parse(JSON.parse(stdout));
     },
     resolveNativeRoots: (input) =>
       resolveAntigravityNativeRoots({

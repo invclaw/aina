@@ -43,8 +43,20 @@ export function AntigravitySettings() {
   );
 
   useEffect(() => {
-    void run("status");
-  }, [run]);
+    let cancelled = false;
+    void rpc
+      .call("status", {})
+      .then((result) => {
+        if (!cancelled) setDiagnostic(result);
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled)
+          setError(reason instanceof Error ? reason.message : String(reason));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rpc]);
 
   return (
     <div className="space-y-4">
