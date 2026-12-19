@@ -45,6 +45,20 @@ performs a read-only registration probe. `hookProbe.repair` reports `installed`,
 instruction. Chat and forks are probed independently. Retry after resolving the
 cause to verify recovery, then start a fresh ACP connection for new capabilities.
 
+## Scheduled continuations
+
+For an unconditional `schedule` timer, the BB hook runs `bb automation create`
+with `--in`, `--prompt` and the launch environment's `--project` and
+`--target-thread`. The hook denies the native timer even after successful
+creation and reports the BB automation ID. If the result is uncertain, check
+`bb automation list --target-thread "$BB_THREAD_ID"` before retrying.
+Conditional timers and cron requests receive instructions to use BB Automations
+explicitly so a cancellation condition or iteration limit cannot be silently lost.
+
+Automations claims each due one-shot once. Inspect the outcome with
+`bb automation runs <id> --project "$BB_PROJECT_ID"`. A deleted, archived or
+unavailable target produces a failed run without starting a replacement thread.
+
 ## Workspace Commands
 
 - Build: `pnpm exec turbo run build --filter=@bb/antigravity-acp`
