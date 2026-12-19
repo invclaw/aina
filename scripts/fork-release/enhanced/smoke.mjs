@@ -287,7 +287,8 @@ esac
   }
   for (const hook of ["disabled", "missing"]) {
     fake.FIXTURE_HOOK = hook;
-    const result = status("status");
+    assert.equal(status("status").hookProbe.status, hook);
+    const result = status("repair");
     assert.equal(result.status, "ready");
     assert.match(result.statusMessage, /repair/);
     const capabilities = await initialize(command, fake);

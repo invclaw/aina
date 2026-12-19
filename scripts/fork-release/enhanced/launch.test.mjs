@@ -278,7 +278,14 @@ await test("reports invalid explicit paths clearly without falling back to PATH 
   assert.equal(oldPathStatus.capabilities.tipFork.available, true);
   assert.equal(oldPathStatus.capabilities.checkpointFork.available, false);
   assert.match(oldPathStatus.statusMessage, /1\.5\.28/);
-  assert.match(oldPathStatus.statusMessage, /Reinstall BB/);
+  assert.equal(oldPathStatus.hookProbe.status, "missing");
+  const repair = JSON.parse(
+    execFileSync(process.execPath, [wrapper, "repair"], {
+      env: { HOME: dir, PATH: `${pathDir}:/usr/bin:/bin` },
+      encoding: "utf8",
+    }),
+  );
+  assert.match(repair.statusMessage, /Reinstall BB/);
 
   writeFixtureAgy(pathAgy, {
     version: "2.0.0",
