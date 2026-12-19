@@ -1,14 +1,37 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import * as sdk from "@agentclientprotocol/sdk";
 import { runAcp } from "../../src/acp/server";
 import * as processUtils from "../../src/agy/process";
 
 describe("runAcp", () => {
+  const originalAgyBin = process.env.AGY_BIN;
+  const tempDirs: string[] = [];
+
   afterEach(() => {
+    if (originalAgyBin === undefined) {
+      delete process.env.AGY_BIN;
+    } else {
+      process.env.AGY_BIN = originalAgyBin;
+    }
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
     mock.restore();
   });
 
   test("should map Bun.stdin and Bun.stdout to ndJsonStream", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-server-test-"));
+    tempDirs.push(dir);
+    const fakeAgy = path.join(
+      dir,
+      process.platform === "win32" ? "agy.cmd" : "agy",
+    );
+    fs.writeFileSync(fakeAgy, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    process.env.AGY_BIN = fakeAgy;
+
     let ndJsonStreamArgs: any[] = [];
 
     spyOn(sdk, "ndJsonStream").mockImplementation(((...args: any[]) => {

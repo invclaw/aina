@@ -306,6 +306,25 @@ describe.skipIf(process.platform === "win32")(
       expect(acpFailCaps.forkProbe.acpReachable).toBe(false);
       expect(acpFailCaps.forkProbe.supported).toBe(false);
       expect(acpFailCaps.forkProbe.checkpointSupported).toBe(false);
+
+      const noAcpVersionBin = writeExecutable(
+        path.join(dir, "agy-no-acp-version"),
+        `#!/bin/sh
+case "$1 $2" in
+  "--version ") echo 1.5.28;;
+  "plugin list") echo '[]';;
+  "acp ")
+    read -r _line
+    printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server"},"agentCapabilities":{"sessionCapabilities":{"fork":{}}}}}\\n';;
+  *) exit 1;;
+esac
+`,
+      );
+      const noAcpVersionCaps = await probeAgyCapabilities(noAcpVersionBin, {
+        env: { HOME: dir, PATH: "/usr/bin:/bin" },
+      });
+      expect(noAcpVersionCaps.forkProbe.supported).toBe(true);
+      expect(noAcpVersionCaps.forkProbe.checkpointSupported).toBe(false);
     });
 
     test("reflects in-place upgrade from 1.5.24 to 1.5.28 and replacement with 2.0.0 without a whitelist", async () => {

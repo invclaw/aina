@@ -153,4 +153,77 @@ describe("AGY maintenance alongside standard ACP", () => {
     await tick();
     expect(events).toEqual(["cleaned", "closed"]);
   });
+
+  it("reports invalid explicit AGY_BIN clearly instead of falling back to PATH or not_installed", async () => {
+    if (process.platform === "win32") return;
+    const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "bb-usage-bridge-"));
+    try {
+      const pathAgy = join(dir, "agy");
+      writeFileSync(
+        pathAgy,
+        "#!/bin/sh\nprintf 'Models\\tDaily Limit Remaining\\t50%%\\t\\n'\n",
+        { mode: 0o755 },
+      );
+      const output: any[] = [];
+      const bridge = withAgyUsage(
+        { experimental_apiVersion: 1, handleLine() {} },
+        undefined,
+        (line) => output.push(JSON.parse(line)),
+      );
+      const missing = join(dir, "missing-agy");
+      bridge.handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "provider/usage",
+          params: {
+            providerId: "acp-agy",
+            envVars: { PATH: dir },
+            providerOptions: {
+              acpDialect: "agy",
+              acpLaunchSpec: {
+                displayName: "AGY",
+                command: "adapter",
+                args: [],
+                env: { AGY_BIN: missing },
+              },
+            },
+          },
+        }),
+      );
+      bridge.handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 2,
+          method: "provider/usage",
+          params: {
+            providerId: "acp-agy",
+            envVars: { PATH: join(dir, "empty-path") },
+            providerOptions: {
+              acpDialect: "agy",
+              acpLaunchSpec: {
+                displayName: "AGY",
+                command: "adapter",
+                args: [],
+                env: {},
+              },
+            },
+          },
+        }),
+      );
+      await tick();
+      expect(output.find((r) => r.id === 1)?.result?.usage).toMatchObject({
+        status: "error",
+        message: expect.stringContaining(missing),
+      });
+      expect(output.find((r) => r.id === 2)?.result?.usage).toEqual({
+        status: "not_installed",
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

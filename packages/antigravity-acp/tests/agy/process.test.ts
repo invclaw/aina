@@ -282,6 +282,29 @@ describe("agy/process.ts", () => {
         stderr: "pipe",
       });
     });
+
+    it("passes an explicit env without merging host process.env", () => {
+      const mockSpawn = spyOn(Bun, "spawn").mockReturnValue({} as any);
+      process.env.HOST_ONLY_LEAK_CHECK = "leaked";
+      try {
+        spawnAgy("my-agy", ["-p", "hi"], "/some/cwd", {
+          HOME: "/isolated/home",
+          AGY_BIN: "my-agy",
+        });
+        expect(mockSpawn).toHaveBeenCalledWith(["my-agy", "-p", "hi"], {
+          cwd: "/some/cwd",
+          stdin: "ignore",
+          stdout: "ignore",
+          stderr: "pipe",
+          env: {
+            HOME: "/isolated/home",
+            AGY_BIN: "my-agy",
+          },
+        });
+      } finally {
+        delete process.env.HOST_ONLY_LEAK_CHECK;
+      }
+    });
   });
 
   describe("extraArgsFromEnv()", () => {

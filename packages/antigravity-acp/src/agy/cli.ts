@@ -12,7 +12,7 @@ const DEFAULT_PROBE_TIMEOUT_MS = 8000;
 const SEMVER_RE =
   /\bv?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?\b/;
 
-export interface ParsedAgyVersion {
+interface ParsedAgyVersion {
   raw: string;
   normalized: string;
   major: number;
@@ -20,6 +20,17 @@ export interface ParsedAgyVersion {
   patch: number;
   prerelease: string | null;
 }
+
+interface AgyProbeOptions {
+  env?: NodeJS.ProcessEnv;
+  cwd?: string;
+  timeoutMs?: number;
+}
+
+type AgyHookVerifier = (entry: AgyHookEntry) => {
+  ok: boolean;
+  reason?: string | null;
+};
 
 export function parseAgyVersion(raw: string): ParsedAgyVersion | null {
   const match = SEMVER_RE.exec(raw.trim());
@@ -64,10 +75,7 @@ function comparePrerelease(a: string | null, b: string | null): number {
   return 0;
 }
 
-export function compareAgyVersions(
-  a: ParsedAgyVersion,
-  b: ParsedAgyVersion,
-): number {
+function compareAgyVersions(a: ParsedAgyVersion, b: ParsedAgyVersion): number {
   if (a.major !== b.major) return a.major - b.major;
   if (a.minor !== b.minor) return a.minor - b.minor;
   if (a.patch !== b.patch) return a.patch - b.patch;
@@ -311,15 +319,20 @@ export function formatAgyLoginCommand(
   return `${quoted} login`;
 }
 
+export function toStringEnv(env: NodeJS.ProcessEnv): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (typeof value === "string") result[key] = value;
+  }
+  return result;
+}
+
 export function buildAgyExecutionEnv(
   baseEnv: NodeJS.ProcessEnv,
   resolvedPath: string,
   extra?: Record<string, string | undefined>,
 ): Record<string, string> {
-  const result: Record<string, string> = {};
-  for (const [key, value] of Object.entries(baseEnv)) {
-    if (typeof value === "string") result[key] = value;
-  }
+  const result = toStringEnv(baseEnv);
   result.AGY_BIN = resolvedPath;
   if (extra) {
     for (const [key, value] of Object.entries(extra)) {
@@ -333,7 +346,20 @@ export function buildAgyExecutionEnv(
   return result;
 }
 
-export interface AgyModelEntry {
+export function resolveAgyAccountPaths(env: NodeJS.ProcessEnv): {
+  accountHome: string;
+  stateDir: string;
+  conversationsDir: string;
+} {
+  const accountHome = env.HOME || env.USERPROFILE || os.homedir();
+  const stateDir = env.AGY_ACP_STATE_DIR || path.join(accountHome, ".agy-acp");
+  const conversationsDir =
+    env.AGY_CONVERSATIONS_DIR ||
+    path.join(accountHome, ".gemini", "antigravity-cli", "conversations");
+  return { accountHome, stateDir, conversationsDir };
+}
+
+interface AgyModelEntry {
   value: string;
   name: string;
 }
@@ -410,7 +436,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export interface AgyVersionProbeResult {
+interface AgyVersionProbeResult {
   ok: boolean;
   installedVersion: string | null;
   parsedVersion: ParsedAgyVersion | null;
@@ -421,11 +447,7 @@ export interface AgyVersionProbeResult {
 
 export async function probeAgyVersion(
   binary: string,
-  options: {
-    env?: NodeJS.ProcessEnv;
-    cwd?: string;
-    timeoutMs?: number;
-  } = {},
+  options: AgyProbeOptions = {},
 ): Promise<AgyVersionProbeResult> {
   const env = buildAgyExecutionEnv(options.env ?? process.env, binary);
   const result = await runCommand(binary, ["--version"], {
@@ -455,7 +477,7 @@ export async function probeAgyVersion(
       outdated: false,
       reason: raw
         ? `Could not parse semantic version from "${raw}".`
-        : `AGY returned an empty version string.`,
+        : "AGY returned an empty version string.",
     };
   }
   const meets = meetsAgyBaseline(parsed.normalized);
@@ -471,7 +493,7 @@ export async function probeAgyVersion(
   };
 }
 
-export interface AgyForkProbeResult {
+interface AgyForkProbeResult {
   supported: boolean;
   checkpointSupported: boolean;
   acpReachable: boolean;
@@ -481,12 +503,7 @@ export interface AgyForkProbeResult {
 
 export async function probeAgyFork(
   binary: string,
-  options: {
-    env?: NodeJS.ProcessEnv;
-    cwd?: string;
-    timeoutMs?: number;
-    cliVersion?: string | null;
-  } = {},
+  options: AgyProbeOptions & { cliVersion?: string | null } = {},
 ): Promise<AgyForkProbeResult> {
   const env = buildAgyExecutionEnv(options.env ?? process.env, binary);
   const timeoutMs = options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
@@ -555,7 +572,7 @@ export async function probeAgyFork(
           checkpointSupported: false,
           acpReachable: false,
           acpVersion: null,
-          reason: `AGY ACP initialize returned an error response.`,
+          reason: "AGY ACP initialize returned an error response.",
         });
         return;
       }
@@ -581,17 +598,18 @@ export async function probeAgyFork(
       const forkMeta =
         isRecord(forkCap) && isRecord(forkCap._meta) ? forkCap._meta : null;
       const explicitCheckpoint = forkMeta?.[AGY_CHECKPOINT_KEY] === true;
-      const effectiveVersion = acpVersion ?? options.cliVersion ?? "";
       const checkpointSupported =
-        supported && (explicitCheckpoint || meetsAgyBaseline(effectiveVersion));
+        supported &&
+        (explicitCheckpoint ||
+          (acpVersion !== null && meetsAgyBaseline(acpVersion)));
 
       let reason: string | null = null;
       if (!supported) {
         reason = `Resolved AGY CLI (${acpVersion ?? options.cliVersion ?? binary}) did not advertise ACP session/fork support.`;
       } else if (!checkpointSupported) {
-        reason = effectiveVersion
-          ? `AGY ${effectiveVersion} supports tip forks only; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`
-          : `Upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`;
+        reason = acpVersion
+          ? `AGY ${acpVersion} supports tip forks only; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`
+          : `AGY ACP initialize did not report a version >= ${AGY_FULL_SUPPORT_BASELINE} or explicit checkpoint support; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`;
       }
       finish({
         supported,
@@ -635,7 +653,7 @@ export interface AgyHookEntry {
   hooks: string[];
 }
 
-export interface AgyHookProbeResult {
+interface AgyHookProbeResult {
   available: boolean;
   status: "ready" | "missing" | "disabled" | "invalid" | "error";
   entry: AgyHookEntry | null;
@@ -644,15 +662,7 @@ export interface AgyHookProbeResult {
 
 export async function probeAgyHook(
   binary: string,
-  options: {
-    env?: NodeJS.ProcessEnv;
-    cwd?: string;
-    timeoutMs?: number;
-    verifyHook?: (entry: AgyHookEntry) => {
-      ok: boolean;
-      reason?: string | null;
-    };
-  } = {},
+  options: AgyProbeOptions & { verifyHook?: AgyHookVerifier } = {},
 ): Promise<AgyHookProbeResult> {
   const env = buildAgyExecutionEnv(options.env ?? process.env, binary);
   if (env.AGY_ACP_DISABLE_STEER === "1") {
@@ -758,7 +768,7 @@ export async function probeAgyHook(
   };
 }
 
-export interface AgyModelsProbeResult {
+interface AgyModelsProbeResult {
   ok: boolean;
   authenticated: boolean;
   models: AgyModelEntry[];
@@ -767,11 +777,7 @@ export interface AgyModelsProbeResult {
 
 export async function probeAgyModels(
   binary: string,
-  options: {
-    env?: NodeJS.ProcessEnv;
-    cwd?: string;
-    timeoutMs?: number;
-  } = {},
+  options: AgyProbeOptions = {},
 ): Promise<AgyModelsProbeResult> {
   const env = buildAgyExecutionEnv(options.env ?? process.env, binary);
   const result = await runCommand(binary, ["models"], {
@@ -805,7 +811,7 @@ export async function probeAgyModels(
   };
 }
 
-export interface AgyProbedCapabilities {
+interface AgyProbedCapabilities {
   installedVersion: string | null;
   parsedVersion: ParsedAgyVersion | null;
   baselineVersion: string;
@@ -819,15 +825,9 @@ export interface AgyProbedCapabilities {
 
 export async function probeAgyCapabilities(
   binary: string,
-  options: {
-    env?: NodeJS.ProcessEnv;
-    cwd?: string;
-    timeoutMs?: number;
+  options: AgyProbeOptions & {
     platform?: NodeJS.Platform;
-    verifyHook?: (entry: AgyHookEntry) => {
-      ok: boolean;
-      reason?: string | null;
-    };
+    verifyHook?: AgyHookVerifier;
   } = {},
 ): Promise<AgyProbedCapabilities> {
   const platform = options.platform ?? process.platform;
@@ -858,12 +858,12 @@ export async function probeAgyCapabilities(
   };
 }
 
-export interface AgyCapabilityStatus {
+interface AgyCapabilityStatus {
   available: boolean;
   reason: string | null;
 }
 
-export interface AgyCliCapabilities {
+interface AgyCliCapabilities {
   chat: AgyCapabilityStatus;
   tipFork: AgyCapabilityStatus;
   checkpointFork: AgyCapabilityStatus;
@@ -880,7 +880,6 @@ export interface AgyCliDiagnostic {
   configuredPath: string | null;
   installedVersion: string | null;
   baselineVersion: string;
-  minimumSupportedVersion: string;
   meetsBaseline: boolean;
   outdated: boolean;
   loginCommand: string | null;
@@ -903,10 +902,7 @@ function unavailableCapabilities(reason: string): AgyCliCapabilities {
 export async function probeAgyCli(
   options: ResolveAgyCliOptions & {
     timeoutMs?: number;
-    verifyHook?: (entry: AgyHookEntry) => {
-      ok: boolean;
-      reason?: string | null;
-    };
+    verifyHook?: AgyHookVerifier;
   } = {},
 ): Promise<AgyCliDiagnostic> {
   const platform = options.platform ?? process.platform;
@@ -921,7 +917,6 @@ export async function probeAgyCli(
       configuredPath: resolution.configuredPath,
       installedVersion: null,
       baselineVersion: AGY_FULL_SUPPORT_BASELINE,
-      minimumSupportedVersion: AGY_FULL_SUPPORT_BASELINE,
       meetsBaseline: false,
       outdated: false,
       loginCommand: null,
@@ -956,7 +951,6 @@ export async function probeAgyCli(
       configuredPath: resolution.configuredPath,
       installedVersion: null,
       baselineVersion: AGY_FULL_SUPPORT_BASELINE,
-      minimumSupportedVersion: AGY_FULL_SUPPORT_BASELINE,
       meetsBaseline: false,
       outdated: false,
       loginCommand,
@@ -1031,7 +1025,6 @@ export async function probeAgyCli(
       configuredPath: resolution.configuredPath,
       installedVersion: versionProbe.installedVersion,
       baselineVersion: AGY_FULL_SUPPORT_BASELINE,
-      minimumSupportedVersion: AGY_FULL_SUPPORT_BASELINE,
       meetsBaseline: versionProbe.meetsBaseline,
       outdated: versionProbe.outdated,
       loginCommand,
@@ -1063,7 +1056,6 @@ export async function probeAgyCli(
     configuredPath: resolution.configuredPath,
     installedVersion: versionProbe.installedVersion,
     baselineVersion: AGY_FULL_SUPPORT_BASELINE,
-    minimumSupportedVersion: AGY_FULL_SUPPORT_BASELINE,
     meetsBaseline: versionProbe.meetsBaseline,
     outdated: versionProbe.outdated,
     loginCommand,

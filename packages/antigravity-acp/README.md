@@ -13,10 +13,10 @@ lifecycle hooks, and tests.
   environment across authentication, discovery, execution, usage, forks, and
   hook management. Invalid explicit paths and missing or outdated (< `1.5.28`)
   installations are reported clearly without falling back to private binaries.
-- Exports `@bb/antigravity-acp/cli` for shared CLI resolution and real
-  capability probing (`--version`, `agy acp` `initialize`, `agy plugin list`,
-  and `agy models`) using `1.5.28` as the full-support baseline without a
-  version whitelist.
+- Provides `src/agy/cli.ts` for shared CLI resolution and real capability
+  probing (`--version`, `agy acp` `initialize`, `agy plugin list`, and
+  `agy models`) using `1.5.28` as the full-support baseline without a version
+  whitelist.
 - Ships the `agy-acp-steer` hook plugin (`plugin/`), adapted during build/staging
   so hook commands invoke `$BB_AGY_BUN` and remain inert in standalone `agy` CLI
   sessions.

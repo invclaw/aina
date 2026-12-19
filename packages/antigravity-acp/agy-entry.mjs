@@ -1,11 +1,11 @@
 import { execFile } from "node:child_process";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
   buildAgyExecutionEnv,
   parseAgyModelsOutput,
+  resolveAgyAccountPaths,
   resolveAgyCli,
 } from "./src/agy/cli.ts";
 
@@ -21,8 +21,7 @@ if (!isVersionFlag) {
   const execEnv = buildAgyExecutionEnv(process.env, resolution.path);
   process.env.AGY_BIN = resolution.path;
 
-  const accountHome = execEnv.HOME || execEnv.USERPROFILE || homedir();
-  const state = execEnv.AGY_ACP_STATE_DIR || join(accountHome, ".agy-acp");
+  const { stateDir: state } = resolveAgyAccountPaths(execEnv);
   const cache = join(state, "models.json");
   let populated = false;
   try {

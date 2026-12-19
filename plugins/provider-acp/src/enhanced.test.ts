@@ -126,7 +126,7 @@ it("preserves resolved AGY CLI diagnostics, baseline version, capabilities and l
       status: "unauthenticated",
       statusMessage: "Run /opt/agy/bin/agy login, then retry.",
       installedVersion: "1.6.1",
-      minimumSupportedVersion: "1.5.28",
+      baselineVersion: "1.5.28",
       executablePath: "/opt/agy/bin/agy",
       executableSource: "explicit",
       configuredPath: "/opt/agy/bin/agy",
@@ -177,7 +177,7 @@ it("preserves resolved AGY CLI diagnostics, baseline version, capabilities and l
     expect(JSON.parse(results[0] ?? "{}").result.health).toMatchObject({
       status: "unauthenticated",
       installedVersion: "1.6.1",
-      minimumSupportedVersion: "1.5.28",
+      baselineVersion: "1.5.28",
       executablePath: "/opt/agy/bin/agy",
       executableSource: "explicit",
       loginCommand: "/opt/agy/bin/agy login",

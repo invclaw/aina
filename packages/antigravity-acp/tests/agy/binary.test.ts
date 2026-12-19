@@ -75,4 +75,15 @@ describe("agy binary resolution", () => {
       expect(() => binaryModule.resolveAgyBinary()).toThrow(missing);
     },
   );
+
+  test.skipIf(process.platform === "win32")(
+    "throws clearly when agy is missing from PATH and AGY_BIN is unset",
+    () => {
+      const dir = makeTempDir("agy-binary-missing-path-");
+      delete process.env.AGY_BIN;
+      process.env.PATH = dir;
+
+      expect(() => binaryModule.resolveAgyBinary()).toThrow(/PATH/);
+    },
+  );
 });

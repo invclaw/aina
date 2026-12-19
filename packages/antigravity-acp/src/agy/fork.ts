@@ -57,6 +57,10 @@ export function turnCheckpoint(
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export async function forkConversation(
   binary: string,
   cwd: string,
@@ -96,12 +100,9 @@ export async function forkConversation(
           clientCapabilities: {},
         });
         const forkCap = info.agentCapabilities?.sessionCapabilities?.fork;
-        const explicitCheckpoint =
-          typeof forkCap === "object" &&
-          forkCap !== null &&
-          typeof forkCap._meta === "object" &&
-          forkCap._meta !== null &&
-          (forkCap._meta as Record<string, unknown>)[checkpointKey] === true;
+        const forkMeta =
+          isRecord(forkCap) && isRecord(forkCap._meta) ? forkCap._meta : null;
+        const explicitCheckpoint = forkMeta?.[checkpointKey] === true;
         if (
           !forkCap ||
           (messageId !== undefined &&

@@ -1,21 +1,10 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { parseAgyModelsOutput } from "./cli";
+import { parseAgyModelsOutput, toStringEnv } from "./cli";
 
 export const MAX_PROMPT_ARG_LENGTH = 64 * 1024;
 export const STEER_PLUGIN_NAME = "agy-acp-steer";
-
-function normalizeSpawnEnv(
-  env?: NodeJS.ProcessEnv,
-): Record<string, string> | undefined {
-  if (!env) return undefined;
-  const normalized: Record<string, string> = {};
-  for (const [key, value] of Object.entries(env)) {
-    if (typeof value === "string") normalized[key] = value;
-  }
-  return normalized;
-}
 
 export function preparePromptArg(
   prompt: string,
@@ -42,22 +31,12 @@ export async function discoverModels(
   env?: NodeJS.ProcessEnv,
 ): Promise<DiscoveredModel[]> {
   try {
-    const spawnEnv = normalizeSpawnEnv(env);
-    const proc = Bun.spawn(
-      [binary, "models"],
-      spawnEnv
-        ? {
-            stdin: "ignore",
-            stdout: "pipe",
-            stderr: "ignore",
-            env: spawnEnv,
-          }
-        : {
-            stdin: "ignore",
-            stdout: "pipe",
-            stderr: "ignore",
-          },
-    );
+    const proc = Bun.spawn([binary, "models"], {
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "ignore",
+      ...(env ? { env: toStringEnv(env) } : {}),
+    });
     const text = await new Response(proc.stdout).text();
     const exitCode = await proc.exited;
     if (exitCode !== 0) return [];
@@ -111,51 +90,8 @@ export function spawnAgy(
     stdin: "ignore",
     stdout: "ignore",
     stderr: "pipe",
-    env: env ? { ...process.env, ...env } : undefined,
+    ...(env ? { env } : {}),
   });
-}
-
-export async function detectSteerPlugin(
-  binary: string,
-  env?: NodeJS.ProcessEnv,
-): Promise<boolean> {
-  const effectiveEnv = env ?? process.env;
-  if (effectiveEnv.AGY_ACP_DISABLE_STEER === "1") return false;
-  try {
-    const spawnEnv = normalizeSpawnEnv(env);
-    const proc = Bun.spawn(
-      [binary, "plugin", "list", "--json"],
-      spawnEnv
-        ? {
-            stdin: "ignore",
-            stdout: "pipe",
-            stderr: "ignore",
-            env: spawnEnv,
-          }
-        : {
-            stdin: "ignore",
-            stdout: "pipe",
-            stderr: "ignore",
-          },
-    );
-    const text = await new Response(proc.stdout).text();
-    const exitCode = await proc.exited;
-    if (exitCode !== 0) return false;
-    const plugins = JSON.parse(text) as Array<{
-      name?: unknown;
-      enabled?: unknown;
-      hooks?: unknown;
-    }>;
-    return plugins.some(
-      (plugin) =>
-        plugin.name === STEER_PLUGIN_NAME &&
-        plugin.enabled !== false &&
-        Array.isArray(plugin.hooks) &&
-        plugin.hooks.includes(STEER_PLUGIN_NAME),
-    );
-  } catch {
-    return false;
-  }
 }
 
 export function extraArgsFromEnv(
@@ -172,24 +108,13 @@ export async function runNonInteractivePrompt(
   env?: NodeJS.ProcessEnv,
 ): Promise<string> {
   try {
-    const spawnEnv = normalizeSpawnEnv(env);
-    const proc = Bun.spawn(
-      [binary, "-p", prompt],
-      spawnEnv
-        ? {
-            cwd,
-            stdin: "ignore",
-            stdout: "pipe",
-            stderr: "ignore",
-            env: spawnEnv,
-          }
-        : {
-            cwd,
-            stdin: "ignore",
-            stdout: "pipe",
-            stderr: "ignore",
-          },
-    );
+    const proc = Bun.spawn([binary, "-p", prompt], {
+      cwd,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "ignore",
+      ...(env ? { env: toStringEnv(env) } : {}),
+    });
     const text = await new Response(proc.stdout).text();
     const exitCode = await proc.exited;
     if (exitCode !== 0) return "";

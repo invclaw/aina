@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
+import { toStringEnv } from "../agy/cli";
 import {
   buildAgyArgs,
   extraArgsFromEnv,
@@ -249,17 +250,10 @@ export class Adapter {
     }
 
     const ipc = run.ipc;
-    const baseEnv: Record<string, string> | undefined = this.config.env
-      ? Object.fromEntries(
-          Object.entries(this.config.env).filter(
-            (entry): entry is [string, string] => typeof entry[1] === "string",
-          ),
-        )
-      : undefined;
     const spawnEnv =
-      baseEnv || ipc
+      this.config.env || ipc
         ? {
-            ...(baseEnv ?? {}),
+            ...toStringEnv(this.config.env ?? process.env),
             ...(ipc
               ? {
                   AGY_ACP_STEER_IPC: ipc.socketPath,

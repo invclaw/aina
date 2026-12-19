@@ -11,12 +11,24 @@ describe("ACP Server E2E", () => {
 
   beforeAll(async () => {
     stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-e2e-state-"));
+    const fakeAgy = path.join(
+      stateDir,
+      process.platform === "win32" ? "agy.cmd" : "agy",
+    );
+    fs.writeFileSync(
+      fakeAgy,
+      process.platform === "win32"
+        ? "@echo 1.5.28\r\n"
+        : '#!/bin/sh\ncase "$1" in\n  --version) echo 1.5.28;;\n  models) echo "model-1 Model 1";;\n  plugin) echo "[]";;\n  *) exit 1;;\nesac\n',
+      { mode: 0o755 },
+    );
     proc = Bun.spawn([process.execPath, "run", "index.ts"], {
       stdin: "pipe",
       stdout: "pipe",
       stderr: "inherit",
       env: {
         ...process.env,
+        AGY_BIN: fakeAgy,
         AGY_ACP_STATE_DIR: stateDir,
       },
     });
