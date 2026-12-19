@@ -384,7 +384,9 @@ describe("ModelReasoningPicker", () => {
           const trigger = screen.getByRole("button", {
             name: "Provider, model and reasoning",
           });
-          expect(trigger.textContent).toContain("Antigravity");
+          expect(
+            trigger.querySelector('[title^="Antigravity: "]'),
+          ).not.toBeNull();
           fireEvent.click(trigger);
 
           const agyTab = await screen.findByRole("button", {
