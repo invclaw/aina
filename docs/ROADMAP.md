@@ -6,6 +6,14 @@ We keep the name **bb**, set our own release cadence and aim to preserve existin
 
 Reduce delays and stuttering in everyday interactions.
 
+## Cursor and Grok Build
+
+Our long-term goal is to make the official Grok Build CLI the primary path for Cursor users through bb’s existing `acp-grok` provider and shared ACP bridge ([#94](https://github.com/invclaw/bb/issues/94)). The switch is on hold. We’ll keep `acp-cursor-sdk` available for existing workflows and limit changes to fixes and compatibility. We won’t build a separate adapter for the legacy Cursor CLI while enterprise sign-in remains unresolved.
+
+- **Resume evaluation** when users can sign in to Grok Build through their organization’s SSO and use their existing enterprise models and quota without a separate API key. [Enterprise accounts do not migrate automatically](https://docs.grok.com/x-subscription/enterprise).
+- **Before switching**, verify that mid-turn messages reach the agent without cancelling running tools, that sessions resume with their context, and that tool approvals work in bb. Track [upstream Grok Build support](https://github.com/get-bb/bb/issues/7636).
+- **Before retiring the SDK**, settle how users will continue existing SDK threads and retain historical forks and Side Chat. Revisit the plan sooner if the SDK stops working for existing users.
+
 ## Ideas under consideration
 
 These ideas are unscheduled and listed in no particular order.
