@@ -35,7 +35,7 @@ case "$1 $2" in
   "acp ") read -r line; echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"version":"1.6.1"},"agentCapabilities":{"sessionCapabilities":{"fork":{}}}}}';;
   "plugin list")
     printf '[{"name":"other","enabled":true,"hooks":["other"]}'
-    if [ -d "$HOME/installed" ]; then
+    if [ -d "$HOME/installed" ] || [ -f "$HOME/dangling" ]; then
       printf ',{"name":"agy-acp-steer","enabled":true,"path":"%s/installed","hooks":["agy-acp-steer"]}' "$HOME"
     fi
     echo ']';;
@@ -57,6 +57,27 @@ esac`,
 }
 
 const unixTest = test.skipIf(process.platform === "win32");
+unixTest("repairs a dangling registration once", async () => {
+  const { home, probe, pluginDir } = await fixture();
+  writeFileSync(join(home, "dangling"), "");
+  expect((await probe()).hookProbe?.repair).toBe("repaired");
+  expect((await probe()).hookProbe?.available).toBe(true);
+  expect(readFileSync(join(home, "installs"), "utf8")).toBe(`${pluginDir}\n`);
+});
+
+unixTest(
+  "diagnoses broken bundle before changing the installed plugin",
+  async () => {
+    const { home, probe, pluginDir } = await fixture();
+    writeFileSync(join(pluginDir, "hooks.json"), "broken");
+    const diagnostic = await probe();
+    expect(diagnostic.hookProbe?.repair).toBeUndefined();
+    expect(diagnostic.capabilities.scheduling.reason).toMatch(
+      /Reinstall BB\.$/,
+    );
+    expect(await Bun.file(join(home, "installs")).exists()).toBe(false);
+  },
+);
 unixTest(
   "rejects a successful install with broken files, reports repair errors and recovers",
   async () => {

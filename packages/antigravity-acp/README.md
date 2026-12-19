@@ -29,8 +29,13 @@ ACP initialization installs the bundled plugin on the execution host and checks
 its registration and content hash. Only BB prompt processes receive the runtime
 path and automation flag. The CLI copies plugin files, so moving BB requires no
 path rewrite. A stale version or damaged BB copy triggers a verified reinstall.
-A matching manual copy is adopted through the same install operation. Disabled
-plugins and unrecognized same-name installations are left alone.
+A matching manual copy is adopted through the same install operation. The two
+`manualVersions` digests cover the four files in `plugin/` from the adapter
+revision in [NOTICE](NOTICE) and the formatted workspace import at `a46052fd4d`.
+Both use `hookVersion` before adapting the commands. Disabled plugins, manual
+copies with additional files and unrecognized same-name installations are left
+alone because AGY replaces the entire plugin directory. When running `bun index.ts`
+from source, build the package first to populate `dist/plugin`.
 
 Host diagnostics and repair use `probeAgyCli({ env, hookBundleDir })` with the
 absolute `plugin` directory beside the bundled entry. Omitting `hookBundleDir`

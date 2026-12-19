@@ -36,7 +36,9 @@ export function runAcp() {
     skipNarration,
     version: pkg.version ?? "0.0.0",
     stateDir,
-    hookBundleDir: join(import.meta.dirname, "plugin"),
+    hookBundleDir: import.meta.filename.endsWith(".ts")
+      ? join(import.meta.dirname, "../../dist/plugin")
+      : join(import.meta.dirname, "plugin"),
     env,
   });
 

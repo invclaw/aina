@@ -664,12 +664,23 @@ export async function probeAgyHook(
   let probe = await inspectAgyHook(binary, options);
   const bundle = options.hookBundleDir;
   if (!bundle || probe.status === "disabled") return probe;
+  if (!probe.entry && probe.status !== "missing") return probe;
+  let version: string;
   try {
-    if (!probe.entry && probe.status !== "missing")
-      throw new Error(probe.reason ?? "Invalid AGY plugin list.");
-    const version = verifiedBundleVersion(bundle);
+    version = verifiedBundleVersion(bundle);
+  } catch (error) {
+    return {
+      available: false,
+      entry: probe.entry,
+      status: "error",
+      reason: `Cannot verify bundled Antigravity hooks. ${error instanceof Error ? error.message : String(error)} Reinstall BB.`,
+    };
+  }
+  let attempted = false;
+  try {
     const repair = requiredHookRepair(probe, version);
     if (!repair) return probe;
+    attempted = true;
     const result = await runCommand(binary, ["plugin", "install", bundle], {
       env: buildAgyExecutionEnv(options.env ?? process.env, binary),
       cwd: options.cwd,
@@ -694,8 +705,8 @@ export async function probeAgyHook(
       available: false,
       entry: probe.entry,
       status: "error",
-      repair: "failed",
-      reason: `Steering and scheduling unavailable. ${cause} Retry Antigravity hook repair.`,
+      ...(attempted ? { repair: "failed" } : {}),
+      reason: `Steering and scheduling unavailable. ${cause.slice(0, 1024)} Retry Antigravity hook repair.`,
     };
   }
 }
@@ -766,7 +777,7 @@ async function inspectAgyHook(
       reason: "The agy-acp-steer plugin is missing.",
     };
   }
-  const enabled = match.enabled !== false;
+  const enabled = match.enabled === true;
   const hookPath = typeof match.path === "string" ? match.path : "";
   const hooks = Array.isArray(match.hooks)
     ? match.hooks.filter((item): item is string => typeof item === "string")
@@ -786,12 +797,12 @@ async function inspectAgyHook(
         "Steering and scheduling unavailable. Enable agy-acp-steer and retry hook repair.",
     };
   }
-  if (!hooks.includes(AGY_STEER_PLUGIN_NAME)) {
+  if (hooks.filter((name) => name === AGY_STEER_PLUGIN_NAME).length !== 1) {
     return {
       available: false,
       status: "invalid",
       entry: parsedEntry,
-      reason: "Missing agy-acp-steer hook registration.",
+      reason: "Missing or duplicate agy-acp-steer hook registration.",
     };
   }
   return {

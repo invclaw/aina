@@ -1,9 +1,13 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type { AgyHookProbeResult } from "./cli";
 
-export const pluginFiles = ["plugin.json", "steer-hook.ts", "schedule-hook.ts"];
+export const pluginFiles: readonly string[] = [
+  "plugin.json",
+  "steer-hook.ts",
+  "schedule-hook.ts",
+];
 const hookFiles = [...pluginFiles, "hooks.json"].sort();
 
 export function hookVersion(dir: string) {
@@ -24,8 +28,8 @@ const manualVersions = new Set([
 
 export function verifiedBundleVersion(dir: string): string {
   const version = hookVersion(dir);
-  if (readFileSync(join(dir, "bb-version"), "utf8") !== version) {
-    throw new Error("Bundled Antigravity hooks are damaged. Reinstall BB.");
+  if (readFileSync(join(dir, "bb-version"), "utf8").trim() !== version) {
+    throw new Error("Bundled Antigravity hooks are damaged.");
   }
   return version;
 }
@@ -34,9 +38,10 @@ export function requiredHookRepair(probe: AgyHookProbeResult, version: string) {
   if (probe.status === "missing") return "installed";
   const dir = probe.entry?.path;
   if (!dir || !isAbsolute(dir)) throw new Error("Invalid AGY plugin path.");
+  if (!statSync(dir, { throwIfNoEntry: false })) return "repaired";
   const marker = join(dir, "bb-version");
   if (existsSync(marker)) {
-    const previous = readFileSync(marker, "utf8");
+    const previous = readFileSync(marker, "utf8").trim();
     if (/^(?:[a-f0-9]{40}|sha256:[a-f0-9]{64})$/.test(previous)) {
       if (!probe.available || previous !== version) return "repaired";
       try {
