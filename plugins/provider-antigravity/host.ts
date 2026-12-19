@@ -10,6 +10,7 @@ const bridge = withEnhancedMaintenance(
   bin,
 );
 const options = z.looseObject({
+  providerId: z.literal("acp-agy").optional(),
   providerOptions: z
     .looseObject({
       acpLaunchSpec: z.looseObject({ command: z.string() }),
@@ -34,7 +35,7 @@ export const experimental_providerBridge = experimental_defineProviderBridge({
     const { params } = result.data;
     const spec = (params.options?.providerOptions ?? params.providerOptions)
       ?.acpLaunchSpec;
-    if (!spec) return bridge.handleLine(line);
+    if (spec?.command !== "bb-agy") return bridge.handleLine(line);
     spec.command = join(bin, "bb-agy");
     return bridge.handleLine(JSON.stringify(result.data));
   },

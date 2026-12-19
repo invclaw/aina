@@ -824,6 +824,17 @@ it("leaves shared and custom IDs to enabled acp-extensions while serving other a
   expect(registeredIds(host).sort()).toEqual(["acp-antigravity", "acp-fx"]);
 });
 
+it("keeps custom AGY usable on installations without the bundled adapter", async () => {
+  const host = await loadPlugin({
+    customAgents: customAgents({
+      id: "agy",
+      displayName: "Work",
+      command: "custom",
+    }),
+  });
+  expect(registeredIds(host)).toContain("acp-agy");
+});
+
 it("leaves AGY to its official plugin even when a legacy profile changes", async () => {
   vi.mocked(enhancedBin).mockReturnValueOnce("/bin");
   const host = createFakePluginHost({

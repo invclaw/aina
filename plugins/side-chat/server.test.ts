@@ -169,6 +169,7 @@ describe("createSideChat rpc", () => {
   });
 
   it.each([
+    ["acp-agy", "bb--provider-antigravity"],
     ["acp-agy", "provider-acp"],
     ["acp-cursor-sdk", "provider-acp"],
     ["acp-agy", "acp-extensions"],
