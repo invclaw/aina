@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
 
 const home = process.env.HOME;
@@ -57,6 +58,30 @@ function encodeAgentTextStep(text) {
 if (args[0] === "--version") {
   process.stdout.write("1.5.28\n");
   process.exit(0);
+}
+
+if (args[0] === "acp") {
+  const rl = createInterface({ input: process.stdin });
+  rl.on("line", (line) => {
+    if (!line.trim()) return;
+    const message = JSON.parse(line);
+    if (message.method === "initialize") {
+      process.stdout.write(
+        `${JSON.stringify({
+          jsonrpc: "2.0",
+          id: message.id,
+          result: {
+            protocolVersion: 1,
+            agentInfo: { name: "Antigravity ACP Server", version: "1.5.28" },
+            agentCapabilities: { sessionCapabilities: { fork: {} } },
+          },
+        })}\n`,
+      );
+      rl.close();
+      process.exit(0);
+    }
+  });
+  await new Promise(() => {});
 }
 
 if (args[0] === "models") {

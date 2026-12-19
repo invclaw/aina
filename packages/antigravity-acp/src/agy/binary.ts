@@ -1,29 +1,17 @@
-import * as fs from "node:fs";
-import * as path from "node:path";
+import { resolveAgyCli, type ResolveAgyCliOptions } from "./cli";
 
-export function downloadedAgyPath(): string {
-  const exe = process.platform === "win32" ? "agy.exe" : "agy";
-  const isSea =
-    !process.execPath.endsWith("bun") && !process.execPath.endsWith("bun.exe");
-  if (isSea) {
-    return path.join(path.dirname(process.execPath), exe);
-  }
-  const dir = import.meta.dir;
-  const packageRoot =
-    path.basename(dir) === "agy" && path.basename(path.dirname(dir)) === "src"
-      ? path.resolve(dir, "..", "..")
-      : dir;
-  return path.join(packageRoot, "bin", exe);
-}
+export {
+  resolveAgyCli,
+  type AgyCliResolution,
+  type ResolveAgyCliOptions,
+} from "./cli";
 
-export function resolveAgyBinary(): string {
-  const downloaded = downloadedAgyPath();
-  try {
-    fs.accessSync(downloaded, fs.constants.X_OK);
-    return downloaded;
-  } catch {
-    return (
-      process.env.AGY_BIN || (process.platform === "win32" ? "agy.exe" : "agy")
-    );
+export function resolveAgyBinary(options?: ResolveAgyCliOptions): string {
+  const resolution = resolveAgyCli(options);
+  if (resolution.ok) return resolution.path;
+  if (resolution.kind === "invalid_explicit") {
+    throw new Error(resolution.message);
   }
+  const platform = options?.platform ?? process.platform;
+  return platform === "win32" ? "agy.exe" : "agy";
 }

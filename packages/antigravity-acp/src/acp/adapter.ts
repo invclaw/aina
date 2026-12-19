@@ -61,6 +61,7 @@ export interface AdapterConfig {
   conversationsDir: string;
   workingDir: string;
   skipNarration: boolean;
+  env?: NodeJS.ProcessEnv;
 }
 
 type AgyOutcome = PromptOutcome & { canContinue: boolean };
@@ -217,7 +218,7 @@ export class Adapter {
       permissionMode: session.permissionMode,
       sandbox: session.sandbox,
       prompt: promptArg,
-      extraArgs: extraArgsFromEnv(),
+      extraArgs: extraArgsFromEnv(this.config.env),
     });
 
     let poller: StreamPoller | null = null;
@@ -248,19 +249,28 @@ export class Adapter {
     }
 
     const ipc = run.ipc;
+    const baseEnv: Record<string, string> | undefined = this.config.env
+      ? Object.fromEntries(
+          Object.entries(this.config.env).filter(
+            (entry): entry is [string, string] => typeof entry[1] === "string",
+          ),
+        )
+      : undefined;
+    const spawnEnv =
+      baseEnv || ipc
+        ? {
+            ...(baseEnv ?? {}),
+            ...(ipc
+              ? {
+                  AGY_ACP_STEER_IPC: ipc.socketPath,
+                  AGY_ACP_STEER_OWNER: owner,
+                }
+              : {}),
+          }
+        : undefined;
     let child: Bun.Subprocess;
     try {
-      child = spawnAgy(
-        this.config.binary,
-        args,
-        effectiveCwd,
-        ipc
-          ? {
-              AGY_ACP_STEER_IPC: ipc.socketPath,
-              AGY_ACP_STEER_OWNER: owner,
-            }
-          : undefined,
-      );
+      child = spawnAgy(this.config.binary, args, effectiveCwd, spawnEnv);
     } catch (err) {
       run.accepting = false;
       run.ipc?.close();

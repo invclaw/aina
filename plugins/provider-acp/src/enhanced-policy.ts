@@ -19,7 +19,9 @@ export function selectReadyProvider(
   return first === "acp-antigravity" &&
     ready.some(
       ({ providerId, loginCommand }) =>
-        providerId === "acp-agy" && loginCommand === "agy login",
+        providerId === "acp-agy" &&
+        typeof loginCommand === "string" &&
+        loginCommand.endsWith(" login"),
     )
     ? "acp-agy"
     : first;

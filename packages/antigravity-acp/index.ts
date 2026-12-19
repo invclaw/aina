@@ -1,11 +1,7 @@
 #!/usr/bin/env bun
 
-import * as fs from "node:fs";
-import * as path from "node:path";
 import pkg from "./package.json";
 import { runAcp } from "./src/acp/server";
-import { downloadedAgyPath } from "./src/agy/binary";
-import { ensureAgy } from "./src/agy/installer";
 
 async function main(): Promise<void> {
   if (process.argv.includes("--version") || process.argv.includes("-v")) {
@@ -21,23 +17,6 @@ async function main(): Promise<void> {
   process.on("unhandledRejection", (reason) => {
     console.error("[agy-acp] unhandled rejection:", reason);
   });
-
-  const localBin = downloadedAgyPath();
-  const alreadyPresent = (() => {
-    try {
-      fs.accessSync(localBin, fs.constants.X_OK);
-      return true;
-    } catch {
-      return false;
-    }
-  })();
-  if (!alreadyPresent) {
-    await ensureAgy({
-      destDir: path.dirname(localBin),
-      log: console.error,
-      warn: console.error,
-    });
-  }
 
   const { connection } = runAcp();
 

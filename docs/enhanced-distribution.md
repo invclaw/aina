@@ -22,7 +22,7 @@ Linux ships one `bb-<tag>-linux-<arch>.tar.gz` per architecture (x64 and arm64).
 
 ### 1. 先验证适配器版本
 
-- AGY 的[历史分叉](https://github.com/hxy91819/antigravity-acp/commit/b625b513151a20483748300a87708dadc9d2288f)和[模型绑定、Steer 及定时续办](https://github.com/hxy91819/antigravity-acp/commit/4a0fc08e68b49a300227f8692f172fa24a0ab7db)已在[增强适配器](https://github.com/hxy91819/antigravity-acp/commit/68c78e53a2f78341b525446180782dedaee5778e)合并，已更新[启动器](https://github.com/invclaw/bb-plugins/tree/main/tools/agy-launch)的依赖锁。历史分叉需要 AGY 1.5.28 或更高版本。现有手动配置模板关闭了分叉，不能直接照搬。
+- AGY 启动器、适配器与配套 Hook 已合入工作区包 `packages/antigravity-acp`（不再引用外部 `bb-plugins/agy-launch` 或私有 CLI 下载）。启动器优先解析显式 `AGY_BIN`，否则从执行机 `PATH` 解析官方 `agy`，认证、探测、执行、用量、分叉与 Hook 管理使用同一可执行文件和账号环境，并以 `1.5.28` 为完整能力基线执行真实能力探测（不做版本白名单）。历史分叉需要 AGY `1.5.28` 或更高版本且 `agy acp` 声明 `sessionCapabilities.fork`。
 - Check login, model selection and chat with the [pinned Cursor SDK adapter](https://github.com/hxy91819/cursor-acp/tree/d1cbf7dd1a4d5d7fcf99ef87cb59a41e8910cd5d) and bundled runtime without cursor-agent.
 - 两个适配器和配套插件均按已验收的源码提交及依赖锁构建。发布记录列出对应版本，用户升级时无需自行匹配。
 
@@ -42,7 +42,7 @@ Linux ships one `bb-<tag>-linux-<arch>.tar.gz` per architecture (x64 and arm64).
 
 按实际探测结果提供功能。某一项不可用时，在对应 Agent 的状态中说明缺失的能力、原因和修复步骤。修复后重新检测，保留用户主动关闭的状态。
 
-- AGY 版本不支持历史分叉时，提示升级官方 CLI。保留已验证可用的对话和末尾分叉。不能将指定历史轮次的请求悄悄改成从最新轮次分叉。
+- AGY 显式可执行文件路径无效时直接报错并指出配置路径（不静默回退到 `PATH`）；未配置显式路径且 `PATH` 中缺失 `agy` 时报告未安装。版本低于 `1.5.28` 或 `agy acp` 未声明分叉支持时，说明缺失能力和升级步骤，保留已验证可用的对话和末尾分叉。不能将指定历史轮次的请求悄悄改成从最新轮次分叉。
 - Hook 安装或调用失败时，说明受影响的同轮 Steer 或定时续办功能，提供重新配置 Hook 的入口。普通对话和已验证可用的分叉仍可使用。
 - AGY 故障不影响 BB 启动或 Cursor 使用。Cursor 未登录或登录失效时，仅提示重新登录 Cursor。
 

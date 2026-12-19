@@ -6,8 +6,17 @@ lifecycle hooks, and tests.
 ## Runtime
 
 - Built into a self-contained ESM bundle (`dist/agy-entry.mjs`) by esbuild for
-  execution under the bundled Bun runtime, with no install-time downloads or
-  external repository fetches.
+  execution under the bundled Bun runtime, with no install-time downloads,
+  private CLI copies, or external repository fetches.
+- Resolves an explicit `AGY_BIN` executable first, otherwise resolves `agy` from
+  the execution host `PATH`, and uses that single resolved binary and account
+  environment across authentication, discovery, execution, usage, forks, and
+  hook management. Invalid explicit paths and missing or outdated (< `1.5.28`)
+  installations are reported clearly without falling back to private binaries.
+- Exports `@bb/antigravity-acp/cli` for shared CLI resolution and real
+  capability probing (`--version`, `agy acp` `initialize`, `agy plugin list`,
+  and `agy models`) using `1.5.28` as the full-support baseline without a
+  version whitelist.
 - Ships the `agy-acp-steer` hook plugin (`plugin/`), adapted during build/staging
   so hook commands invoke `$BB_AGY_BUN` and remain inert in standalone `agy` CLI
   sessions.

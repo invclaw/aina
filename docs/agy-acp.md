@@ -1,6 +1,8 @@
 # AGY 在 BB 中的可复用配置
 
-在 BB 中使用 [bb-plugins 的 AGY 启动器](https://github.com/invclaw/bb-plugins/tree/main/tools/agy-launch)及其锁定的 antigravity-acp。调用链是 `BB → Bun → tools/agy-launch/agy-entry.mjs → antigravity-acp → agy -p`。模型预热和执行使用同一个 AGY，登录状态由执行机提供。原生 `agy acp` 有独立的模型发现与轮次行为。
+BB 增强版已将 AGY 启动器与适配器合入仓库内工作区包 `packages/antigravity-acp`（`@bb/antigravity-acp`），通过随包 Bun 运行，不依赖系统 Bun，也已移除私有 CLI 下载路径和私有 `bin/agy` 优先逻辑。解析顺序固定为：显式 `AGY_BIN` 优先（无效时直接报错，不回退到 `PATH`），未设置时从执行机 `PATH` 解析官方 `agy`；认证、探测、模型发现、执行、用量、历史分叉与 Hook 管理共用同一已解析可执行文件和账号环境，并以 `1.5.28` 作为完整能力基线做真实能力探测（不做版本白名单）。
+
+下列手动步骤仅适用于仍在维护外置 [bb-plugins 的 AGY 启动器](https://github.com/invclaw/bb-plugins/tree/main/tools/agy-launch) 的旧环境。原生 `agy acp` 有独立的模型发现与轮次行为。
 
 Keep the [template](../config/agy-acp.example.json) on main. Use the collection lockfile for installation and updates.
 
@@ -45,7 +47,7 @@ bun --version
 
 缺少 PATH 配置时，日志可能出现 `sh: 1: bun: not found`。若日志报 `$HOME is not defined`，在 `agy` 条目的 `env` 中填入执行用户的主目录绝对路径。
 
-用 `--ignore-scripts` 跳过依赖的 AGY 下载脚本。启动器预热时使用 `AGY_BIN`。桥会优先使用依赖目录中的 `bin/agy`，复用旧目录时应核实该位置是否存在旧 binary，确保预热与执行使用同一版本。
+工作区版 `@bb/antigravity-acp` 与 `bb-agy` 启动器不再下载或读取私有 `bin/agy` 副本，也不再需要 `AGY_SKIP_DOWNLOAD`。若仍在使用旧版外置启动器，用 `--ignore-scripts` 跳过其下载脚本，并核实旧目录中不存在残留 `bin/agy` 以免遮蔽 `AGY_BIN`。
 
 ## 2. 注册完整配置，保留其他 provider
 

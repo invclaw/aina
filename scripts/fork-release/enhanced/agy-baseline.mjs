@@ -1,3 +1,4 @@
+import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -10,20 +11,26 @@ export async function prepareBaseline(runtime, env) {
   await mkdir(bin, { recursive: true });
   await rm(join(bin, "agy"), { force: true });
   const repaired = await verifyRecovery(runtime, env);
+  await mkdir(bin, { recursive: true });
   await writeFile(
     join(bin, "agy"),
     `#!/bin/sh\nexport FIXTURE_VERSION=1.5.24 FIXTURE_HOOK=missing\nexec "$AGY_BIN" "$@"\n`,
     { mode: 0o755, flag: "wx" },
   );
   const probe = await initialize(join(runtime, "bin/bb-agy"), repaired);
-  console.log("Private CLI conflict (diagnostic only)", {
+  const checkpoint =
+    probe.agentCapabilities.sessionCapabilities.fork?._meta?.[
+      "cursor-acp/checkpoint"
+    ] === true;
+  const steering = probe._meta?.midTurnSteering === true;
+  console.log("Private CLI conflict check", {
     configured: repaired.FIXTURE_VERSION,
-    checkpoint:
-      probe.agentCapabilities.sessionCapabilities.fork?._meta?.[
-        "cursor-acp/checkpoint"
-      ] === true,
-    steering: probe._meta?.midTurnSteering === true,
+    checkpoint,
+    steering,
   });
+  assert.equal(checkpoint, true);
+  assert.equal(steering, true);
+  await rm(bin, { recursive: true, force: true });
   const peer = fileURLToPath(new URL("./agy-peer.mjs", import.meta.url));
   for (const path of [join(runtime, "bin/bb-agy"), join(env.PATH, "agy")]) {
     await writeFile(

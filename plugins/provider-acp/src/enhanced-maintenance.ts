@@ -13,11 +13,22 @@ import {
 import { experimental_acpLaunchSpecSchema } from "@get-bb/plugin-sdk/provider-bridge/acp";
 import { z } from "zod";
 
-const statusSchema = z.object({
-  status: z.enum(["ready", "unauthenticated", "unknown", "not_installed"]),
-  statusMessage: z.string().nullable().default(null),
-  installedVersion: z.string().nullable().default(null),
-});
+const statusSchema = z
+  .object({
+    status: z.enum([
+      "ready",
+      "unauthenticated",
+      "expired",
+      "unsupported_version",
+      "unknown",
+      "not_installed",
+    ]),
+    statusMessage: z.string().nullable().default(null),
+    installedVersion: z.string().nullable().default(null),
+    minimumSupportedVersion: z.string().nullable().optional(),
+    loginCommand: z.string().nullable().optional(),
+  })
+  .passthrough();
 
 export function withEnhancedMaintenance(
   delegate: ProviderBridgeEntry,
@@ -86,6 +97,11 @@ export function withEnhancedMaintenance(
             return;
           }
           const health = statusSchema.parse(value);
+          const loginCommand = cursor
+            ? "'" + command.replaceAll("'", "'\\''") + "' login"
+            : health.loginCommand !== undefined
+              ? health.loginCommand
+              : "agy login";
           io.sendResult(
             id,
             providerHealthResultSchema.parse({
@@ -94,12 +110,10 @@ export function withEnhancedMaintenance(
                 ...health,
                 accountEmail: null,
                 planLabel: null,
-                minimumSupportedVersion: null,
+                minimumSupportedVersion: health.minimumSupportedVersion ?? null,
                 canInstall: false,
                 canUpdate: false,
-                loginCommand: cursor
-                  ? "'" + command.replaceAll("'", "'\\''") + "' login"
-                  : "agy login",
+                loginCommand,
               },
             }),
           );

@@ -39,5 +39,5 @@ Linux x64, local repack of `fork-v0.52.0-20261218.1` (`10b21a274e`, adapter `328
 
 ### Defects to fix
 
-- A private `antigravity-acp/bin/agy` at 1.5.24 took precedence over the explicit 1.5.28 fixture. Both checkpoint and steering disappeared after healthy initialization. Reproduced with the packaged launcher and separately with this checkout's launcher and pinned adapter `8f82457204` in a temporary staging directory. The diagnostic prints the outcome so a fix can restore both capabilities without breaking the baseline.
+- Fixed in [#133](https://github.com/invclaw/bb/issues/133): a private `antigravity-acp/bin/agy` at 1.5.24 previously took precedence over the explicit 1.5.28 fixture and hid both checkpoint and steering after healthy initialization. Private CLI download and private `bin/agy` lookup paths are now removed; `verifyRecovery` and `prepareBaseline` assert that a stale `antigravity-acp/bin/agy` cannot override the selected CLI and both checkpoint and steering remain enabled.
 - An actual `agy acp` 1.6.1 initialize request in an empty home returned `fork: {}` and no top-level `_meta.midTurnSteering`. BB declares the native entry tip-only. Missing declarations prevent relying on historical forks and same-turn delivery. They do not establish what happened to any particular user's input. Do not preserve these gaps as successor requirements.

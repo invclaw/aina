@@ -2,16 +2,21 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { client, ndJsonStream, RequestError } from "@agentclientprotocol/sdk";
 import { conversationDbPath } from "../conversation/database";
+import {
+  AGY_CHECKPOINT_KEY,
+  buildAgyExecutionEnv,
+  meetsAgyBaseline,
+} from "./cli";
 
-export const checkpointKey = "cursor-acp/checkpoint";
+export const checkpointKey = AGY_CHECKPOINT_KEY;
 
 export function supportsTurnFork(version: string) {
-  return Bun.semver.satisfies(version.trim(), ">=1.5.28");
+  return meetsAgyBaseline(version);
 }
 
 export function forkCapability(version: string) {
   if (supportsTurnFork(version)) return { _meta: { [checkpointKey]: true } };
-  return Bun.semver.satisfies(version.trim(), ">=1.5.23") ? {} : undefined;
+  return meetsAgyBaseline(version, "1.5.23") ? {} : undefined;
 }
 
 export function forkLastStep(dir: string, id: string) {
@@ -57,6 +62,7 @@ export async function forkConversation(
   cwd: string,
   sessionId: string,
   messageId: unknown,
+  env?: NodeJS.ProcessEnv,
 ) {
   if (
     messageId !== undefined &&
@@ -66,6 +72,7 @@ export async function forkConversation(
   }
   const child = Bun.spawn([binary, "acp"], {
     cwd,
+    env: buildAgyExecutionEnv(env ?? process.env, binary),
     stdin: "pipe",
     stdout: "pipe",
     stderr: "ignore",
@@ -88,9 +95,17 @@ export async function forkConversation(
           protocolVersion: 1,
           clientCapabilities: {},
         });
+        const forkCap = info.agentCapabilities?.sessionCapabilities?.fork;
+        const explicitCheckpoint =
+          typeof forkCap === "object" &&
+          forkCap !== null &&
+          typeof forkCap._meta === "object" &&
+          forkCap._meta !== null &&
+          (forkCap._meta as Record<string, unknown>)[checkpointKey] === true;
         if (
-          !info.agentCapabilities?.sessionCapabilities?.fork ||
+          !forkCap ||
           (messageId !== undefined &&
+            !explicitCheckpoint &&
             !supportsTurnFork(info.agentInfo?.version ?? ""))
         ) {
           throw new Error("AGY does not support the requested fork");

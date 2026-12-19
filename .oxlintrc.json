@@ -106,6 +106,7 @@
     {
       "files": [
         "packages/process-utils/src/**",
+        "packages/antigravity-acp/src/agy/cli.ts",
         "packages/test-helpers/**",
         "packages/provider-parity/**",
         "apps/connect-next/**",

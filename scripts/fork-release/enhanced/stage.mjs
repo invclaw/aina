@@ -10,7 +10,11 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { bundleOptions, stageAgyUsage } from "./stage-usage.mjs";
+import {
+  bundleOptions,
+  stageAgyLauncher,
+  stageAgyUsage,
+} from "./stage-usage.mjs";
 import versions from "./versions.json" with { type: "json" };
 
 const [repoArg, runtimeArg] = process.argv.slice(2);
@@ -43,7 +47,6 @@ try {
   mkdirSync(root);
   for (const file of [
     "versions.json",
-    "agy.mjs",
     "cursor.mjs",
     "package.json",
     "package-lock.json",
@@ -99,6 +102,7 @@ try {
   );
   run(process.execPath, ["patch.mjs"], root);
   rmSync(join(root, "patch.mjs"));
+  await stageAgyLauncher(repo, root, build);
   await stageAgyUsage(repo, root, build);
   for (const name of ["agy", "cursor"]) {
     const path = join(runtime, "bin", "bb-" + name);

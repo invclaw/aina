@@ -1,9 +1,21 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { parseAgyModelsOutput } from "./cli";
 
 export const MAX_PROMPT_ARG_LENGTH = 64 * 1024;
 export const STEER_PLUGIN_NAME = "agy-acp-steer";
+
+function normalizeSpawnEnv(
+  env?: NodeJS.ProcessEnv,
+): Record<string, string> | undefined {
+  if (!env) return undefined;
+  const normalized: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (typeof value === "string") normalized[key] = value;
+  }
+  return normalized;
+}
 
 export function preparePromptArg(
   prompt: string,
@@ -27,30 +39,29 @@ export interface DiscoveredModel {
 
 export async function discoverModels(
   binary: string,
+  env?: NodeJS.ProcessEnv,
 ): Promise<DiscoveredModel[]> {
   try {
-    const proc = Bun.spawn([binary, "models"], {
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
-    });
+    const spawnEnv = normalizeSpawnEnv(env);
+    const proc = Bun.spawn(
+      [binary, "models"],
+      spawnEnv
+        ? {
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore",
+            env: spawnEnv,
+          }
+        : {
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore",
+          },
+    );
     const text = await new Response(proc.stdout).text();
     const exitCode = await proc.exited;
     if (exitCode !== 0) return [];
-    return text
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0)
-      .map((line) => {
-        const parts = line.split(/\s+/);
-        const value = parts[0] ?? "";
-        const name = parts.length > 1 ? parts.slice(1).join(" ") : value;
-        return { value, name };
-      })
-      .filter(
-        (model) =>
-          model.value.length > 0 && /^[a-z0-9][a-z0-9._-]+$/i.test(model.value),
-      );
+    return parseAgyModelsOutput(text);
   } catch {
     return [];
   }
@@ -104,14 +115,29 @@ export function spawnAgy(
   });
 }
 
-export async function detectSteerPlugin(binary: string): Promise<boolean> {
-  if (process.env.AGY_ACP_DISABLE_STEER === "1") return false;
+export async function detectSteerPlugin(
+  binary: string,
+  env?: NodeJS.ProcessEnv,
+): Promise<boolean> {
+  const effectiveEnv = env ?? process.env;
+  if (effectiveEnv.AGY_ACP_DISABLE_STEER === "1") return false;
   try {
-    const proc = Bun.spawn([binary, "plugin", "list", "--json"], {
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
-    });
+    const spawnEnv = normalizeSpawnEnv(env);
+    const proc = Bun.spawn(
+      [binary, "plugin", "list", "--json"],
+      spawnEnv
+        ? {
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore",
+            env: spawnEnv,
+          }
+        : {
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore",
+          },
+    );
     const text = await new Response(proc.stdout).text();
     const exitCode = await proc.exited;
     if (exitCode !== 0) return false;
@@ -132,8 +158,10 @@ export async function detectSteerPlugin(binary: string): Promise<boolean> {
   }
 }
 
-export function extraArgsFromEnv(): string[] {
-  const raw = process.env.AGY_EXTRA_ARGS;
+export function extraArgsFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const raw = env.AGY_EXTRA_ARGS;
   return raw ? raw.split(/\s+/).filter((s) => s.length > 0) : [];
 }
 
@@ -141,14 +169,27 @@ export async function runNonInteractivePrompt(
   binary: string,
   prompt: string,
   cwd?: string,
+  env?: NodeJS.ProcessEnv,
 ): Promise<string> {
   try {
-    const proc = Bun.spawn([binary, "-p", prompt], {
-      cwd,
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
-    });
+    const spawnEnv = normalizeSpawnEnv(env);
+    const proc = Bun.spawn(
+      [binary, "-p", prompt],
+      spawnEnv
+        ? {
+            cwd,
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore",
+            env: spawnEnv,
+          }
+        : {
+            cwd,
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore",
+          },
+    );
     const text = await new Response(proc.stdout).text();
     const exitCode = await proc.exited;
     if (exitCode !== 0) return "";

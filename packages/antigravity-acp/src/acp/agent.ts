@@ -19,9 +19,9 @@ import type {
 } from "@agentclientprotocol/sdk";
 import { RequestError } from "@agentclientprotocol/sdk";
 import { BinaryReader } from "@bufbuild/protobuf/wire";
+import { formatAgyLoginCommand, probeAgyCapabilities } from "../agy/cli";
 import {
   type DiscoveredModel,
-  detectSteerPlugin,
   discoverModels,
   runNonInteractivePrompt,
 } from "../agy/process";
@@ -29,7 +29,6 @@ import {
   checkpointKey,
   forkConversation,
   forkLastStep,
-  forkCapability,
   turnCheckpoint,
 } from "../agy/fork";
 import { formatUsageOutput } from "../agy/usage-format";
@@ -58,6 +57,7 @@ export interface AgentConfig {
   skipNarration: boolean;
   version: string;
   stateDir?: string;
+  env?: NodeJS.ProcessEnv;
 }
 
 type Json = Record<string, unknown>;
@@ -75,7 +75,6 @@ export class AgyAcpAgent {
   private readonly sessions: SessionManager;
   private readonly adapter: Adapter;
   private readonly replayCache = new ReplayCache();
-  private readonly steerPluginReady: Promise<boolean>;
   private readonly modelsReady: Promise<void>;
   private readonly stateDir: string;
   private readonly modelsCacheFile: string;
@@ -99,10 +98,8 @@ export class AgyAcpAgent {
       conversationsDir: config.conversationsDir,
       workingDir: config.workingDir,
       skipNarration: config.skipNarration,
+      env: config.env,
     });
-    this.steerPluginReady = detectSteerPlugin(config.binary).then(
-      (available) => available && process.platform !== "win32",
-    );
     try {
       if (fs.existsSync(this.modelsCacheFile)) {
         const cached = JSON.parse(
@@ -123,7 +120,7 @@ export class AgyAcpAgent {
       }
     } catch {}
 
-    this.modelsReady = discoverModels(config.binary)
+    this.modelsReady = discoverModels(config.binary, config.env)
       .then((models) => {
         const changed =
           JSON.stringify(models) !== JSON.stringify(this.availableModels);
@@ -155,13 +152,17 @@ export class AgyAcpAgent {
   }
 
   async initialize(): Promise<InitializeResponse> {
-    const steerAvailable = await this.steerPluginReady;
+    const probed = this.config.binary
+      ? await probeAgyCapabilities(this.config.binary, {
+          env: this.config.env,
+          cwd: this.config.workingDir,
+        })
+      : null;
+    const steerAvailable = probed?.steerAvailable ?? false;
     this.adapter.setSteerAvailable(steerAvailable);
-    const version =
-      this.config.binary &&
-      Bun.spawnSync([this.config.binary, "--version"], {
-        timeout: 3000,
-      }).stdout.toString();
+    const loginCommand = this.config.binary
+      ? formatAgyLoginCommand(this.config.binary)
+      : "agy login";
     const response: InitializeResponse = {
       protocolVersion: 1,
       agentInfo: { name: "Antigravity", version: this.config.version },
@@ -169,7 +170,7 @@ export class AgyAcpAgent {
         loadSession: true,
         promptCapabilities: { image: true, embeddedContext: true },
         sessionCapabilities: {
-          fork: forkCapability(version || ""),
+          fork: probed?.forkCapability,
           list: {},
           delete: {},
           resume: {},
@@ -184,7 +185,7 @@ export class AgyAcpAgent {
           name: "Google Sign In",
           description:
             "Antigravity uses Google OAuth2 credentials managed by the agy CLI. " +
-            "Run `agy` to configure authentication if needed.",
+            `Run \`${loginCommand}\` to configure authentication if needed.`,
         },
       ],
     };
@@ -230,6 +231,7 @@ export class AgyAcpAgent {
       cwd,
       source.conversationId,
       params._meta?.[checkpointKey],
+      this.config.env,
     );
     const lastStepIdx = forkLastStep(
       this.config.conversationsDir,
@@ -391,6 +393,7 @@ export class AgyAcpAgent {
         this.config.binary,
         "/usage",
         session.cwd,
+        this.config.env,
       );
       await client.update(sessionId, {
         sessionUpdate: "agent_message_chunk",

@@ -184,6 +184,9 @@ case "$1 $2" in
   "plugin install")
     if [ "$FIXTURE_HOOK" = missing ]; then exit 1; fi
     /bin/cp "$3/hooks.json" "$HOME/hook/hooks.json";;
+  "acp ")
+    read -r _line
+    printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"%s"},"agentCapabilities":{"sessionCapabilities":{"fork":{}}}}}\\n' "$FIXTURE_VERSION";;
   *) exit 1;;
 esac
 `,
@@ -210,6 +213,25 @@ esac
   );
   assert.equal(healthy._meta.midTurnSteering, true);
   const repaired = { ...fake };
+  const privateBin = join(runtime, "enhanced/antigravity-acp/bin");
+  await mkdir(privateBin, { recursive: true });
+  await writeFile(
+    join(privateBin, "agy"),
+    `#!/bin/sh\nexport FIXTURE_VERSION=1.5.24 FIXTURE_HOOK=missing\nexec "$AGY_BIN" "$@"\n`,
+    { mode: 0o755 },
+  );
+  try {
+    const withStalePrivate = await initialize(command, repaired);
+    assert.equal(
+      withStalePrivate.agentCapabilities.sessionCapabilities.fork._meta[
+        "cursor-acp/checkpoint"
+      ],
+      true,
+    );
+    assert.equal(withStalePrivate._meta.midTurnSteering, true);
+  } finally {
+    await rm(privateBin, { recursive: true, force: true });
+  }
   for (const hook of ["disabled", "missing"]) {
     fake.FIXTURE_HOOK = hook;
     const result = status("status");

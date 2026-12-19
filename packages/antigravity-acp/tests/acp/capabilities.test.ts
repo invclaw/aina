@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { afterEach, describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -12,19 +11,44 @@ afterEach(() => {
   dirs = [];
 });
 
-function fakeAgy(pluginList: string): string {
+function fakeAgy(opts: {
+  version?: string;
+  pluginList: string;
+  acpFork?: "default" | "none" | "fail";
+  logFile?: string;
+}): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-capability-test-"));
   dirs.push(dir);
   const binary = path.join(dir, "agy");
+  const version = opts.version ?? "1.5.28";
+  const acpFork = opts.acpFork ?? "default";
+  const logLine = opts.logFile
+    ? `printf '%s|%s|%s\\n' "$0" "$HOME" "$*" >> ${JSON.stringify(opts.logFile)}`
+    : "";
+  const acpBody =
+    acpFork === "fail"
+      ? "exit 1"
+      : acpFork === "none"
+        ? `read -r _line; printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"%s"},"agentCapabilities":{"sessionCapabilities":{}}}}\\n' ${JSON.stringify(version)}`
+        : `read -r _line; printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"%s"},"agentCapabilities":{"sessionCapabilities":{"fork":{}}}}}\\n' ${JSON.stringify(version)}`;
   fs.writeFileSync(
     binary,
     `#!/bin/sh
+${logLine}
+if [ "$1" = "--version" ]; then
+  echo ${JSON.stringify(version)}
+  exit 0
+fi
 if [ "$1" = "plugin" ] && [ "$2" = "list" ]; then
-  printf '%s\\n' '${pluginList}'
+  printf '%s\\n' '${opts.pluginList}'
   exit 0
 fi
 if [ "$1" = "models" ]; then
   printf 'model-one Model One\\n'
+  exit 0
+fi
+if [ "$1" = "acp" ]; then
+  ${acpBody}
   exit 0
 fi
 exit 0
@@ -34,7 +58,7 @@ exit 0
   return binary;
 }
 
-function agentFor(binary: string, dir: string) {
+function agentFor(binary: string, dir: string, env?: NodeJS.ProcessEnv) {
   return new AgyAcpAgent({
     binary,
     conversationsDir: dir,
@@ -42,30 +66,76 @@ function agentFor(binary: string, dir: string) {
     skipNarration: false,
     version: "test",
     stateDir: path.join(dir, "state"),
+    env,
   });
 }
 
 describe.skipIf(process.platform === "win32")(
-  "steering capability negotiation",
+  "steering and fork capability negotiation",
   () => {
-    test("advertises native steering only when the installed plugin is enabled", async () => {
+    test("advertises native steering and checkpoint fork only when probed on the resolved binary", async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-capability-cwd-"));
       dirs.push(dir);
-      const binary = fakeAgy(
-        '[{"name":"agy-acp-steer","enabled":true,"hooks":["agy-acp-steer"]}]',
-      );
-      const result = await agentFor(binary, dir).initialize();
+      const logFile = path.join(dir, "calls.log");
+      const accountHome = path.join(dir, "account-home");
+      fs.mkdirSync(accountHome, { recursive: true });
+      const binary = fakeAgy({
+        version: "1.6.1",
+        pluginList:
+          '[{"name":"agy-acp-steer","enabled":true,"hooks":["agy-acp-steer"]}]',
+        logFile,
+      });
+      const result = await agentFor(binary, dir, {
+        HOME: accountHome,
+        PATH: "/usr/bin:/bin",
+      }).initialize();
       expect((result as any)._meta?.midTurnSteering).toBe(true);
+      expect(
+        (result.agentCapabilities?.sessionCapabilities?.fork as any)?._meta?.[
+          "cursor-acp/checkpoint"
+        ],
+      ).toBe(true);
+      const lines = fs
+        .readFileSync(logFile, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => line.split("|"));
+      for (const [invokedBin, invokedHome] of lines) {
+        expect(invokedBin).toBe(binary);
+        expect(invokedHome).toBe(accountHome);
+      }
     });
 
     test("does not advertise native steering when the plugin is disabled or absent", async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-capability-cwd-"));
       dirs.push(dir);
-      const binary = fakeAgy(
-        '[{"name":"agy-acp-steer","enabled":false,"hooks":["agy-acp-steer"]}]',
-      );
+      const binary = fakeAgy({
+        pluginList:
+          '[{"name":"agy-acp-steer","enabled":false,"hooks":["agy-acp-steer"]}]',
+      });
       const result = await agentFor(binary, dir).initialize();
       expect((result as any)._meta?.midTurnSteering).not.toBe(true);
+      expect(
+        (result.agentCapabilities?.sessionCapabilities?.fork as any)?._meta?.[
+          "cursor-acp/checkpoint"
+        ],
+      ).toBe(true);
+    });
+
+    test("does not advertise fork when real ACP probe omits fork even on version >= 1.5.28", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-capability-cwd-"));
+      dirs.push(dir);
+      const binary = fakeAgy({
+        version: "2.0.0",
+        acpFork: "none",
+        pluginList:
+          '[{"name":"agy-acp-steer","enabled":true,"hooks":["agy-acp-steer"]}]',
+      });
+      const result = await agentFor(binary, dir).initialize();
+      expect(
+        result.agentCapabilities?.sessionCapabilities?.fork,
+      ).toBeUndefined();
+      expect((result as any)._meta?.midTurnSteering).toBe(true);
     });
   },
 );

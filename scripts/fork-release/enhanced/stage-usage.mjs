@@ -7,6 +7,18 @@ export const bundleOptions = {
   bundle: true,
 };
 
+export async function stageAgyLauncher(repo, root, build) {
+  const entry = resolve(repo, "scripts/fork-release/enhanced/agy.mjs");
+  const result = await build({
+    entryPoints: [entry],
+    outfile: join(root, "agy.mjs"),
+    ...bundleOptions,
+    external: ["./usage.mjs"],
+    metafile: true,
+  });
+  return result.metafile;
+}
+
 export async function stageAgyUsage(repo, root, build) {
   const entry = resolve(repo, "plugins/provider-acp/src/agy-usage.ts");
   const result = await build({

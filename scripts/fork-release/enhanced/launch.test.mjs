@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
-  copyFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -14,8 +14,72 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { buildAntigravityAcp } from "../../../packages/antigravity-acp/scripts/build.mjs";
-import { stageAgyUsage } from "./stage-usage.mjs";
+import { stageAgyLauncher, stageAgyUsage } from "./stage-usage.mjs";
 import { initialize, verifyPluginInstructions } from "./smoke.mjs";
+
+function writeFixtureAgy(
+  filePath,
+  {
+    version = "1.5.28",
+    acpFork = "default",
+    installedHookDir,
+    logFile,
+    models = ["gemini-3.6-flash-medium Gemini 3.6 Flash"],
+  } = {},
+) {
+  const logLine = logFile
+    ? `printf '%s|%s|%s\\n' "$0" "$HOME" "$*" >> ${JSON.stringify(logFile)}`
+    : "";
+  const acpLine =
+    acpFork === "fail"
+      ? "exit 1"
+      : acpFork === "none"
+        ? `read -r _line; printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"%s"},"agentCapabilities":{"sessionCapabilities":{}}}}\\n' ${JSON.stringify(version)}`
+        : `read -r _line; printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"%s"},"agentCapabilities":{"sessionCapabilities":{"fork":{}}}}}\\n' ${JSON.stringify(version)}`;
+  const hookBlock = installedHookDir
+    ? `"plugin list")
+    if [ -d ${JSON.stringify(installedHookDir)} ]; then
+      printf '[{"name":"agy-acp-steer","enabled":true,"path":"%s","hooks":["agy-acp-steer"]}]' ${JSON.stringify(installedHookDir)}
+    else
+      echo '[]'
+    fi;;
+  "plugin install")
+    /bin/rm -rf ${JSON.stringify(installedHookDir)}
+    /bin/cp -R "$3" ${JSON.stringify(installedHookDir)};;`
+    : `"plugin list") echo '[]';;`;
+
+  writeFileSync(
+    filePath,
+    `#!/bin/sh
+${logLine}
+case "$1 $2" in
+  "--version ") echo ${JSON.stringify(version)};;
+  "models ") printf '%s\\n' ${models.map((m) => JSON.stringify(m)).join(" ")};;
+  ${hookBlock}
+  "acp ") ${acpLine};;
+  "--print /usage") printf 'Models\\tDaily Limit Remaining\\t72.5%%\\t\\n';;
+  "login ") echo "login-ok:$0:$HOME";;
+  *) exit 1;;
+esac
+`,
+    { mode: 0o755 },
+  );
+  return filePath;
+}
+
+function makePathWithoutBun(dir) {
+  const cleanBin = join(dir, "clean-path");
+  mkdirSync(cleanBin, { recursive: true });
+  for (const tool of ["sh", "rm", "cp"]) {
+    const candidate = existsSync(`/bin/${tool}`)
+      ? `/bin/${tool}`
+      : `/usr/bin/${tool}`;
+    if (existsSync(candidate)) {
+      symlinkSync(candidate, join(cleanBin, tool));
+    }
+  }
+  return cleanBin;
+}
 
 await test("enhanced installation instructions cover both bundled optional plugins", async () => {
   await verifyPluginInstructions(import.meta.dirname);
@@ -30,7 +94,7 @@ await test("enhanced adapter pins omit external AGY launcher and adapter reposit
   assert.equal(typeof versions.cursor, "string");
 });
 
-await test("workspace-built AGY adapter runs through agy.mjs without external installs", async (t) => {
+await test("workspace-built AGY adapter uses one CLI, ignores stale private bin/agy, and runs without system Bun", async (t) => {
   if (process.platform === "win32") return;
   const dir = mkdtempSync(join(tmpdir(), "bb-agy-workspace-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -40,34 +104,37 @@ await test("workspace-built AGY adapter runs through agy.mjs without external in
     sourceDir: join(repo, "packages/antigravity-acp"),
     esbuildBuild: build,
   });
-  copyFileSync(join(import.meta.dirname, "agy.mjs"), join(dir, "agy.mjs"));
+  await stageAgyLauncher(repo, dir, build);
+  await stageAgyUsage(repo, dir, build);
   assert.equal(existsSync(join(staged.outDir, "node_modules")), false);
 
+  const stalePrivateBin = join(staged.outDir, "bin");
+  mkdirSync(stalePrivateBin, { recursive: true });
+  writeFixtureAgy(join(stalePrivateBin, "agy"), {
+    version: "1.5.24",
+    acpFork: "fail",
+  });
+
+  const cleanPath = makePathWithoutBun(dir);
+  const pathAgyDir = join(dir, "path-agy");
+  mkdirSync(pathAgyDir, { recursive: true });
+  writeFixtureAgy(join(pathAgyDir, "agy"), {
+    version: "1.5.24",
+    acpFork: "default",
+  });
+
   const installedHook = join(dir, "installed-hook");
-  const fakeAgy = join(dir, "agy");
-  writeFileSync(
-    fakeAgy,
-    `#!/bin/sh
-case "$1 $2" in
-  "--version ") echo 1.5.28;;
-  "models ") printf 'gemini-3.6-flash-medium Gemini 3.6 Flash\\n';;
-  "plugin list")
-    if [ -d "${installedHook}" ]; then
-      printf '[{"name":"agy-acp-steer","enabled":true,"path":"%s","hooks":["agy-acp-steer"]}]' "${installedHook}"
-    else
-      echo '[]'
-    fi;;
-  "plugin install")
-    /bin/rm -rf "${installedHook}"
-    /bin/cp -R "$3" "${installedHook}";;
-  *) exit 1;;
-esac
-`,
-    { mode: 0o755 },
-  );
+  const logFile = join(dir, "invocations.log");
+  const accountHome = join(dir, "account-home");
+  mkdirSync(accountHome, { recursive: true });
+  const fakeAgy = writeFixtureAgy(join(dir, "explicit-agy"), {
+    version: "1.5.28",
+    installedHookDir: installedHook,
+    logFile,
+  });
   const env = {
-    HOME: join(dir, "home"),
-    PATH: "/usr/bin:/bin",
+    HOME: accountHome,
+    PATH: `${pathAgyDir}:${cleanPath}`,
     AGY_BIN: fakeAgy,
     AGY_ACP_STATE_DIR: join(dir, "state"),
   };
@@ -81,13 +148,39 @@ esac
   );
   assert.equal(repaired.status, "ready");
   assert.equal(repaired.statusMessage, null);
+  assert.equal(repaired.executablePath, fakeAgy);
+  assert.equal(repaired.executableSource, "explicit");
+  assert.equal(repaired.installedVersion, "1.5.28");
+  assert.equal(repaired.capabilities.checkpointFork.available, true);
+  assert.equal(repaired.capabilities.steering.available, true);
+
+  const loginOut = execFileSync(process.execPath, [wrapper, "login"], {
+    env,
+    encoding: "utf8",
+  }).trim();
+  assert.equal(loginOut, `login-ok:${fakeAgy}:${accountHome}`);
+
+  const usageResult = JSON.parse(
+    execFileSync(process.execPath, [wrapper, "usage"], {
+      env,
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(usageResult.usage.status, "ok");
 
   const whichBun = spawnSync("which", ["bun"], { encoding: "utf8" });
   const bunPath = whichBun.status === 0 ? whichBun.stdout.trim() : "";
   if (bunPath) {
     symlinkSync(bunPath, join(dir, "bun"));
+    assert.notEqual(
+      spawnSync("/bin/sh", ["-c", "command -v bun"], {
+        env: { PATH: env.PATH },
+      }).status,
+      0,
+    );
+
     const version = execFileSync(process.execPath, [wrapper, "--version"], {
-      env,
+      env: { HOME: accountHome, PATH: cleanPath },
       encoding: "utf8",
     }).trim();
     assert.match(version, /^\d+\.\d+\.\d+$/);
@@ -106,48 +199,200 @@ esac
       true,
     );
     assert.equal(caps._meta.midTurnSteering, true);
-  } else {
-    writeFileSync(
-      join(dir, "bun"),
-      `#!/bin/sh\nprintf '%s|%s|%s\\n' "$1" "$BB_AGY_BUN" "$AGY_SKIP_DOWNLOAD"\n`,
-      { mode: 0o755 },
+
+    const hookManifest = JSON.parse(
+      readFileSync(join(installedHook, "hooks.json"), "utf8"),
     );
-    const execLine = execFileSync(process.execPath, [wrapper, "--version"], {
-      env,
+    const scheduleCmd =
+      hookManifest["agy-acp-steer"].PreToolUse[0].hooks[0].command;
+    const hookRun = spawnSync("/bin/sh", ["-c", scheduleCmd], {
+      cwd: installedHook,
+      input: "{}",
+      env: {
+        PATH: cleanPath,
+        BB_AGY_BUN: join(dir, "bun"),
+        AGY_ACP_USE_BB_AUTOMATIONS: "1",
+      },
       encoding: "utf8",
-    }).trim();
-    assert.equal(
-      execLine,
-      `${join(dir, "antigravity-acp/agy-entry.mjs")}|${join(dir, "bun")}|1`,
-    );
+    });
+    assert.equal(hookRun.status, 0);
+    assert.equal(JSON.parse(hookRun.stdout).decision, "deny");
+  }
+
+  const calls = readFileSync(logFile, "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => line.split("|"));
+  assert.ok(calls.length >= 6);
+  for (const [invokedBin, invokedHome] of calls) {
+    assert.equal(invokedBin, fakeAgy);
+    assert.equal(invokedHome, accountHome);
   }
 });
 
-await test("old AGY and failed hooks preserve chat and identify both repairs", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "bb-agy-"));
+await test("reports invalid explicit paths clearly without falling back to PATH and handles upgrades", async (t) => {
+  if (process.platform === "win32") return;
+  const dir = mkdtempSync(join(tmpdir(), "bb-agy-resolve-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = join(import.meta.dirname, "../../..");
+  await stageAgyLauncher(repo, dir, build);
+  await stageAgyUsage(repo, dir, build);
+  const wrapper = join(dir, "agy.mjs");
+
+  const pathDir = join(dir, "path-bin");
+  mkdirSync(pathDir, { recursive: true });
+  const installedHook = join(dir, "hook");
+  const pathAgy = writeFixtureAgy(join(pathDir, "agy"), {
+    version: "1.5.24",
+    acpFork: "default",
+  });
+
+  const oldPathStatus = JSON.parse(
+    execFileSync(process.execPath, [wrapper, "status"], {
+      env: { HOME: dir, PATH: `${pathDir}:/usr/bin:/bin` },
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(oldPathStatus.status, "ready");
+  assert.equal(oldPathStatus.executablePath, pathAgy);
+  assert.equal(oldPathStatus.executableSource, "path");
+  assert.equal(oldPathStatus.outdated, true);
+  assert.equal(oldPathStatus.capabilities.tipFork.available, true);
+  assert.equal(oldPathStatus.capabilities.checkpointFork.available, false);
+  assert.match(oldPathStatus.statusMessage, /1\.5\.28/);
+  assert.match(oldPathStatus.statusMessage, /bb-agy repair/);
+
+  writeFixtureAgy(pathAgy, {
+    version: "2.0.0",
+    acpFork: "none",
+    installedHookDir: installedHook,
+  });
+  const noForkNewerStatus = JSON.parse(
+    execFileSync(process.execPath, [wrapper, "status"], {
+      env: { HOME: dir, PATH: `${pathDir}:/usr/bin:/bin` },
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(noForkNewerStatus.status, "ready");
+  assert.equal(noForkNewerStatus.installedVersion, "2.0.0");
+  assert.equal(noForkNewerStatus.meetsBaseline, true);
+  assert.equal(noForkNewerStatus.capabilities.tipFork.available, false);
+  assert.equal(noForkNewerStatus.capabilities.checkpointFork.available, false);
+
+  const missingExplicit = join(dir, "missing-agy");
+  const invalidStatus = JSON.parse(
+    execFileSync(process.execPath, [wrapper, "status"], {
+      env: {
+        HOME: dir,
+        PATH: `${pathDir}:/usr/bin:/bin`,
+        AGY_BIN: missingExplicit,
+      },
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(invalidStatus.status, "unknown");
+  assert.equal(invalidStatus.resolution.kind, "invalid_explicit");
+  assert.match(invalidStatus.statusMessage, /missing-agy/);
+
+  const invalidUsage = JSON.parse(
+    execFileSync(process.execPath, [wrapper, "usage"], {
+      env: {
+        HOME: dir,
+        PATH: `${pathDir}:/usr/bin:/bin`,
+        AGY_BIN: missingExplicit,
+      },
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(invalidUsage.usage.status, "error");
+  assert.match(invalidUsage.usage.message, /missing-agy/);
+
+  const missingOnPath = JSON.parse(
+    execFileSync(process.execPath, [wrapper, "status"], {
+      env: { HOME: dir, PATH: "/usr/bin:/bin" },
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(missingOnPath.status, "not_installed");
+  assert.equal(missingOnPath.resolution.kind, "not_installed");
+
+  const failedLaunch = spawnSync(process.execPath, [wrapper], {
+    env: {
+      HOME: dir,
+      PATH: `${pathDir}:/usr/bin:/bin`,
+      AGY_BIN: missingExplicit,
+    },
+    encoding: "utf8",
+  });
+  assert.notEqual(failedLaunch.status, 0);
+  assert.match(failedLaunch.stderr, /missing-agy/);
+});
+
+await test("PATH-resolved AGY also ignores stale private bin/agy copies", async (t) => {
+  if (process.platform === "win32") return;
+  const whichBun = spawnSync("which", ["bun"], { encoding: "utf8" });
+  const bunPath = whichBun.status === 0 ? whichBun.stdout.trim() : "";
+  if (!bunPath) return;
+
+  const dir = mkdtempSync(join(tmpdir(), "bb-agy-path-private-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = join(import.meta.dirname, "../../..");
+  const staged = await buildAntigravityAcp({
+    outDir: join(dir, "antigravity-acp"),
+    sourceDir: join(repo, "packages/antigravity-acp"),
+    esbuildBuild: build,
+  });
+  await stageAgyLauncher(repo, dir, build);
+  symlinkSync(bunPath, join(dir, "bun"));
+
+  const stalePrivateBin = join(staged.outDir, "bin");
+  mkdirSync(stalePrivateBin, { recursive: true });
+  writeFixtureAgy(join(stalePrivateBin, "agy"), {
+    version: "1.5.24",
+    acpFork: "fail",
+  });
+
+  const cleanPath = makePathWithoutBun(dir);
+  const pathDir = join(dir, "path-bin");
+  mkdirSync(pathDir, { recursive: true });
+  const installedHook = join(dir, "installed-hook");
+  const pathAgy = writeFixtureAgy(join(pathDir, "agy"), {
+    version: "1.6.1",
+    installedHookDir: installedHook,
+  });
+  const env = {
+    HOME: join(dir, "home"),
+    PATH: `${pathDir}:${cleanPath}`,
+    AGY_ACP_STATE_DIR: join(dir, "state"),
+  };
+  mkdirSync(env.HOME, { recursive: true });
+
+  const wrapper = join(dir, "agy.mjs");
+  const repaired = JSON.parse(
+    execFileSync(process.execPath, [wrapper, "repair"], {
+      env,
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(repaired.status, "ready");
+  assert.equal(repaired.executablePath, pathAgy);
+  assert.equal(repaired.executableSource, "path");
+  assert.equal(repaired.installedVersion, "1.6.1");
+
+  const launcher = join(dir, "bb-agy");
   writeFileSync(
-    join(dir, "agy"),
-    `#!/bin/sh
-case "$1 $2" in
-  "--version ") echo 1.5.24;;
-  "models ") echo 'model Model';;
-  "plugin list") echo '[]';;
-  *) exit 1;;
-esac
-`,
+    launcher,
+    `#!/bin/sh\nexec "${process.execPath}" "${wrapper}" "$@"\n`,
     { mode: 0o755 },
   );
-  const result = JSON.parse(
-    execFileSync(
-      process.execPath,
-      [join(import.meta.dirname, "agy.mjs"), "status"],
-      { env: { HOME: dir, PATH: dir }, encoding: "utf8" },
-    ),
+  const caps = await initialize(launcher, env);
+  assert.equal(
+    caps.agentCapabilities.sessionCapabilities.fork._meta[
+      "cursor-acp/checkpoint"
+    ],
+    true,
   );
-  assert.equal(result.status, "ready");
-  assert.match(result.statusMessage, /1.5.28/);
-  assert.match(result.statusMessage, /bb-agy repair/);
+  assert.equal(caps._meta.midTurnSteering, true);
 });
 
 await test("staged AGY launcher reads quotas offline from the official provider", async (t) => {
@@ -162,8 +407,8 @@ await test("staged AGY launcher reads quotas offline from the official provider"
     resolve(staged?.[1].entryPoint ?? ""),
     join(repo, "plugins/provider-acp/src/agy-usage.ts"),
   );
+  await stageAgyLauncher(repo, dir, build);
   const launcher = join(dir, "agy.mjs");
-  copyFileSync(join(import.meta.dirname, "agy.mjs"), launcher);
   const binary = join(dir, "fixture agy");
   writeFileSync(
     binary,
@@ -174,15 +419,19 @@ printf 'Models\\tDaily Limit Remaining\\t72.5%%\\t\\n'
 `,
     { mode: 0o755 },
   );
-  const usage = (command) =>
+  const usage = (env) =>
     JSON.parse(
       execFileSync(process.execPath, [launcher, "usage"], {
-        env: { HOME: dir, AGY_BIN: command, PATH: dir },
+        env: { HOME: dir, ...env },
         encoding: "utf8",
       }),
     ).usage;
-  assert.deepEqual(usage(binary).windows, [
+  assert.deepEqual(usage({ AGY_BIN: binary, PATH: dir }).windows, [
     { label: "Models: Daily limit", usedPercent: 27.5, resetsAt: null },
   ]);
-  assert.equal(usage(join(dir, "missing")).status, "not_installed");
+  assert.equal(usage({ PATH: dir }).status, "not_installed");
+  assert.equal(
+    usage({ AGY_BIN: join(dir, "missing"), PATH: dir }).status,
+    "error",
+  );
 });

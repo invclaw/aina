@@ -1,7 +1,9 @@
+import * as os from "node:os";
+import * as path from "node:path";
 import { agent, methods, ndJsonStream } from "@agentclientprotocol/sdk";
 import pkg from "../../package.json";
 import { resolveAgyBinary } from "../agy/binary";
-import { CONVERSATION_DIR } from "../constants";
+import { buildAgyExecutionEnv } from "../agy/cli";
 import { AgyAcpAgent } from "./agent";
 import { AcpClient } from "./client";
 
@@ -24,13 +26,22 @@ type SetSessionModelParams = { sessionId?: string; modelId?: string };
 
 export function runAcp() {
   const skipNarration = process.argv.includes("--skip-narration");
+  const binary = resolveAgyBinary();
+  const env = buildAgyExecutionEnv(process.env, binary);
+  const accountHome = env.HOME || env.USERPROFILE || os.homedir();
+  const conversationsDir =
+    env.AGY_CONVERSATIONS_DIR ||
+    path.join(accountHome, ".gemini", "antigravity-cli", "conversations");
+  const stateDir = env.AGY_ACP_STATE_DIR || path.join(accountHome, ".agy-acp");
 
   const agentImpl = new AgyAcpAgent({
-    binary: resolveAgyBinary(),
-    conversationsDir: CONVERSATION_DIR,
+    binary,
+    conversationsDir,
     workingDir: process.cwd(),
     skipNarration,
     version: pkg.version ?? "0.0.0",
+    stateDir,
+    env,
   });
 
   const stream = ndJsonStream(stdoutWritable(), Bun.stdin.stream());

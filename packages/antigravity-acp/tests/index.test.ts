@@ -34,11 +34,33 @@ describe("Root index.ts (CLI args & main logic)", () => {
     expect(stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
+  test("does not perform any private CLI download on startup", async () => {
+    const script = `
+			import { mock } from "bun:test";
+			globalThis.fetch = () => { console.error("UNEXPECTED_FETCH"); throw new Error("unexpected fetch"); };
+			mock.module("./src/acp/server", () => ({ runAcp: () => ({ connection: { closed: new Promise(() => {}) } }) }));
+			await import("./index.ts");
+			setTimeout(() => process.exit(0), 50);
+		`;
+    const testFile = path.join(process.cwd(), "test-no-download.ts");
+    fs.writeFileSync(testFile, script);
+    const proc = Bun.spawn([process.execPath, "run", "test-no-download.ts"], {
+      stderr: "pipe",
+      stdout: "pipe",
+      env: { ...process.env, PATH: "/nonexistent" },
+    });
+    const exitCode = await proc.exited;
+    const stderr = await new Response(proc.stderr).text();
+    fs.unlinkSync(testFile);
+
+    expect(exitCode).toBe(0);
+    expect(stderr).not.toContain("UNEXPECTED_FETCH");
+  });
+
   test("unhandled rejection logging", async () => {
     const script = `
 			import { mock } from "bun:test";
 			mock.module("./src/acp/server", () => ({ runAcp: () => ({ connection: { closed: new Promise(() => {}) } }) }));
-			mock.module("./src/agy/installer", () => ({ ensureAgy: async () => {} }));
 			await import("./index.ts");
 			Promise.reject(new Error("Test unhandled rejection"));
 			setTimeout(() => process.exit(0), 50);
@@ -57,56 +79,10 @@ describe("Root index.ts (CLI args & main logic)", () => {
     expect(stderr).toContain("Test unhandled rejection");
   });
 
-  test("ensureAgy is called if fs.accessSync fails", async () => {
-    const script = `
-			import { mock } from "bun:test";
-			mock.module("./src/agy/binary", () => ({ downloadedAgyPath: () => "/does/not/exist/ever" }));
-			mock.module("./src/agy/installer", () => ({ ensureAgy: async () => { console.error("CALLED_ENSURE_AGY"); } }));
-			mock.module("./src/acp/server", () => ({ runAcp: () => ({ connection: { closed: new Promise(() => {}) } }) }));
-			await import("./index.ts");
-			setTimeout(() => process.exit(0), 50);
-		`;
-    const testFile = path.join(process.cwd(), "test-ensureAgy.ts");
-    fs.writeFileSync(testFile, script);
-    const proc = Bun.spawn([process.execPath, "run", "test-ensureAgy.ts"], {
-      stderr: "pipe",
-    });
-    await proc.exited;
-    const stderr = await new Response(proc.stderr).text();
-    fs.unlinkSync(testFile);
-
-    expect(stderr).toContain("CALLED_ENSURE_AGY");
-  });
-
-  test("ensureAgy is skipped if fs.accessSync succeeds", async () => {
-    const script = `
-			import { mock } from "bun:test";
-			mock.module("./src/agy/binary", () => ({ downloadedAgyPath: () => process.execPath })); // bun is definitely executable
-			mock.module("./src/agy/installer", () => ({ ensureAgy: async () => { console.error("CALLED_ENSURE_AGY"); } }));
-			mock.module("./src/acp/server", () => ({ runAcp: () => ({ connection: { closed: new Promise(() => {}) } }) }));
-			await import("./index.ts");
-			setTimeout(() => process.exit(0), 50);
-		`;
-    const testFile = path.join(process.cwd(), "test-ensureAgy-skip.ts");
-    fs.writeFileSync(testFile, script);
-    const proc = Bun.spawn(
-      [process.execPath, "run", "test-ensureAgy-skip.ts"],
-      {
-        stderr: "pipe",
-      },
-    );
-    await proc.exited;
-    const stderr = await new Response(proc.stderr).text();
-    fs.unlinkSync(testFile);
-
-    expect(stderr).not.toContain("CALLED_ENSURE_AGY");
-  });
-
   test("fatal error catch block triggers process.exit(1)", async () => {
     const script = `
 			import { mock } from "bun:test";
 			mock.module("./src/acp/server", () => ({ runAcp: () => { throw new Error("Test fatal error"); } }));
-			mock.module("./src/agy/installer", () => ({ ensureAgy: async () => {} }));
 			await import("./index.ts");
 		`;
     const testFile = path.join(process.cwd(), "test-fatal.ts");

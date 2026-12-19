@@ -17,7 +17,6 @@ describe("ACP Server E2E", () => {
       stderr: "inherit",
       env: {
         ...process.env,
-        AGY_SKIP_DOWNLOAD: "1",
         AGY_ACP_STATE_DIR: stateDir,
       },
     });

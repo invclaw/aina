@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -75,7 +76,7 @@ describe("workspace antigravity-acp build", () => {
     ).toThrow(/Unexpected AGY hook command/);
   });
 
-  test("bundles self-contained adapter, adapts hooks for bundled Bun, and preserves protocol fields", async () => {
+  test("bundles self-contained adapter, ignores stale private bin/agy, probes real capabilities, and adapts hooks for bundled Bun", async () => {
     const work = mkdtempSync(join(tmpdir(), "bb-agy-build-"));
     try {
       const outDir = join(work, "staged");
@@ -102,6 +103,23 @@ describe("workspace antigravity-acp build", () => {
 
       if (process.platform === "win32") return;
 
+      const stalePrivateDir = join(outDir, "bin");
+      mkdirSync(stalePrivateDir, { recursive: true });
+      const stalePrivateAgy = join(stalePrivateDir, "agy");
+      writeFileSync(
+        stalePrivateAgy,
+        `#!/bin/sh
+case "$1 $2" in
+  "--version ") echo 1.5.24;;
+  "models ") printf 'stale-model Stale Model\\n';;
+  "plugin list") echo '[]';;
+  "acp ") exit 1;;
+  *) exit 1;;
+esac
+`,
+      );
+      chmodSync(stalePrivateAgy, 0o755);
+
       const fakeAgy = join(work, "agy");
       writeFileSync(
         fakeAgy,
@@ -110,6 +128,9 @@ case "$1 $2" in
   "--version ") echo 1.5.28;;
   "models ") printf 'gemini-3.6-flash-medium Gemini 3.6 Flash\\n';;
   "plugin list") printf '[{"name":"agy-acp-steer","enabled":true,"path":"%s","hooks":["agy-acp-steer"]}]' "${pluginDir}";;
+  "acp ")
+    read -r _line
+    printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"1.5.28"},"agentCapabilities":{"sessionCapabilities":{"fork":{}}}}}\\n';;
   *) exit 1;;
 esac
 `,
@@ -120,7 +141,6 @@ esac
         HOME: home,
         PATH: "/usr/bin:/bin",
         AGY_BIN: fakeAgy,
-        AGY_SKIP_DOWNLOAD: "1",
         AGY_ACP_STATE_DIR: stateDir,
       });
       const agentCaps = isRecord(init.agentCapabilities)
@@ -150,6 +170,17 @@ esac
             )
         : [];
       expect(cachedValues).toEqual(["gemini-3.6-flash-medium"]);
+
+      const invalidExplicit = Bun.spawnSync([process.execPath, entry], {
+        env: {
+          HOME: home,
+          PATH: `${work}:/usr/bin:/bin`,
+          AGY_BIN: join(work, "missing-agy"),
+          AGY_ACP_STATE_DIR: stateDir,
+        },
+      });
+      expect(invalidExplicit.exitCode).not.toBe(0);
+      expect(invalidExplicit.stderr.toString()).toContain("missing-agy");
 
       const hooksRaw: unknown = JSON.parse(
         readFileSync(join(pluginDir, "hooks.json"), "utf8"),
