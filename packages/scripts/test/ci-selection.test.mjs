@@ -4,12 +4,14 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it, onTestFinished } from "vitest";
+import { parse } from "yaml";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -613,6 +615,61 @@ it.each([
     expect(
       plan.tests.include.some((job) => job.filter.includes("--filter=@bb/db")),
     ).toBe(true);
+  },
+  30000,
+);
+
+it.skipIf(process.platform === "win32")(
+  "publishes the fast PR matrix from the Actions selection step and falls back on query failure",
+  () => {
+    const f = fixture();
+    const file = "src/index.test.ts";
+    const fast = f.plan("apps/app/" + file, { stage: "fast" });
+    const workflow = parse(
+      readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"),
+    );
+    const step = workflow.jobs.plan.steps.find(({ id }) => id === "select");
+    symlinkSync(
+      join(root, "scripts/plan-ci.mjs"),
+      join(f.cwd, "scripts/plan-ci.mjs"),
+    );
+    f.git("remote", "add", "origin", ".");
+    const run = (query) => {
+      const output = join(f.cwd, "output");
+      writeFileSync(output, "");
+      execFileSync(
+        "bash",
+        ["-eo", "pipefail", "-c", `npx() { ${query}; }\n${step.run}`],
+        {
+          cwd: f.cwd,
+          env: {
+            ...process.env,
+            MODE: "affected",
+            BASE_SHA: f.base,
+            GITHUB_EVENT_NAME: "pull_request",
+            RUNNER_TEMP: f.cwd,
+            GITHUB_OUTPUT: output,
+            GITHUB_STEP_SUMMARY: join(f.cwd, "summary"),
+          },
+          stdio: "pipe",
+        },
+      );
+      return JSON.parse(
+        readFileSync(output, "utf8").trim().slice("selection=".length),
+      );
+    };
+    const selected = run("cat affected.json");
+    expect(selected).toEqual(fast);
+    expect(selected.tests.include).toMatchObject([
+      { shard: "app-1", vitestShard: "", testFiles: [file] },
+    ]);
+    const fallback = run("return 1");
+    expect(fallback.packaging).toBe(true);
+    expect(
+      fallback.tests.include
+        .filter(({ filter }) => filter === "--filter=@bb/app")
+        .map(({ vitestShard }) => vitestShard),
+    ).toEqual(Array.from({ length: 8 }, (_, i) => `${i + 1}/8`));
   },
   30000,
 );

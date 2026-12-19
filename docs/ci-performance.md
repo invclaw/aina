@@ -19,13 +19,13 @@ The primary CI run for [#78](https://github.com/invclaw/bb/actions/runs/49962631
 
 ## Staged verification and rollout
 
-The blocking PR plan remains incremental until the designated host has demonstrated
-successful cumulative and nightly runs. The Actions plan summary also prints the
-advisory fast selection from the same base and Turbo query. Keep Required PR
-checks, safari, both version checks, bb box, domain review and stable plugin
-compatibility evidence. Skipping a hook never exempts a PR. Roll back a future
-switch by selecting incremental again. Compare plans from a clean, installed
-checkout with a pinned ancestor in BASE.
+Local CI and Actions use fast selection by default for PRs. The Linux scheduler
+uses incremental checks from the last green main SHA and full checks nightly.
+Keep Required PR checks, safari, both version checks, bb box, domain review and
+stable plugin compatibility evidence. Skipping a hook never exempts a PR.
+Use `--stage incremental` to compare broader coverage locally. To roll back the
+PR policy, restore the incremental default in `scripts/lib/ci-stage.mjs`.
+Compare plans from a clean, installed checkout with a pinned ancestor in BASE.
 
 ```sh
 BASE=$(git merge-base origin/main HEAD)
@@ -38,11 +38,13 @@ node scripts/verify-ci-inputs.mjs
 Remove `--dry-run --json` and add `--report-file /absolute/path/run.json`
 for execution. Run Local CI directly so its queue can admit Docker and native checks. Scheduled runs supplement Docker with native package smoke (including AppImage lifecycle under Xvfb) and fork maintenance whenever selected. Full regression retains ordinary
 integration tests and recorded provider fixtures. It does not exercise live models. The input probe uses the Git index and real Turbo dry runs.
-Fast preview limits standalone tests and ordinary client or plugin leaf edits
+Fast selection limits standalone tests and ordinary client or plugin leaf edits
 to their owner. Helpers, shared packages, mixed edits and risk paths retain
 affected coverage. Missing evidence expands coverage or stops planning.
-Compare the selected commands with subsequent incremental and full reports
-before enabling any lighter gate.
+When all changed files have matching Vitest tests in one workspace, the test
+command passes those files to Turbo and clears the Vitest shard. Otherwise
+the owner suite retains its normal Actions shards. Turbo keys include test
+arguments and `BB_CI_TEST_SHARD`.
 
 ### Optional live provider checks
 
@@ -156,13 +158,21 @@ ID. `--native-diagnostics` runs on the host for investigation and is
 reported separately; it is not equivalent coverage. `docker/local-ci/README.md`
 documents the reproducible build and shared-digest update process.
 
-Heavy runs reserve capacity through `scripts/ci-queue.mjs`, a host-wide queue
-shared by all worktrees. A capable host may admit up to two Docker verification
-jobs; native verification owns the single fixed `bb-local-verification` scope,
-waits for any current owner instead of interrupting it, and is exclusive. A small host starts with one heavy slot in either mode. Package
-scopes remain serialized as a single host-wide job. Lightweight checks may use
-remaining capacity, and an older request that cannot fit is bypassed at
-most twice before the next fitting slot is reserved for it. Capacity comes from
+Local CI reserves capacity through `scripts/ci-queue.mjs`, a host-wide queue
+shared by all worktrees. A capable host may admit two heavy Docker verification
+jobs. Small hosts start with one heavy slot. Native verification is exclusive
+and waits for the fixed `bb-local-verification` scope. Package runs serialize
+with each other and with heavy checks.
+
+For a lightweight documentation or maintenance plan, Docker installs only root
+dependencies with install scripts disabled. Safari, the provider ratchet,
+repository rules, fixtures, formatting, lint and the other mandatory checks still
+run. If any check requires broader dependencies, the plan keeps its heavy or
+package reservation. A light run needs one CPU and 1 GiB and can share a host
+with Docker packaging when both fit. A waiting job that fits goes first. One
+that cannot fit may be bypassed at most twice, and a waiting exclusive native
+job reserves the next slot. The preview uses the same admission rules.
+Capacity comes from
 effective CPU, memory and ancestor limits and never treats an unknown limit as
 unlimited. Cancellation and crashed owners release reservations; a surviving
 container keeps its reservation until it exits. `node scripts/ci-queue.mjs

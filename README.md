@@ -260,7 +260,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 The [Git hooks](scripts/safari/README.md) installed by pnpm check staged
 formatting, lint, repository rules and Safari before commit. Before push,
 they run scoped type checks and related tests. See [staged CI](docs/ci-performance.md#staged-verification-and-rollout)
-for fast previews, required PR checks and opt-in Linux regression.
+for fast PR checks and opt-in Linux regression.
 
 ## Troubleshooting
 

@@ -38,7 +38,7 @@ function check(overrides = {}) {
     id: "expensive-stage",
     gate: "Required PR checks",
     profile: "verification",
-    needsDeps: false,
+    dependencyScope: "none",
     resumable: true,
     outputs: ["out/result.txt"],
     commands: [{ command: "node", args: ["stage.mjs"] }],
@@ -290,7 +290,11 @@ await test("corrupt receipts are ignored and removed receipts are misses", () =>
   }
 });
 
-await test("definition digests change when a command or required output changes", () => {
+await test("definition digests track commands, dependency scope and required outputs", () => {
+  assert.notEqual(
+    definitionDigest(check({ dependencyScope: "workspace" })),
+    definitionDigest(check({ dependencyScope: "root" })),
+  );
   assert.notEqual(
     definitionDigest(check()),
     definitionDigest(

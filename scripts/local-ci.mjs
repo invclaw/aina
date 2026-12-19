@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { resolveCiStage } from "./lib/ci-stage.mjs";
 import {
   dedupeTestShards,
   detectUnverifiedPlatforms,
@@ -25,7 +26,7 @@ import {
   touchesForkMaintenance,
 } from "./lib/ci-checks.mjs";
 import { executeChecks } from "./lib/ci-execute.mjs";
-import { QueueStore, defaultQueueDir, planAllocation } from "./ci-queue.mjs";
+import { QueueStore, defaultQueueDir, evaluateWaiters } from "./ci-queue.mjs";
 import { ReceiptStore, computeReceiptInputs } from "./ci-receipts.mjs";
 import {
   buildKey,
@@ -51,14 +52,13 @@ export {
 };
 
 const GiB = 1024 ** 3;
-const QUEUE_PROFILES = new Set(["light", "heavy", "package"]);
 
 export function parseCliArgs(argv) {
   const { values } = parseArgs({
     args: argv,
     options: {
       base: { type: "string", default: "origin/main" },
-      stage: { type: "string", default: "incremental" },
+      stage: { type: "string" },
       "retry-failed": { type: "boolean", default: false },
       full: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
@@ -83,11 +83,7 @@ export function parseCliArgs(argv) {
     strict: true,
     allowPositionals: false,
   });
-  const stage = values.full ? "full" : values.stage;
-  if (!["fast", "incremental", "full"].includes(stage))
-    throw new Error("Unknown stage");
-  if (stage === "fast" && values["post-pr"])
-    throw new Error("Fast preview cannot attest PR checks");
+  const stage = resolveCiStage(values);
   let postPr = null;
   if (values["post-pr"] !== undefined) {
     if (!/^[1-9]\d*$/u.test(values["post-pr"])) {
@@ -201,7 +197,7 @@ export function formatMarkdownReport(report) {
     "",
     `- **Head SHA**: \`${report.headSha}\`${report.dirty ? " (dirty working tree)" : ""}`,
     `- **Base**: \`${report.baseRef}\` (\`${String(report.baseSha).slice(0, 10)}\`)`,
-    `- **Selection**: ${report.planReason}`,
+    `- **Selection**: ${report.stage} / ${report.planReason}`,
     `- **Total duration**: ${formatDuration(report.durationMs)}`,
     `- **Execution mode**: ${environment.mode ?? "native"}${environment.diagnostics ? " (native diagnostics; not Docker-equivalent coverage)" : ""}`,
     `- **Node / Host**: ${report.nodeVersion} (${report.platform}/${report.arch})`,
@@ -462,8 +458,14 @@ function resolveChecks({
   };
 }
 
-function queueProfile(checks) {
+export function queueProfile(checks, executionMode, selection) {
   if (checks.some((check) => check.profile === "package")) return "package";
+  if (
+    executionMode === "docker" &&
+    selection.lightweight &&
+    checks.every((check) => ["none", "root"].includes(check.dependencyScope))
+  )
+    return "light";
   if (checks.some((check) => check.nativeIsolation)) return "heavy";
   return "light";
 }
@@ -492,31 +494,28 @@ function describeImage(repoRoot) {
   }
 }
 
-function previewQueue({
-  opts,
-  profile,
-  checks,
-  receipts,
-  ctx,
-  imageId,
-  exclusive,
-}) {
+function previewQueue({ opts, profile, exclusive }) {
   if (!opts.queueEnabled)
     return { enabled: false, reason: "queue disabled by --no-queue" };
   const store = new QueueStore({
     dir: opts.queueDir ?? defaultQueueDir(),
   });
   const status = store.status({ writeRecovered: false });
-  const allocation = planAllocation({
+  const waiter = {
+    token: "preview",
     profile,
-    capacity: status.capacity,
-    reservations: status.active,
-    env: process.env,
     exclusive,
+    createdAt: Date.now(),
+  };
+  const allocation = evaluateWaiters({
+    profile,
+    token: waiter.token,
+    capacity: status.capacity,
+    state: {
+      reservations: status.active,
+      waiters: [...status.waiters, waiter],
+    },
   });
-  const ahead = status.waiters.filter(
-    (entry) => entry.profile === profile,
-  ).length;
   return {
     enabled: true,
     dir: status.dir,
@@ -528,7 +527,7 @@ function previewQueue({
       memoryMaxBytes: entry.memoryMaxBytes,
     })),
     waiters: status.waiters.length,
-    position: allocation.admitted ? ahead + 1 : ahead + 2,
+    position: allocation.position ?? status.waiters.length + 1,
     admittedNow: allocation.admitted,
     reason: allocation.admitted
       ? "capacity is available; a run would acquire a slot"
@@ -703,17 +702,9 @@ async function main() {
     budget: provisional,
     imageId,
   };
-  const profile = queueProfile(selected.checks);
-  const exclusive = executionMode === "native" && profile === "heavy";
-  const queuePreview = previewQueue({
-    opts,
-    profile,
-    checks: selected.checks,
-    receipts: receiptStore,
-    ctx,
-    imageId,
-    exclusive,
-  });
+  const profile = queueProfile(selected.checks, executionMode, plan);
+  const exclusive = executionMode === "native";
+  const queuePreview = previewQueue({ opts, profile, exclusive });
   if (opts.listChecks) {
     for (const check of selected.checks) {
       process.stdout.write(`${check.id}\t${check.reason}\n`);
@@ -733,8 +724,7 @@ async function main() {
       depsChanged,
       stage: opts.stage,
       forced: env.TURBO_FORCE === "true",
-      planReason:
-        opts.stage === "fast" ? "Fast preview / " + plan.reason : plan.reason,
+      planReason: plan.reason,
       selectionFallback,
       executionMode,
       diagnostics: executionMode === "native",
@@ -778,7 +768,7 @@ async function main() {
       process.stdout.write(
         `Local CI dry-run for ${headSha.slice(0, 10)} (base ${opts.base} @ ${baseSha.slice(0, 10)})\n`,
       );
-      process.stdout.write(`Selection: ${plan.reason}\n`);
+      process.stdout.write(`Selection: ${opts.stage} / ${plan.reason}\n`);
       process.stdout.write(
         `Execution: ${executionMode}${executionMode === "docker" ? ` (${image?.id ?? image?.tag ?? "image unresolved"})` : " (native diagnostics; not Docker-equivalent coverage)"}\n`,
       );
@@ -854,7 +844,7 @@ async function main() {
         label: `${repoRoot.split("/").at(-1)}@${headSha.slice(0, 8)}`,
         cwd: repoRoot,
         timeoutMs: opts.queueTimeoutMs,
-        exclusive: executionMode === "native" && profile === "heavy",
+        exclusive,
         onWait: (decision) => {
           const text = `queue position ${decision.position}: ${decision.reason}`;
           if (text !== lastWait) {
@@ -951,11 +941,14 @@ async function main() {
             join(workspaceRun.paths.outputsDir, "query-functions"),
             0o777,
           );
-          if (selected.checks.some((entry) => entry.needsDeps)) {
+          if (
+            selected.checks.some((entry) => entry.dependencyScope !== "none")
+          ) {
             process.stderr.write(
               "[docker] bootstrapping workspace dependencies\n",
             );
             const boot = bootstrapDocker(workspaceRun, {
+              rootOnly: profile === "light",
               logPath: join(logDir, "docker-bootstrap.log"),
             });
             if (boot.exitCode !== 0) {
@@ -1202,8 +1195,7 @@ async function main() {
       dirty,
       stage: opts.stage,
       forced: env.TURBO_FORCE === "true",
-      planReason:
-        opts.stage === "fast" ? "Fast preview / " + plan.reason : plan.reason,
+      planReason: plan.reason,
       durationMs: Date.now() - startedAt,
       nodeVersion: process.version,
       platform: process.platform,

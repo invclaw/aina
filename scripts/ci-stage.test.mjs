@@ -362,8 +362,6 @@ await test("the blocking policy independently retains high-risk and ambiguous ch
         process.execPath,
         [
           join(import.meta.dirname, "plan-ci.mjs"),
-          "--stage",
-          "incremental",
           "--base",
           base,
           "--affected",

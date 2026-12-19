@@ -56,7 +56,8 @@ node scripts/local-ci.mjs --base origin/main --dry-run
 node scripts/local-ci.mjs --base origin/main
 ```
 
-The preview shows the selected checks. The second command runs them. Paste
+Local CI uses the same fast selection as PR CI. Use `--stage incremental` or
+`--stage full` for broader coverage. The preview shows the selected checks. The second command runs them. Paste
 the resulting Markdown under **How you verified** or link the report. Use
 `--report-file <path.md>` to save it outside the checkout. After pushing,
 you can instead run the last command with `--post-pr <number>` to rerun and

@@ -404,6 +404,6 @@ await test("local and Actions commands select the same fast test file", () => {
     const cmd = select({ plan, mode }).checks.find((c) => c.id === "test:app-1")
       .commands[0];
     assert.deepEqual(cmd.args.slice(-2), ["--", "src/foo.test.ts"]);
-    assert.ok(!cmd.env.BB_CI_TEST_SHARD);
+    assert.equal(cmd.env.BB_CI_TEST_SHARD, "");
   }
 });

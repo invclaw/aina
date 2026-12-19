@@ -28,7 +28,7 @@ const definition = {
   commands: [{ command: "node", args: ["scripts/alpha.mjs"] }],
   outputs: [],
   profile: "verification",
-  needsDeps: false,
+  dependencyScope: "none",
 };
 
 function workflow({

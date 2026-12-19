@@ -482,12 +482,14 @@ export function runDockerCommand({
   }
 }
 
-export function bootstrapDocker(context, { logPath } = {}) {
+export function bootstrapDocker(context, { logPath, rootOnly = false } = {}) {
   return runDockerCommand({
     run: context,
     command: "pnpm",
     args: [
+      ...(rootOnly ? ["--filter", "."] : []),
       "install",
+      ...(rootOnly ? ["--ignore-scripts"] : []),
       "--frozen-lockfile",
       "--prefer-offline",
       "--fetch-timeout=30000",

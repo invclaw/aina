@@ -19,7 +19,7 @@ Local CI executes the logical checks defined once in `scripts/lib/ci-checks.mjs`
      ```sh
      node scripts/local-ci.mjs --base origin/main --dry-run
      ```
-     Add `--json` for a machine-readable preview. `--only <id[,id]>` limits a diagnostic preview or run.
+     The default fast plan matches PR CI. Use `--stage incremental` or `--stage full` for broader coverage. Add `--json` for a machine-readable preview. `--only <id[,id]>` limits a diagnostic preview or run.
 
 2. **Execute local equivalent CI**:
 

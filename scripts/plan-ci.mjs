@@ -1,22 +1,22 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { resolveCiStage } from "./lib/ci-stage.mjs";
 import { relatedTests } from "./safari/related.mjs";
 import { changedQueryFiles } from "./lib/pr-query-functions.mjs";
 
 const { values } = parseArgs({
   options: {
-    stage: { type: "string", default: "incremental" },
+    stage: { type: "string" },
     full: { type: "boolean", default: false },
     integration: { type: "boolean", default: false },
     base: { type: "string" },
     affected: { type: "string" },
   },
 });
-if (!["fast", "incremental", "full"].includes(values.stage))
-  throw new Error("Unknown CI stage");
-if (values.stage === "full") values.full = true;
-const fast = values.stage === "fast" && !values.full;
+const stage = resolveCiStage(values);
+values.full = stage === "full";
+const fast = stage === "fast";
 const shards = JSON.parse(readFileSync("scripts/ci-test-shards.json", "utf8"));
 const full = {
   tests: {

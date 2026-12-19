@@ -264,22 +264,22 @@ export function planAllocation({
   const activePackage = reservations.find(
     (entry) => entry.profile === "package",
   );
-  if (profile === "package" && reservations.length > 0) {
+  if (profile === "package" && activeHeavy.length > 0) {
     return {
       admitted: false,
       reason:
         activePackage !== undefined
           ? "waiting for the active package job to finish (package scopes are serialized)"
-          : `waiting for ${reservations.length} active reservation(s) to finish (package scopes are serialized)`,
+          : `waiting for ${activeHeavy.length} heavy reservation(s) to finish (package scopes are serialized)`,
     };
   }
-  if (profile !== "package" && activePackage) {
+  if (profile === "heavy" && activePackage) {
     return {
       admitted: false,
       reason: "waiting for the active package job to finish",
     };
   }
-  if (profile !== "package" && reservations.some((entry) => entry.exclusive)) {
+  if (reservations.some((entry) => entry.exclusive)) {
     return {
       admitted: false,
       reason: "waiting for the exclusive native verification scope to finish",
@@ -840,7 +840,7 @@ function positiveInteger(value, name, fallback) {
   return Number(value);
 }
 
-async function main() {
+export async function runQueueCli({ capacity } = {}) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
@@ -858,6 +858,7 @@ async function main() {
   });
   const store = new QueueStore({
     dir: values.dir ?? defaultQueueDir(),
+    capacity,
   });
   const command = positionals[0];
   if (command === "status") {
@@ -954,7 +955,7 @@ if (
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
   try {
-    await main();
+    await runQueueCli();
   } catch (error) {
     process.stderr.write(
       `ci-queue error: ${error instanceof Error ? error.message : String(error)}\n`,

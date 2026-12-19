@@ -96,7 +96,7 @@ export function definitionDigest(check) {
       })),
       outputs: check.outputs ?? [],
       profile: check.profile,
-      needsDeps: check.needsDeps,
+      dependencyScope: check.dependencyScope,
     }),
   )}`;
 }

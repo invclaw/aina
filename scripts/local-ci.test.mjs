@@ -11,9 +11,10 @@ import {
   frozenEnv,
   formatMarkdownReport,
   parseCliArgs,
+  queueProfile,
 } from "./local-ci.mjs";
-import { dedupeTestShards } from "./lib/ci-checks.mjs";
-import { QueueStore } from "./ci-queue.mjs";
+import { dedupeTestShards, selectCiChecks } from "./lib/ci-checks.mjs";
+import { QueueStore, detectQueueCapacity } from "./ci-queue.mjs";
 
 function cli(args, env = {}) {
   return new Promise((resolvePromise) => {
@@ -77,6 +78,17 @@ await test("parseCliArgs keeps the existing contract and validates new isolation
     "60000",
   ]);
   assert.equal(parsed.postPr, 103);
+  assert.equal(parsed.stage, "fast");
+  assert.equal(parseCliArgs(["--full"]).stage, "full");
+  assert.throws(
+    () => parseCliArgs(["--stage", "unknown"]),
+    /Unknown CI stage/u,
+  );
+  for (const stage of ["fast", "incremental", "full"]) {
+    const run = parseCliArgs(["--stage", stage, "--post-pr", "103"]);
+    assert.equal(run.stage, stage);
+    assert.equal(run.full, stage === "full");
+  }
   assert.equal(parsed.dryRun, true);
   assert.deepEqual(parsed.only, ["version-lockstep", "repo-rules"]);
   assert.equal(parsed.queueTimeoutMs, 60_000);
@@ -136,6 +148,7 @@ await test("formatMarkdownReport distinguishes passed, skipped, reused and unver
     baseRef: "origin/main",
     baseSha: "1234567890abcdef1234567890abcdef12345678",
     dirty: false,
+    stage: "fast",
     planReason: "Affected checks for 2 changed paths",
     durationMs: 12_500,
     nodeVersion: "v24.22.1",
@@ -203,6 +216,7 @@ await test("formatMarkdownReport distinguishes passed, skipped, reused and unver
   assert.match(md, /Local Equivalent CI \(FAIL\)/);
   assert.match(md, /Execution mode.*docker/u);
   assert.match(md, /Image.*sha256:image/u);
+  assert.match(md, /Selection\*\*: fast \/ Affected checks/u);
   assert.match(md, /Reused stages/u);
   assert.match(md, /Unverified Platform Coverage/u);
   assert.match(md, /skipped \(no bb-box inputs changed\)/u);
@@ -248,6 +262,8 @@ await test(
       assert.equal(result.status, 0, result.stderr);
       const payload = JSON.parse(result.stdout);
       assert.equal(payload.dryRun, true);
+      assert.equal(payload.stage, "fast");
+      assert.doesNotMatch(payload.planReason, /preview/iu);
       assert.equal(payload.executionMode, "native");
       assert.equal(payload.diagnostics, true);
       assert.equal(payload.steps[0].id, "version-lockstep");
@@ -304,7 +320,18 @@ await test(
   },
   async () => {
     const queueDir = mkdtempSync(join(tmpdir(), "bb-ci-no-resume-"));
-    const store = new QueueStore({ dir: queueDir });
+    const host = {
+      effectiveCpus: 4,
+      totalBytes: 8 * 1024 ** 3,
+      availableBytes: 6 * 1024 ** 3,
+    };
+    const store = new QueueStore({
+      dir: queueDir,
+      capacity: detectQueueCapacity({
+        detect: () => host,
+        dockerInfo: () => host,
+      }),
+    });
     const held = store.acquire({
       profile: "heavy",
       exclusive: true,
@@ -361,4 +388,44 @@ await test("formatDuration rounds long stages without losing seconds", () => {
   assert.equal(formatDuration(65_000), "1m05s");
   assert.equal(formatDuration(3_599_600), "1h00m00s");
   assert.equal(formatDuration(3_600_000), "1h00m00s");
+});
+
+await test("Docker documentation checks fit the light profile without dropping Safari or lint", () => {
+  const selection = { lightweight: true, tests: { include: [] } };
+  const checks = (executionMode) =>
+    selectCiChecks({
+      repoRoot: process.cwd(),
+      selection,
+      executionMode,
+      mode: "local",
+      changedFiles: ["docs/ROADMAP.md"],
+      baseSha: "base",
+      baseRef: "origin/main",
+    }).checks;
+  const docker = checks("docker");
+  for (const id of [
+    "safari",
+    "lightweight-lint",
+    "maintenance-fixtures",
+    "repo-rules",
+  ])
+    assert.ok(
+      docker.some((check) => check.id === id),
+      id,
+    );
+  assert.equal(queueProfile(docker, "docker", selection), "light");
+  assert.equal(queueProfile(checks("native"), "native", selection), "heavy");
+  assert.equal(queueProfile(docker, "docker", {}), "heavy");
+  assert.equal(
+    queueProfile(
+      [...docker, { id: "build", nativeIsolation: true }],
+      "docker",
+      selection,
+    ),
+    "heavy",
+  );
+  assert.equal(
+    queueProfile([...docker, { profile: "package" }], "docker", selection),
+    "package",
+  );
 });

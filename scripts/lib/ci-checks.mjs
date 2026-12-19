@@ -163,7 +163,9 @@ function concurrency(ctx, maximum = 4) {
 
 function testShardEnv(ctx, shard, includeShard = false) {
   const env = {};
-  if (includeShard && shard.vitestShard) {
+  if (shard.testFiles?.length) {
+    env.BB_CI_TEST_SHARD = "";
+  } else if (includeShard && shard.vitestShard) {
     env.BB_CI_TEST_SHARD = shard.vitestShard;
   }
   const server =
@@ -265,7 +267,7 @@ function definition(entry) {
   return {
     platforms: ["linux"],
     profile: "verification",
-    needsDeps: false,
+    dependencyScope: "none",
     resumable: false,
     required: true,
     outputs: [],
@@ -317,7 +319,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "safari",
       title: "Safari compatibility",
       gate: "safari",
-      needsDeps: true,
+      dependencyScope: "root",
       actions: {
         workflow: ".github/workflows/safari-compat.yml",
         job: "safari",
@@ -341,7 +343,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "bb-box-static",
       title: "bb box lint and typecheck",
       gate: "bb box",
-      needsDeps: true,
+      dependencyScope: "workspace",
       actions: {
         workflow: ".github/workflows/bb-box.yml",
         job: "check",
@@ -363,7 +365,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "bb-box-platform",
       title: "bb box platform tests",
       gate: "bb box",
-      needsDeps: true,
+      dependencyScope: "workspace",
       actions: {
         workflow: ".github/workflows/bb-box.yml",
         job: "check",
@@ -384,7 +386,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "bb-box-machines",
       title: "bb box Machines tests",
       gate: "bb box",
-      needsDeps: true,
+      dependencyScope: "workspace",
       actions: {
         workflow: ".github/workflows/bb-box.yml",
         job: "check",
@@ -405,7 +407,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "bb-box-package",
       title: "bb box package check",
       gate: "bb box",
-      needsDeps: true,
+      dependencyScope: "workspace",
       actions: {
         workflow: ".github/workflows/bb-box.yml",
         job: "check",
@@ -437,7 +439,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "provider-ratchet",
       title: "Check provider-literal ratchet",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "root",
       actions: {
         workflow: ".github/workflows/ci.yml",
         job: "plan",
@@ -460,7 +462,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "repo-rules",
       title: "Check repo rules",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "root",
       actions: {
         workflow: ".github/workflows/ci.yml",
         job: "plan",
@@ -583,7 +585,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "dependencies-audit",
       title: "Audit dependency vulnerabilities",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "workspace",
       actions: {
         workflow: ".github/workflows/ci.yml",
         job: "dependencies",
@@ -616,7 +618,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "lightweight-lint",
       title: "Check standalone scripts and documentation",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "root",
       actions: {
         workflow: ".github/workflows/ci.yml",
         job: "plan",
@@ -640,7 +642,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "static",
       title: "Lint and typecheck",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "workspace",
       actions: {
         workflow: ".github/workflows/ci.yml",
         job: "static-checks",
@@ -672,7 +674,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "sdk-build",
       title: "Build plugin SDK and check its npm version",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "workspace",
       actions: {
         workflow: ".github/workflows/ci.yml",
         job: "checks",
@@ -714,7 +716,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "build",
       title: "Build affected packages",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "workspace",
       actions: {
         workflow: ".github/workflows/ci.yml",
         job: "checks",
@@ -741,7 +743,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "bundle-budget",
       title: "Check app bundle budgets",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "workspace",
       actions: {
         workflow: ".github/workflows/ci.yml",
         job: "checks",
@@ -761,7 +763,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "query-functions",
       title: "Check query functions run in tests",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "workspace",
       resumable: false,
       actions: {
         workflow: ".github/workflows/ci.yml",
@@ -801,7 +803,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "plugin-forks",
       title: "Build and test forkable plugins",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "workspace",
       resumable: false,
       profile: "package",
       localOnly: true,
@@ -837,7 +839,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "mcp-gateway",
       title: "MCP gateway conformance",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "workspace",
       resumable: true,
       actions: {
         workflow: ".github/workflows/ci.yml",
@@ -858,7 +860,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "render-invariants",
       title: "Check render invariants",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "workspace",
       actions: {
         workflow: ".github/workflows/ci.yml",
         job: "render-invariants",
@@ -901,7 +903,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "package-smoke",
       title: "Package and smoke Linux artifacts",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "workspace",
       resumable: false,
       profile: "package",
       actions: {
@@ -960,7 +962,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "fork-maintenance",
       title: "Check fork maintenance",
       gate: "Check fork maintenance",
-      needsDeps: true,
+      dependencyScope: "workspace",
       resumable: true,
       profile: "package",
       nativeOnly: true,
@@ -993,7 +995,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "actions-cache-usage",
       title: "Check Actions cache usage",
       gate: "Required PR checks",
-      needsDeps: true,
+      dependencyScope: "workspace",
       actions: {
         workflow: ".github/workflows/ci.yml",
         job: "checks",
@@ -1169,7 +1171,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
         id: `test:${shard.shard}`,
         title: `Tests (${shard.shard})`,
         gate: "Required PR checks",
-        needsDeps: true,
+        dependencyScope: "workspace",
         group: "tests",
         shard,
         actions: {
@@ -1214,7 +1216,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
         id: `plugin-forks:${shard}`,
         title: `Plugin fork check (${shard}/2)`,
         gate: "Required PR checks",
-        needsDeps: true,
+        dependencyScope: "workspace",
         resumable: true,
         profile: "package",
         parent: "plugin-forks",
@@ -1289,7 +1291,7 @@ export function localTestChecks(ctx, definitions) {
     gate: "Required PR checks",
     group: "tests",
     localGrouped: true,
-    needsDeps: true,
+    dependencyScope: "workspace",
     profile: "verification",
     required: true,
     resumable: false,
@@ -1448,7 +1450,7 @@ export function selectCiChecks({
       selected.push({
         ...check,
         nativeIsolation: Boolean(
-          check.needsDeps || check.profile === "package",
+          check.dependencyScope !== "none" || check.profile === "package",
         ),
         semantic:
           typeof check.semantic === "function"
