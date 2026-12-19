@@ -192,6 +192,14 @@ try {
         `Runtime health or builtin plugin check timed out\n${output}`,
       );
   }
+  const baseline = process.argv.includes("--agy-baseline")
+    ? await import("./enhanced/agy-baseline.mjs")
+    : null;
+  if (baseline) {
+    assert.ok(linux);
+    delete env.AGY_ACP_STATE_DIR;
+    await baseline.prepareBaseline(runtime, env);
+  }
   await start();
   async function restart() {
     await stop();
@@ -200,8 +208,12 @@ try {
     runtime = next;
     await start();
   }
-  await verifyEdition({ runtime, manifest, invoke, env, restart });
-  if (linux) {
+  if (baseline) {
+    await baseline.verifyBaseline(runtime, env, invoke);
+  } else {
+    await verifyEdition({ runtime, manifest, invoke, env, restart });
+  }
+  if (linux && !baseline) {
     await stop();
     const old = manifest.version + "-fork.20000101.1";
     await writeFile(
@@ -260,7 +272,7 @@ try {
     console.log("Linux rollback, retry and restart passed", manifest.tag);
   }
   process.stdout.write(
-    `Standalone runtime passed: ${manifest.tag} ${manifest.platform}-${manifest.arch} ${manifest.source}\n`,
+    `${baseline ? "AGY fixture baseline" : "Standalone runtime"} passed: ${manifest.tag} ${manifest.platform}-${manifest.arch} ${manifest.source}\n`,
   );
 } finally {
   await stop();

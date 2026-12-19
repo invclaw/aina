@@ -9,7 +9,7 @@ assert.ok(
   project &&
     machine &&
     model &&
-    ["acp-agy", "acp-cursor-sdk"].includes(provider),
+    ["acp-agy", "acp-antigravity", "acp-cursor-sdk"].includes(provider),
 );
 const bb = (...args) =>
   JSON.parse(
@@ -33,7 +33,14 @@ function finish(id) {
   const events = log(id);
   const last = events.findLast((e) => e.type === "turn/completed");
   assert.ok(last && turn(last), id);
-  return { last, reply: replies(events).at(-1) };
+  const previous = events.findLast(
+    (e) => e.type === "turn/completed" && e.seq < last.seq,
+  );
+  const reply = replies(
+    events.filter((e) => e.seq > (previous?.seq ?? -1) && e.seq < last.seq),
+  ).at(-1);
+  assert.ok(reply, `No new reply in ${id}`);
+  return { last, reply };
 }
 const tell = (id, prompt, mode = "auto") =>
   bb("thread", "tell", id, prompt, "--mode", mode);
@@ -69,13 +76,43 @@ const execution = log(id).find(
   (event) => event.type === "client/turn/requested",
 ).data.execution;
 assert.equal(execution.model, model);
-assert.equal(
-  execution.permissionMode,
-  provider === "acp-agy" ? "full" : "accept-edits",
-);
-assert.ok(last.data.providerCheckpointId && reply.includes(first), id);
+if (provider !== "acp-antigravity") {
+  assert.equal(
+    execution.permissionMode,
+    provider === "acp-agy" ? "full" : "accept-edits",
+  );
+  assert.ok(last.data.providerCheckpointId, id);
+}
+assert.ok(reply.includes(first), id);
 tell(id, remember(second));
-assert.ok(finish(id).reply.includes(second));
+const next = finish(id);
+assert.ok(next.reply.includes(second));
+if (provider !== "acp-cursor-sdk") {
+  bb("thread", "stop", id);
+  tell(id, recall);
+  const resumed = finish(id);
+  assert.ok(
+    resumed.last.seq > next.last.seq &&
+      resumed.reply.includes(first) &&
+      resumed.reply.includes(second),
+    id,
+  );
+  console.log(
+    "Verified chat, model and resume",
+    provider,
+    model,
+    id,
+    first,
+    second,
+  );
+}
+if (provider === "acp-antigravity") {
+  const tip = bb("thread", "fork", id, "--prompt", recall).id;
+  const { reply } = finish(tip);
+  assert.ok(reply.includes(first) && reply.includes(second), tip);
+  console.log("Verified native tip", id, tip);
+  process.exit(0);
+}
 const history = bb(
   "thread",
   "fork",
@@ -102,10 +139,9 @@ const response = await fetch(
 const side = (await response.json()).result.threadId;
 bb("thread", "wait", side, "--timeout", "140s");
 tell(side, recall);
-for (const branch of [side]) {
-  const { reply } = finish(branch);
-  assert.ok(reply.includes(first) && !reply.includes(second), branch);
-}
+const sideReply = finish(side).reply;
+assert.ok(sideReply.includes(first) && !sideReply.includes(second), side);
+console.log("Verified checkpoint and Side Chat", id, last.seq, history, side);
 tell(history, remember(extra));
 assert.ok(finish(history).reply.includes(extra));
 tell(side, recall);
@@ -126,9 +162,11 @@ for (const branch of [tip, id]) {
   );
 }
 if (provider === "acp-agy") {
-  const usage = bb("settings", "usage")[provider];
-  assert.equal(usage.status, "ok");
-  assert.ok(usage.windows.length > 0);
+  if (!process.argv.includes("--fixture")) {
+    const usage = bb("settings", "usage")[provider];
+    assert.equal(usage.status, "ok");
+    assert.ok(usage.windows.length > 0);
+  }
   const marker = token();
   const before = log(id).at(-1).seq;
   tell(id, "Run sleep 12 in a shell and then reply DONE.");
@@ -139,7 +177,7 @@ if (provider === "acp-agy") {
   );
   finish(id);
   const events = log(id).filter((e) => e.seq > before);
-  assert.equal(events.filter(turn).length, 1);
+  assert.equal(events.filter((e) => e.type === "turn/completed").length, 1);
   const sent = events.find(
     (event) =>
       event.type === "client/turn/requested" &&
@@ -155,7 +193,9 @@ if (provider === "acp-agy") {
     1,
   );
   assert.equal(replies(events).join("").split(marker).length, 2);
+  console.log("Verified same-turn steer", id, sent.data.requestId, marker);
   const scheduled = token();
+  const scheduledAfter = events.at(-1).seq;
   bb(
     "automation",
     "create",
@@ -176,6 +216,10 @@ if (provider === "acp-agy") {
   );
   for (let n = 0; n < 30 && !replies(log(id)).at(-1)?.includes(scheduled); n++)
     await sleep(4000);
-  assert.ok(finish(id).reply.includes(scheduled));
+  finish(id);
+  const continuation = log(id).filter((e) => e.seq > scheduledAfter);
+  assert.equal(continuation.filter(turn).length, 1);
+  assert.equal(replies(continuation).join("").split(scheduled).length, 2);
+  console.log("Verified scheduled continuation", id, scheduled);
 }
 console.log("Verified", provider, model, id, history, side, tip);

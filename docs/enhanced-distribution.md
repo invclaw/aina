@@ -77,6 +77,8 @@ See the [optional plugin list](../scripts/fork-release/enhanced/README.md#option
 
 ## 发布验证
 
+See the [Antigravity conversation baseline](antigravity-baseline.md) for offline fixtures and native comparison results.
+
 流水线检查唯一归档的名称、SHA256 和增强组件版本，解压启动后核对提供方。还会在关闭 Cursor 和设置自定义 AGY 后，换目录、复用原数据重启再检查。真机检查使用独立的测试实例、空项目和已登录账号，运行以下命令会创建会话并使用模型额度。将解压目录的 bin 放到 PATH 最前，清除宿主注入的 BB_CLI，设置 BB_SERVER_URL 为测试实例地址。分别使用对应提供方的模型 ID。
 
 ```sh

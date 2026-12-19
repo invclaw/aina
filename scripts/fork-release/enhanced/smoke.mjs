@@ -6,7 +6,7 @@ import { readFile, writeFile, cp } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-async function initialize(command, env) {
+export async function initialize(command, env) {
   const child = spawn(command, [], {
     env,
     timeout: 15000,
@@ -142,7 +142,7 @@ export async function verifyEdition({
   assert.equal(current.find((p) => p.id === cursor.id)?.enabled, false);
 }
 
-async function verifyRecovery(runtime, env) {
+export async function verifyRecovery(runtime, env) {
   const binary = join(env.HOME, "agy");
   const installed = join(env.HOME, "hook");
   const plugin = join(
@@ -150,17 +150,28 @@ async function verifyRecovery(runtime, env) {
     "enhanced/agy-launch/node_modules/antigravity-acp/plugin",
   );
   const command = join(runtime, "bin/bb-agy");
-  const fake = { ...env, AGY_BIN: binary };
+  const fake = {
+    ...env,
+    AGY_BIN: binary,
+    FIXTURE_VERSION: "1.5.24",
+    FIXTURE_HOOK: "damaged",
+  };
   await cp(plugin, installed, { recursive: true });
   await writeFile(join(installed, "hooks.json"), "{}");
   await writeFile(
     binary,
     `#!/bin/sh
 case "$1 $2" in
-  "--version ") if [ -e "$HOME/new" ]; then echo 1.5.28; else echo 1.5.24; fi;;
+  "--version ") echo "$FIXTURE_VERSION";;
   "models ") echo 'model Model';;
-  "plugin list") printf '[{"name":"agy-acp-steer","enabled":true,"path":"%s/hook","hooks":["agy-acp-steer"]}]' "$HOME";;
-  "plugin install") /bin/cp "$3/hooks.json" "$HOME/hook/hooks.json";;
+  "plugin list")
+    if [ "$FIXTURE_HOOK" = missing ]; then echo '[]'; exit 0; fi
+    enabled=true
+    if [ "$FIXTURE_HOOK" = disabled ]; then enabled=false; fi
+    printf '[{"name":"agy-acp-steer","enabled":%s,"path":"%s/hook","hooks":["agy-acp-steer"]}]' "$enabled" "$HOME";;
+  "plugin install")
+    if [ "$FIXTURE_HOOK" = missing ]; then exit 1; fi
+    /bin/cp "$3/hooks.json" "$HOME/hook/hooks.json";;
   *) exit 1;;
 esac
 `,
@@ -176,7 +187,7 @@ esac
   const old = await initialize(command, fake);
   assert.deepEqual(old.agentCapabilities.sessionCapabilities.fork, {});
   assert.ok(!old._meta?.midTurnSteering);
-  await writeFile(join(env.HOME, "new"), "");
+  fake.FIXTURE_VERSION = "1.5.28";
   assert.equal(status("repair").statusMessage, null);
   const healthy = await initialize(command, fake);
   assert.equal(
@@ -186,4 +197,20 @@ esac
     true,
   );
   assert.equal(healthy._meta.midTurnSteering, true);
+  const repaired = { ...fake };
+  for (const hook of ["disabled", "missing"]) {
+    fake.FIXTURE_HOOK = hook;
+    const result = status("status");
+    assert.equal(result.status, "ready");
+    assert.match(result.statusMessage, /repair/);
+    const capabilities = await initialize(command, fake);
+    assert.ok(!capabilities._meta?.midTurnSteering);
+    assert.equal(
+      capabilities.agentCapabilities.sessionCapabilities.fork._meta[
+        "cursor-acp/checkpoint"
+      ],
+      true,
+    );
+  }
+  return repaired;
 }
