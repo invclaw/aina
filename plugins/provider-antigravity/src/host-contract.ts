@@ -9,6 +9,7 @@ export const antigravityHostContract = defineRpcContract({
       .object({
         action: agyActionSchema,
         env: z.record(z.string(), z.string()),
+        repairHooks: z.boolean(),
       })
       .strict(),
     output: agyDiagnosticSchema,

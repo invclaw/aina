@@ -73,7 +73,7 @@ export function AntigravitySettings() {
           onChange={(event) => setPath(event.target.value)}
           placeholder="Leave empty to use agy on the host PATH"
           aria-label="Antigravity CLI path"
-          className="min-h-10 w-full rounded border px-3"
+          className="min-h-10 w-full rounded border px-3 text-base"
         />
       </label>
       <div className="flex flex-wrap gap-2">

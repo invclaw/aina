@@ -27,6 +27,7 @@ interface AgyProbeOptions {
   env?: NodeJS.ProcessEnv;
   cwd?: string;
   timeoutMs?: number;
+  repairHooks?: boolean;
 }
 
 export function parseAgyVersion(raw: string): ParsedAgyVersion | null {
@@ -695,7 +696,8 @@ export async function probeAgyHook(
 ): Promise<AgyHookProbeResult> {
   let probe = await inspectAgyHook(binary, options);
   const bundle = options.hookBundleDir;
-  if (!bundle || probe.status === "disabled") return probe;
+  if (!bundle || options.repairHooks === false || probe.status === "disabled")
+    return probe;
   if (!probe.entry && probe.status !== "missing") return probe;
   let version: string;
   try {
@@ -922,6 +924,7 @@ export async function probeAgyCapabilities(
   options: AgyProbeOptions & {
     platform?: NodeJS.Platform;
     hookBundleDir?: string;
+    repairHooks?: boolean;
   } = {},
 ): Promise<AgyProbedCapabilities> {
   const platform = options.platform ?? process.platform;
@@ -997,6 +1000,7 @@ export async function probeAgyCli(
   options: ResolveAgyCliOptions & {
     timeoutMs?: number;
     hookBundleDir?: string;
+    repairHooks?: boolean;
   } = {},
 ): Promise<AgyCliDiagnostic> {
   const platform = options.platform ?? process.platform;
@@ -1067,6 +1071,7 @@ export async function probeAgyCli(
       cwd: options.cwd,
       timeoutMs: options.timeoutMs,
       hookBundleDir: options.hookBundleDir,
+      repairHooks: options.repairHooks,
     }),
     probeAgyModels(resolution.path, {
       env: execEnv,

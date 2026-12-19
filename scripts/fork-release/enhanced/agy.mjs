@@ -13,6 +13,7 @@ const action = process.argv[2];
 if (action === "status" || action === "redetect" || action === "repair") {
   const diagnostic = await probeAgyCli({
     hookBundleDir: join(adapter, "plugin"),
+    repairHooks: action === "repair",
   });
   console.log(JSON.stringify(diagnostic));
 } else if (action === "usage") {
