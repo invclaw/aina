@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,12 +18,41 @@ if (process.argv[2] === "status") {
   );
   process.exit(0);
 }
-const native = process.argv.includes("acp");
+const native = process.argv[2] === "acp";
+assert.ok(
+  native || process.argv.length === 2,
+  `Unexpected CLI command ${process.argv[2]}`,
+);
 const checkpoint = "cursor-acp/checkpoint";
 const send = (message) =>
   console.log(JSON.stringify({ jsonrpc: "2.0", ...message }));
 const file = (id) => join(process.env.HOME, `baseline-${id}.json`);
-const load = (id) => JSON.parse(readFileSync(file(id), "utf8"));
+function load(id) {
+  assert.match(id, /^[a-f0-9-]{36}$/);
+  const state = JSON.parse(readFileSync(file(id), "utf8"));
+  assert.ok(["default", "selected"].includes(state.model));
+  assert.ok(
+    Array.isArray(state.turns) &&
+      state.turns.every(
+        (turn) =>
+          Array.isArray(turn) &&
+          turn.every((token) => typeof token === "string"),
+      ),
+  );
+  return state;
+}
+function message(sessionId, text) {
+  send({
+    method: "session/update",
+    params: {
+      sessionId,
+      update: {
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text },
+      },
+    },
+  });
+}
 const save = (id, state) => writeFileSync(file(id), JSON.stringify(state));
 const models = (state) => ({
   models: {
@@ -34,9 +64,11 @@ const models = (state) => ({
   },
 });
 let pending;
+const sessions = new Set();
 for await (const line of createInterface({ input: process.stdin })) {
   const { id, method, params: p } = JSON.parse(line);
   if (id === undefined) continue;
+  assert.equal(typeof method, "string");
   const reply = (result) => send({ id, result });
   if (method === "initialize") {
     reply({
@@ -56,48 +88,54 @@ for await (const line of createInterface({ input: process.stdin })) {
         ? { model: "default", turns: [] }
         : load(p.sessionId);
     const point = p._meta?.[checkpoint];
-    if (point) state.turns = state.turns.slice(0, Number(point));
+    if (point !== undefined) {
+      assert.match(point, /^[1-9][0-9]*$/);
+      assert.ok(!native && Number(point) <= state.turns.length);
+      state.turns = state.turns.slice(0, Number(point));
+    }
     const sessionId = randomUUID();
+    sessions.add(sessionId);
     save(sessionId, state);
     reply({ sessionId, ...models(state) });
   } else if (method === "session/load" || method === "session/resume") {
+    sessions.add(p.sessionId);
     reply(models(load(p.sessionId)));
   } else if (method === "session/set_model") {
     const state = load(p.sessionId);
+    assert.ok(["selected", "default"].includes(p.modelId));
     state.model = p.modelId;
     save(p.sessionId, state);
     reply(models(state));
   } else if (method === "session/prompt") {
     const state = load(p.sessionId);
-    const text = p.prompt.map((part) => part.text).join("\n");
+    assert.ok(sessions.has(p.sessionId), "Prompt without new, fork or resume");
+    assert.ok(Array.isArray(p.prompt));
+    const text = p.prompt
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("\n");
     if (text.includes("Run sleep 12")) {
       pending = { id, sessionId: p.sessionId };
+      message(p.sessionId, "Ready for correction. ");
       continue;
     }
     const remember = text.match(/Remember token ([0-9A-F]{10})/);
     const correction = text.match(/Reply ([0-9A-F]{10}) exactly once instead/);
     const scheduled = text.match(/Reply only ([0-9A-F]{10})/);
-    if (correction && pending?.sessionId !== p.sessionId)
-      throw Error("No running prompt");
+    if (correction && pending?.sessionId !== p.sessionId) {
+      send({ id, error: { code: -32000, message: "No running prompt" } });
+      continue;
+    }
     const answer =
       state.model !== "selected"
         ? "Wrong model"
         : (remember?.[1] ??
           correction?.[1] ??
           scheduled?.[1] ??
-          state.turns.filter(Boolean).join(" "));
-    state.turns.push(remember?.[1] ?? null);
+          state.turns.flat().join(" "));
+    state.turns.push(remember ? [remember[1]] : []);
     save(p.sessionId, state);
-    send({
-      method: "session/update",
-      params: {
-        sessionId: p.sessionId,
-        update: {
-          sessionUpdate: "agent_message_chunk",
-          content: { type: "text", text: answer || "No tokens" },
-        },
-      },
-    });
+    message(p.sessionId, answer || "No tokens");
     if (correction) reply({ stopReason: "end_turn" });
     send({
       id: pending?.id ?? id,

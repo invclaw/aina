@@ -1,17 +1,18 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { initialize, verifyRecovery } from "./smoke.mjs";
 
 export async function prepareBaseline(runtime, env) {
   await mkdir(env.HOME, { recursive: true });
-  const repaired = await verifyRecovery(runtime, env);
   const bin = join(
     runtime,
     "enhanced/agy-launch/node_modules/antigravity-acp/bin",
   );
   await mkdir(bin, { recursive: true });
+  await rm(join(bin, "agy"), { force: true });
+  const repaired = await verifyRecovery(runtime, env);
   await writeFile(
     join(bin, "agy"),
     `#!/bin/sh\nexport FIXTURE_VERSION=1.5.24 FIXTURE_HOOK=missing\nexec "$AGY_BIN" "$@"\n`,

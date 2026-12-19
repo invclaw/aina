@@ -162,7 +162,8 @@ for (const branch of [tip, id]) {
   );
 }
 if (provider === "acp-agy") {
-  if (!process.argv.includes("--fixture")) {
+  const fixture = process.argv.includes("--fixture");
+  if (!fixture) {
     const usage = bb("settings", "usage")[provider];
     assert.equal(usage.status, "ok");
     assert.ok(usage.windows.length > 0);
@@ -170,7 +171,20 @@ if (provider === "acp-agy") {
   const marker = token();
   const before = log(id).at(-1).seq;
   tell(id, "Run sleep 12 in a shell and then reply DONE.");
-  await sleep(5000);
+  if (fixture) {
+    const deadline = Date.now() + 30000;
+    while (
+      !log(id).some(
+        (e) =>
+          e.seq > before &&
+          (e.type === "item/agentMessage/delta" ||
+            (e.type === "item/started" && e.data.item.type === "agentMessage")),
+      )
+    ) {
+      assert.ok(Date.now() < deadline, "Peer did not begin its reply");
+      await sleep(250);
+    }
+  } else await sleep(5000);
   assert.equal(
     tell(id, "Reply " + marker + " exactly once instead.", "steer").mode,
     "steer",
@@ -218,7 +232,10 @@ if (provider === "acp-agy") {
     await sleep(4000);
   finish(id);
   const continuation = log(id).filter((e) => e.seq > scheduledAfter);
-  assert.equal(continuation.filter(turn).length, 1);
+  assert.equal(
+    continuation.filter((e) => e.type === "turn/completed").length,
+    1,
+  );
   assert.equal(replies(continuation).join("").split(scheduled).length, 2);
   console.log("Verified scheduled continuation", id, scheduled);
 }

@@ -154,7 +154,7 @@ export async function verifyRecovery(runtime, env) {
     ...env,
     AGY_BIN: binary,
     FIXTURE_VERSION: "1.5.24",
-    FIXTURE_HOOK: "damaged",
+    FIXTURE_HOOK: "enabled",
   };
   await cp(plugin, installed, { recursive: true });
   await writeFile(join(installed, "hooks.json"), "{}");
