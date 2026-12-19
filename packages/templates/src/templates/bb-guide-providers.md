@@ -123,9 +123,14 @@ failed turn, use `bb thread retry`.
 On enhanced Linux builds the Antigravity plugin (`bb--provider-antigravity`)
 provides `acp-agy` independently of ACP providers. Install and sign in to the
 official `agy` CLI on the execution host. Use `bb provider enable acp-agy` or
-`bb provider disable acp-agy` to change its availability. Antigravity requires
-Full access. Start with `bb thread spawn --provider acp-agy --prompt "..."`
-and continue with `bb thread tell <thread-id> "..."`.
+`bb provider disable acp-agy` to change its availability. Antigravity discovers
+account models from `agy models` (refreshing on account or CLI changes without
+a hardcoded whitelist), exposes per-model reasoning controls where supported,
+supports manual `/compact` compaction via `agy acp`, reads quota usage via
+`agy usage --json` (falling back to `--print /usage`), and indexes both user
+and project native skill/plugin roots. Antigravity requires Full access. Start
+with `bb thread spawn --provider acp-agy --prompt "..."` and continue with
+`bb thread tell <thread-id> "..."`.
 
 Grok Build (provider acp-grok, the grok CLI) is always listed. Other known ACP
 agents appear automatically when their CLI is installed on the host. For

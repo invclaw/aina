@@ -25,6 +25,7 @@ import {
   type AgyModelCatalog,
   type AgyModelLoadResult,
   buildAgyModelCatalog,
+  isAgyAuthError,
   loadScopedAgyModels,
   resolveAgyModelContext,
   resolveModelSelection,
@@ -166,7 +167,7 @@ export class AgyAcpAgent {
   }): Promise<AgyModelLoadResult> {
     if (this.modelRefreshInFlight) {
       const inFlight = await this.modelRefreshInFlight;
-      if (!options?.forceRefresh && inFlight.ok) {
+      if (!options?.forceRefresh && inFlight.ok && inFlight.source === "live") {
         return inFlight;
       }
     }
@@ -181,7 +182,11 @@ export class AgyAcpAgent {
       this.lastModelLoad = fallback;
       return fallback;
     }
-    if (!options?.forceRefresh && this.lastModelLoad?.ok) {
+    if (
+      !options?.forceRefresh &&
+      this.lastModelLoad?.ok &&
+      this.lastModelLoad.source === "live"
+    ) {
       const currentContext = await resolveAgyModelContext(
         this.config.binary,
         this.config.env,
@@ -193,11 +198,18 @@ export class AgyAcpAgent {
     return this.refreshModels();
   }
 
-  async listModels() {
-    const loaded = await this.ensureModels();
+  private async ensureAuthenticatedModels(options?: {
+    forceRefresh?: boolean;
+  }): Promise<AgyModelLoadResult> {
+    const loaded = await this.ensureModels(options);
     if (!loaded.ok && loaded.kind === "unauthenticated") {
       throw this.authRequiredError();
     }
+    return loaded;
+  }
+
+  async listModels() {
+    await this.ensureAuthenticatedModels();
     const families = this.modelCatalog.families;
     return {
       models: families.map((family) => ({
@@ -280,10 +292,7 @@ export class AgyAcpAgent {
     params: { cwd?: string; additionalDirectories?: string[] },
     client: AcpClient,
   ): Promise<NewSessionResponse> {
-    const loaded = await this.ensureModels();
-    if (!loaded.ok && loaded.kind === "unauthenticated") {
-      throw this.authRequiredError();
-    }
+    await this.ensureAuthenticatedModels();
     const cwd = params.cwd || this.config.workingDir;
     const additionalDirs = params.additionalDirectories ?? [];
     const { sessionId, session } = this.sessions.create(cwd, additionalDirs);
@@ -296,10 +305,7 @@ export class AgyAcpAgent {
   }
 
   async forkSession(params: ForkSessionRequest, client: AcpClient) {
-    const loaded = await this.ensureModels();
-    if (!loaded.ok && loaded.kind === "unauthenticated") {
-      throw this.authRequiredError();
-    }
+    await this.ensureAuthenticatedModels();
     const source = await this.sessions.ensure(params.sessionId);
     if (!source?.conversationId)
       throw RequestError.resourceNotFound(params.sessionId);
@@ -352,10 +358,7 @@ export class AgyAcpAgent {
     const session = await this.sessions.ensure(sessionId);
     if (!session) throw RequestError.resourceNotFound(sessionId);
 
-    const loaded = await this.ensureModels();
-    if (!loaded.ok && loaded.kind === "unauthenticated") {
-      throw this.authRequiredError();
-    }
+    await this.ensureAuthenticatedModels();
 
     if (params.cwd && params.cwd !== session.cwd) {
       session.cwd = params.cwd;
@@ -401,10 +404,7 @@ export class AgyAcpAgent {
     const session = await this.sessions.ensure(sessionId);
     if (!session) throw RequestError.resourceNotFound(sessionId);
 
-    const loaded = await this.ensureModels();
-    if (!loaded.ok && loaded.kind === "unauthenticated") {
-      throw this.authRequiredError();
-    }
+    await this.ensureAuthenticatedModels();
 
     let dirty = false;
     if (params.cwd && params.cwd !== session.cwd) {
@@ -565,10 +565,18 @@ export class AgyAcpAgent {
         } catch {}
         return result;
       } catch (error) {
-        throw RequestError.internalError(
-          undefined,
-          error instanceof Error ? error.message : String(error),
-        );
+        const message = error instanceof Error ? error.message : String(error);
+        const code =
+          typeof error === "object" &&
+          error !== null &&
+          "code" in error &&
+          typeof error.code === "number"
+            ? error.code
+            : null;
+        if (code === -32000 || isAgyAuthError(message)) {
+          throw this.authRequiredError();
+        }
+        throw RequestError.internalError(undefined, message);
       } finally {
         if (this.activeCompactions.get(sessionId) === controller) {
           this.activeCompactions.delete(sessionId);
@@ -580,10 +588,7 @@ export class AgyAcpAgent {
     let executionSession = session;
     let requestedConcreteModelId: string | null = session.modelId;
     if (!active) {
-      const loaded = await this.ensureModels();
-      if (!loaded.ok && loaded.kind === "unauthenticated") {
-        throw this.authRequiredError();
-      }
+      const loaded = await this.ensureAuthenticatedModels();
       const selectedModel =
         this.resolveEffectiveModel(session) ??
         this.modelCatalog.families[0]?.id ??
@@ -776,10 +781,7 @@ export class AgyAcpAgent {
       const value = typeof params.value === "string" ? params.value : "";
       if (!value) throw RequestError.invalidParams(undefined, "missing value");
       if (params.configId === MODEL_CONFIG_ID) {
-        const loaded = await this.ensureModels();
-        if (!loaded.ok && loaded.kind === "unauthenticated") {
-          throw this.authRequiredError();
-        }
+        await this.ensureAuthenticatedModels();
         if (this.modelCatalog.families.length === 0) {
           throw RequestError.invalidParams(
             undefined,
@@ -793,10 +795,7 @@ export class AgyAcpAgent {
         session.modelId = resolved.displayModelId;
         session.thoughtLevel = resolved.effort;
       } else if (params.configId === THOUGHT_LEVEL_CONFIG_ID) {
-        const loaded = await this.ensureModels();
-        if (!loaded.ok && loaded.kind === "unauthenticated") {
-          throw this.authRequiredError();
-        }
+        await this.ensureAuthenticatedModels();
         const activeModel =
           this.resolveEffectiveModel(session) ??
           this.modelCatalog.families[0]?.id ??
@@ -944,8 +943,11 @@ export class AgyAcpAgent {
     const families = this.modelCatalog.families;
 
     if (families.length > 0) {
-      const requestedModel =
-        this.resolveEffectiveModel(session) ?? families[0]!.id;
+      const explicitSessionModel =
+        typeof session.modelId === "string" && session.modelId.trim().length > 0
+          ? session.modelId.trim()
+          : null;
+      const requestedModel = explicitSessionModel ?? families[0]!.id;
       const resolved = resolveModelSelection(
         this.modelCatalog,
         requestedModel,
@@ -953,7 +955,7 @@ export class AgyAcpAgent {
       );
       const currentModel = resolved.ok
         ? resolved.displayModelId
-        : families[0]!.id;
+        : (explicitSessionModel ?? families[0]!.id);
       const optionItems = families.map((family) => ({
         value: family.id,
         name: family.name,
@@ -976,8 +978,8 @@ export class AgyAcpAgent {
         options: optionItems,
       });
 
-      const activeFamily = resolved.ok ? resolved.family : families[0]!;
-      if (activeFamily.efforts.length > 0) {
+      const activeFamily = resolved.ok ? resolved.family : null;
+      if (activeFamily && activeFamily.efforts.length > 0) {
         options.push({
           id: THOUGHT_LEVEL_CONFIG_ID,
           name: "Thinking Level",

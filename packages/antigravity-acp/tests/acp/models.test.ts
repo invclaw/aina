@@ -484,6 +484,92 @@ describe.skipIf(process.platform === "win32")(
           value: "claude-opus-5-5",
         }),
       ).rejects.toThrow(/claude-opus-5-5/i);
+
+      const resumedB = await agentB.resumeSession(
+        { sessionId: created.sessionId, cwd: work },
+        client as never,
+      );
+      const resumedModelOpt = resumedB.configOptions?.find(
+        (o) => o.id === "model",
+      ) as any;
+      expect(resumedModelOpt?.currentValue).toBe("claude-opus-5-5-low");
+      expect(resumedModelOpt?.options.map((o: any) => o.value)).not.toContain(
+        "claude-opus-5-5-low",
+      );
+      expect(
+        resumedB.configOptions?.find((o) => o.id === "thought_level"),
+      ).toBeUndefined();
+    });
+
+    test("retries live discovery on a live agent after a temporary outage and clears cache on stdout sign-in errors", async () => {
+      const work = fs.mkdtempSync(
+        path.join(os.tmpdir(), "agy-models-recover-"),
+      );
+      dirs.push(work);
+      const home = path.join(work, "home");
+      const stateDir = path.join(work, "state");
+      writeOAuthToken(home, "account-a-token");
+      const binary = writeFakeAgy({
+        dir: work,
+        version: "1.6.1",
+        modelsOutput: FULL_ACCOUNT_MODELS,
+      });
+
+      const makeAgent = () =>
+        new AgyAcpAgent({
+          binary,
+          conversationsDir: path.join(home, "conversations"),
+          workingDir: work,
+          skipNarration: false,
+          version: "test",
+          stateDir,
+          env: { HOME: home, PATH: "/usr/bin:/bin" },
+        });
+
+      const client = makeClient();
+      await makeAgent().newSession({ cwd: work }, client as never);
+
+      writeFakeAgy({
+        dir: work,
+        version: "1.6.1",
+        modelsExitCode: 1,
+        modelsStderr: "temporary network error",
+      });
+      const liveAgent = makeAgent();
+      const cachedSession = await liveAgent.newSession(
+        { cwd: work },
+        client as never,
+      );
+      expect(
+        (
+          cachedSession.configOptions?.find((o) => o.id === "model") as any
+        )?.options.map((o: any) => o.value),
+      ).toContain("claude-opus-5-5");
+
+      writeFakeAgy({
+        dir: work,
+        version: "1.6.1",
+        modelsOutput: GEMINI_ONLY_MODELS,
+      });
+      const recovered = await liveAgent.newSession(
+        { cwd: work },
+        client as never,
+      );
+      expect(
+        (
+          recovered.configOptions?.find((o) => o.id === "model") as any
+        )?.options.map((o: any) => o.value),
+      ).toEqual(["gemini-4-neon", "gemini-pro-orchestrator-neon"]);
+
+      writeFakeAgy({
+        dir: work,
+        version: "1.6.1",
+        modelsExitCode: 0,
+        modelsOutput: "Please sign in to list available models.",
+      });
+      await expect(
+        makeAgent().newSession({ cwd: work }, client as never),
+      ).rejects.toThrow(/Authentication required/i);
     });
   },
 );

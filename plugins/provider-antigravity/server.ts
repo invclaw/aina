@@ -46,7 +46,7 @@ export default function antigravity(bb: BbPluginApi) {
       fork: "checkpoint",
       experimental_strictHistoricalFork: true,
       permissionModes: ["full"],
-      reasoningLevels: ["low", "medium", "high", "xhigh"],
+      reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
     },
     serviceTiers: [{ id: "default", label: "Default" }],
     composerActions: [],

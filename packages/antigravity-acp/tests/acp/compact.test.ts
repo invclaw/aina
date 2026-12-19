@@ -17,11 +17,13 @@ function writeCompactFakeAgy(opts: {
   dir: string;
   conversationsDir: string;
   supportsResume?: boolean;
+  authError?: boolean;
   logFile: string;
 }): string {
   const binary = path.join(opts.dir, "agy");
   const script = path.join(opts.dir, "agy-fake.mjs");
   const supportsResume = opts.supportsResume ?? true;
+  const authError = opts.authError ?? false;
   fs.writeFileSync(
     script,
     `
@@ -63,6 +65,14 @@ if (args[0] === "acp") {
         },
       }));
     } else if (msg.method === "session/resume") {
+      if (${authError}) {
+        console.log(JSON.stringify({
+          jsonrpc: "2.0",
+          id: msg.id,
+          error: { code: -32000, message: "Authentication required" },
+        }));
+        return;
+      }
       console.log(JSON.stringify({
         jsonrpc: "2.0",
         id: msg.id,
@@ -76,6 +86,17 @@ if (args[0] === "acp") {
         db.prepare("INSERT INTO steps (idx, step_type, status) VALUES (?, ?, ?)").run(6, 101, 3);
         db.close();
       }
+      console.log(JSON.stringify({
+        jsonrpc: "2.0",
+        method: "session/update",
+        params: {
+          sessionId: msg.params.sessionId,
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "Compacted conversation." },
+          },
+        },
+      }));
       console.log(JSON.stringify({
         jsonrpc: "2.0",
         method: "session/update",
@@ -184,6 +205,13 @@ describe.skipIf(process.platform === "win32")(
 
       expect(res.stopReason).toBe("end_turn");
       expect((res as any).usage?.totalTokens).toBe(1200);
+      expect(
+        updates.some(
+          (u: any) =>
+            u?.sessionUpdate === "agent_message_chunk" &&
+            u?.content?.text === "Compacted conversation.",
+        ),
+      ).toBe(true);
       expect(
         updates.some(
           (u: any) => u?.sessionUpdate === "usage_update" && u?.used === 1200,
@@ -300,6 +328,67 @@ describe.skipIf(process.platform === "win32")(
 
       const calls = fs.readFileSync(logFile, "utf8");
       expect(calls).not.toContain("-p");
+    });
+
+    test("preserves -32000 Authentication required errors during compaction", async () => {
+      const work = fs.mkdtempSync(path.join(os.tmpdir(), "agy-compact-auth-"));
+      dirs.push(work);
+      const home = path.join(work, "home");
+      const stateDir = path.join(work, "state");
+      const convDir = path.join(home, "conversations");
+      fs.mkdirSync(convDir, { recursive: true });
+      const logFile = path.join(work, "calls.log");
+
+      const store = new SessionStore(
+        path.join(stateDir, "sessions.json"),
+        stateDir,
+      );
+      await store.persist("sess-3", {
+        conversationId: "conv-auth",
+        lastStepIdx: 1,
+        modelId: "gemini-4-neon-high",
+        thoughtLevel: null,
+        permissionMode: null,
+        sandbox: false,
+        cwd: work,
+        additionalDirs: [],
+        title: null,
+        updatedAt: new Date().toISOString(),
+      });
+
+      const binary = writeCompactFakeAgy({
+        dir: work,
+        conversationsDir: convDir,
+        supportsResume: true,
+        authError: true,
+        logFile,
+      });
+
+      const agent = new AgyAcpAgent({
+        binary,
+        conversationsDir: convDir,
+        workingDir: work,
+        skipNarration: false,
+        version: "test",
+        stateDir,
+        env: { HOME: home, PATH: "/usr/bin:/bin" },
+      });
+
+      const client = { async update() {} };
+      let caught: any;
+      try {
+        await agent.prompt(
+          {
+            sessionId: "sess-3",
+            prompt: [{ type: "text", text: "/compact" }],
+          },
+          client as never,
+        );
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught?.code).toBe(-32000);
+      expect(String(caught?.message)).toMatch(/Authentication required/i);
     });
   },
 );

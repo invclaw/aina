@@ -852,6 +852,13 @@ interface AgyModelsProbeResult {
   reason: string | null;
 }
 
+const AGY_AUTH_ERROR_RE =
+  /please sign in|not logged in|not logged into|please log in|authentication required|unauthenticated|(?:session|token).{0,30}expired|re-authenticate|run .*agy login/i;
+
+export function isAgyAuthError(text: string | null | undefined): boolean {
+  return typeof text === "string" && AGY_AUTH_ERROR_RE.test(text);
+}
+
 export async function probeAgyModels(
   binary: string,
   options: AgyProbeOptions = {},
@@ -862,13 +869,23 @@ export async function probeAgyModels(
     cwd: options.cwd,
     timeoutMs: options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS,
   });
+  const combinedDetail = [result.stderr.trim(), result.stdout.trim()]
+    .filter((part) => part.length > 0)
+    .join("\n");
   if (!result.ok) {
     return {
       ok: false,
       authenticated: false,
       models: [],
-      reason:
-        result.stderr.trim() || result.errorMessage || "agy models failed",
+      reason: combinedDetail || result.errorMessage || "agy models failed",
+    };
+  }
+  if (isAgyAuthError(result.stdout)) {
+    return {
+      ok: false,
+      authenticated: false,
+      models: [],
+      reason: combinedDetail,
     };
   }
   const models = parseAgyModelsOutput(result.stdout);
@@ -877,7 +894,7 @@ export async function probeAgyModels(
       ok: false,
       authenticated: false,
       models: [],
-      reason: "agy did not return a usable model catalog",
+      reason: combinedDetail || "agy did not return a usable model catalog",
     };
   }
   return {

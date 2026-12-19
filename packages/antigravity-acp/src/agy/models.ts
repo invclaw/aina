@@ -2,7 +2,14 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { DiscoveredModel } from "./process";
-import { probeAgyModels, probeAgyVersion, resolveAgyAccountPaths } from "./cli";
+import {
+  isAgyAuthError,
+  probeAgyModels,
+  probeAgyVersion,
+  resolveAgyAccountPaths,
+} from "./cli";
+
+export { isAgyAuthError };
 
 export const AGY_EFFORT_ORDER = [
   "none",
@@ -19,6 +26,10 @@ const EFFORT_INDEX = new Map<string, number>(
   AGY_EFFORT_ORDER.map((level, index) => [level, index]),
 );
 
+const EFFORT_BY_LOWER = new Map<string, AgyEffortLevel>(
+  AGY_EFFORT_ORDER.map((level) => [level, level]),
+);
+
 const EFFORT_LABELS: Readonly<Record<AgyEffortLevel, string>> = {
   none: "None",
   low: "Low",
@@ -29,9 +40,6 @@ const EFFORT_LABELS: Readonly<Record<AgyEffortLevel, string>> = {
 };
 
 const EFFORT_SUFFIX_RE = /-(none|low|medium|high|xhigh|max)$/i;
-
-const AUTH_ERROR_RE =
-  /please sign in|not logged in|not logged into|please log in|authentication required|unauthenticated|(?:session|token).{0,30}expired|re-authenticate|run .*agy login/i;
 
 const ACCOUNT_AUTH_ENV_KEYS = [
   "AGY_CONFIG_DIR",
@@ -134,8 +142,12 @@ export type AgyModelLoadResult =
       context: AgyModelContext;
     };
 
-export function isAgyAuthError(text: string | null | undefined): boolean {
-  return typeof text === "string" && AUTH_ERROR_RE.test(text);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function parseAgyEffortLevel(value: string): AgyEffortLevel | null {
+  return EFFORT_BY_LOWER.get(value.trim().toLowerCase()) ?? null;
 }
 
 export function computeAgyAccountFingerprint(
@@ -193,12 +205,11 @@ export async function resolveAgyModelContext(
 }
 
 function isValidDiscoveredModel(item: unknown): item is DiscoveredModel {
-  if (typeof item !== "object" || item === null) return false;
-  const candidate = item as Record<string, unknown>;
+  if (!isRecord(item)) return false;
   return (
-    typeof candidate.value === "string" &&
-    typeof candidate.name === "string" &&
-    /^[a-z0-9][a-z0-9._-]+$/i.test(candidate.value)
+    typeof item.value === "string" &&
+    typeof item.name === "string" &&
+    /^[a-z0-9][a-z0-9._-]+$/i.test(item.value)
   );
 }
 
@@ -208,47 +219,35 @@ function readScopedCacheFile(cacheFile: string): ScopedModelCacheFile {
       return { version: SCOPED_CACHE_VERSION, entries: {} };
     }
     const raw: unknown = JSON.parse(fs.readFileSync(cacheFile, "utf-8"));
-    if (
-      typeof raw !== "object" ||
-      raw === null ||
-      Array.isArray(raw) ||
-      (raw as Record<string, unknown>).version !== SCOPED_CACHE_VERSION
-    ) {
+    if (!isRecord(raw) || raw.version !== SCOPED_CACHE_VERSION) {
       return { version: SCOPED_CACHE_VERSION, entries: {} };
     }
-    const entriesObj = (raw as Record<string, unknown>).entries;
-    if (
-      typeof entriesObj !== "object" ||
-      entriesObj === null ||
-      Array.isArray(entriesObj)
-    ) {
+    const entriesObj = raw.entries;
+    if (!isRecord(entriesObj)) {
       return { version: SCOPED_CACHE_VERSION, entries: {} };
     }
     const entries: Record<string, ScopedModelCacheEntry> = {};
-    for (const [key, value] of Object.entries(
-      entriesObj as Record<string, unknown>,
-    )) {
-      if (typeof value !== "object" || value === null) continue;
-      const entry = value as Record<string, unknown>;
+    for (const [key, value] of Object.entries(entriesObj)) {
+      if (!isRecord(value)) continue;
       if (
-        typeof entry.contextKey === "string" &&
-        entry.contextKey === key &&
-        typeof entry.binary === "string" &&
-        (typeof entry.cliVersion === "string" || entry.cliVersion === null) &&
-        typeof entry.accountHome === "string" &&
-        typeof entry.accountFingerprint === "string" &&
-        typeof entry.updatedAt === "number" &&
-        Array.isArray(entry.models)
+        typeof value.contextKey === "string" &&
+        value.contextKey === key &&
+        typeof value.binary === "string" &&
+        (typeof value.cliVersion === "string" || value.cliVersion === null) &&
+        typeof value.accountHome === "string" &&
+        typeof value.accountFingerprint === "string" &&
+        typeof value.updatedAt === "number" &&
+        Array.isArray(value.models)
       ) {
-        const models = entry.models.filter(isValidDiscoveredModel);
+        const models = value.models.filter(isValidDiscoveredModel);
         if (models.length > 0) {
           entries[key] = {
-            contextKey: entry.contextKey,
-            binary: entry.binary,
-            cliVersion: entry.cliVersion,
-            accountHome: entry.accountHome,
-            accountFingerprint: entry.accountFingerprint,
-            updatedAt: entry.updatedAt,
+            contextKey: value.contextKey,
+            binary: value.binary,
+            cliVersion: value.cliVersion,
+            accountHome: value.accountHome,
+            accountFingerprint: value.accountFingerprint,
+            updatedAt: value.updatedAt,
             models,
           };
         }
@@ -337,10 +336,10 @@ export function buildAgyModelCatalog(
 
   const parsed: CandidateEntry[] = rawModels.map((raw) => {
     const match = EFFORT_SUFFIX_RE.exec(raw.value);
-    if (!match || !match[1]) {
+    const effort = match?.[1] ? parseAgyEffortLevel(match[1]) : null;
+    if (!match || effort === null) {
       return { raw, familyKey: raw.value, effort: null };
     }
-    const effort = match[1].toLowerCase() as AgyEffortLevel;
     const familyKey = raw.value.slice(0, -match[0].length);
     if (!familyKey) {
       return { raw, familyKey: raw.value, effort: null };
@@ -444,89 +443,102 @@ export function buildAgyModelCatalog(
   };
 }
 
-export function resolveModelSelection(
-  catalog: AgyModelCatalog,
-  requestedModelId: string,
-  requestedEffort?: string | null,
-): AgyModelSelectionResolution {
-  const normalizedEffort =
-    typeof requestedEffort === "string" && requestedEffort.trim().length > 0
-      ? (requestedEffort.trim().toLowerCase() as AgyEffortLevel)
-      : null;
+function resolveFamilyEffort(args: {
+  family: AgyModelFamily;
+  displayModelId: string;
+  rawRequestedEffort: string | null;
+  fallbackEffort: AgyEffortLevel | null;
+  fallbackConcreteModelId: string;
+}): AgyModelSelectionResolution {
+  const {
+    family,
+    displayModelId,
+    rawRequestedEffort,
+    fallbackEffort,
+    fallbackConcreteModelId,
+  } = args;
 
-  const byFamily = catalog.byFamilyId.get(requestedModelId);
-  if (byFamily) {
-    if (byFamily.efforts.length === 0) {
-      if (normalizedEffort !== null) {
-        return {
-          ok: false,
-          reason: "effort_not_supported",
-          message: `Model "${byFamily.id}" does not support reasoning level controls (thought_level).`,
-        };
-      }
-      return {
-        ok: true,
-        family: byFamily,
-        displayModelId: byFamily.id,
-        effort: null,
-        concreteModelId: byFamily.concreteId,
-      };
-    }
-
-    const targetEffort = normalizedEffort ?? byFamily.defaultEffort!;
-    const concreteModelId = byFamily.variantsByEffort.get(targetEffort);
-    if (!concreteModelId) {
-      const supported = byFamily.efforts.map((e) => e.value).join(", ");
+  if (family.efforts.length === 0) {
+    if (rawRequestedEffort !== null) {
       return {
         ok: false,
-        reason: "unsupported_effort",
-        message: `Reasoning level "${targetEffort}" is not supported for model "${byFamily.id}" (supported: ${supported}).`,
-      };
-    }
-    return {
-      ok: true,
-      family: byFamily,
-      displayModelId: byFamily.id,
-      effort: targetEffort,
-      concreteModelId,
-    };
-  }
-
-  const byConcrete = catalog.byConcreteId.get(requestedModelId);
-  if (byConcrete) {
-    const { family, effort: concreteEffort } = byConcrete;
-    if (normalizedEffort !== null) {
-      if (family.efforts.length === 0) {
-        return {
-          ok: false,
-          reason: "effort_not_supported",
-          message: `Model "${requestedModelId}" does not support reasoning level controls (thought_level).`,
-        };
-      }
-      const concreteModelId = family.variantsByEffort.get(normalizedEffort);
-      if (!concreteModelId) {
-        const supported = family.efforts.map((e) => e.value).join(", ");
-        return {
-          ok: false,
-          reason: "unsupported_effort",
-          message: `Reasoning level "${normalizedEffort}" is not supported for model "${family.id}" (supported: ${supported}).`,
-        };
-      }
-      return {
-        ok: true,
-        family,
-        displayModelId: requestedModelId,
-        effort: normalizedEffort,
-        concreteModelId,
+        reason: "effort_not_supported",
+        message: `Model "${displayModelId}" does not support reasoning level controls (thought_level).`,
       };
     }
     return {
       ok: true,
       family,
-      displayModelId: requestedModelId,
-      effort: concreteEffort,
-      concreteModelId: requestedModelId,
+      displayModelId,
+      effort: null,
+      concreteModelId: fallbackConcreteModelId,
     };
+  }
+
+  if (rawRequestedEffort === null) {
+    const effort = fallbackEffort ?? family.defaultEffort!;
+    return {
+      ok: true,
+      family,
+      displayModelId,
+      effort,
+      concreteModelId:
+        family.variantsByEffort.get(effort) ?? fallbackConcreteModelId,
+    };
+  }
+
+  const parsedEffort = parseAgyEffortLevel(rawRequestedEffort);
+  const concreteModelId =
+    parsedEffort !== null
+      ? family.variantsByEffort.get(parsedEffort)
+      : undefined;
+  if (!parsedEffort || !concreteModelId) {
+    const supported = family.efforts.map((e) => e.value).join(", ");
+    return {
+      ok: false,
+      reason: "unsupported_effort",
+      message: `Reasoning level "${rawRequestedEffort}" is not supported for model "${family.id}" (supported: ${supported}).`,
+    };
+  }
+  return {
+    ok: true,
+    family,
+    displayModelId,
+    effort: parsedEffort,
+    concreteModelId,
+  };
+}
+
+export function resolveModelSelection(
+  catalog: AgyModelCatalog,
+  requestedModelId: string,
+  requestedEffort?: string | null,
+): AgyModelSelectionResolution {
+  const rawRequestedEffort =
+    typeof requestedEffort === "string" && requestedEffort.trim().length > 0
+      ? requestedEffort.trim()
+      : null;
+
+  const byFamily = catalog.byFamilyId.get(requestedModelId);
+  if (byFamily) {
+    return resolveFamilyEffort({
+      family: byFamily,
+      displayModelId: byFamily.id,
+      rawRequestedEffort,
+      fallbackEffort: byFamily.defaultEffort,
+      fallbackConcreteModelId: byFamily.concreteId,
+    });
+  }
+
+  const byConcrete = catalog.byConcreteId.get(requestedModelId);
+  if (byConcrete) {
+    return resolveFamilyEffort({
+      family: byConcrete.family,
+      displayModelId: requestedModelId,
+      rawRequestedEffort,
+      fallbackEffort: byConcrete.effort,
+      fallbackConcreteModelId: requestedModelId,
+    });
   }
 
   return {

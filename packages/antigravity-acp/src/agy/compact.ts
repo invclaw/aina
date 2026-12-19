@@ -19,6 +19,52 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function parseForwardableCompactionUpdate(raw: unknown): SessionUpdate | null {
+  if (!isRecord(raw) || typeof raw.sessionUpdate !== "string") {
+    return null;
+  }
+  if (raw.sessionUpdate === "usage_update") {
+    if (typeof raw.used !== "number" || typeof raw.size !== "number") {
+      return null;
+    }
+    return {
+      sessionUpdate: "usage_update",
+      used: raw.used,
+      size: raw.size,
+      ...(isRecord(raw._meta) ? { _meta: raw._meta } : {}),
+    };
+  }
+  if (raw.sessionUpdate === "agent_message_chunk") {
+    if (
+      !isRecord(raw.content) ||
+      raw.content.type !== "text" ||
+      typeof raw.content.text !== "string"
+    ) {
+      return null;
+    }
+    return {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: raw.content.text },
+    };
+  }
+  if (raw.sessionUpdate === "compaction_update") {
+    if (
+      typeof raw.compactionId !== "string" ||
+      typeof raw.status !== "string"
+    ) {
+      return null;
+    }
+    const update: Record<string, unknown> = {
+      sessionUpdate: "compaction_update",
+      compactionId: raw.compactionId,
+      status: raw.status,
+      ...(typeof raw.error === "string" ? { error: raw.error } : {}),
+    };
+    return update as unknown as SessionUpdate;
+  }
+  return null;
+}
+
 export async function compactConversation(
   options: CompactConversationOptions,
 ): Promise<PromptResponse> {
@@ -63,15 +109,9 @@ export async function compactConversation(
     const builder = client({ name: "agy-acp" }).onNotification(
       methods.client.session.update,
       async (ctx) => {
-        const update = ctx.params?.update;
-        if (!isRecord(update) || typeof update.sessionUpdate !== "string") {
-          return;
-        }
-        if (
-          update.sessionUpdate === "usage_update" ||
-          update.sessionUpdate === "compaction_update"
-        ) {
-          await options.onUpdate?.(update as SessionUpdate);
+        const parsed = parseForwardableCompactionUpdate(ctx.params?.update);
+        if (parsed !== null) {
+          await options.onUpdate?.(parsed);
         }
       },
     );
