@@ -9,6 +9,11 @@ it("renders the official color mark and monochrome fallback without loading ACP 
     (entry) => entry.providerKind === "agent" && entry.providerId === "acp-agy",
   );
   expect(registration).toBeDefined();
+  expect(app.settingsSections).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: "antigravity", title: "Antigravity" }),
+    ]),
+  );
   const Icon = registration!.icon;
   const view = render(<Icon className="size-4" />);
   try {

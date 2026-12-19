@@ -33,7 +33,7 @@ bb thread tell "$THREAD" "What word did I ask you to remember?"
 
 Use `bb provider disable acp-agy` to hide the provider or `bb plugin disable bb--provider-antigravity` to unload the plugin. These choices survive restarts and leave Cursor and other agents unchanged. With the BB SDK, use `bb.providers.setEnabled({ providerId: "acp-agy", enabled: false })` or `bb.plugins.disable({ pluginId: "bb--provider-antigravity" })`. Create and continue threads with `bb.threads.spawn` and `bb.threads.send`.
 
-## 3. 验收模型目录和实际执行
+## 3. Verify model discovery and execution
 
 ```sh
 agy models
@@ -41,41 +41,41 @@ bb provider list --json
 bb provider models acp-agy --json
 ```
 
-BB 连接多台机器时，为后两条命令添加 `--machine <目标机器ID>`。比较模型 ID，以目标账号的当前目录为准。选一个模型实发“只回复 OK”，需要 Claude 时也验证一次实际推理。
+When BB connects to several machines, add `--machine <host-id>` to the latter two commands. Compare model IDs on the target account and execution directory. Send a real request such as “reply only OK”, and verify a Claude request too when that model is required.
 
-在有界的运行中发送一条带图 steer，确认 AGY 通过执行机本地文件读取图片、原轮正常结束。Linux 上已用 AGY `1.5.17` 验证这条路径。错过最后一个 hook 且尚未被领取的 steer 沿用原会话续跑。保持 BB 的默认 steering 配置，让共享 ACP 桥在无法同轮插入时等待当前 prompt 完成，再按顺序发送。缺少插入回执时检查会话告警。
+In a bounded run, send an image steer and confirm that AGY reads the image on the execution host and the original turn completes. A steer that misses the final hook continues in the same conversation once the queue claims it. Keep BB's default steering configuration so the shared ACP bridge waits for the current prompt when same-turn insertion is unavailable, then sends inputs in order. Check the session warning when an insertion receipt is missing.
 
 `models.json` under `~/.agy-acp/` (or `AGY_ACP_STATE_DIR`) is scoped to the execution context (resolved CLI path, CLI version, account home, and account auth fingerprint). Switching accounts or upgrading the CLI automatically refreshes from `agy models`; cached entries are used only for speed or temporary non-auth outages, and signed-out states clear the cache and report authentication required. Do not copy another host's cache across accounts.
 
 Models with multiple effort variants (`low`, `medium`, `high`, `xhigh`) expose per-model `thought_level` reasoning controls that resolve to the concrete `agy --model` variant on execution; models without effort variants (such as Orchestrator) omit reasoning controls. Manual compaction (`/compact`) runs through the resolved `agy acp` binary (`session/resume` + `/compact`) rather than `agy -p`, and fails cleanly if the conversation has not started or the CLI lacks ACP `session/resume`. Account quota usage uses `agy usage --json` with a fallback to `agy --print /usage` on older CLIs. Full access is the only permission mode; Fast service tier, audio prompt input, and ACP-injected MCP proxy tools remain intentionally omitted.
 
-### 显式模型强制契约（Fail-Fast）与状态隔离
+### Explicit model binding and state isolation
 
 - BB sends the selected model on creation, resume and fork. If a requested model is unavailable, rejected or mismatched, BB reports the error and stops.
-- **状态隔离与回读**：`antigravity-acp` 在 `newSession`/`loadSession`/`resumeSession`/`prompt` 均保持显式模型绑定，缺模型时直接拒绝执行，并支持 `AGY_ACP_STATE_DIR` 隔离缓存目录。每轮结束后按优先级从 `transcript.jsonl` 的 `PLANNER_RESPONSE.model`、`~/.gemini/antigravity-cli/conversations/<cid>.db` 的 `steps.metadata` 模型枚举、以及完整小数点匹配的 `Model Selection` 回读实际执行模型；若与请求模型发生漂移，通过 `provider.modelFallback` 上报。
-- **反向验收**：可保留 `~/.gemini/antigravity-cli/settings.json` 指向另一默认模型（例如旧 Flash 模型），分别验证两件事：（1）在 BB 选择目标模型时，会话状态与 transcript/SQLite 确认以所选模型执行；（2）传入不存在的模型 ID 时立即 Fail-Fast 报错且不产生新对话。
+- `antigravity-acp` keeps the selected model bound during `newSession`, `loadSession`, `resumeSession`, and `prompt`. A missing model is rejected immediately. `AGY_ACP_STATE_DIR` isolates the cache directory. After each turn, BB reads the executed model from the transcript and conversation database and reports drift through `provider.modelFallback`.
+- Keep a different default model in `~/.gemini/antigravity-cli/settings.json` to verify that a BB-selected model is used in the session and transcript. Passing an unknown model ID must fail before creating a conversation.
 
-## 4. 定时续办与 Working 卡住
+## 4. Schedule continuations and recover a stuck Working card
 
-在 BB 内需要到点自动续跑时，创建指向当前线程的 **agent automation**。下方的 `project_id`、`thread_id` 和 `model_id` 分别使用实际项目、线程和目标机器模型 ID。
+To continue work at a later time, create an **agent automation** targeting the current thread. Replace `project_id`, `thread_id`, and `model_id` with the actual project, thread, and target-host model IDs.
 
 ```sh
-bb automation create --project "$project_id" --name "定时续办" \
+bb automation create --project "$project_id" --name "scheduled continuation" \
   --in 10m --target-thread "$thread_id" \
   --provider acp-agy --model "$model_id" \
-  --prompt "检查额度和原任务进度，条件满足时继续推进。" --json
+  --prompt "Check quota and task progress, then continue when the conditions are met." --json
 ```
 
-只执行 `echo` 的 script automation 会把提醒写入运行记录。需要让原线程继续工作时，使用上面的 agent 方式。创建后用 `bb automation show <自动化ID> --project <项目ID>` 核对触发时间和目标线程。
+A script automation that only runs `echo` writes a reminder to the run record. Use the agent form above when the original thread must continue. After creation, run `bb automation show <automation-id> --project <project-id>` to verify the trigger and target thread.
 
 With `AGY_ACP_USE_BB_AUTOMATIONS=1`, the `PreToolUse` hook intercepts `schedule` before AGY can start a native timer. It creates an unconditional one-shot [BB Automation targeting the original thread](../packages/antigravity-acp/README.md#scheduled-continuations). The denial reason includes the automation ID on success. Verify that `turn/completed` arrives without waiting for the timer and that the queue advances.
 
-旧版本出现这类卡顿时，先核对 AGY 是否已写完回复且仍有原生定时任务处于 `RUNNING`。确认后可停止旧轮次并查看队列。若队列仍待派发，按原顺序用 `bb thread queue send "$thread_id" "$message_id" --mode auto` 推进。
+When an older version leaves a card stuck, check whether AGY finished its reply and still has a native timer in `RUNNING`. Inspect the queue after the old turn is resolved. If a message is still pending, continue it in order with `bb thread queue send "$thread_id" "$message_id" --mode auto`.
 
-## 5. 另一环境只显示 Gemini 时
+## 5. Diagnose a host that only shows Gemini
 
 Compare `agy --version`, the execution user, the configured executable and `bin/bb-agy status` on each host.
 
-若启动的是 `agy acp`，其 `server.go` 日志显示 `Advertising available models ... count=6`，只能说明它广播六个模型，数量本身不能说明模型种类。应检查真实 ACP 返回的 ID。若 CLI 可执行某 Claude ID，而同一账号、同一 binary 的原生 ACP 在 `session/set_model` 拒绝该 ID，可定位到原生 ACP 暴露或接收的目录与 CLI 不一致；仍需比对版本、启动参数、运行用户及登录目录，才能判断具体原因。
+If `agy acp` logs `Advertising available models ... count=6`, the count only proves that six models were advertised. Inspect the actual IDs returned by ACP. If the CLI runs a Claude ID but native ACP rejects it in `session/set_model`, compare the executable version, arguments, user, account home, and working directory before identifying a directory mismatch.
 
-使用本文的桥时，以目标环境的 `agy models`、BB 模型目录和真实请求结果为准。不同账号实测过不同的 Claude 模型 ID。
+With the BB bridge, use `agy models`, the BB model catalog, and a real request on the target host as the source of truth. Model IDs can differ between accounts.

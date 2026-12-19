@@ -1,9 +1,8 @@
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import {
-  experimental_defineHostEntry,
-  experimental_nativeRootsHostContract,
-} from "@get-bb/plugin-sdk/host";
+import { experimental_execHostFile } from "@get-bb/plugin-sdk/process";
+import { experimental_defineHostEntry } from "@get-bb/plugin-sdk/host";
+import { antigravityHostContract } from "./src/host-contract.js";
 import { experimental_defineProviderBridge } from "@get-bb/plugin-sdk/provider-bridge";
 import { experimental_steeringAcpProviderBridge } from "@get-bb/plugin-sdk/provider-bridge/acp";
 import { withEnhancedMaintenance } from "bb-plugin-provider-acp/enhanced-maintenance";
@@ -48,8 +47,16 @@ export const experimental_providerBridge = experimental_defineProviderBridge({
 });
 
 export default experimental_defineHostEntry({
-  contract: experimental_nativeRootsHostContract,
+  contract: antigravityHostContract,
   handlers: {
+    diagnoseAgy: async (input) => {
+      const { stdout } = await experimental_execHostFile(
+        join(bin, "bb-agy"),
+        [input.action],
+        { env: { ...process.env, ...input.env }, timeout: 30_000 },
+      );
+      return JSON.parse(stdout);
+    },
     resolveNativeRoots: (input) =>
       resolveAntigravityNativeRoots({
         cwd: input.cwd,

@@ -138,6 +138,26 @@ The original host must still have the conversation. Missing history stays readab
 Start with `bb thread spawn --provider acp-agy --prompt "..."` and continue with
 `bb thread tell <thread-id> "..."`.
 
+Antigravity diagnostics use the execution host's resolved CLI for every check.
+Settings → Providers shows the effective path, version, sign-in state, Full
+access permission, and independent chat, fork, steering, and scheduling
+capabilities. The same operations are available without editing launcher files:
+
+  bb antigravity status [--host <host-id>] [--json]
+  bb antigravity path <absolute-path> [--host <host-id>] [--json]
+  bb antigravity redetect [--host <host-id>] [--json]
+  bb antigravity repair [--host <host-id>] [--json]
+
+`path` stores an explicit executable for the official plugin. Clear it in
+Settings to return to `agy` on the execution host PATH. `redetect` reruns the
+independent probes. `repair` installs or repairs the BB-owned hook and returns
+per-capability reasons when repair cannot complete. A degraded result remains
+usable for capabilities that are still marked available. The SDK exposes the
+same results through `bb.sdk.plugins.callRpc` with plugin ID
+`bb--provider-antigravity` and methods `status`, `setPath`, `redetect`, and
+`repair`. Each method accepts `{ hostId? }`, while `setPath` also accepts
+`{ path: string | null }`.
+
 Grok Build (provider acp-grok, the grok CLI) is always listed. Other known ACP
 agents appear automatically when their CLI is installed on the host. For
 example, opencode, omp, Hermes' hermes CLI, the Antigravity CLI's agy, or fx on
