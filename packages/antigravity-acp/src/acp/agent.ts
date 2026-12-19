@@ -26,6 +26,7 @@ import {
   runNonInteractivePrompt,
 } from "../agy/process";
 import {
+  assertForkCheckpointBoundary,
   checkpointKey,
   forkConversation,
   forkLastStep,
@@ -82,6 +83,7 @@ export class AgyAcpAgent {
   private readonly modelsCacheFile: string;
   private availableModels: DiscoveredModel[] = [];
   private readonly activeClients = new Map<string, AcpClient>();
+  private checkpointForkSupported: boolean | null = null;
 
   constructor(private readonly config: AgentConfig) {
     this.stateDir = config.stateDir ?? STATE_DIR;
@@ -163,6 +165,9 @@ export class AgyAcpAgent {
       : null;
     const steerAvailable = probed?.steerAvailable ?? false;
     this.adapter.setSteerAvailable(steerAvailable);
+    this.checkpointForkSupported = probed
+      ? probed.forkProbe.checkpointSupported
+      : null;
     const loginCommand = this.config.binary
       ? formatAgyLoginCommand(this.config.binary)
       : "agy login";
@@ -232,13 +237,22 @@ export class AgyAcpAgent {
     if (!source?.conversationId)
       throw RequestError.resourceNotFound(params.sessionId);
     const cwd = params.cwd || source.cwd;
+    const requestedCheckpoint = params._meta?.[checkpointKey];
     const conversationId = await forkConversation(
       this.config.binary,
       cwd,
       source.conversationId,
-      params._meta?.[checkpointKey],
+      requestedCheckpoint,
       this.config.env,
     );
+    if (typeof requestedCheckpoint === "string") {
+      assertForkCheckpointBoundary(
+        this.config.conversationsDir,
+        source.conversationId,
+        conversationId,
+        requestedCheckpoint,
+      );
+    }
     const lastStepIdx = forkLastStep(
       this.config.conversationsDir,
       conversationId,
@@ -535,6 +549,7 @@ export class AgyAcpAgent {
       throw RequestError.internalError(undefined, outcome.error);
 
     const point =
+      this.checkpointForkSupported !== false &&
       outcome.stopReason === "end_turn" &&
       outcome.conversationId &&
       this.config.conversationsDir

@@ -29,11 +29,11 @@ function writeExecutable(filePath: string, body: string): string {
 
 function fakeAgyScript(opts: {
   version: string;
-  acpFork?: "default" | "checkpoint" | "none" | "fail";
+  acpFork?: "default" | "checkpoint" | "checkpoint_false" | "none" | "fail";
   acpVersion?: string;
   models?: string[];
   modelsFail?: boolean;
-  hooks?: "enabled" | "disabled" | "missing";
+  hooks?: "enabled" | "disabled" | "missing" | "fail" | "invalid_json";
   hookPath?: string;
   logFile?: string;
 }): string {
@@ -53,16 +53,22 @@ function fakeAgyScript(opts: {
         ? `read -r _line; printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"%s"},"agentCapabilities":{"sessionCapabilities":{}}}}\\n' ${JSON.stringify(acpVersion)}`
         : acpFork === "checkpoint"
           ? `read -r _line; printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"%s"},"agentCapabilities":{"sessionCapabilities":{"fork":{"_meta":{"cursor-acp/checkpoint":true}}}}}}\\n' ${JSON.stringify(acpVersion)}`
-          : `read -r _line; printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"%s"},"agentCapabilities":{"sessionCapabilities":{"fork":{}}}}}\\n' ${JSON.stringify(acpVersion)}`;
+          : acpFork === "checkpoint_false"
+            ? `read -r _line; printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"%s"},"agentCapabilities":{"sessionCapabilities":{"fork":{"_meta":{"cursor-acp/checkpoint":false}}}}}}\\n' ${JSON.stringify(acpVersion)}`
+            : `read -r _line; printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"%s"},"agentCapabilities":{"sessionCapabilities":{"fork":{}}}}}\\n' ${JSON.stringify(acpVersion)}`;
 
   const modelsHandler = opts.modelsFail
     ? `echo "Not logged in" >&2; exit 1`
     : `printf '%s\\n' ${models.map((m) => JSON.stringify(m)).join(" ")}`;
 
   const hookHandler =
-    hooks === "missing"
-      ? `echo '[]'`
-      : `printf '[{"name":"agy-acp-steer","enabled":%s,"path":"%s","hooks":["agy-acp-steer"]}]\\n' ${hooks === "enabled" ? "true" : "false"} ${JSON.stringify(hookPath)}`;
+    hooks === "fail"
+      ? `echo "plugin subsystem error" >&2; exit 1`
+      : hooks === "invalid_json"
+        ? `echo "not-json"`
+        : hooks === "missing"
+          ? `echo '[]'`
+          : `printf '[{"name":"agy-acp-steer","enabled":%s,"path":"%s","hooks":["agy-acp-steer"]}]\\n' ${hooks === "enabled" ? "true" : "false"} ${JSON.stringify(hookPath)}`;
 
   return `#!/bin/sh
 ${logLine}
@@ -380,6 +386,70 @@ esac
       expect(diag.installedVersion).toBe("1.5.28");
       expect(diag.loginCommand).toBe(`'${binary}' login`);
       expect(diag.statusMessage).toContain(`'${binary}' login`);
+    });
+
+    test("honors explicit cursor-acp/checkpoint=false even on version >= 1.5.28 while keeping tip forks and hooks working", async () => {
+      const dir = makeTempDir("agy-explicit-false-");
+      const binary = writeExecutable(
+        path.join(dir, "agy"),
+        fakeAgyScript({
+          version: "1.6.1",
+          acpFork: "checkpoint_false",
+          hooks: "enabled",
+        }),
+      );
+      const diag = await probeAgyCli({
+        env: { HOME: dir, PATH: "/usr/bin:/bin", AGY_BIN: binary },
+      });
+      expect(diag.status).toBe("ready");
+      expect(diag.capabilities.chat.available).toBe(true);
+      expect(diag.capabilities.tipFork.available).toBe(true);
+      expect(diag.capabilities.checkpointFork.available).toBe(false);
+      expect(diag.capabilities.checkpointFork.reason).toContain("1.5.28");
+      expect(diag.capabilities.steering.available).toBe(true);
+      expect(diag.capabilities.scheduling.available).toBe(true);
+      expect(diag.statusMessage).toContain("1.5.28");
+    });
+
+    test("probes checkpoint support independently when hooks fail, are missing, or are disabled", async () => {
+      const dir = makeTempDir("agy-indep-hooks-");
+      for (const hooks of [
+        "missing",
+        "disabled",
+        "fail",
+        "invalid_json",
+      ] as const) {
+        const binary = writeExecutable(
+          path.join(dir, `agy-${hooks}`),
+          fakeAgyScript({ version: "1.5.28", hooks }),
+        );
+        const diag = await probeAgyCli({
+          env: { HOME: dir, PATH: "/usr/bin:/bin", AGY_BIN: binary },
+        });
+        expect(diag.status).toBe("ready");
+        expect(diag.capabilities.chat.available).toBe(true);
+        expect(diag.capabilities.tipFork.available).toBe(true);
+        expect(diag.capabilities.checkpointFork.available).toBe(true);
+        expect(diag.capabilities.checkpointFork.reason).toBeNull();
+        expect(diag.capabilities.steering.available).toBe(false);
+        expect(diag.capabilities.scheduling.available).toBe(false);
+      }
+
+      const noForkWithHooks = writeExecutable(
+        path.join(dir, "agy-no-fork"),
+        fakeAgyScript({ version: "1.5.22", acpFork: "none", hooks: "enabled" }),
+      );
+      const noForkDiag = await probeAgyCli({
+        env: { HOME: dir, PATH: "/usr/bin:/bin", AGY_BIN: noForkWithHooks },
+      });
+      expect(noForkDiag.status).toBe("ready");
+      expect(noForkDiag.capabilities.chat.available).toBe(true);
+      expect(noForkDiag.capabilities.tipFork.available).toBe(false);
+      expect(noForkDiag.capabilities.checkpointFork.available).toBe(false);
+      expect(noForkDiag.capabilities.checkpointFork.reason).toContain("1.5.28");
+      expect(noForkDiag.capabilities.steering.available).toBe(true);
+      expect(noForkDiag.capabilities.scheduling.available).toBe(true);
+      expect(noForkDiag.statusMessage).toContain("1.5.28");
     });
   },
 );

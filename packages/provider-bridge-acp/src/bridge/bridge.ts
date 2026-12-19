@@ -2963,6 +2963,8 @@ async function startAgentSession(
         !source.stopping &&
         !source.connection.exited &&
         source.capabilities?.session.fork === true &&
+        (request.sourceProviderCheckpointId === undefined ||
+          source.capabilities.session.checkpointFork === true) &&
         source.capabilities.session.close === true &&
         (capabilities.session.resume || supportsLoadSession)
           ? source

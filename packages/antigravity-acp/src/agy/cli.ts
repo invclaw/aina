@@ -489,12 +489,69 @@ export async function probeAgyVersion(
   };
 }
 
-interface AgyForkProbeResult {
+export interface AgyForkCapabilityEvaluation {
   supported: boolean;
   checkpointSupported: boolean;
-  acpReachable: boolean;
   acpVersion: string | null;
   reason: string | null;
+}
+
+export function evaluateAgyForkInitializeResult(
+  result: unknown,
+  options: { cliVersion?: string | null; binary: string },
+): AgyForkCapabilityEvaluation {
+  const obj = isRecord(result) ? result : null;
+  const agentInfo = isRecord(obj?.agentInfo) ? obj.agentInfo : null;
+  const acpVersion =
+    typeof agentInfo?.version === "string" && agentInfo.version.trim()
+      ? (parseAgyVersion(agentInfo.version)?.normalized ??
+        agentInfo.version.trim())
+      : null;
+  const agentCaps = isRecord(obj?.agentCapabilities)
+    ? obj.agentCapabilities
+    : null;
+  const sessionCaps =
+    (isRecord(agentCaps?.sessionCapabilities)
+      ? agentCaps.sessionCapabilities
+      : null) ??
+    (isRecord(agentCaps?.session_capabilities)
+      ? agentCaps.session_capabilities
+      : null);
+  const forkCap = sessionCaps?.fork;
+  const supported = Boolean(forkCap);
+  const forkMeta =
+    isRecord(forkCap) && isRecord(forkCap._meta) ? forkCap._meta : null;
+  const explicitCheckpoint = forkMeta?.[AGY_CHECKPOINT_KEY];
+  const checkpointSupported =
+    supported &&
+    (explicitCheckpoint === true ||
+      (explicitCheckpoint !== false &&
+        acpVersion !== null &&
+        meetsAgyBaseline(acpVersion)));
+
+  let reason: string | null = null;
+  if (!supported) {
+    reason = `Resolved AGY CLI (${acpVersion ?? options.cliVersion ?? options.binary}) did not advertise ACP session/fork support. Upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for fork and historical checkpoint support.`;
+  } else if (!checkpointSupported) {
+    if (explicitCheckpoint === false) {
+      reason = `Resolved AGY CLI (${acpVersion ?? options.cliVersion ?? options.binary}) reported that historical checkpoint forks are unavailable; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`;
+    } else if (acpVersion) {
+      reason = `AGY ${acpVersion} supports tip forks only; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`;
+    } else {
+      reason = `AGY ACP initialize did not report a version >= ${AGY_FULL_SUPPORT_BASELINE} or explicit checkpoint support; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`;
+    }
+  }
+
+  return {
+    supported,
+    checkpointSupported,
+    acpVersion,
+    reason,
+  };
+}
+
+interface AgyForkProbeResult extends AgyForkCapabilityEvaluation {
+  acpReachable: boolean;
 }
 
 export async function probeAgyFork(
@@ -572,47 +629,13 @@ export async function probeAgyFork(
         });
         return;
       }
-      const result = parsed.result;
-      const agentInfo = isRecord(result.agentInfo) ? result.agentInfo : null;
-      const acpVersion =
-        typeof agentInfo?.version === "string" && agentInfo.version.trim()
-          ? (parseAgyVersion(agentInfo.version)?.normalized ??
-            agentInfo.version.trim())
-          : null;
-      const agentCaps = isRecord(result.agentCapabilities)
-        ? result.agentCapabilities
-        : null;
-      const sessionCaps =
-        (isRecord(agentCaps?.sessionCapabilities)
-          ? agentCaps.sessionCapabilities
-          : null) ??
-        (isRecord(agentCaps?.session_capabilities)
-          ? agentCaps.session_capabilities
-          : null);
-      const forkCap = sessionCaps?.fork;
-      const supported = Boolean(forkCap);
-      const forkMeta =
-        isRecord(forkCap) && isRecord(forkCap._meta) ? forkCap._meta : null;
-      const explicitCheckpoint = forkMeta?.[AGY_CHECKPOINT_KEY] === true;
-      const checkpointSupported =
-        supported &&
-        (explicitCheckpoint ||
-          (acpVersion !== null && meetsAgyBaseline(acpVersion)));
-
-      let reason: string | null = null;
-      if (!supported) {
-        reason = `Resolved AGY CLI (${acpVersion ?? options.cliVersion ?? binary}) did not advertise ACP session/fork support.`;
-      } else if (!checkpointSupported) {
-        reason = acpVersion
-          ? `AGY ${acpVersion} supports tip forks only; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`
-          : `AGY ACP initialize did not report a version >= ${AGY_FULL_SUPPORT_BASELINE} or explicit checkpoint support; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer for historical checkpoint forks.`;
-      }
+      const evaluation = evaluateAgyForkInitializeResult(parsed.result, {
+        cliVersion: options.cliVersion,
+        binary,
+      });
       finish({
-        supported,
-        checkpointSupported,
+        ...evaluation,
         acpReachable: true,
-        acpVersion,
-        reason,
       });
     });
 

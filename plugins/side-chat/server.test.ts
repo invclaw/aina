@@ -215,6 +215,71 @@ describe("createSideChat rpc", () => {
   );
 
   it.each([
+    {
+      label: "old CLI / tip-only probe (provider-antigravity)",
+      catalog: [
+        {
+          id: "acp-agy",
+          pluginId: "provider-antigravity",
+          info: {
+            family: "acp",
+            capabilities: {
+              supportsSessionRewind: false,
+              permissionModes: ["full"],
+            },
+          },
+        },
+      ],
+    },
+    {
+      label: "old CLI / tip-only probe (provider-acp)",
+      catalog: [
+        {
+          id: "acp-agy",
+          pluginId: "provider-acp",
+          info: {
+            family: "acp",
+            capabilities: {
+              supportsSessionRewind: false,
+              permissionModes: ["full"],
+            },
+          },
+        },
+      ],
+    },
+    {
+      label: "missing from provider catalog",
+      catalog: [],
+    },
+  ])(
+    "never converts a historical acp-agy Side Chat into a tip fork ($label)",
+    async ({ catalog }) => {
+      const unavailable = new experimental_BbHttpError({
+        status: 400,
+        code: "fork_source_session_unavailable",
+        message:
+          "Provider acp-agy can only fork at the end of a session, not from an earlier point in it",
+        body: null,
+      });
+      const fork = vi.fn().mockRejectedValue(unavailable);
+      const { harness } = await loadPlugin({
+        fork,
+        get: async () =>
+          makeThreadResponse({ id: "thr_src", providerId: "acp-agy" }),
+      });
+      harness.sdk.stub("providers.catalog", async () => catalog);
+      await expect(
+        harness.callRpc("createSideChat", {
+          sourceThreadId: "thr_src",
+          sourceSeqEnd: 5,
+          anchorText: "earlier",
+        }),
+      ).rejects.toThrow("can only fork at the end of a session");
+      expect(fork).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
     { family: "acp", supportsSessionRewind: false, permissionModes: ["full"] },
     {
       family: "acp",

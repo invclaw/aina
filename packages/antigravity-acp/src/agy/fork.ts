@@ -4,7 +4,9 @@ import { client, ndJsonStream, RequestError } from "@agentclientprotocol/sdk";
 import { conversationDbPath } from "../conversation/database";
 import {
   AGY_CHECKPOINT_KEY,
+  AGY_FULL_SUPPORT_BASELINE,
   buildAgyExecutionEnv,
+  evaluateAgyForkInitializeResult,
   meetsAgyBaseline,
 } from "./cli";
 
@@ -34,6 +36,51 @@ export function forkLastStep(dir: string, id: string) {
   }
 }
 
+export function assertForkCheckpointBoundary(
+  dir: string,
+  sourceId: string,
+  forkedId: string,
+  checkpoint: string,
+): void {
+  const match = /^step-(\d+)$/.exec(checkpoint);
+  if (!match) {
+    throw RequestError.invalidParams(undefined, "Invalid AGY checkpoint");
+  }
+  const stepIdx = Number(match[1]);
+  const sourceFile = conversationDbPath(dir, sourceId);
+  const forkedFile = conversationDbPath(dir, forkedId);
+  if (!existsSync(sourceFile) || !existsSync(forkedFile)) return;
+  const sourceDb = new Database(sourceFile, { readonly: true });
+  const forkedDb = new Database(forkedFile, { readonly: true });
+  try {
+    const sourceCounts = sourceDb
+      .query<
+        { user_count: number | null; agent_count: number | null },
+        [number]
+      >(
+        "SELECT SUM(CASE WHEN step_type = 14 THEN 1 ELSE 0 END) AS user_count, SUM(CASE WHEN step_type = 15 THEN 1 ELSE 0 END) AS agent_count FROM steps WHERE idx <= ?",
+      )
+      .get(stepIdx);
+    const forkedCounts = forkedDb
+      .query<{ user_count: number | null; agent_count: number | null }, []>(
+        "SELECT SUM(CASE WHEN step_type = 14 THEN 1 ELSE 0 END) AS user_count, SUM(CASE WHEN step_type = 15 THEN 1 ELSE 0 END) AS agent_count FROM steps",
+      )
+      .get();
+    const sourceUsers = sourceCounts?.user_count ?? 0;
+    const sourceAgents = sourceCounts?.agent_count ?? 0;
+    const forkedUsers = forkedCounts?.user_count ?? 0;
+    const forkedAgents = forkedCounts?.agent_count ?? 0;
+    if (forkedUsers > sourceUsers || forkedAgents > sourceAgents) {
+      throw new Error(
+        `AGY forked past requested checkpoint ${checkpoint} instead of preserving the checkpoint boundary; upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer.`,
+      );
+    }
+  } finally {
+    sourceDb.close();
+    forkedDb.close();
+  }
+}
+
 export function turnCheckpoint(
   dir: string,
   id: string,
@@ -55,10 +102,6 @@ export function turnCheckpoint(
   } finally {
     db.close();
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export async function forkConversation(
@@ -99,17 +142,18 @@ export async function forkConversation(
           protocolVersion: 1,
           clientCapabilities: {},
         });
-        const forkCap = info.agentCapabilities?.sessionCapabilities?.fork;
-        const forkMeta =
-          isRecord(forkCap) && isRecord(forkCap._meta) ? forkCap._meta : null;
-        const explicitCheckpoint = forkMeta?.[checkpointKey] === true;
-        if (
-          !forkCap ||
-          (messageId !== undefined &&
-            !explicitCheckpoint &&
-            !supportsTurnFork(info.agentInfo?.version ?? ""))
-        ) {
-          throw new Error("AGY does not support the requested fork");
+        const forkEval = evaluateAgyForkInitializeResult(info, { binary });
+        if (!forkEval.supported) {
+          throw new Error(
+            forkEval.reason ??
+              `AGY does not advertise ACP session/fork support. Upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer.`,
+          );
+        }
+        if (messageId !== undefined && !forkEval.checkpointSupported) {
+          throw new Error(
+            forkEval.reason ??
+              `AGY does not support historical checkpoint forks. Upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer.`,
+          );
         }
         const result = await ctx.request("session/fork", {
           sessionId,

@@ -6616,6 +6616,62 @@ describe("acp bridge", () => {
     });
   });
 
+  it("does not hand off a checkpoint fork to a live source connection without checkpoint capability", async () => {
+    const sourceForkLog = join(workspaceDir, "source-tip-only-fork.json");
+    const newForkLog = join(workspaceDir, "upgraded-checkpoint-fork.json");
+    const sourceThreadId = "thread-tip-only-source";
+    const startId = sendRequest("thread/start", {
+      threadId: sourceThreadId,
+      cwd: workspaceDir,
+      instructionMode: "append",
+      options: executionOptions({
+        providerOptions: {
+          acpLaunchSpec: acpLaunchSpec({
+            envVars: {
+              FAKE_ACP_FORK_SESSION: "1",
+              FAKE_ACP_CLOSE_SESSION: "1",
+              FAKE_ACP_RESUME_SESSION: "1",
+              FAKE_ACP_FORK_LOG: sourceForkLog,
+            },
+          }),
+        },
+      }),
+    });
+    const sourceProviderThreadId = providerThreadIdOf(
+      await waitForResponse(startId),
+    );
+    bbThreadIdByProviderThreadId.set(sourceProviderThreadId, sourceThreadId);
+
+    const forkId = sendRequest("thread/fork", {
+      threadId: "thread-checkpoint-after-upgrade",
+      cwd: workspaceDir,
+      instructionMode: "append",
+      options: executionOptions({
+        providerOptions: {
+          acpLaunchSpec: acpLaunchSpec({
+            envVars: {
+              FAKE_ACP_FORK_SESSION: "1",
+              FAKE_ACP_CHECKPOINT_FORK: "1",
+              FAKE_ACP_CLOSE_SESSION: "1",
+              FAKE_ACP_RESUME_SESSION: "1",
+              FAKE_ACP_FORK_LOG: newForkLog,
+            },
+          }),
+        },
+      }),
+      sourceProviderThreadId,
+      sourceProviderCheckpointId: "step-1",
+    });
+
+    const forkResponse = await waitForResponse(forkId);
+    expect(forkResponse.error).toBeUndefined();
+    expect(existsSync(sourceForkLog)).toBe(false);
+    expect(JSON.parse(readFileSync(newForkLog, "utf8"))).toMatchObject({
+      sessionId: sourceProviderThreadId,
+      _meta: { "cursor-acp/checkpoint": "step-1" },
+    });
+  });
+
   it("rejects an unadvertised checkpoint fork before session/fork", async () => {
     const forkLog = join(workspaceDir, "checkpoint-fork-params.json");
     const forkId = sendRequest("thread/fork", {

@@ -76,6 +76,7 @@ import {
   withTestHarness,
   type TestAppHarness,
 } from "../helpers/test-app.js";
+import { registerConfiguredAcpProvider } from "../helpers/provider-registry.js";
 import { listEvents } from "@bb/db/testing";
 
 function seedForkSource(
@@ -2362,5 +2363,239 @@ describe("fork branch point and inherited history", () => {
         "second",
       ]);
     });
+  });
+
+  async function registerTestAgyProvider(
+    harness: TestAppHarness,
+    opts: { supportsCheckpoint: boolean },
+  ) {
+    await registerConfiguredAcpProvider(harness.deps.providerRegistry, {
+      id: "agy",
+      displayName: "Antigravity",
+      command: "bb-agy",
+      fork: opts.supportsCheckpoint ? "checkpoint" : "tip",
+      permissionModes: ["full"],
+    });
+  }
+
+  it("preserves checkpoint boundaries for acp-agy checkpoint fork, Side Chat, and tip fork without contaminating the original", async () => {
+    const server = await startTestServer();
+    try {
+      server.pluginService.bindSdk({ baseUrl: server.baseUrl });
+      const entry = await server.pluginService.install("builtin:side-chat", {
+        kind: "root",
+      });
+      expect(entry.status, entry.statusDetail ?? undefined).toBe("running");
+      await registerTestAgyProvider(server, { supportsCheckpoint: true });
+      const { sourceThread } = seedConversationForkSource(server, {
+        providerId: "acp-agy",
+        runningThirdTurn: false,
+      });
+
+      const checkpointRes = await postFork(server, {
+        sourceThreadId: sourceThread.id,
+        sourceSeqEnd: 5,
+      });
+      expect(checkpointRes.status).toBe(201);
+      const checkpointFork = threadResponseSchema.parse(
+        await readJson(checkpointRes),
+      );
+      const checkpointStartQueued = await waitForQueuedCommand(
+        server,
+        ({ command }) =>
+          command.type === "thread.start" &&
+          command.threadId === checkpointFork.id,
+      );
+      if (checkpointStartQueued.command.type !== "thread.start") {
+        throw new Error("Expected thread.start for checkpoint fork");
+      }
+      expect(checkpointStartQueued.command.fork).toEqual({
+        sourceProviderThreadId: HISTORY_PROVIDER_THREAD_ID,
+        sourceProviderCheckpointId: "checkpoint-after-turn-1",
+      });
+      expect(await readConversationTexts(server, checkpointFork.id)).toEqual([
+        "Reply only with ok.",
+        "ok",
+      ]);
+
+      const sideChatRes = await server.app.request(
+        "/api/v1/plugins/side-chat/rpc/createSideChat",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            sourceThreadId: sourceThread.id,
+            sourceSeqEnd: 5,
+            anchorText: "ok",
+          }),
+        },
+      );
+      expect(sideChatRes.status).toBe(200);
+      const { result: sideChatResult } = z
+        .object({ result: z.object({ threadId: z.string() }) })
+        .parse(await readJson(sideChatRes));
+      const sideChatStartQueued = await waitForQueuedCommand(
+        server,
+        ({ command }) =>
+          command.type === "thread.start" &&
+          command.threadId === sideChatResult.threadId,
+      );
+      if (sideChatStartQueued.command.type !== "thread.start") {
+        throw new Error("Expected thread.start for side chat");
+      }
+      expect(sideChatStartQueued.command.fork).toEqual({
+        sourceProviderThreadId: HISTORY_PROVIDER_THREAD_ID,
+        sourceProviderCheckpointId: "checkpoint-after-turn-1",
+      });
+
+      const tipRes = await postFork(server, {
+        sourceThreadId: sourceThread.id,
+      });
+      expect(tipRes.status).toBe(201);
+      const tipFork = threadResponseSchema.parse(await readJson(tipRes));
+      const tipStart = await waitForForkStart(server, tipFork.id);
+      expect(tipStart.fork).toEqual({
+        sourceProviderThreadId: HISTORY_PROVIDER_THREAD_ID,
+      });
+      expect(await readConversationTexts(server, tipFork.id)).toEqual([
+        "Reply only with ok.",
+        "ok",
+        "Reply only with the word second.",
+        "second",
+      ]);
+
+      await reportQueuedCommandSuccess(server, checkpointStartQueued, {
+        providerThreadId: "provider-agy-checkpoint-branch",
+      });
+      await reportQueuedCommandSuccess(server, sideChatStartQueued, {
+        providerThreadId: "provider-agy-side-chat-branch",
+      });
+      const continueCheckpoint = await server.app.request(
+        `/api/v1/threads/${checkpointFork.id}/send`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            input: [{ type: "text", text: "Continue checkpoint branch" }],
+            mode: "auto",
+            permissionMode: "full",
+          }),
+        },
+      );
+      expect(continueCheckpoint.status).toBe(200);
+      const checkpointTurn = await waitForQueuedCommand(
+        server,
+        ({ command }) =>
+          command.type === "turn.submit" &&
+          command.threadId === checkpointFork.id,
+      );
+      expect(checkpointTurn.command).toMatchObject({
+        resumeContext: { providerThreadId: "provider-agy-checkpoint-branch" },
+      });
+
+      const continueSideChat = await server.app.request(
+        `/api/v1/threads/${sideChatResult.threadId}/send`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            input: [{ type: "text", text: "Continue side chat branch" }],
+            mode: "auto",
+            permissionMode: "full",
+          }),
+        },
+      );
+      expect(continueSideChat.status).toBe(200);
+      const sideChatTurn = await waitForQueuedCommand(
+        server,
+        ({ command }) =>
+          command.type === "turn.submit" &&
+          command.threadId === sideChatResult.threadId,
+      );
+      expect(sideChatTurn.command).toMatchObject({
+        resumeContext: { providerThreadId: "provider-agy-side-chat-branch" },
+      });
+
+      expect(await readConversationTexts(server, sourceThread.id)).toEqual([
+        "Reply only with ok.",
+        "ok",
+        "Reply only with the word second.",
+        "second",
+      ]);
+      expect(
+        listEvents(server.db, { threadId: sourceThread.id }).some(
+          (event) =>
+            event.providerThreadId === "provider-agy-checkpoint-branch" ||
+            event.providerThreadId === "provider-agy-side-chat-branch",
+        ),
+      ).toBe(false);
+    } finally {
+      await server.pluginService.stop();
+      await server.close();
+    }
+  });
+
+  it("refuses historical acp-agy fork and Side Chat when checkpoint capability is missing instead of converting to tip", async () => {
+    const server = await startTestServer();
+    try {
+      server.pluginService.bindSdk({ baseUrl: server.baseUrl });
+      const entry = await server.pluginService.install("builtin:side-chat", {
+        kind: "root",
+      });
+      expect(entry.status, entry.statusDetail ?? undefined).toBe("running");
+      await registerTestAgyProvider(server, { supportsCheckpoint: false });
+      const { sourceThread } = seedConversationForkSource(server, {
+        providerId: "acp-agy",
+        runningThirdTurn: false,
+      });
+
+      const historicalFork = await postFork(server, {
+        sourceThreadId: sourceThread.id,
+        sourceSeqEnd: 5,
+      });
+      expect(historicalFork.status).toBe(400);
+      expect(await readJson(historicalFork)).toMatchObject({
+        code: "fork_source_session_unavailable",
+        message:
+          "Provider acp-agy can only fork at the end of a session, not from an earlier point in it",
+      });
+
+      const historicalSideChat = await server.app.request(
+        "/api/v1/plugins/side-chat/rpc/createSideChat",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            sourceThreadId: sourceThread.id,
+            sourceSeqEnd: 5,
+            anchorText: "ok",
+          }),
+        },
+      );
+      expect(historicalSideChat.status).not.toBe(200);
+      expect(JSON.stringify(await readJson(historicalSideChat))).toContain(
+        "can only fork at the end of a session",
+      );
+      expect(listQueuedCommands(server, "thread.start")).toHaveLength(0);
+
+      const tipRes = await postFork(server, {
+        sourceThreadId: sourceThread.id,
+      });
+      expect(tipRes.status).toBe(201);
+      const tipFork = threadResponseSchema.parse(await readJson(tipRes));
+      const tipStart = await waitForForkStart(server, tipFork.id);
+      expect(tipStart.fork).toEqual({
+        sourceProviderThreadId: HISTORY_PROVIDER_THREAD_ID,
+      });
+      expect(await readConversationTexts(server, tipFork.id)).toEqual([
+        "Reply only with ok.",
+        "ok",
+        "Reply only with the word second.",
+        "second",
+      ]);
+    } finally {
+      await server.pluginService.stop();
+      await server.close();
+    }
   });
 });
