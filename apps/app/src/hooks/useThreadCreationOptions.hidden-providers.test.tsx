@@ -138,7 +138,7 @@ describe("useThreadCreationOptions with hiddenProviders", () => {
     );
   }
 
-  it.each(["provider-acp", "acp-extensions"])(
+  it.each(["bb--provider-antigravity", "provider-acp", "acp-extensions"])(
     "shows AGY once with Full access for %s",
     async (pluginId) => {
       seedEnhanced(pluginId);

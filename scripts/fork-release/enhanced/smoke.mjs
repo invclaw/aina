@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { readFile, writeFile, cp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export async function initialize(command, env) {
   const child = spawn(command, [], {
@@ -63,7 +63,7 @@ export async function verifyEdition({
     ["accept-edits", "auto", "full"],
   );
   if (manifest.platform !== "linux") {
-    assert.equal(agy, undefined);
+    assert.equal(agy?.available ?? false, false);
     assert.equal(cursor, undefined);
     return;
   }
@@ -110,6 +110,9 @@ export async function verifyEdition({
     );
   }
   await verifyPluginInstructions(join(runtime, "enhanced"));
+  assert.equal(agy.pluginId, "bb--provider-antigravity");
+  assert.equal(agy.displayName, "Antigravity");
+  assert.ok(agy.logoUrl);
   assert.deepEqual(agy.info.capabilities.permissionModes, ["full"]);
   assert.deepEqual(cursor.info.capabilities.permissionModes, ["accept-edits"]);
   assert.equal(cursor.info.capabilities.supportsSessionRewind, true);
@@ -143,6 +146,7 @@ export async function verifyEdition({
     custom,
     "--json",
   ]);
+  invoke("bb", ["plugin", "disable", agy.pluginId, "--json"]);
   await restart();
   const config = JSON.parse(
     invoke("bb", ["plugin", "config", "provider-acp", "--json"]),
@@ -153,7 +157,13 @@ export async function verifyEdition({
     /switch to the bundled adapter/,
   );
   const current = list();
-  assert.equal(current.find((p) => p.id === agy.id)?.displayName, "My AGY");
+  const owners = current.filter((p) => p.id === agy.id);
+  assert.equal(owners.length, 1);
+  assert.equal(owners[0].pluginId, agy.pluginId);
+  assert.equal(owners[0].pluginEnabled, false);
+  assert.equal(owners[0].available, false);
+  invoke("bb", ["provider", "enable", agy.id, "--json"]);
+  assert.equal(list().find((p) => p.id === agy.id)?.available, true);
   assert.equal(current.find((p) => p.id === cursor.id)?.enabled, false);
 }
 
@@ -292,8 +302,17 @@ export async function verifyPackagedConversation({ runtime, env, invoke }) {
       "Packaged bb-agy should expose fixture models",
     );
 
-    const first = randomBytes(5).toString("hex").toUpperCase();
-    const second = randomBytes(5).toString("hex").toUpperCase();
+    const { createBBSdk } = await import(
+      pathToFileURL(join(runtime, "node_modules/bb-app/dist/index.js"))
+    );
+    const sdk = createBBSdk({
+      baseUrl: env.BB_SERVER_URL,
+      fetch(input, init) {
+        const headers = new Headers(init?.headers);
+        headers.set("connection", "close");
+        return fetch(input, { ...init, headers });
+      },
+    });
     const log = (id) => bb("thread", "log", id, "--all");
     const replies = (events) =>
       events
@@ -320,43 +339,88 @@ export async function verifyPackagedConversation({ runtime, env, invoke }) {
       return { last, reply };
     };
 
-    const { id } = bb(
-      "thread",
-      "spawn",
-      "--project",
-      project.id,
-      "--machine",
-      machine.id,
-      "--provider",
-      "acp-agy",
-      "--model",
-      "selected",
-      "--prompt",
-      `Remember token ${first}.`,
-    );
-    const turn1 = finish(id);
-    assert.ok(turn1.reply.includes(first), id);
-    assert.ok(turn1.last.data.providerCheckpointId, id);
+    for (const generic of [true, false]) {
+      if (!generic) await sdk.plugins.disable({ pluginId: "provider-acp" });
+      const catalog = await sdk.providers.catalog();
+      assert.equal(
+        catalog.find((p) => p.id === "acp-cursor")?.pluginEnabled,
+        generic,
+      );
+      assert.deepEqual(
+        catalog.filter((p) => p.id === "acp-agy").map((p) => p.pluginId),
+        ["bb--provider-antigravity"],
+      );
+      const first = randomBytes(5).toString("hex").toUpperCase();
+      const second = randomBytes(5).toString("hex").toUpperCase();
+      const { id } = bb(
+        "thread",
+        "spawn",
+        "--project",
+        project.id,
+        "--machine",
+        machine.id,
+        "--provider",
+        "acp-agy",
+        "--model",
+        "selected",
+        "--prompt",
+        `Remember token ${first}.`,
+      );
+      const turn1 = finish(id);
+      assert.ok(turn1.reply.includes(first), id);
+      assert.ok(turn1.last.data.providerCheckpointId, id);
 
-    bb("thread", "tell", id, `Remember token ${second}.`, "--mode", "auto");
-    const turn2 = finish(id);
-    assert.ok(turn2.reply.includes(second), id);
+      bb("thread", "tell", id, `Remember token ${second}.`, "--mode", "auto");
+      const turn2 = finish(id);
+      assert.ok(turn2.reply.includes(second), id);
 
-    bb("thread", "stop", id);
-    bb("thread", "tell", id, "List remembered tokens.", "--mode", "auto");
-    const resumed = finish(id);
-    assert.ok(
-      resumed.last.seq > turn2.last.seq &&
-        resumed.reply.includes(first) &&
-        resumed.reply.includes(second),
-      `Packaged acp-agy resume failed to recall both tokens for ${id}: ${resumed.reply}`,
-    );
-    console.log(
-      "Verified packaged workspace acp-agy conversation and resume",
-      id,
-      first,
-      second,
-    );
+      bb("thread", "stop", id);
+      bb("thread", "tell", id, "List remembered tokens.", "--mode", "auto");
+      const resumed = finish(id);
+      assert.ok(
+        resumed.last.seq > turn2.last.seq &&
+          resumed.reply.includes(first) &&
+          resumed.reply.includes(second),
+        `Packaged acp-agy resume failed to recall both tokens for ${id}: ${resumed.reply}`,
+      );
+      console.log(
+        "Verified packaged workspace acp-agy conversation and resume",
+        id,
+        first,
+        second,
+      );
+      const token = randomBytes(5).toString("hex").toUpperCase();
+      const thread = await sdk.threads.spawn({
+        projectId: project.id,
+        providerId: "acp-agy",
+        model: "selected",
+        permissionMode: "full",
+        environment: {
+          type: "host",
+          hostId: machine.id,
+          workspace: { type: "unmanaged", path: null },
+        },
+        prompt: `Remember token ${token}.`,
+      });
+      assert.equal(thread.providerId, "acp-agy");
+      const initial = finish(thread.id);
+      assert.ok(initial.reply.includes(token));
+      await sdk.threads.stop({ threadId: thread.id });
+      await sdk.threads.send({
+        threadId: thread.id,
+        input: [{ type: "text", text: "List remembered tokens." }],
+        mode: "auto",
+      });
+      const continued = finish(thread.id);
+      assert.ok(
+        continued.last.seq > initial.last.seq &&
+          continued.reply.includes(token),
+      );
+      console.log("Verified SDK conversation and resume", thread.id, {
+        generic,
+      });
+    }
+    await sdk.plugins.enable({ pluginId: "provider-acp" });
   } finally {
     await rm(agyShim, { force: true });
     await rm(hookDir, { recursive: true, force: true });

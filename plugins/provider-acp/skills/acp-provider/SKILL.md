@@ -279,13 +279,18 @@ official ACP registry are added to the same setting by `bb acp add <agent-id>`.
 The plugin re-registers its providers as soon as the setting changes; no
 restart is needed.
 
-The Linux x64 and ARM64 enhanced archives also bundle `agy` and `cursor-sdk`.
-Custom entries with these ids take precedence, including entries in an enabled
-`acp-extensions` plugin. Remove the matching entry and restart to switch.
-Use `bin/bb-cursor login` for SDK login. For AGY, install and sign in to the
-official CLI. Set `AGY_BIN` to its absolute executable path if needed.
+The Linux x64 and ARM64 archives bundle Cursor SDK. Custom `cursor-sdk`
+entries take precedence, including entries in an enabled `acp-extensions`
+plugin. Remove the matching entry and restart to switch. Use
+`bin/bb-cursor login` for SDK login.
+
+The independent Antigravity plugin owns `acp-agy` and supports Full access
+only. Install and sign in to the official `agy` CLI on the execution host.
+Use `bb plugin enable bb--provider-antigravity` or `bb plugin disable
+bb--provider-antigravity` independently of ACP providers. The SDK equivalents
+are `bb.plugins.enable({ pluginId: "bb--provider-antigravity" })` and
+`bb.plugins.disable({ pluginId: "bb--provider-antigravity" })`.
 Check `bin/bb-agy status` and use `bin/bb-agy repair` to reinstall the hook.
-AGY uses Full access. Run `bb plugin config provider-acp set preferBundledAgy true` to use the bundled adapter while retaining your saved AGY command. Set it to `false` to restore the command. SDK clients can set the same boolean through `plugins.updateSettings`.
 
 - Required: `id` (lowercase letters, digits, and dashes; permanent),
   `displayName`, and `command`. The provider id is `acp-<id>`. An

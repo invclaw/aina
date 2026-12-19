@@ -115,6 +115,10 @@
     ]
   },
   "exports": {
+    "./enhanced": "./src/enhanced.ts",
+    "./enhanced-maintenance": "./src/enhanced-maintenance.ts",
+    "./usage-source": "./src/usage-source.ts",
+    "./antigravity-icon": "./src/antigravity-icon.tsx",
     "./enhanced-policy": "./src/enhanced-policy.ts"
   },
   "keywords": [

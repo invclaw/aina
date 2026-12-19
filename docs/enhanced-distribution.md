@@ -22,7 +22,7 @@ Linux ships one `bb-<tag>-linux-<arch>.tar.gz` per architecture (x64 and arm64).
 
 ### 1. 先验证适配器版本
 
-- AGY 启动器、适配器与配套 Hook 已合入工作区包 `packages/antigravity-acp`（不再引用外部 `bb-plugins/agy-launch` 或私有 CLI 下载）。启动器优先解析显式 `AGY_BIN`，否则从执行机 `PATH` 解析官方 `agy`，认证、探测、执行、用量、分叉与 Hook 管理使用同一可执行文件和账号环境，并以 `1.5.28` 为完整能力基线执行真实能力探测（不做版本白名单）。历史分叉需要 AGY `1.5.28` 或更高版本且 `agy acp` 声明 `sessionCapabilities.fork`。
+- The [workspace adapter and hooks](../packages/antigravity-acp) ship with the [Antigravity plugin](../plugins/provider-antigravity). Authentication, probes, chat, usage, forks and hook management share one executable and account environment. See [CLI selection and capability checks](agy-acp.md).
 - Check login, model selection and chat with the [pinned Cursor SDK adapter](https://github.com/hxy91819/cursor-acp/tree/d1cbf7dd1a4d5d7fcf99ef87cb59a41e8910cd5d) and bundled runtime without cursor-agent.
 - 两个适配器和配套插件均按已验收的源码提交及依赖锁构建。发布记录列出对应版本，用户升级时无需自行匹配。
 
@@ -33,7 +33,7 @@ Linux ships one `bb-<tag>-linux-<arch>.tar.gz` per architecture (x64 and arm64).
 ### 3. 接入与配置
 
 - 复用 BB 的 Agent 发现、启停和模型选择入口。内置 `provider-acp` 和外置 `acp-extensions` 有重叠的提供方 ID。增强包只需注册增强接入，保留其他 ACP 提供方及其配置。
-- 单机使用外置 `acp-extensions` 并停用内置 `provider-acp` 时，由外置插件从当前发行包加载 AGY 和 Cursor SDK。保留手动配置和提供方 ID。已有 AGY 可通过 `preferBundledAgy` 切换启动器，原命令保留供恢复。外置接入与内置接入共用 Full access 展示和历史 Side Chat 规则。
+- The official `bb--provider-antigravity` plugin owns `acp-agy` even when `provider-acp` is disabled. Saved custom AGY commands cannot take over this ID. See [Antigravity setup](agy-acp.md).
 - 新装时避免在新会话选择器里重复展示 AGY。BB 的 `hiddenProviders` 可以隐藏原版入口，旧会话仍需保留其原提供方。已有用户选择优先。
 - Cursor 登录可复用首次引导的终端。还要覆盖跳过引导和登录过期两种情况，提供可再次访问的登录入口与随包登录命令。
 - AGY 启动器和 Hook 必须能在没有系统 Bun 的环境中找到随包运行时。Hook 仅处理由增强版发起的任务，单独运行官方 CLI 时保持原有行为。
@@ -79,7 +79,7 @@ See the [optional plugin list](../scripts/fork-release/enhanced/README.md#option
 
 See the [Antigravity conversation baseline](antigravity-baseline.md) for offline fixtures and native comparison results.
 
-流水线检查唯一归档的名称、SHA256 和增强组件版本，解压启动后核对提供方。还会在关闭 Cursor 和设置自定义 AGY 后，换目录、复用原数据重启再检查。真机检查使用独立的测试实例、空项目和已登录账号，运行以下命令会创建会话并使用模型额度。将解压目录的 bin 放到 PATH 最前，清除宿主注入的 BB_CLI，设置 BB_SERVER_URL 为测试实例地址。分别使用对应提供方的模型 ID。
+The archive smoke checks the checksum, adapter versions, CLI and SDK conversation continuity with ACP providers on and off, and independent disablement across relocation. For live checks, use an isolated instance, an empty project and a signed-in account. These commands consume model quota. Put the archive’s `bin` first on PATH, unset `BB_CLI`, set `BB_SERVER_URL` to the test instance and supply the appropriate model IDs.
 
 ```sh
 node scripts/fork-release/enhanced/live.mjs "$PROJECT" "$HOST" acp-agy "$AGY_MODEL"

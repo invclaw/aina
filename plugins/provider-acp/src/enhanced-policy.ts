@@ -5,7 +5,11 @@ interface Provider {
 }
 
 function isAcpPlugin(pluginId: string) {
-  return pluginId === "provider-acp" || pluginId === "acp-extensions";
+  return (
+    pluginId === "bb--provider-antigravity" ||
+    pluginId === "provider-acp" ||
+    pluginId === "acp-extensions"
+  );
 }
 
 export function showReadyStatus(providerId: string) {

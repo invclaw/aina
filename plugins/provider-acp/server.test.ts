@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { enhancedBin } from "./src/enhanced.js";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -825,7 +824,7 @@ it("leaves shared and custom IDs to enabled acp-extensions while serving other a
   expect(registeredIds(host).sort()).toEqual(["acp-antigravity", "acp-fx"]);
 });
 
-it("switches a transferred AGY profile back to its custom command without changing Cursor SDK", async () => {
+it("leaves AGY to its official plugin even when a legacy profile changes", async () => {
   vi.mocked(enhancedBin).mockReturnValueOnce("/bin");
   const host = createFakePluginHost({
     pluginId: PLUGIN_ID,
@@ -842,61 +841,22 @@ it("switches a transferred AGY profile back to its custom command without changi
   });
   host.harness.sdk.stub("plugins.list", async () => ({ plugins: [] }));
   await acpProvidersPlugin(host.bb);
-  const launch = () =>
-    host.harness.registrations.providerRegistrations.find(
-      (p) => p.id === "acp-agy",
-    )?.experimental_bridgeOptions?.acpLaunchSpec;
-  expect(launch()).toMatchObject({
-    command: join("/bin", "bb-agy"),
-    env: { PROFILE: "work" },
+  expect(registeredIds(host)).not.toContain("acp-agy");
+  await host.harness.setSettings({
+    preferBundledAgy: false,
+    customAgents: customAgents(
+      { id: "agy", displayName: "Custom", command: "custom" },
+      { id: "work", displayName: "Work", command: "work" },
+    ),
   });
-  await host.harness.setSettings({ preferBundledAgy: false });
-  await vi.waitFor(() => expect(launch()).toMatchObject({ command: "custom" }));
+  await vi.waitFor(() => expect(registeredIds(host)).toContain("acp-work"));
+  expect(registeredIds(host)).not.toContain("acp-agy");
   expect(registeredIds(host)).toContain("acp-cursor-sdk");
   expect(
     host.harness.registrations.providerRegistrations.find(
       (p) => p.id === "acp-cursor-sdk",
     )?.icon,
   ).toBe("provider-acp/registry-cursor");
-});
-
-it("keeps bundled AGY brand icon over migrated legacy Zap placeholder while honoring custom icons", async () => {
-  vi.mocked(enhancedBin).mockReturnValueOnce("/bin");
-  const host = createFakePluginHost({
-    pluginId: PLUGIN_ID,
-    experimental_declaredIconNames: DECLARED_ICON_NAMES,
-    settings: {
-      preferBundledAgy: true,
-      customAgents: customAgents({
-        id: "agy",
-        displayName: "Antigravity (AGY)",
-        command: "custom",
-        icon: "Zap",
-      }),
-    },
-  });
-  host.harness.sdk.stub("plugins.list", async () => ({ plugins: [] }));
-  await acpProvidersPlugin(host.bb);
-  const agyRegistration = () =>
-    host.harness.registrations.providerRegistrations.find(
-      (p) => p.id === "acp-agy",
-    );
-  expect(agyRegistration()?.icon).toBe("provider-acp/registry-antigravity-acp");
-  expect(agyRegistration()?.strings?.iconTint).toEqual({
-    light: "#3186FF",
-    dark: "#60A5FA",
-  });
-
-  await host.harness.setSettings({
-    customAgents: customAgents({
-      id: "agy",
-      displayName: "Antigravity (AGY)",
-      command: "custom",
-      icon: "Sparkles",
-    }),
-  });
-  await vi.waitFor(() => expect(agyRegistration()?.icon).toBe("Sparkles"));
-  expect(agyRegistration()?.strings?.iconTint).toBeUndefined();
 });
 
 it("passes the Cursor shortlist to model discovery and keeps Grok probe preferences", async () => {

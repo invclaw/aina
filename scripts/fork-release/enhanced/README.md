@@ -13,9 +13,10 @@ and model requests need network access.
 - For Cursor Auto Review, use `bin/bb-cursor login` and `bin/bb-cursor status`.
   SDK sign-in works without cursor-agent.
 - Control each provider independently in Settings → Providers. Keep existing
-  custom agents and disabled providers across upgrades. To switch an existing
-  custom agent to the bundled adapter, back up the provider settings, remove
-  only its conflicting entry and restart when idle. Continue existing native
+  custom agents and disabled providers across upgrades. Antigravity owns
+  `acp-agy` independently of ACP providers. To switch a custom Cursor SDK
+  agent to the bundled adapter, back up the provider settings, remove only
+  its conflicting entry and restart when idle. Continue existing native
   Antigravity conversations with their original provider.
 
 Check Settings → Updates or `bin/bb updates app status`. Use

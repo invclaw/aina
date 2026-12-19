@@ -267,7 +267,7 @@ try {
     );
     assert.equal(
       providers.find((p) => p.id === "acp-agy").displayName,
-      "My AGY",
+      "Antigravity",
     );
     console.log("Linux rollback, retry and restart passed", manifest.tag);
   }

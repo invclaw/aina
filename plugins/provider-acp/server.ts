@@ -23,7 +23,7 @@ import {
 const CUSTOM_AGENTS_SETTING_DESCRIPTION =
   "A JSON array of ACP agents to add. Each entry needs id, displayName and command; see the guide for the optional fields.";
 
-const REGISTRY_PROVIDER_IDS_OF_SHIPPED_AGENTS = ["acp-grok-build"];
+const REGISTRY_PROVIDER_IDS_OF_SHIPPED_AGENTS = ["acp-grok-build", "acp-agy"];
 
 async function externalProviderIds(bb: BbPluginApi) {
   const ids = new Set<string>();
@@ -71,8 +71,7 @@ export default async function acpProvidersPlugin(
     preferBundledAgy: {
       type: "boolean",
       label: "Use bundled AGY for an existing AGY profile",
-      description:
-        "Use the bundled Full access adapter while retaining the custom command for switching back.",
+      description: "Legacy setting. The Antigravity plugin now owns acp-agy.",
       default: false,
     },
     customAgents: {
@@ -80,7 +79,7 @@ export default async function acpProvidersPlugin(
       label: "Custom agents",
       description: bin
         ? CUSTOM_AGENTS_SETTING_DESCRIPTION +
-          " Custom agy and cursor-sdk entries here or in acp-extensions take precedence. Remove the entry and restart BB to switch to the bundled adapter."
+          " Antigravity owns agy. Custom cursor-sdk entries take precedence. Remove the Cursor entry and restart BB to switch to the bundled adapter."
         : CUSTOM_AGENTS_SETTING_DESCRIPTION,
       experimental_multiline: true,
       experimental_schema: z.string().superRefine((value, context) => {
@@ -224,6 +223,7 @@ export default async function acpProvidersPlugin(
             : agent,
       );
     }
+    agents.delete("acp-agy");
     for (const id of external) agents.delete(id);
     const keys = new Set([...agents.values()].map(probeKey));
     for (const byLaunch of probes.values())
