@@ -1,5 +1,9 @@
-import { and, eq, inArray, desc } from "drizzle-orm";
-import type { DbQueryConnection, DbTransaction } from "../connection.js";
+import { and, eq, inArray, desc, placeholder } from "drizzle-orm";
+import {
+  prepareCachedQuery,
+  type DbQueryConnection,
+  type DbTransaction,
+} from "../connection.js";
 import {
   antigravityUpgrades,
   threads,
@@ -53,12 +57,16 @@ export function saveAntigravityUpgrades(
     .run();
 }
 
-export function getAntigravityUpgrade(db: DbQueryConnection, threadId: string) {
+function upgradeByThread(db: DbQueryConnection) {
   return db
     .select()
     .from(antigravityUpgrades)
-    .where(eq(antigravityUpgrades.threadId, threadId))
-    .get();
+    .where(eq(antigravityUpgrades.threadId, placeholder("threadId")))
+    .prepare();
+}
+
+export function getAntigravityUpgrade(db: DbQueryConnection, threadId: string) {
+  return prepareCachedQuery(db, upgradeByThread).get({ threadId });
 }
 
 export function setAntigravityAccess(
