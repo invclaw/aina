@@ -325,7 +325,11 @@ export class AgyAcpAgent {
 
   async forkSession(params: ForkSessionRequest, client: AcpClient) {
     await this.ensureAuthenticatedModels();
-    const source = await this.sessions.ensure(params.sessionId);
+    const source = await this.sessions.restoreHistory(
+      params.sessionId,
+      this.config.conversationsDir,
+      this.config.workingDir,
+    );
     if (!source?.conversationId)
       throw RequestError.resourceNotFound(params.sessionId);
     const cwd = params.cwd || source.cwd;
@@ -374,8 +378,11 @@ export class AgyAcpAgent {
     client: AcpClient,
   ): Promise<LoadSessionResponse> {
     const sessionId = this.requireSessionId(params.sessionId);
-    const session = await this.sessions.ensure(sessionId);
-    if (!session) throw RequestError.resourceNotFound(sessionId);
+    const session = await this.sessions.restoreHistory(
+      sessionId,
+      this.config.conversationsDir,
+      params.cwd ?? this.config.workingDir,
+    );
 
     await this.ensureAuthenticatedModels();
 
@@ -420,8 +427,11 @@ export class AgyAcpAgent {
     client: AcpClient,
   ): Promise<ResumeSessionResponse> {
     const sessionId = this.requireSessionId(params.sessionId);
-    const session = await this.sessions.ensure(sessionId);
-    if (!session) throw RequestError.resourceNotFound(sessionId);
+    const session = await this.sessions.restoreHistory(
+      sessionId,
+      this.config.conversationsDir,
+      params.cwd ?? this.config.workingDir,
+    );
 
     await this.ensureAuthenticatedModels();
 
@@ -491,11 +501,8 @@ export class AgyAcpAgent {
   ): Promise<PromptResponse> {
     const sessionId = this.requireSessionId(params.sessionId);
 
-    let session = await this.sessions.ensure(sessionId);
-    if (!session) {
-      session = newSession(this.config.workingDir);
-      this.sessions.adopt(sessionId, session);
-    }
+    const session = await this.sessions.ensure(sessionId);
+    if (!session) throw RequestError.resourceNotFound(sessionId);
 
     const active = this.adapter.hasActiveRun(sessionId);
     const receipt = params._meta?.["bb/steerReceipts"];

@@ -99,6 +99,32 @@ export class SessionStore {
     this.lockFile = `${this.file}.lock`;
   }
 
+  async importNative(
+    sessionId: string,
+    candidate: StoredSession,
+  ): Promise<StoredSession> {
+    return this.withLock(() => {
+      const store = this.readStoreStrict();
+      const existing = store.sessions[sessionId];
+      if (existing && existing.conversationId !== candidate.conversationId) {
+        throw new Error("Conflicting native history mapping");
+      }
+      if (
+        Object.entries(store.sessions).some(
+          ([key, value]) =>
+            key !== sessionId &&
+            value.conversationId === candidate.conversationId,
+        )
+      ) {
+        throw new Error("Native history is already mapped to another session");
+      }
+      if (existing) return existing;
+      store.sessions[sessionId] = candidate;
+      this.writeStoreAtomic(store);
+      return candidate;
+    });
+  }
+
   async restore(sessionId: string): Promise<StoredSession | null> {
     const session = (await this.load()).sessions[sessionId];
     return session ?? null;

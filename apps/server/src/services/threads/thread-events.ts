@@ -55,6 +55,8 @@ import { parseStoredEventPayload } from "./thread-data.js";
 import type { DbNotifier, DbQueryConnection, DbTransaction } from "@bb/db";
 import type { AppendStoredThreadEventArgs as AppendThreadEventArgs } from "@bb/db";
 
+import { checkAntigravityAccess } from "./antigravity-access.js";
+
 interface ThreadEventReadDeps {
   db: DbQueryConnection;
 }
@@ -64,23 +66,12 @@ interface ThreadEventTransactionDeps {
   hub: DbNotifier;
 }
 
-/**
- * What makes a dispatched turn a retry of an earlier one. Both halves travel
- * together because either alone is useless: the id without the count cannot
- * tell a second attempt from a fifth, and the count without the id cannot say
- * what is being retried.
- */
 export interface TurnRequestRetryMarker {
   requestId: ClientTurnRequestId;
   attempt: number;
 }
 
 interface ClientTurnRequestedEventArgs {
-  /**
-   * Set only when a `turn.failed` retry row is dispatching, marking this turn
-   * as attempt N of an earlier request rather than something the user just
-   * asked for.
-   */
   retryOf?: TurnRequestRetryMarker;
   environmentId: string | null;
   execution: ResolvedThreadExecutionOptions;
@@ -603,10 +594,6 @@ export function parseStoredTurnRequestEvent(
   }
 
   if (event.type === "client/turn/requested") {
-    // Strip only the envelope. A field-by-field copy used to live here and
-    // silently dropped every field added after it was written (the gate
-    // provenance pair, then the retry marker), which is exactly the kind of
-    // loss a reader cannot detect: the event parses, it is just missing things.
     const { type: _type, threadId: _threadId, scope: _scope, ...data } = event;
     return data;
   }
@@ -932,12 +919,21 @@ export function requireDispatchableProviderThreadId(
   deps: ThreadEventReadDeps,
   threadId: string,
 ): string | null {
+  const upgrade = checkAntigravityAccess(deps.db, threadId);
   const session = getStoredProviderSession(deps.db, threadId);
   switch (session.kind) {
     case "none":
+      if (upgrade)
+        throw new ApiError(
+          409,
+          "provider_session_unavailable",
+          "Antigravity history is read-only. Missing session identity.",
+        );
       return null;
     case "owned":
-      return session.providerThreadId;
+      return upgrade?.nativeId === session.providerThreadId
+        ? `native:${session.providerThreadId}`
+        : session.providerThreadId;
     case "invalid":
     case "ambiguous":
     case "foreign":

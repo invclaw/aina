@@ -6,11 +6,11 @@ vi.mock("bb-plugin-provider-acp/enhanced", () => ({
   enhancedBin: () => "/runtime/bin",
 }));
 
-it("offers Antigravity independently with full native skill roots, manual compaction, reasoning controls, Full access, auth hints, and branding", () => {
+it("offers Antigravity independently with full native skill roots, manual compaction, reasoning controls, Full access, auth hints, and branding", async () => {
   const { bb, harness } = createFakePluginHost({
     pluginId: "bb--provider-antigravity",
   });
-  antigravity(bb);
+  await antigravity(bb);
   expect(harness.registrations.providerRegistrations).toMatchObject([
     {
       id: "acp-agy",
@@ -50,4 +50,21 @@ it("offers Antigravity independently with full native skill roots, manual compac
       maintenance: { health: true, usage: true, installation: false },
     },
   ]);
+  await harness.setSettings({
+    cliPath: "/custom/agy",
+    stateDir: "/old/state",
+    conversationsDir: "/old/history",
+  });
+  expect(harness.registrations.providerRegistrations.at(-1)).toMatchObject({
+    experimental_bridgeOptions: {
+      acpLaunchSpec: {
+        requireRestore: true,
+        env: {
+          AGY_BIN: "/custom/agy",
+          AGY_ACP_STATE_DIR: "/old/state",
+          AGY_CONVERSATIONS_DIR: "/old/history",
+        },
+      },
+    },
+  });
 });

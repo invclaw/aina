@@ -1275,6 +1275,13 @@
       "when": 1797244046901,
       "tag": "0181_fork_activity_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "6",
+      "when": 1797693013069,
+      "tag": "0182_antigravity_upgrades",
+      "breakpoints": true
     }
   ]
 }

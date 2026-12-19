@@ -1,0 +1,67 @@
+import { and, eq, inArray, desc } from "drizzle-orm";
+import type { DbQueryConnection, DbTransaction } from "../connection.js";
+import {
+  antigravityUpgrades,
+  threads,
+  events,
+  environments,
+} from "../schema.js";
+
+export function listAntigravityThreads(db: DbTransaction) {
+  return db
+    .select({
+      threadId: threads.id,
+      providerId: threads.providerId,
+      hostId: environments.hostId,
+    })
+    .from(threads)
+    .leftJoin(environments, eq(environments.id, threads.environmentId))
+    .where(inArray(threads.providerId, ["acp-agy", "acp-antigravity"]))
+    .all();
+}
+
+export function getIdentityHost(db: DbTransaction, threadId: string) {
+  return db
+    .select({
+      hostId: environments.hostId,
+      providerThreadId: events.providerThreadId,
+    })
+    .from(events)
+    .leftJoin(environments, eq(environments.id, events.environmentId))
+    .where(
+      and(eq(events.threadId, threadId), eq(events.type, "thread/identity")),
+    )
+    .orderBy(desc(events.sequence))
+    .limit(1)
+    .get();
+}
+
+export function saveAntigravityUpgrades(
+  db: DbTransaction,
+  rows: (typeof antigravityUpgrades.$inferInsert)[],
+) {
+  for (const row of rows) db.insert(antigravityUpgrades).values(row).run();
+  db.update(threads)
+    .set({ providerId: "acp-agy" })
+    .where(eq(threads.providerId, "acp-antigravity"))
+    .run();
+}
+
+export function getAntigravityUpgrade(db: DbQueryConnection, threadId: string) {
+  return db
+    .select()
+    .from(antigravityUpgrades)
+    .where(eq(antigravityUpgrades.threadId, threadId))
+    .get();
+}
+
+export function setAntigravityAccess(
+  db: DbQueryConnection,
+  threadId: string,
+  access: "full" | "read-only",
+) {
+  db.update(antigravityUpgrades)
+    .set({ access })
+    .where(eq(antigravityUpgrades.threadId, threadId))
+    .run();
+}

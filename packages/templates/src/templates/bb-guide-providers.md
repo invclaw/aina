@@ -128,8 +128,14 @@ account models from `agy models` (refreshing on account or CLI changes without
 a hardcoded whitelist), exposes per-model reasoning controls where supported,
 supports manual `/compact` compaction via `agy acp`, reads quota usage via
 `agy usage --json` (falling back to `--print /usage`), and indexes both user
-and project native skill/plugin roots. Antigravity requires Full access. Start
-with `bb thread spawn --provider acp-agy --prompt "..."` and continue with
+and project native skill/plugin roots. Antigravity requires Full access.
+
+On an upgraded thread, inspect `bb thread options <id>` and use
+`bb thread options <id> --set antigravity-access=full` to grant Full access or
+`--set antigravity-access=read-only` to decline. The same choice is available in
+thread options and `bb.threads.update({threadId, sessionOptions: {"antigravity-access": "full"}})`.
+The original host must still have the conversation. Missing history stays readable.
+Start with `bb thread spawn --provider acp-agy --prompt "..."` and continue with
 `bb thread tell <thread-id> "..."`.
 
 Grok Build (provider acp-grok, the grok CLI) is always listed. Other known ACP

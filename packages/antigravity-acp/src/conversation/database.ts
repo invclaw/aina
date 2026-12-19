@@ -60,6 +60,31 @@ export function conversationDbPath(dir: string, id: string): string {
   return path.join(dir, `${id}.db`);
 }
 
+export function verifyHistory(dir: string, id: string): number {
+  if (!/^[a-zA-Z0-9_-]+$/.test(id))
+    throw new Error("Invalid AGY history identity");
+  const file = conversationDbPath(dir, id);
+  if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isFile())
+    throw new Error("Missing AGY history on this host");
+  const db = new Database(file, { readonly: true });
+  try {
+    const row = db
+      .query<{ last: number; payload: Uint8Array }, []>(
+        `SELECT (SELECT MAX(idx) FROM steps) AS last, step_payload AS payload FROM steps WHERE step_type = 14 ORDER BY idx LIMIT 1`,
+      )
+      .get();
+    if (
+      !row ||
+      !Number.isSafeInteger(row.last) ||
+      !StepPayload.decode(row.payload).userPrompt
+    )
+      throw new Error("No readable user prompt in AGY history");
+    return row.last;
+  } finally {
+    db.close();
+  }
+}
+
 export interface DbStat {
   mtimeMs: number;
   size: number;

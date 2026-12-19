@@ -34,6 +34,7 @@ export const acpLaunchSpecSchema = z
   .object({
     displayName: z.string().min(1),
     command: z.string().min(1),
+    requireRestore: z.boolean().optional(),
     args: z.array(z.string()),
     env: z.record(z.string().min(1), z.string()),
     cwd: z.string().min(1).optional(),
@@ -77,6 +78,7 @@ export function normalizeAcpLaunchSpec(spec: AcpLaunchSpec): AcpLaunchSpec {
     command,
     args,
     env,
+    ...(spec.requireRestore ? { requireRestore: true } : {}),
     ...(cwd !== undefined ? { cwd } : {}),
     ...(modelCli !== undefined && modelCli.listArgs.length > 0
       ? { modelCli }

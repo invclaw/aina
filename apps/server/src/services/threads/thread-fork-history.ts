@@ -19,6 +19,7 @@ import { ApiError } from "../../errors.js";
 import { parseStoredEvent } from "./thread-data.js";
 import { parseStoredTurnRequestEvent } from "./thread-events.js";
 import { resolveTurnProviderCheckpointId } from "./thread-edit-message.js";
+import { checkAntigravityAccess } from "./antigravity-access.js";
 import type { ThreadForkDescriptor } from "./thread-startup-store.js";
 
 export interface ThreadForkPoint {
@@ -176,6 +177,27 @@ export function resolveThreadForkPoint(
   deps: Pick<AppDeps, "db" | "providerRegistry">,
   args: { sourceSeqEnd: number | undefined; sourceThread: Thread },
 ): ThreadForkPoint | null {
+  const state =
+    args.sourceThread.providerId === "acp-agy"
+      ? checkAntigravityAccess(deps.db, args.sourceThread.id)
+      : undefined;
+  const point = readThreadForkPoint(deps, args);
+  if (state && !point) forkPointUnavailable("Missing Antigravity history");
+  if (point && state?.nativeId === point.descriptor.sourceProviderThreadId)
+    return {
+      ...point,
+      descriptor: {
+        ...point.descriptor,
+        sourceProviderThreadId: `native:${state.nativeId}`,
+      },
+    };
+  return point;
+}
+
+function readThreadForkPoint(
+  deps: Pick<AppDeps, "db" | "providerRegistry">,
+  args: { sourceSeqEnd: number | undefined; sourceThread: Thread },
+): ThreadForkPoint | null {
   if (args.sourceSeqEnd !== undefined) {
     return resolveAnchoredForkPoint(deps, {
       sourceSeqEnd: args.sourceSeqEnd,
@@ -241,13 +263,6 @@ export function resolveThreadForkPoint(
   return descriptor === null ? tip : { ...tip, descriptor };
 }
 
-/**
- * The events that carry the conversation a fork inherits. Everything else the
- * source recorded is either the source's own bookkeeping (identity,
- * provisioning, usage snapshots, operations), streaming deltas the completed
- * items already fold in, or pending-interaction and goal state that belongs to
- * the source thread alone.
- */
 export const INHERITED_EVENT_TYPES = [
   "client/turn/requested",
   "turn/started",

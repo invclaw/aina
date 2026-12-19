@@ -1,4 +1,9 @@
-import { getAppSettings, getQueuedThreadStartMessage, getThread } from "@bb/db";
+import {
+  getAntigravityUpgrade,
+  getAppSettings,
+  getQueuedThreadStartMessage,
+  getThread,
+} from "@bb/db";
 import {
   DEFAULT_SERVICE_TIER,
   isStandardReasoningLevel,
@@ -109,13 +114,18 @@ function resolveThreadPermissionMode(
   deps: Pick<AppDeps, "db" | "providerRegistry">,
   args: ResolveThreadPermissionModeArgs,
 ): PermissionMode {
+  const upgraded =
+    args.thread.providerId === "acp-agy" &&
+    getAntigravityUpgrade(deps.db, args.thread.id)?.access === "full";
   const permissionMode = clampPermissionModeToHost(deps, {
     hostId: args.hostId,
     permissionMode:
       args.requested ??
-      (args.lastExecution !== null
-        ? normalizeRecordedPermissionMode(args.lastExecution.permissionMode)
-        : args.defaults.permissionMode),
+      (upgraded
+        ? "full"
+        : args.lastExecution !== null
+          ? normalizeRecordedPermissionMode(args.lastExecution.permissionMode)
+          : args.defaults.permissionMode),
     providerId: args.thread.providerId,
   });
   validateProviderPermissionMode(

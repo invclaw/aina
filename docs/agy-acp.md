@@ -15,7 +15,13 @@ BB indexes user skills under `~/.gemini/config/skills`, `~/.gemini/skills`, `~/.
 
 ## 2. Choose Antigravity
 
-Select **Antigravity** in Settings → Providers and in the new thread composer. It supports **Full access** only. The official plugin owns `acp-agy` independently of `provider-acp`. Saved ACP `agy` entries remain in settings for migration. They cannot override the official launcher. Existing native `acp-antigravity` threads still use their original provider.
+Select **Antigravity** in Settings → Providers and in the new thread composer. It supports **Full access** only. The official plugin owns `acp-agy` independently of `provider-acp`. The first enhanced upgrade adopts recognized `bb-agy` and Bun `agy-entry.mjs` profiles, including explicit CLI and history paths, and preserves unrelated agents. The official plugin's saved paths take precedence. An existing provider disablement carries over to `acp-agy`.
+
+### Continue an existing thread
+
+Open the original thread. If its previous access was restricted or unknown, choose **Grant Full access** or **Keep read-only** under **Antigravity history** in thread options. For the CLI, use `bb thread options <id> --set antigravity-access=full` or `--set antigravity-access=read-only`. The SDK equivalent is `bb.threads.update({threadId, sessionOptions: {"antigravity-access": "full"}})`.
+
+BB keeps the transcript and thread ID. On resume, the adapter checks the original execution host's conversation database before importing a native `acp-antigravity` identity. An unavailable or conflicting history cannot start a replacement session. Restore the original host, account and history paths before retrying.
 
 ```sh
 bb plugin enable bb--provider-antigravity

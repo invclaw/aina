@@ -102,12 +102,10 @@ describe("AgyAcpAgent", () => {
     expect(agent.loadSession({} as any, clientMock)).rejects.toThrow();
   });
 
-  test("resumeSession dirties on diff", async () => {
-    const res = await agent.resumeSession(
-      { sessionId: "s1", cwd: "/tmp" },
-      clientMock,
-    );
-    expect(res).toBeDefined();
+  test("resume refuses a stored session without a conversation", async () => {
+    await expect(
+      agent.resumeSession({ sessionId: "s1", cwd: "/tmp" }, clientMock),
+    ).rejects.toThrow(/history mapping/);
   });
 
   test("listSessions returns wrapped sessions", async () => {

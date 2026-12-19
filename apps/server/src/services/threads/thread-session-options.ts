@@ -18,6 +18,8 @@ import type { AppDeps } from "../../types.js";
 import { decodeStoredEventRowCached } from "./stored-event-decode-cache.js";
 import { appendThreadEvent } from "./thread-events.js";
 
+import { applyAntigravityAccess } from "./antigravity-access.js";
+
 interface ThreadStateSnapshot {
   payload: unknown;
   providerThreadId: string;
@@ -144,6 +146,10 @@ export function applyThreadSessionOptionPatch(
   args: { thread: Thread; patch: SessionOptionSelectionPatch },
 ): void {
   const state = readThreadSessionOptionState(deps.db, args.thread.id);
+  if (applyAntigravityAccess(deps.db, args.thread, args.patch)) {
+    deps.hub.notifyThread(args.thread.id, ["interactions-changed"]);
+    return;
+  }
   const result = applySessionOptionSelectionPatch({
     options: state.options,
     selections: state.selections,

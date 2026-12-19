@@ -3076,6 +3076,11 @@ async function startAgentSession(
     }
 
     if (sessionId === undefined) {
+      if (params.requireRestore && resumeProviderThreadId !== undefined) {
+        throw new Error(
+          `History is read-only. ${restoreFailureDetails ?? "The agent cannot restore this session."}`,
+        );
+      }
       session.loading = false;
       session.loadingSessionId = undefined;
       session.pendingLoadUsageUpdate = undefined;

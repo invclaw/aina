@@ -7254,6 +7254,28 @@ describe("acp bridge", () => {
     expect(agentMessageTexts()).toContain("selected-effort:high");
   });
 
+  it("keeps history read-only when the provider requires restore and load is unsupported", async () => {
+    const log = join(workspaceDir, "requests.jsonl");
+    const response = await waitForResponse(
+      sendRequest("thread/resume", {
+        threadId: "thread-strict-restore",
+        cwd: workspaceDir,
+        instructionMode: "append",
+        options: executionOptions({
+          providerOptions: {
+            acpLaunchSpec: {
+              ...acpLaunchSpec({ envVars: { FAKE_ACP_REQUEST_LOG: log } }),
+              requireRestore: true,
+            },
+          },
+        }),
+        providerThreadId: "missing-session",
+      }),
+    );
+    expect(response.error?.message).toContain("read-only");
+    expect(readFileSync(log, "utf8")).not.toContain("session/new");
+  });
+
   it("falls back to a fresh session with a warning when load is unsupported", async () => {
     const resumeId = sendRequest("thread/resume", {
       threadId: "thread-resume-fallback",

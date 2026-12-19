@@ -72,6 +72,7 @@ export type AcpSteeringMode = "auto" | "interrupt" | "prompt";
 export interface AcpSessionParams {
   threadId: string;
   cwd: string;
+  requireRestore?: boolean;
   agent: { command: string; args: string[] };
   dialectId?: string | undefined;
   steeringMode?: AcpSteeringMode | undefined;
@@ -314,6 +315,7 @@ export function buildAcpSessionParams(
   return {
     threadId: args.threadId,
     cwd,
+    ...(launchSpec.requireRestore ? { requireRestore: true } : {}),
     agent: {
       command: launchSpec.command,
       args: [...launchSpec.args],
