@@ -77,7 +77,7 @@ See the [optional plugin list](../scripts/fork-release/enhanced/README.md#option
 
 ## 发布验证
 
-See the [Antigravity conversation baseline](antigravity-baseline.md) for offline fixtures and signed-in results.
+See the [Antigravity conversation baseline and delivery evidence](antigravity-baseline.md) for offline fixtures, signed-in results, and the release evidence policy: releases containing Antigravity-affecting changes require fresh signed-in live evidence (recording artifact revision, host architecture, CLI version, and per-check results), while releases unaffected by Antigravity changes may reuse prior recorded evidence. See [release maintenance](fork-maintenance.md#antigravity-release-evidence).
 
 The archive smoke checks the checksum, adapter versions, CLI and SDK conversation continuity with ACP providers on and off, and independent disablement across relocation. For live checks, use an isolated instance, an empty project and a signed-in account. These commands consume model quota. Put the archive’s `bin` first on PATH, unset `BB_CLI`, set `BB_SERVER_URL` to the test instance and supply the appropriate model IDs.
 

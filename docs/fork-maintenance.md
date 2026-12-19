@@ -43,6 +43,18 @@ Developer ID or notarization. If macOS cannot verify the developer, follow
 To update, download the next DMG and repeat these steps. This build does not
 check for updates or install them automatically.
 
+## Antigravity release evidence
+
+Before releasing a commit that changes Antigravity (`packages/antigravity-acp`,
+`plugins/provider-antigravity`, Antigravity migration or access handling, shared ACP
+steering/fork behavior affecting `acp-agy`, or enhanced Linux packaging under
+`scripts/fork-release/enhanced/`), run the isolated signed-in acceptance check against the
+packaged build and record the artifact revision, archive SHA-256, host architecture, official
+`agy` CLI version, and per-check results in [Antigravity baseline and delivery evidence](antigravity-baseline.md).
+
+Releases unaffected by Antigravity changes may reuse the most recent recorded live evidence
+for the unchanged Antigravity revision instead of re-running signed-in checks.
+
 ## Recovery
 
 Use `gh run rerun "$run" -R invclaw/bb --failed` for a failed job. Rerun the entire original
