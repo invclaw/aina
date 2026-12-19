@@ -7,7 +7,12 @@ import {
   environments,
 } from "../schema.js";
 
-export function listAntigravityThreads(db: DbTransaction) {
+interface ProviderMigration {
+  providerId: string;
+  nativeProviderId: string;
+}
+
+export function listAntigravityThreads(db: DbTransaction, migration: ProviderMigration) {
   return db
     .select({
       threadId: threads.id,
@@ -16,7 +21,7 @@ export function listAntigravityThreads(db: DbTransaction) {
     })
     .from(threads)
     .leftJoin(environments, eq(environments.id, threads.environmentId))
-    .where(inArray(threads.providerId, ["acp-agy", "acp-antigravity"]))
+    .where(inArray(threads.providerId, [migration.providerId, migration.nativeProviderId]))
     .all();
 }
 
@@ -38,12 +43,13 @@ export function getIdentityHost(db: DbTransaction, threadId: string) {
 
 export function saveAntigravityUpgrades(
   db: DbTransaction,
+  migration: ProviderMigration,
   rows: (typeof antigravityUpgrades.$inferInsert)[],
 ) {
   for (const row of rows) db.insert(antigravityUpgrades).values(row).run();
   db.update(threads)
-    .set({ providerId: "acp-agy" })
-    .where(eq(threads.providerId, "acp-antigravity"))
+    .set({ providerId: migration.providerId })
+    .where(eq(threads.providerId, migration.nativeProviderId))
     .run();
 }
 

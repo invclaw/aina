@@ -50,10 +50,9 @@ export function adapterSessionId(
 
 export function withAntigravityAccess(
   db: DbQueryConnection,
-  thread: Pick<Thread, "id" | "providerId">,
+  thread: Pick<Thread, "id">,
   options: ThreadTimelineSessionOption[] | null,
 ): ThreadTimelineSessionOption[] | null {
-  if (thread.providerId !== "acp-agy") return options;
   const state = getAntigravityUpgrade(db, thread.id);
   if (!state) return options;
   const values = [
@@ -100,12 +99,11 @@ export function applyAntigravityAccess(
   thread: Thread,
   patch: SessionOptionSelectionPatch,
 ) {
-  if (thread.providerId !== "acp-agy" || !Object.hasOwn(patch, OPTION))
-    return false;
+  if (!Object.hasOwn(patch, OPTION)) return false;
   const state = getAntigravityUpgrade(db, thread.id);
+  if (!state) return false;
   const value = patch[OPTION];
   if (
-    !state ||
     Object.keys(patch).length !== 1 ||
     (value !== "full" && value !== "read-only")
   )

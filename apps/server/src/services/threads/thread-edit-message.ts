@@ -456,14 +456,11 @@ export async function editThreadMessage(
   }
   const initialThread = getThread(deps.db, args.thread.id);
   if (!initialThread) conflict("Thread not found");
-  const upgrade =
-    initialThread.providerId === "acp-agy"
-      ? checkAntigravityAccess(
-          deps.db,
-          initialThread.id,
-          args.environment.hostId,
-        )
-      : undefined;
+  const upgrade = checkAntigravityAccess(
+    deps.db,
+    initialThread.id,
+    args.environment.hostId,
+  );
   const senderThreadId = resolveMessageSenderThreadId(deps, {
     senderThreadId: args.payload.senderThreadId,
     targetThread: initialThread,

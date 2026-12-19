@@ -25,6 +25,9 @@
       }
     ]
   },
+  "exports": {
+    "./migration": "./migration.ts"
+  },
   "keywords": [
     "bb-plugin"
   ],

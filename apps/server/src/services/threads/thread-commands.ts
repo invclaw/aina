@@ -336,7 +336,6 @@ export async function buildThreadStartCommand(
 ): Promise<Extract<HostDaemonCommand, { type: "thread.start" }>> {
   await deps.providerRegistry.whenRegistrationsSettled();
   if (
-    args.providerId === "acp-agy" &&
     checkAntigravityAccess(deps.db, args.thread.id, args.environment.hostId) &&
     args.fork === null
   )
@@ -465,8 +464,7 @@ export async function prepareTurnSubmitCommandPayload(
   args: PrepareTurnSubmitCommandPayloadArgs,
 ): Promise<PreparedTurnSubmitCommandPayload> {
   await deps.providerRegistry.whenRegistrationsSettled();
-  if (args.thread.providerId === "acp-agy")
-    checkAntigravityAccess(deps.db, args.thread.id, args.environment.hostId);
+  checkAntigravityAccess(deps.db, args.thread.id, args.environment.hostId);
   const providerThreadId = requireProviderThreadId(
     args.providerThreadId ??
       requireDispatchableProviderThreadId(deps, args.thread.id),

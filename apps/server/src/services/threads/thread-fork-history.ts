@@ -180,10 +180,7 @@ export function resolveThreadForkPoint(
   deps: Pick<AppDeps, "db" | "providerRegistry">,
   args: { sourceSeqEnd: number | undefined; sourceThread: Thread },
 ): ThreadForkPoint | null {
-  const state =
-    args.sourceThread.providerId === "acp-agy"
-      ? checkAntigravityAccess(deps.db, args.sourceThread.id)
-      : undefined;
+  const state = checkAntigravityAccess(deps.db, args.sourceThread.id);
   const point = readThreadForkPoint(deps, args);
   if (state && !point) forkPointUnavailable("Missing Antigravity history");
   if (point && state)

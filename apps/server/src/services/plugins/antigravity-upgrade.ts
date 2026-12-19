@@ -12,10 +12,11 @@ import {
   type DbConnection,
   type DbTransaction,
 } from "@bb/db";
+import { antigravityMigration as migration } from "bb-plugin-bb--provider-antigravity/migration";
 import { z } from "zod";
 import { savedAgents, encodeSavedAgents } from "./plugin-succession.js";
 
-export const ANTIGRAVITY_PLUGIN = "bb--provider-antigravity";
+export const ANTIGRAVITY_PLUGIN = migration.pluginId;
 const legacyAgent = z.object({
   id: z.literal("agy"),
   command: z.string(),
@@ -81,12 +82,12 @@ function hadFullAccess(db: DbTransaction, threadId: string) {
 export function migrateAntigravity(db: DbConnection) {
   db.transaction((tx) => {
     if (!claimPluginSuccession(tx, "antigravity-v1")) return;
-    const upgrades = listAntigravityThreads(tx).map(
+    const upgrades = listAntigravityThreads(tx, migration).map(
       ({ threadId, providerId, hostId }) => {
         const session = getStoredProviderSession(tx, threadId);
         const identity = getIdentityHost(tx, threadId);
         const nativeId =
-          providerId === "acp-antigravity" && session.kind === "owned"
+          providerId === migration.nativeProviderId && session.kind === "owned"
             ? session.providerThreadId
             : null;
         const failure =
@@ -109,14 +110,16 @@ export function migrateAntigravity(db: DbConnection) {
         };
       },
     );
-    saveAntigravityUpgrades(tx, upgrades);
-    adoptManualLaunch(tx, "provider-acp");
-    adoptManualLaunch(tx, "acp-extensions");
+    saveAntigravityUpgrades(tx, migration, upgrades);
+    for (const source of migration.settingsSources)
+      adoptManualLaunch(tx, source);
     const disabled = getDisabledProviderIds(tx);
-    if (disabled.includes("acp-antigravity"))
+    if (disabled.includes(migration.nativeProviderId))
       setDisabledProviderIds(tx, [
         ...new Set(
-          disabled.map((id) => (id === "acp-antigravity" ? "acp-agy" : id)),
+          disabled.map((id) =>
+            id === migration.nativeProviderId ? migration.providerId : id,
+          ),
         ),
       ]);
   });

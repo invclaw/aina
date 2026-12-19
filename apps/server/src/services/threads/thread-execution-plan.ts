@@ -115,7 +115,6 @@ function resolveThreadPermissionMode(
   args: ResolveThreadPermissionModeArgs,
 ): PermissionMode {
   const upgraded =
-    args.thread.providerId === "acp-agy" &&
     getAntigravityUpgrade(deps.db, args.thread.id)?.access === "full";
   const permissionMode = clampPermissionModeToHost(deps, {
     hostId: args.hostId,
