@@ -498,6 +498,24 @@ describe("timeline CLI rendering snapshots", () => {
     `);
   });
 
+  it.each([
+    ["steer_unconfirmed", "delivery unknown"],
+    ["steer_not_sent", "steer failed"],
+  ])("explains %s on the original correction", (reason, label) => {
+    const event = createTimelineEventFactory({ threadId: "thread-1" });
+    const request = event.clientTurnRequested({
+      target: { kind: "steer", expectedTurnId: "turn-1" },
+      text: "Correction",
+    });
+    const timeline = renderIdleTimeline([
+      event.turnStarted(),
+      request,
+      event.clientTurnRejected({ requestId: request.data.requestId, reason }),
+      event.turnCompleted(),
+    ]);
+    expect(timeline.text).toContain(label);
+  });
+
   it("shows a rejected steer as failed instead of pending", () => {
     const event = createTimelineEventFactory({ threadId: "thread-1" });
     const request = event.clientTurnRequested({

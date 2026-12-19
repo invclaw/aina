@@ -104,6 +104,16 @@ export class ConversationDb {
     }
   }
 
+  nextStepIndex(): number {
+    const row = this.db
+      .query<{ idx: number }, []>(
+        "SELECT COALESCE(MAX(idx), -1) + 1 AS idx FROM steps",
+      )
+      .get();
+    if (!row) throw new Error("Could not read conversation step index");
+    return row.idx;
+  }
+
   readAfter(afterStepIdx: number): StepRow[] {
     const rows = this.stmt.all(afterStepIdx) as RawRow[];
     return rows.map(rowToStep);

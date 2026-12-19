@@ -5848,6 +5848,89 @@ describe("acp bridge", () => {
     ]);
   });
 
+  it.each([
+    [
+      "confirmed,confirmed,confirmed,confirmed,confirmed",
+      ["steer", "steer", "steer", "steer", "steer"],
+      [],
+    ],
+    ["queueRequired,queueRequired", ["queued", "queued"], []],
+    ["stop,notSent", [], ["steer_unconfirmed", "steer_not_sent"]],
+    ["unknown,queueRequired", [], ["steer_unconfirmed", "steer_not_sent"]],
+    ["notSent,notSent", [], ["steer_not_sent", "steer_not_sent"]],
+  ] as const)(
+    "orders steer receipts for %s",
+    async (scenario, deliveries, rejected) => {
+      const promptLog = join(workspaceDir, "receipt-history.jsonl");
+      const requestLog = join(workspaceDir, "receipt-requests.jsonl");
+      const { providerThreadId } = await startThread({
+        agent: {
+          command: process.execPath,
+          args: [resolve(dirname(FAKE_AGENT_PATH), "receipt-peer.mjs")],
+        },
+        envVars: {
+          FAKE_ACP_RECEIPTS: scenario,
+          FAKE_ACP_PROMPT_LOG: promptLog,
+          FAKE_ACP_REQUEST_LOG: requestLog,
+        },
+      });
+      await waitForResponse(
+        sendTurnRequest("turn/start", providerThreadId, {
+          input: [{ type: "text", text: "primary", mentions: [] }],
+        }),
+      );
+      const ids = scenario
+        .split(",")
+        .map((_, index) => `creq_stermti22${index + 2}`);
+      for (const id of ids) {
+        await waitForResponse(
+          sendTurnRequest("turn/steer", providerThreadId, {
+            expectedTurnId: "turn-1",
+            clientRequestId: id,
+            input: [{ type: "text", text: id, mentions: [] }],
+          }),
+        );
+        if (id !== ids.at(-1))
+          expect(threadEventsOfType("turn/input/accepted")).toHaveLength(1);
+      }
+      if (scenario.startsWith("stop")) {
+        await waitForResponse(
+          sendRequest("thread/stop", {
+            threadId: bbThreadIdFor(providerThreadId),
+            providerThreadId,
+            intent: "interrupt",
+            activeTurnId: null,
+          }),
+        );
+      }
+      await waitForTurnCompleted();
+      expect(threadEventsOfType("turn/input/delivery")).toMatchObject(
+        deliveries.map((delivery, index) => ({
+          delivery,
+          clientRequestId: ids[index],
+        })),
+      );
+      expect(threadEventsOfType("client/turn/rejected")).toMatchObject(
+        rejected.map((reason, index) => ({ reason, requestId: ids[index] })),
+      );
+      expect(loggedPrompts(promptLog)).toEqual([
+        "primary",
+        ...ids.slice(0, deliveries.length),
+      ]);
+      const prompts = loggedAcpRequests(requestLog).filter(
+        (request) => request.method === "session/prompt",
+      );
+      expect(
+        new Set(prompts.map((request) => request.params?.["sessionId"])),
+      ).toEqual(new Set([providerThreadId]));
+      expect(prompts).toHaveLength(
+        1 +
+          ids.length +
+          deliveries.filter((value) => value === "queued").length,
+      );
+    },
+  );
+
   it("injects multiple steers in order while the prompt runs", async () => {
     const promptLog = join(workspaceDir, "steer-multi-prompts.jsonl");
     const { providerThreadId } = await startThread({

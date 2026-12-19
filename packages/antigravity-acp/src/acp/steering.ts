@@ -5,12 +5,14 @@ import * as path from "node:path";
 import type { StepRow } from "../types";
 import type { AcpClient } from "./client";
 
+export class SubmittedSteerError extends Error {}
+
 export interface SteerEntry {
   id: string;
   text: string;
   client: AcpClient;
   initialNumSteps: number | null;
-  resolve: () => void;
+  resolve: (delivery?: "queueRequired") => void;
   reject: (error: Error) => void;
 }
 
@@ -27,15 +29,19 @@ function rawUserPromptText(row: StepRow): string | null {
 }
 
 export class SteerQueue {
+  private lastConfirmedIndex = -1;
   private pending: SteerEntry[] = [];
   private claimed: SteerEntry[] = [];
   private closed = false;
 
-  enqueue(text: string, client: AcpClient): Promise<void> {
+  enqueue(
+    text: string,
+    client: AcpClient,
+  ): Promise<"queueRequired" | undefined> {
     if (this.closed) {
       return Promise.reject(new Error("agy steer queue is closed"));
     }
-    return new Promise<void>((resolve, reject) => {
+    return new Promise<"queueRequired" | undefined>((resolve, reject) => {
       this.pending.push({
         id: randomUUID(),
         text,
@@ -47,11 +53,13 @@ export class SteerQueue {
     });
   }
 
-  claim(initialNumSteps: number): SteerEntry[] {
-    if (this.closed) return [];
+  claim(initialNumSteps: number, nextStepIndex: () => number): SteerEntry[] {
+    if (this.closed || this.claimed.length > 0 || !this.pending.length)
+      return [];
+    const floor = Math.max(initialNumSteps, nextStepIndex());
     const batch = this.pending.splice(0);
     for (const entry of batch) {
-      entry.initialNumSteps = initialNumSteps;
+      entry.initialNumSteps = floor;
       this.claimed.push(entry);
     }
     return batch;
@@ -68,8 +76,9 @@ export class SteerQueue {
     const entry = this.claimed[0];
     if (!entry) return null;
     const floor = Math.max(entry.initialNumSteps ?? 0, 1);
-    if (row.idx < floor) return null;
+    if (row.idx <= this.lastConfirmedIndex || row.idx < floor) return null;
     if (text !== entry.text) return null;
+    this.lastConfirmedIndex = row.idx;
     this.claimed.shift();
     return { entry, text };
   }
@@ -77,7 +86,9 @@ export class SteerQueue {
   failAll(error: Error): void {
     if (this.closed) return;
     this.closed = true;
-    const entries = [...this.pending, ...this.claimed];
+    for (const entry of this.claimed)
+      entry.reject(new SubmittedSteerError(error.message));
+    const entries = this.pending;
     this.pending = [];
     this.claimed = [];
     for (const entry of entries) entry.reject(error);
@@ -93,6 +104,7 @@ export class SteerIpc {
     private readonly owner: string,
     private readonly queue: SteerQueue,
     private readonly onConversation: (id: string) => boolean,
+    nextStepIndex: () => number,
   ) {
     this.socketPath = path.join(
       os.tmpdir(),
@@ -149,9 +161,15 @@ export class SteerIpc {
         if (!bound) {
           return new Response("conversation mismatch", { status: 409 });
         }
-        const messages = this.queue
-          .claim(payload.initialNumSteps)
-          .map((entry) => ({ id: entry.id, text: entry.text }));
+        let batch: SteerEntry[];
+        try {
+          batch = this.queue.claim(payload.initialNumSteps, nextStepIndex);
+        } catch {
+          return new Response("conversation history unavailable", {
+            status: 503,
+          });
+        }
+        const messages = batch.map(({ id, text }) => ({ id, text }));
         return Response.json({ owner: this.owner, messages });
       },
     });

@@ -6,6 +6,17 @@ The shared BB ACP bridge buffers follow-ups while the primary prompt is starting
 
 An acknowledged native request receives the `steer` delivery label. A buffered input receives `queued` when its separate prompt is sent. If the active turn ends before delivery, BB settles pending messages with a reason that distinguishes an unsent input from an unconfirmed native request. BB avoids replaying an unconfirmed request. Explicit stop and an operator's explicit `acpSteeringMode: "interrupt"` keep their cancellation behavior.
 
+### Antigravity receipts
+
+Antigravity advertises `_meta["bb/steerReceipts"]` with native steering. The bridge marks each prompt as `primary` or `steer` under that key. It sends consecutive corrections without waiting between them and publishes responses in submission order. A hook can claim a batch. Until the active conversation records a matching new user step for each correction, the timeline shows **Steer pending**.
+
+| Response in `_meta["bb/steerReceipt"]` | Timeline and action                                                                                                                      |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirmed`                            | **Steer** confirms receipt in this turn. The agent may still fail to follow the instruction.                                             |
+| `queueRequired`                        | After successful completion, the bridge submits the unclaimed input as **Queued** in the same session.                                   |
+| `notSent`                              | **Steer failed** means the message can be sent again.                                                                                    |
+| `unknown` or missing receipt           | **Delivery unknown** means check the conversation before resending. The bridge withholds later queued inputs and reports them as unsent. |
+
 Adapters can turn supported attachments into text references. AGY saves images to host-local files and sends their paths to the native run. The adapter can also consume an unclaimed input in the same conversation after the active AGY process completes. Amp and Cursor can reject a concurrent prompt when their active session cannot accept it, so they use the same BB fallback.
 
 ## Original design

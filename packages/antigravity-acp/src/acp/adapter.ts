@@ -15,7 +15,12 @@ import { StreamPoller } from "../conversation/streaming";
 import type { StepRow } from "../types";
 import type { Session } from "../types/session";
 import type { AcpClient } from "./client";
-import { type SteerEntry, SteerIpc, SteerQueue } from "./steering";
+import {
+  type SteerEntry,
+  SteerIpc,
+  SteerQueue,
+  SubmittedSteerError,
+} from "./steering";
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -53,9 +58,8 @@ export interface PromptOutcome {
   error?: string;
   steered?: boolean;
   steerSubmitted?: boolean;
+  queueRequired?: boolean;
 }
-
-class SubmittedSteerError extends Error {}
 
 export interface AdapterConfig {
   binary: string;
@@ -76,7 +80,6 @@ interface ActiveRun {
   cancelled: boolean;
   conversationId: string | null;
   lastStepIdx: number;
-  seenUserPromptIdxs: Set<number>;
 }
 
 export class Adapter {
@@ -121,6 +124,7 @@ export class Adapter {
     session: Session,
     promptText: string,
     client: AcpClient,
+    bridgeQueuesLateInputs = false,
   ): Promise<PromptOutcome> {
     const current = this.active.get(sessionId);
     if (current) return this.steer(current, promptText, client);
@@ -135,7 +139,6 @@ export class Adapter {
       cancelled: false,
       conversationId: session.conversationId,
       lastStepIdx: session.lastStepIdx,
-      seenUserPromptIdxs: new Set(),
     };
     this.active.set(sessionId, run);
 
@@ -146,6 +149,11 @@ export class Adapter {
       while (outcome.canContinue && !run.cancelled && outcome.conversationId) {
         continuing = run.queue.takeUnclaimed();
         if (!continuing) break;
+        if (bridgeQueuesLateInputs) {
+          continuing.resolve("queueRequired");
+          continuing = undefined;
+          continue;
+        }
         continuingSubmitted = false;
         const next = await this.runAgy(
           run,
@@ -238,7 +246,10 @@ export class Adapter {
     const owner = randomUUID();
     if (this.steerAvailable && process.platform !== "win32") {
       try {
-        run.ipc = new SteerIpc(owner, run.queue, bindHookConversation);
+        run.ipc = new SteerIpc(owner, run.queue, bindHookConversation, () => {
+          if (!poller) throw new Error("No active history reader");
+          return poller.nextStepIndex();
+        });
       } catch (error) {
         run.accepting = false;
         console.error(
@@ -373,7 +384,7 @@ export class Adapter {
         outcome.error = formatQuotaError(quotaError);
       } else if (!wasCancelled && exitCode !== 0) {
         console.error(`[agy-acp] WARN: agy exited with status ${exitCode}`);
-        if (!poller.hadUpdates) {
+        if (!poller.hadUpdates || this.steerAvailable) {
           outcome.error =
             stderr.length > 0
               ? `agy failed: ${stderr}`
@@ -416,12 +427,13 @@ export class Adapter {
       return fail("agy mid-turn steering requires non-empty text");
     }
     try {
-      await run.queue.enqueue(promptText, client);
+      const delivery = await run.queue.enqueue(promptText, client);
       return {
         stopReason: "end_turn",
         conversationId: run.conversationId,
         lastStepIdx: run.lastStepIdx,
-        hadUpdates: true,
+        hadUpdates: delivery === undefined,
+        queueRequired: delivery === "queueRequired",
         steered: true,
       };
     } catch (error) {
@@ -434,10 +446,8 @@ export class Adapter {
 
   private async confirmSteer(run: ActiveRun, row: StepRow): Promise<void> {
     if (row.stepType !== 14) return;
-    if (run.seenUserPromptIdxs.has(row.idx)) return;
     const match = run.queue.take(row);
     if (!match) return;
-    run.seenUserPromptIdxs.add(row.idx);
     const update: SessionUpdate = {
       sessionUpdate: "user_message_chunk",
       content: { type: "text", text: match.text },

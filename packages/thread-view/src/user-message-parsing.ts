@@ -186,6 +186,7 @@ interface ParsePendingSteerFromClientRequestArgs extends ParseUserFromClientRequ
 }
 
 interface ParseRejectedUsersFromClientRequestArgs {
+  reason?: string;
   requestMeta: EventMeta;
   decoded: ThreadEvent;
   meta: EventMeta;
@@ -473,7 +474,8 @@ export function parseRejectedUsersFromClientRequest(
     acceptedClientRequest: undefined,
     decoded,
     meta,
-    requestStatus: "rejected",
+    requestStatus:
+      args.reason === "steer_unconfirmed" ? "unconfirmed" : "rejected",
   });
 }
 

@@ -192,7 +192,10 @@ export class AgyAcpAgent {
       ],
     };
     return steerAvailable
-      ? { ...response, _meta: { midTurnSteering: true } }
+      ? {
+          ...response,
+          _meta: { midTurnSteering: true, "bb/steerReceipts": true },
+        }
       : response;
   }
 
@@ -363,7 +366,11 @@ export class AgyAcpAgent {
   }
 
   async prompt(
-    params: { sessionId?: string; prompt?: unknown },
+    params: {
+      sessionId?: string;
+      prompt?: unknown;
+      _meta?: Record<string, unknown> | null;
+    },
     client: AcpClient,
   ): Promise<PromptResponse> {
     const sessionId = this.requireSessionId(params.sessionId);
@@ -375,8 +382,24 @@ export class AgyAcpAgent {
     }
 
     const active = this.adapter.hasActiveRun(sessionId);
+    const receipt = params._meta?.["bb/steerReceipts"];
+    if (receipt === "steer" && !active) {
+      return {
+        stopReason: "end_turn",
+        _meta: { "bb/steerReceipt": "queueRequired" },
+      };
+    }
     const userText = rawPromptText(params.prompt).trim();
     if (active) {
+      if (
+        receipt === "steer" &&
+        (!isSteerablePrompt(params.prompt) || userText.startsWith("/"))
+      ) {
+        return {
+          stopReason: "end_turn",
+          _meta: { "bb/steerReceipt": "queueRequired" },
+        };
+      }
       if (!isSteerablePrompt(params.prompt)) {
         throw RequestError.invalidParams(
           undefined,
@@ -436,11 +459,14 @@ export class AgyAcpAgent {
         session,
         rawText,
         client,
+        receipt === "primary",
       );
     } finally {
       if (
         outcome === undefined ||
-        (active && outcome.error && !outcome.steerSubmitted)
+        (active &&
+          (outcome.error || outcome.queueRequired) &&
+          !outcome.steerSubmitted)
       ) {
         for (const imagePath of imagePaths) {
           try {
@@ -456,6 +482,16 @@ export class AgyAcpAgent {
     }
 
     if (outcome.steered) {
+      if (receipt === "steer") {
+        const status = outcome.error
+          ? outcome.steerSubmitted
+            ? "unknown"
+            : "notSent"
+          : outcome.queueRequired
+            ? "queueRequired"
+            : "confirmed";
+        return { stopReason: "end_turn", _meta: { "bb/steerReceipt": status } };
+      }
       if (outcome.error) {
         throw RequestError.internalError(undefined, outcome.error);
       }

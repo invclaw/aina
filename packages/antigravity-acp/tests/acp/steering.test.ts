@@ -278,6 +278,70 @@ describe.skipIf(process.platform === "win32")(
       await first;
     });
 
+    test.each([0, 7])(
+      "hands only unclaimed input back to the bridge after success (exit %d)",
+      async (exitCode) => {
+        const dir = tempSetup();
+        createConversation(dir, "c1");
+        const calls = fakeAgy();
+        const adapter = new Adapter({
+          workingDir: dir,
+          binary: "agy",
+          conversationsDir: dir,
+          skipNarration: false,
+        });
+        adapter.setSteerAvailable(true);
+        const session = newSession(dir);
+        session.conversationId = "c1";
+        const first = adapter.runPrompt(
+          "s1",
+          session,
+          "FIRST",
+          clientFor([]),
+          true,
+        );
+        const { AGY_ACP_STEER_IPC: socket, AGY_ACP_STEER_OWNER: owner } =
+          calls[0]!.opts.env;
+        appendUser(dir, "c1", 0, "FIRST");
+        appendUser(dir, "c1", 1, "one");
+        const texts = ["one", "two", "two", "four", "five"];
+        const updates = [];
+        const confirmed = [];
+        const steers = texts.map((text, index) =>
+          adapter
+            .runPrompt("s1", session, text, clientFor(updates))
+            .then((result) => {
+              confirmed.push(index);
+              return result;
+            }),
+        );
+        expect(
+          (await claim(socket, "c1", 1, owner)).messages.map(
+            (message) => message.text,
+          ),
+        ).toEqual(texts);
+        await sleep(450);
+        expect(confirmed).toEqual([]);
+        appendUser(dir, "c1", 2, "one");
+        appendUser(dir, "c1", 3, "two");
+        await waitFor(() => confirmed.length >= 2);
+        expect(confirmed).toEqual([0, 1]);
+        texts
+          .slice(2)
+          .forEach((text, index) => appendUser(dir, "c1", index + 4, text));
+        await Promise.all(steers);
+        expect(confirmed).toEqual([0, 1, 2, 3, 4]);
+        expect(updates.map((update) => update.content.text)).toEqual(texts);
+        const late = adapter.runPrompt("s1", session, "late", clientFor([]));
+        calls[0].child.finish(exitCode);
+        const result = await late;
+        if (exitCode === 0) expect(result.queueRequired).toBe(true);
+        else expect(result.error).toBeDefined();
+        await first;
+        expect(calls).toHaveLength(1);
+      },
+    );
+
     test("keeps concurrent session queues isolated", async () => {
       const dir = tempSetup();
       createConversation(dir, "c1");
@@ -390,14 +454,39 @@ describe.skipIf(process.platform === "win32")(
         "STEER_ONE",
         clientFor([]),
       );
+      const env = calls[0].opts.env;
+      await claim(env.AGY_ACP_STEER_IPC, "c1", 1, env.AGY_ACP_STEER_OWNER);
+      const waiting = adapter.runPrompt(
+        "s1",
+        session,
+        "STEER_TWO",
+        clientFor([]),
+      );
+      expect(
+        (await claim(env.AGY_ACP_STEER_IPC, "c1", 1, env.AGY_ACP_STEER_OWNER))
+          .messages,
+      ).toEqual([]);
       adapter.cancel("s1");
+      expect((await waiting).steerSubmitted).not.toBe(true);
       const steerOutcome = await steer;
       expect(steerOutcome.error).toContain("cancelled");
+      expect(steerOutcome.steerSubmitted).toBe(true);
       const firstOutcome = await first;
       expect(firstOutcome.stopReason).toBe("cancelled");
       expect(adapter.hasActiveRun("s1")).toBe(false);
       const fresh = adapter.runPrompt("s1", session, "FRESH", clientFor([]));
       await waitFor(() => calls.length === 2);
+      const freshEnv = calls[1].opts.env;
+      expect(
+        (
+          await claim(
+            freshEnv.AGY_ACP_STEER_IPC,
+            "c1",
+            1,
+            freshEnv.AGY_ACP_STEER_OWNER,
+          )
+        ).messages,
+      ).toEqual([]);
       calls[1]!.child.finish();
       await fresh;
     });
@@ -497,6 +586,8 @@ describe.skipIf(process.platform === "win32")(
       calls[0]!.child.finish();
       const [steerOutcome, laterOutcome] = await Promise.all([steer, later]);
       expect(steerOutcome.error).toContain("turn ended");
+      expect(steerOutcome.steerSubmitted).toBe(true);
+      expect(laterOutcome.steerSubmitted).not.toBe(true);
       expect(laterOutcome.error).toContain("turn ended");
       expect(calls).toHaveLength(1);
       const firstOutcome = await first;

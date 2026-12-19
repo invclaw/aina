@@ -58,6 +58,13 @@ export class StreamPoller {
     return this.boundId === conversationId;
   }
 
+  nextStepIndex(): number {
+    if (this.boundId === null) throw new Error("No active conversation");
+    this.db ??= ConversationDb.open(this.opts.dir, this.boundId);
+    if (!this.db) throw new Error("Could not read active conversation");
+    return this.db.nextStepIndex();
+  }
+
   poll(): SessionUpdate[] {
     if (this.boundId === null && this.opts.snapshot !== null) {
       this.boundId = newConversationId(this.opts.dir, this.opts.snapshot);

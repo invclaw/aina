@@ -55,6 +55,28 @@ describe("mid-turn prompt validation", () => {
     rmSync(stateDir, { recursive: true, force: true });
   });
 
+  test.each([
+    [{}, "confirmed"],
+    [{ queueRequired: true }, "queueRequired"],
+    [{ error: "cancelled" }, "notSent"],
+    [{ error: "hook exited", steerSubmitted: true }, "unknown"],
+  ])("returns a separate ACP receipt for %j", async (outcome, receipt) => {
+    runPrompt.mockResolvedValueOnce({
+      stopReason: "end_turn",
+      steered: true,
+      ...outcome,
+    });
+    const result = await agent.prompt(
+      {
+        sessionId: "s1",
+        prompt: [{ type: "text", text: "Correction" }],
+        _meta: { "bb/steerReceipts": "steer" },
+      },
+      client,
+    );
+    expect(result._meta?.["bb/steerReceipt"]).toBe(receipt);
+  });
+
   test("keeps the full input and saves the attached image privately for the active run", async () => {
     const image = "iVBORw0KGgo=";
     await expect(
