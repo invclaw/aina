@@ -10,7 +10,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "esbuild";
-import { buildAntigravityAcp } from "../scripts/build.mjs";
+import { adaptHookManifest, buildAntigravityAcp } from "../scripts/build.mjs";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 async function initializeAdapter(
   entry: string,
@@ -43,11 +47,8 @@ async function initializeAdapter(
       buffer = lines.pop() ?? "";
       for (const line of lines) {
         if (!line.trim()) continue;
-        const message = JSON.parse(line) as {
-          id?: number;
-          result?: Record<string, unknown>;
-        };
-        if (message.id === 1 && message.result) {
+        const message: unknown = JSON.parse(line);
+        if (isRecord(message) && message.id === 1 && isRecord(message.result)) {
           reader.releaseLock();
           return message.result;
         }
@@ -62,6 +63,18 @@ async function initializeAdapter(
 }
 
 describe("workspace antigravity-acp build", () => {
+  test("rejects missing or empty agy-acp-steer hook manifests", () => {
+    expect(() => adaptHookManifest({})).toThrow(/agy-acp-steer/);
+    expect(() => adaptHookManifest({ "agy-acp-steer": {} })).toThrow(
+      /No hook commands/,
+    );
+    expect(() =>
+      adaptHookManifest({
+        "agy-acp-steer": { PreInvocation: [{ command: "node ./bad.js" }] },
+      }),
+    ).toThrow(/Unexpected AGY hook command/);
+  });
+
   test("bundles self-contained adapter, adapts hooks for bundled Bun, and preserves protocol fields", async () => {
     const work = mkdtempSync(join(tmpdir(), "bb-agy-build-"));
     try {
@@ -110,31 +123,52 @@ esac
         AGY_SKIP_DOWNLOAD: "1",
         AGY_ACP_STATE_DIR: stateDir,
       });
-      const sessionCaps = (
-        init.agentCapabilities as {
-          sessionCapabilities?: { fork?: { _meta?: Record<string, unknown> } };
-        }
-      )?.sessionCapabilities;
-      expect(sessionCaps?.fork?._meta?.["cursor-acp/checkpoint"]).toBe(true);
-      expect(
-        (init._meta as { midTurnSteering?: boolean })?.midTurnSteering,
-      ).toBe(true);
-      const cachedModels = JSON.parse(
-        readFileSync(join(stateDir, "models.json"), "utf8"),
-      ) as Array<{ value: string }>;
-      expect(cachedModels.map((model) => model.value)).toEqual([
-        "gemini-3.6-flash-medium",
-      ]);
+      const agentCaps = isRecord(init.agentCapabilities)
+        ? init.agentCapabilities
+        : undefined;
+      const sessionCaps = isRecord(agentCaps?.sessionCapabilities)
+        ? agentCaps.sessionCapabilities
+        : undefined;
+      const forkCaps = isRecord(sessionCaps?.fork)
+        ? sessionCaps.fork
+        : undefined;
+      const forkMeta = isRecord(forkCaps?._meta) ? forkCaps._meta : undefined;
+      expect(forkMeta?.["cursor-acp/checkpoint"]).toBe(true);
 
-      const hooks = JSON.parse(
+      const initMeta = isRecord(init._meta) ? init._meta : undefined;
+      expect(initMeta?.midTurnSteering).toBe(true);
+
+      const cachedRaw: unknown = JSON.parse(
+        readFileSync(join(stateDir, "models.json"), "utf8"),
+      );
+      expect(Array.isArray(cachedRaw)).toBe(true);
+      const cachedValues = Array.isArray(cachedRaw)
+        ? cachedRaw
+            .filter(isRecord)
+            .map((model) =>
+              typeof model.value === "string" ? model.value : "",
+            )
+        : [];
+      expect(cachedValues).toEqual(["gemini-3.6-flash-medium"]);
+
+      const hooksRaw: unknown = JSON.parse(
         readFileSync(join(pluginDir, "hooks.json"), "utf8"),
-      ) as {
-        "agy-acp-steer": {
-          PreToolUse: Array<{ hooks: Array<{ command: string }> }>;
-        };
-      };
+      );
+      const steerSection =
+        isRecord(hooksRaw) && isRecord(hooksRaw["agy-acp-steer"])
+          ? hooksRaw["agy-acp-steer"]
+          : undefined;
+      const preToolUse = Array.isArray(steerSection?.PreToolUse)
+        ? steerSection.PreToolUse[0]
+        : undefined;
+      const nestedHooks =
+        isRecord(preToolUse) && Array.isArray(preToolUse.hooks)
+          ? preToolUse.hooks[0]
+          : undefined;
       const scheduleCommand =
-        hooks["agy-acp-steer"].PreToolUse[0]?.hooks[0]?.command ?? "";
+        isRecord(nestedHooks) && typeof nestedHooks.command === "string"
+          ? nestedHooks.command
+          : "";
       expect(scheduleCommand).toContain("$BB_AGY_BUN");
 
       const bbHookResult = Bun.spawnSync(["/bin/sh", "-c", scheduleCommand], {

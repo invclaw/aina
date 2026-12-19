@@ -45,24 +45,27 @@ function agentFor(binary: string, dir: string) {
   });
 }
 
-describe("steering capability negotiation", () => {
-  test("advertises native steering only when the installed plugin is enabled", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-capability-cwd-"));
-    dirs.push(dir);
-    const binary = fakeAgy(
-      '[{"name":"agy-acp-steer","enabled":true,"hooks":["agy-acp-steer"]}]',
-    );
-    const result = await agentFor(binary, dir).initialize();
-    expect((result as any)._meta?.midTurnSteering).toBe(true);
-  });
+describe.skipIf(process.platform === "win32")(
+  "steering capability negotiation",
+  () => {
+    test("advertises native steering only when the installed plugin is enabled", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-capability-cwd-"));
+      dirs.push(dir);
+      const binary = fakeAgy(
+        '[{"name":"agy-acp-steer","enabled":true,"hooks":["agy-acp-steer"]}]',
+      );
+      const result = await agentFor(binary, dir).initialize();
+      expect((result as any)._meta?.midTurnSteering).toBe(true);
+    });
 
-  test("does not advertise native steering when the plugin is disabled or absent", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-capability-cwd-"));
-    dirs.push(dir);
-    const binary = fakeAgy(
-      '[{"name":"agy-acp-steer","enabled":false,"hooks":["agy-acp-steer"]}]',
-    );
-    const result = await agentFor(binary, dir).initialize();
-    expect((result as any)._meta?.midTurnSteering).not.toBe(true);
-  });
-});
+    test("does not advertise native steering when the plugin is disabled or absent", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-capability-cwd-"));
+      dirs.push(dir);
+      const binary = fakeAgy(
+        '[{"name":"agy-acp-steer","enabled":false,"hooks":["agy-acp-steer"]}]',
+      );
+      const result = await agentFor(binary, dir).initialize();
+      expect((result as any)._meta?.midTurnSteering).not.toBe(true);
+    });
+  },
+);

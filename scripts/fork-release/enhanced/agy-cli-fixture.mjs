@@ -36,14 +36,22 @@ function encodeBytes(tag, payload) {
   ]);
 }
 
+const STEP_TYPE_USER_PROMPT = 14;
+const STEP_TYPE_AGENT_TEXT = 15;
+const STEP_STATUS_DONE = 3;
+const TAG_USER_PROMPT_TEXT = 18;
+const TAG_STEP_USER_PROMPT = 154;
+const TAG_AGENT_TEXT = 10;
+const TAG_STEP_AGENT_TEXT = 162;
+
 function encodeUserPromptStep(text) {
-  const inner = encodeBytes(18, Buffer.from(text, "utf8"));
-  return encodeBytes(154, inner);
+  const inner = encodeBytes(TAG_USER_PROMPT_TEXT, Buffer.from(text, "utf8"));
+  return encodeBytes(TAG_STEP_USER_PROMPT, inner);
 }
 
 function encodeAgentTextStep(text) {
-  const inner = encodeBytes(10, Buffer.from(text, "utf8"));
-  return encodeBytes(162, inner);
+  const inner = encodeBytes(TAG_AGENT_TEXT, Buffer.from(text, "utf8"));
+  return encodeBytes(TAG_STEP_AGENT_TEXT, inner);
 }
 
 if (args[0] === "--version") {
@@ -137,6 +145,16 @@ if (rememberMatch) {
 const insert = db.prepare(
   "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
 );
-insert.run(initialNumSteps, 14, 3, encodeUserPromptStep(prompt));
-insert.run(initialNumSteps + 1, 15, 3, encodeAgentTextStep(reply));
+insert.run(
+  initialNumSteps,
+  STEP_TYPE_USER_PROMPT,
+  STEP_STATUS_DONE,
+  encodeUserPromptStep(prompt),
+);
+insert.run(
+  initialNumSteps + 1,
+  STEP_TYPE_AGENT_TEXT,
+  STEP_STATUS_DONE,
+  encodeAgentTextStep(reply),
+);
 db.close();

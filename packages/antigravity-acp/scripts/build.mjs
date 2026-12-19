@@ -15,22 +15,42 @@ const PLUGIN_FILES = ["plugin.json", "steer-hook.ts", "schedule-hook.ts"];
 const NOTICE_FILES = ["LICENSE", "NOTICE", "BB-PLUGINS-LICENSE"];
 
 export function adaptHookManifest(rawHooks) {
+  if (!rawHooks || typeof rawHooks !== "object" || Array.isArray(rawHooks)) {
+    throw new Error("Invalid AGY hook manifest");
+  }
   const hooks = structuredClone(rawHooks);
-  for (const group of Object.values(hooks["agy-acp-steer"] ?? {})) {
+  const steerHooks = hooks["agy-acp-steer"];
+  if (
+    !steerHooks ||
+    typeof steerHooks !== "object" ||
+    Array.isArray(steerHooks)
+  ) {
+    throw new Error('Missing "agy-acp-steer" section in AGY hook manifest');
+  }
+  let adaptedCount = 0;
+  for (const group of Object.values(steerHooks)) {
+    if (!Array.isArray(group)) {
+      throw new Error("Invalid AGY hook group");
+    }
     for (const rule of group) {
-      for (const hook of rule.hooks ?? [rule]) {
+      const entries = Array.isArray(rule?.hooks) ? rule.hooks : [rule];
+      for (const hook of entries) {
         if (
-          typeof hook.command !== "string" ||
+          typeof hook?.command !== "string" ||
           !hook.command.startsWith("bun ./")
         ) {
-          throw new Error(`Unexpected AGY hook command: ${hook.command}`);
+          throw new Error(`Unexpected AGY hook command: ${hook?.command}`);
         }
         hook.command =
           'if [ -n "$BB_AGY_BUN" ]; then exec "$BB_AGY_BUN" ' +
           hook.command.slice(4) +
           "; else echo '{}'; fi";
+        adaptedCount += 1;
       }
     }
+  }
+  if (adaptedCount === 0) {
+    throw new Error('No hook commands found under "agy-acp-steer"');
   }
   return hooks;
 }
