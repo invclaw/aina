@@ -265,12 +265,11 @@ export const KNOWN_ACP_AGENTS: readonly AcpAgentDefinition[] = [
   },
 ];
 
-export const RESERVED_ACP_PROVIDER_IDS: ReadonlySet<string> = new Set([
-  "acp-agy",
-  ...KNOWN_ACP_AGENTS.filter(
+export const RESERVED_ACP_PROVIDER_IDS: ReadonlySet<string> = new Set(
+  KNOWN_ACP_AGENTS.filter(
     (agent) =>
       (agent.visibility ?? "always") === "always" &&
       agent.id !== "acp-grok" &&
       agent.id !== "acp-cursor",
   ).map((agent) => agent.id),
-]);
+);

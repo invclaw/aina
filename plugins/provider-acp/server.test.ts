@@ -803,7 +803,31 @@ it("leaves shared and custom IDs to enabled acp-extensions while serving other a
   expect(registeredIds(host).sort()).toEqual(["acp-fx"]);
 });
 
-it("reserves AGY for the official plugin on installations without the bundled adapter", async () => {
+it.each(["agy", "antigravity"])(
+  "keeps saved %s migration data inert while editing another agent",
+  async (id) => {
+    const legacy = {
+      id,
+      displayName: "Old account",
+      command: "agy",
+      env: { PROFILE: "work" },
+    };
+    const host = await loadPlugin({ customAgents: customAgents(legacy) });
+    expect(registeredIds(host)).not.toContain("acp-" + id);
+    await host.harness.setSettings({
+      customAgents: customAgents(legacy, {
+        id: "work",
+        displayName: "Work",
+        command: "work",
+      }),
+    });
+    await vi.waitFor(() => expect(registeredIds(host)).toContain("acp-work"));
+    expect(registeredIds(host)).not.toContain("acp-" + id);
+  },
+);
+
+it("keeps bundled Cursor alongside a saved AGY launch", async () => {
+  vi.mocked(enhancedBin).mockReturnValueOnce("/bin");
   const host = await loadPlugin({
     customAgents: customAgents({
       id: "agy",
@@ -812,29 +836,6 @@ it("reserves AGY for the official plugin on installations without the bundled ad
     }),
   });
   expect(registeredIds(host)).not.toContain("acp-agy");
-});
-
-it("leaves AGY to its official plugin while loading other profiles beside a legacy entry", async () => {
-  vi.mocked(enhancedBin).mockReturnValueOnce("/bin");
-  const host = createFakePluginHost({
-    pluginId: PLUGIN_ID,
-    experimental_declaredIconNames: DECLARED_ICON_NAMES,
-    settings: {
-      customAgents: customAgents(
-        {
-          id: "agy",
-          displayName: "Work",
-          command: "custom",
-          env: { PROFILE: "work" },
-        },
-        { id: "work", displayName: "Work", command: "work" },
-      ),
-    },
-  });
-  host.harness.sdk.stub("plugins.list", async () => ({ plugins: [] }));
-  await acpProvidersPlugin(host.bb);
-  expect(registeredIds(host)).not.toContain("acp-agy");
-  expect(registeredIds(host)).toContain("acp-work");
   expect(registeredIds(host)).toContain("acp-cursor-sdk");
   expect(
     host.harness.registrations.providerRegistrations.find(

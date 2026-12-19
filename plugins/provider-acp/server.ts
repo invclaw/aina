@@ -20,8 +20,14 @@ import {
   RESERVED_ACP_PROVIDER_IDS,
 } from "./src/known-agents.js";
 
+const RESERVED_AND_MIGRATED_PROVIDER_IDS = new Set([
+  ...RESERVED_ACP_PROVIDER_IDS,
+  "acp-agy",
+  "acp-antigravity",
+]);
+
 const CUSTOM_AGENTS_SETTING_DESCRIPTION =
-  "A JSON array of ACP agents to add. Each entry needs id, displayName and command; see the guide for the optional fields.";
+  "A JSON array of ACP agents to add. Each entry needs id, displayName and command; see the guide for the optional fields. Legacy agy and antigravity profiles are inactive. Configure Antigravity in its own plugin.";
 
 const REGISTRY_PROVIDER_IDS_OF_SHIPPED_AGENTS = ["acp-grok-build"];
 
@@ -73,7 +79,7 @@ export default async function acpProvidersPlugin(
       label: "Custom agents",
       description: bin
         ? CUSTOM_AGENTS_SETTING_DESCRIPTION +
-          " Antigravity owns agy. Custom cursor-sdk entries take precedence. Remove the Cursor entry and restart BB to switch to the bundled adapter."
+          " Custom cursor-sdk entries take precedence. Remove the Cursor entry and restart BB to switch to the bundled adapter."
         : CUSTOM_AGENTS_SETTING_DESCRIPTION,
       experimental_multiline: true,
       experimental_schema: z.string().superRefine((value, context) => {
@@ -174,7 +180,7 @@ export default async function acpProvidersPlugin(
     }
     const resolved = resolveConfiguredAcpAgents({
       settingValue,
-      reservedProviderIds: RESERVED_ACP_PROVIDER_IDS,
+      reservedProviderIds: RESERVED_AND_MIGRATED_PROVIDER_IDS,
       shippedAgents: KNOWN_ACP_AGENTS,
     });
     for (const warning of resolved.warnings) {
@@ -275,7 +281,7 @@ export default async function acpProvidersPlugin(
         );
       return new Set([
         ...external,
-        ...RESERVED_ACP_PROVIDER_IDS,
+        ...RESERVED_AND_MIGRATED_PROVIDER_IDS,
         ...shippedAgents.map((agent) => agent.id),
         ...REGISTRY_PROVIDER_IDS_OF_SHIPPED_AGENTS,
       ]);
@@ -285,7 +291,7 @@ export default async function acpProvidersPlugin(
   let initial = await settings.get();
   const active = resolveOverlappingAcpAgents(
     initial.customAgents,
-    RESERVED_ACP_PROVIDER_IDS,
+    RESERVED_AND_MIGRATED_PROVIDER_IDS,
   );
   if (active !== undefined) {
     try {

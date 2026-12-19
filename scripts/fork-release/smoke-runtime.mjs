@@ -1,4 +1,8 @@
-import { verifyEdition, verifyAntigravity } from "./enhanced/smoke.mjs";
+import {
+  verifyEdition,
+  verifyAntigravity,
+  verifySavedProfiles,
+} from "./enhanced/smoke.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -215,6 +219,18 @@ try {
   }
   if (linux && !baseline) {
     await stop();
+    const { DatabaseSync } = await import("node:sqlite");
+    const db = new DatabaseSync(join(temp, "data", "bb.db"));
+    try {
+      assert.equal(
+        db
+          .prepare("DELETE FROM app_settings_values WHERE key = ?")
+          .run("pluginSuccession:antigravity-v1").changes,
+        1,
+      );
+    } finally {
+      db.close();
+    }
     const old = manifest.version + "-fork.20000101.1";
     await writeFile(
       join(runtime, "release.json"),
@@ -266,10 +282,11 @@ try {
       false,
     );
     assert.equal(verifyAntigravity(providers).available, true);
-    assert.equal(
-      providers.find((p) => p.id === "acp-work")?.displayName,
-      "Work",
+    verifySavedProfiles(invoke, providers);
+    const config = JSON.parse(
+      invoke("bb", ["plugin", "config", "bb--provider-antigravity", "--json"]),
     );
+    assert.equal(config.values.stateDir, join(env.HOME, "old-state"));
     console.log("Linux rollback, retry and restart passed", manifest.tag);
   }
   process.stdout.write(

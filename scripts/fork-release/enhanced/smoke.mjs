@@ -41,6 +41,30 @@ export async function verifyPluginInstructions(directory) {
     assert.ok(instructions.includes(`bin/bb plugin install ${id}`), id);
 }
 
+const savedProfiles = [
+  {
+    id: "work",
+    command: "custom-work",
+    displayName: "Work",
+    env: { PROFILE: "work" },
+  },
+  {
+    id: "antigravity",
+    command: "agy",
+    args: ["acp"],
+    displayName: "Old account",
+  },
+];
+
+export function verifySavedProfiles(invoke, providers) {
+  const config = JSON.parse(
+    invoke("bb", ["plugin", "config", "provider-acp", "--json"]),
+  );
+  assert.deepEqual(JSON.parse(config.values.customAgents), savedProfiles);
+  assert.equal(providers.find((p) => p.id === "acp-work")?.displayName, "Work");
+  assert.ok(!providers.some((p) => p.id === "acp-antigravity"));
+}
+
 export function verifyAntigravity(providers) {
   const matches = providers.filter(
     (p) => p.id === "acp-agy" || /antigravity/i.test(p.displayName),
@@ -141,14 +165,7 @@ export async function verifyEdition({
   await verifyRecovery(runtime, env);
   await verifyPackagedConversation({ runtime, env, invoke });
   invoke("bb", ["provider", "disable", "acp-cursor-sdk", "--json"]);
-  const custom = JSON.stringify([
-    {
-      id: "work",
-      command: "custom-work",
-      displayName: "Work",
-      env: { PROFILE: "work" },
-    },
-  ]);
+  const custom = JSON.stringify(savedProfiles);
   invoke("bb", [
     "plugin",
     "config",
@@ -160,22 +177,32 @@ export async function verifyEdition({
   ]);
   invoke("bb", ["plugin", "disable", agy.pluginId, "--json"]);
   await restart();
-  const config = JSON.parse(
-    invoke("bb", ["plugin", "config", "provider-acp", "--json"]),
-  );
-  assert.equal(config.values.customAgents, custom);
-  assert.match(
-    config.schema.customAgents.description,
-    /switch to the bundled adapter/,
-  );
   const current = list();
-  assert.equal(current.find((p) => p.id === "acp-work")?.displayName, "Work");
+  verifySavedProfiles(invoke, current);
   const disabled = verifyAntigravity(current);
   assert.equal(disabled.pluginEnabled, false);
   assert.equal(disabled.available, false);
   invoke("bb", ["provider", "enable", agy.id, "--json"]);
   assert.equal(verifyAntigravity(list()).available, true);
   assert.equal(current.find((p) => p.id === cursor.id)?.enabled, false);
+  invoke("bb", [
+    "plugin",
+    "config",
+    "provider-acp",
+    "set",
+    "customAgents",
+    JSON.stringify([
+      ...savedProfiles,
+      {
+        id: "agy",
+        command: "bun",
+        args: ["/old/agy-entry.mjs"],
+        displayName: "Manual",
+        env: { AGY_ACP_STATE_DIR: join(env.HOME, "old-state") },
+      },
+    ]),
+    "--json",
+  ]);
 }
 
 export async function verifyRecovery(runtime, env) {
