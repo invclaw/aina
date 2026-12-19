@@ -198,6 +198,34 @@ it("never turns a missing or ambiguous native identity into a new session", asyn
   });
 });
 
+it("keeps account selection and leaves unrecognized launch variables recoverable", async () => {
+  await withTestHarness(async ({ db }) => {
+    const customAgents = JSON.stringify(
+      JSON.stringify([
+        {
+          id: "agy",
+          command: "bb-agy",
+          env: { HOME: "/old/account", AGY_BIN: "/old/agy", CUSTOM: "legacy" },
+        },
+      ]),
+    );
+    setPluginSettingsValues(db, "provider-acp", { customAgents });
+    setPluginSettingsValues(db, "bb--provider-antigravity", {
+      cliPath: JSON.stringify("/chosen/agy"),
+    });
+    migrateAntigravity(db);
+    expect(
+      getPluginSettingsValues(db, "bb--provider-antigravity"),
+    ).toMatchObject({
+      cliPath: JSON.stringify("/chosen/agy"),
+      accountHome: JSON.stringify("/old/account"),
+    });
+    expect(getPluginSettingsValues(db, "provider-acp").customAgents).toBe(
+      customAgents,
+    );
+  });
+});
+
 it("adopts recognized AGY settings once, leaving manual agents and later choices alone", async () => {
   await withTestHarness(async ({ db }) => {
     const other = { id: "other", command: "other" };

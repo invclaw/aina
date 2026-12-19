@@ -52,6 +52,7 @@ it("offers Antigravity independently with full native skill roots, manual compac
   ]);
   await harness.setSettings({
     cliPath: "/custom/agy",
+    accountHome: "/old/account",
     stateDir: "/old/state",
     conversationsDir: "/old/history",
   });
@@ -61,6 +62,7 @@ it("offers Antigravity independently with full native skill roots, manual compac
         requireRestore: true,
         env: {
           AGY_BIN: "/custom/agy",
+          HOME: "/old/account",
           AGY_ACP_STATE_DIR: "/old/state",
           AGY_CONVERSATIONS_DIR: "/old/history",
         },

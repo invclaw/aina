@@ -45,16 +45,21 @@ function adoptManualLaunch(db: DbTransaction, source: string) {
   if (!match || matches.length !== 1) return;
   const current = getPluginSettingsValues(db, ANTIGRAVITY_PLUGIN);
   const values: Record<string, string> = {};
+  const remaining = new Set(Object.keys(match.env));
+  remaining.delete("AGY_SKIP_DOWNLOAD");
   for (const [key, variable] of [
+    ["accountHome", "HOME"],
     ["cliPath", "AGY_BIN"],
     ["stateDir", "AGY_ACP_STATE_DIR"],
     ["conversationsDir", "AGY_CONVERSATIONS_DIR"],
   ] as const) {
+    remaining.delete(variable);
     const value = match.env[variable]?.trim();
     if (value && current[key] === undefined)
       values[key] = JSON.stringify(value);
   }
   setPluginSettingsValues(db, ANTIGRAVITY_PLUGIN, values);
+  if (remaining.size > 0) return;
   entries.splice(match.index, 1);
   setPluginSettingsValues(db, source, {
     customAgents: encodeSavedAgents(entries),
