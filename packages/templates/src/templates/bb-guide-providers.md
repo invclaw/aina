@@ -7,6 +7,12 @@ editingNotes: Keep flags accurate against the CLI implementation.
 ---
 Provider commands
 
+Antigravity routes unconditional one-shot timers to BB Automations in the
+originating thread. A native timer denial with a BB automation ID means the
+follow-up is already scheduled. Check `bb automation list --target-thread
+"$BB_THREAD_ID"` before retrying an uncertain request. Use `bb automation runs
+<id> --project "$BB_PROJECT_ID"` to see the outcome if the target is unavailable.
+
 Providers are agent backends (e.g., codex, claude-code). Each supports different models.
 
   bb provider list [--machine <id-or-name> | --environment <id>]

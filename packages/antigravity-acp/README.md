@@ -50,7 +50,9 @@ cause to verify recovery, then start a fresh ACP connection for new capabilities
 For an unconditional `schedule` timer, the BB hook runs `bb automation create`
 with `--in`, `--prompt` and the launch environment's `--project` and
 `--target-thread`. The hook denies the native timer even after successful
-creation and reports the BB automation ID. If the result is uncertain, check
+creation and reports the BB automation ID. When AGY supplies `tool_use_id` and
+BB provides thread storage, repeated hook events reuse a receipt in that
+thread's `antigravity-timers` directory. If the result is uncertain, check
 `bb automation list --target-thread "$BB_THREAD_ID"` before retrying.
 Conditional timers and cron requests receive instructions to use BB Automations
 explicitly so a cancellation condition or iteration limit cannot be silently lost.

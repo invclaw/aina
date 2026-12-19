@@ -60,7 +60,7 @@ bb automation create --project "$project_id" --name "定时续办" \
 
 只执行 `echo` 的 script automation 会把提醒写入运行记录。需要让原线程继续工作时，使用上面的 agent 方式。创建后用 `bb automation show <自动化ID> --project <项目ID>` 核对触发时间和目标线程。
 
-BB 启动器设置进程内标记 `AGY_ACP_USE_BB_AUTOMATIONS=1`。配套的 `PreToolUse` hook 仅匹配 `schedule`，在 AGY 创建原生定时器前拦截，并提示 agent 使用 BB agent automation。对照实测中，普通回复后 AGY 约 1 秒退出。创建 30 秒原生定时器时，AGY 在回复后等了约 30 秒才退出，BB 也会一直等这轮结算。升级后在测试会话验证 `schedule` 被拦截，检查 BB 日志是否记录 `turn/completed` 以及队列是否继续推进。
+With `AGY_ACP_USE_BB_AUTOMATIONS=1`, the `PreToolUse` hook intercepts `schedule` before AGY can start a native timer. It creates an unconditional one-shot [BB Automation targeting the original thread](../packages/antigravity-acp/README.md#scheduled-continuations). The denial reason includes the automation ID on success. Verify that `turn/completed` arrives without waiting for the timer and that the queue advances.
 
 旧版本出现这类卡顿时，先核对 AGY 是否已写完回复且仍有原生定时任务处于 `RUNNING`。确认后可停止旧轮次并查看队列。若队列仍待派发，按原顺序用 `bb thread queue send "$thread_id" "$message_id" --mode auto` 推进。
 

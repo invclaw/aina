@@ -129,6 +129,10 @@ unixTest(
     cpSync(join(import.meta.dirname, "../../plugin"), installed, {
       recursive: true,
     });
+    cpSync(
+      join(import.meta.dirname, "manual-schedule-hook.ts.txt"),
+      join(installed, "schedule-hook.ts"),
+    );
     expect((await probe()).hookProbe?.repair).toBe("adopted");
     expect(readFileSync(join(installed, "bb-version"), "utf8")).toBe(bbVersion);
     const moved = join(home, "new release");
