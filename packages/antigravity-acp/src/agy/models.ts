@@ -175,6 +175,16 @@ export function computeAgyAccountFingerprint(
   return hash.digest("hex");
 }
 
+export function readBinaryStatKey(binary: string): string | null {
+  if (!binary) return null;
+  try {
+    const stat = fs.statSync(binary);
+    return `${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+  } catch {
+    return null;
+  }
+}
+
 export async function resolveAgyModelContext(
   binary: string,
   env: NodeJS.ProcessEnv = process.env,

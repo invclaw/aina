@@ -25,8 +25,10 @@ import {
   type AgyModelCatalog,
   type AgyModelLoadResult,
   buildAgyModelCatalog,
+  computeAgyAccountFingerprint,
   isAgyAuthError,
   loadScopedAgyModels,
+  readBinaryStatKey,
   resolveAgyModelContext,
   resolveModelSelection,
 } from "../agy/models";
@@ -94,6 +96,7 @@ export class AgyAcpAgent {
   private availableModels: DiscoveredModel[] = [];
   private modelCatalog: AgyModelCatalog = buildAgyModelCatalog([]);
   private lastModelLoad: AgyModelLoadResult | null = null;
+  private lastBinaryStatKey: string | null = null;
   private modelRefreshInFlight: Promise<AgyModelLoadResult> | null = null;
   private readonly activeClients = new Map<string, AcpClient>();
   private checkpointForkSupported: boolean | null = null;
@@ -138,6 +141,7 @@ export class AgyAcpAgent {
   }
 
   private refreshModels(): Promise<AgyModelLoadResult> {
+    const binaryStatKey = readBinaryStatKey(this.config.binary);
     const task = loadScopedAgyModels({
       binary: this.config.binary,
       stateDir: this.stateDir,
@@ -146,6 +150,7 @@ export class AgyAcpAgent {
     }).then((result) => {
       const previousJson = JSON.stringify(this.availableModels);
       this.lastModelLoad = result;
+      this.lastBinaryStatKey = binaryStatKey;
       this.availableModels = result.ok ? result.models : [];
       this.modelCatalog = result.catalog;
       if (JSON.stringify(this.availableModels) !== previousJson) {
@@ -187,11 +192,25 @@ export class AgyAcpAgent {
       this.lastModelLoad?.ok &&
       this.lastModelLoad.source === "live"
     ) {
+      const currentBinaryStatKey = readBinaryStatKey(this.config.binary);
+      const currentAccountFingerprint = computeAgyAccountFingerprint(
+        this.lastModelLoad.context.accountHome,
+        this.config.env ?? process.env,
+      );
+      if (
+        currentBinaryStatKey !== null &&
+        currentBinaryStatKey === this.lastBinaryStatKey &&
+        currentAccountFingerprint ===
+          this.lastModelLoad.context.accountFingerprint
+      ) {
+        return this.lastModelLoad;
+      }
       const currentContext = await resolveAgyModelContext(
         this.config.binary,
         this.config.env,
       );
       if (currentContext.contextKey === this.lastModelLoad.context.contextKey) {
+        this.lastBinaryStatKey = currentBinaryStatKey;
         return this.lastModelLoad;
       }
     }

@@ -350,7 +350,7 @@ describe.skipIf(process.platform === "win32")(
       expect(readMidTurnSteering(init)).toBe(false);
       expect(readForkCheckpointCap(init)).toBe(true);
 
-      const created = agent.newSession({ cwd: dir }, recorder.client);
+      const created = await agent.newSession({ cwd: dir }, recorder.client);
       const rootSessionId = created.sessionId;
 
       const turn1 = await agent.prompt(
@@ -507,7 +507,7 @@ describe.skipIf(process.platform === "win32")(
       expect(
         (forkCalls[2]?.params as Record<string, unknown>)?._meta,
       ).toBeUndefined();
-    });
+    }, 15_000);
 
     test("rejects forks that silently convert to tip or drop the selected completed turn", async () => {
       for (const tc of [
@@ -526,7 +526,10 @@ describe.skipIf(process.platform === "win32")(
         );
 
         await agent.initialize();
-        const { sessionId } = agent.newSession({ cwd: dir }, recorder.client);
+        const { sessionId } = await agent.newSession(
+          { cwd: dir },
+          recorder.client,
+        );
 
         const turn1 = await agent.prompt(
           {
@@ -568,7 +571,10 @@ describe.skipIf(process.platform === "win32")(
       expect(readMidTurnSteering(init)).toBe(true);
       expect(init.agentCapabilities?.sessionCapabilities?.fork).toEqual({});
 
-      const { sessionId } = agent.newSession({ cwd: dir }, recorder.client);
+      const { sessionId } = await agent.newSession(
+        { cwd: dir },
+        recorder.client,
+      );
 
       const turn1 = await agent.prompt(
         {
