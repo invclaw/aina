@@ -78,7 +78,10 @@ user timer. Use `scripts/ci-schedule disable` to prevent future starts while
 allowing the current run to finish. Refresh the persistent checkout when
 upgrading the scheduler. Inspect `journalctl --user -u bb-ci-regression.service`
 and `${XDG_STATE_HOME:-$HOME/.local/state}/bb-ci/linux`. Keep this state outside
-any checkout. Each attempt records its range, candidate commit subjects, plan,
+any checkout. The disposable clone lives in the system temporary directory.
+Use a temporary path that the non-root Docker user can traverse inside the
+container (normally `/tmp`) so Git can read its worktree metadata.
+Each attempt records its range, candidate commit subjects, plan,
 results and prior green SHA. A running record without a live job indicates an
 interruption. Inspect failed step tails and retries in the report. A missing
 poll for over an hour or a missing Shanghai nightly slot appears in status.

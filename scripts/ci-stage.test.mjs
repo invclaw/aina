@@ -8,6 +8,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   writeFileSync,
   rmSync,
 } from "node:fs";
@@ -266,22 +267,26 @@ await test(
   { skip: process.platform !== "linux" },
   (t) => {
     const { cwd, git, commit } = fixture(t);
-    let state = join(cwd, "state");
+    const state = join(cwd, "state");
+    let scratch = tmpdir();
     try {
       accessSync("/dev/shm", constants.W_OK);
       if (statSync("/dev/shm").dev !== statSync(cwd).dev) {
-        state = mkdtempSync("/dev/shm/ci-stage-");
-        t.after(() => rmSync(state, { recursive: true, force: true }));
+        scratch = "/dev/shm";
       }
     } catch (error) {
       if (!["ENOENT", "EACCES"].includes(error.code)) throw error;
     }
+    const temp = mkdtempSync(join(scratch, "ci-stage-"));
+    t.after(() => rmSync(temp, { recursive: true, force: true }));
     mkdirSync(join(cwd, "scripts"));
     writeFileSync(
       join(cwd, "scripts/local-ci.mjs"),
       `
  import {execFileSync} from "node:child_process";
  import {writeFileSync} from "node:fs";
+ import {dirname} from "node:path";
+ if(dirname(process.cwd())!==process.env.TMPDIR)throw new Error("Git mount must use temporary storage outside private state");
  const args=process.argv;
  const full=args.includes("full");
  const mode=args.includes("--docker")?"docker":"native";
@@ -312,6 +317,7 @@ await test(
             ...process.env,
             PATH: cwd + ":" + process.env.PATH,
             FAIL_BATCH: fail,
+            TMPDIR: temp,
           },
           encoding: "utf8",
         },
@@ -322,10 +328,12 @@ await test(
     assert.equal(green().sha, first);
     const second = commit();
     assert.notEqual(run("yes").status, 0);
+    assert.deepEqual(readdirSync(temp), []);
     assert.equal(green().sha, first);
     assert.equal(run().status, 0);
     assert.equal(green().base, first);
     assert.equal(green().sha, second);
+    assert.deepEqual(readdirSync(temp), []);
     assert.match(green().candidates, /#99/u);
   },
 );

@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -238,7 +239,7 @@ export function validateReport(plan, report, job, native) {
 }
 
 function verify(job) {
-  const cwd = mkdtempSync(join(resolve(job.record, ".."), "checkout-"));
+  const cwd = mkdtempSync(join(tmpdir(), "bb-ci-checkout-"));
   const env = {
     ...process.env,
     CI: "true",
