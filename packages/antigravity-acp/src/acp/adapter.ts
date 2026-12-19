@@ -168,7 +168,7 @@ export class Adapter {
             continuingSubmitted = true;
           },
         );
-        if (next.canContinue && !run.cancelled) continuing.resolve();
+        if (next.canContinue && !run.cancelled) continuing.resolve("queued");
         else {
           const SteerError = continuingSubmitted ? SubmittedSteerError : Error;
           continuing.reject(
@@ -432,7 +432,7 @@ export class Adapter {
         stopReason: "end_turn",
         conversationId: run.conversationId,
         lastStepIdx: run.lastStepIdx,
-        hadUpdates: delivery === undefined,
+        hadUpdates: delivery !== "queueRequired",
         queueRequired: delivery === "queueRequired",
         steered: true,
       };
@@ -455,7 +455,7 @@ export class Adapter {
     };
     try {
       await match.entry.client.update(run.sessionId, update);
-      match.entry.resolve();
+      match.entry.resolve("confirmed");
     } catch (error) {
       match.entry.reject(
         new SubmittedSteerError(

@@ -4047,20 +4047,16 @@ function rejectUnsettledSteers(
   session: AcpThreadSession,
   reason: string,
 ): void {
+  const ctx = session.turn;
+  if (ctx) {
+    for (const receipt of ctx.receipts) receipt.outcome ??= "unknown";
+    drainReceipts(session, ctx);
+    for (const pending of ctx.lateInputs.splice(0))
+      dropTurnInput(session, pending, reason);
+  }
   for (const pending of session.queuedInputs.splice(0)) {
     dropTurnInput(session, pending, reason);
   }
-  const ctx = session.turn;
-  for (const receipt of ctx?.receipts.splice(0) ?? []) {
-    rejectSteerInput(
-      session,
-      receipt.input,
-      "steer_unconfirmed",
-      "Session ended before steer confirmation",
-    );
-  }
-  for (const pending of ctx?.lateInputs.splice(0) ?? [])
-    dropTurnInput(session, pending, reason);
   if (ctx?.nativeSteerInFlight !== undefined) {
     rejectSteerInput(
       session,
@@ -4312,7 +4308,8 @@ function runTurn(
               threadId: session.bbThreadId,
             });
           }
-          ctx.replaying = usesSteerReceipts(session);
+          ctx.replaying =
+            usesSteerReceipts(session) && session.queuedInputs.length > 0;
           pending = next;
           continue;
         }

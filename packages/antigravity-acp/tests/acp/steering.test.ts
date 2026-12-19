@@ -320,12 +320,12 @@ describe.skipIf(process.platform === "win32")(
             (message) => message.text,
           ),
         ).toEqual(texts);
-        await sleep(450);
         expect(confirmed).toEqual([]);
         appendUser(dir, "c1", 2, "one");
         appendUser(dir, "c1", 3, "two");
         await waitFor(() => confirmed.length >= 2);
         expect(confirmed).toEqual([0, 1]);
+        expect(updates.map((update) => update.messageId)).toEqual(["2", "3"]);
         texts
           .slice(2)
           .forEach((text, index) => appendUser(dir, "c1", index + 4, text));

@@ -75,6 +75,7 @@ const DEFAULT_MODELS: DiscoveredModel[] = [
 export class AgyAcpAgent {
   private readonly sessions: SessionManager;
   private readonly adapter: Adapter;
+  private readonly queueOnly = new WeakSet<Session>();
   private readonly replayCache = new ReplayCache();
   private readonly modelsReady: Promise<void>;
   private readonly stateDir: string;
@@ -383,23 +384,22 @@ export class AgyAcpAgent {
 
     const active = this.adapter.hasActiveRun(sessionId);
     const receipt = params._meta?.["bb/steerReceipts"];
-    if (receipt === "steer" && !active) {
+    const userText = rawPromptText(params.prompt).trim();
+    if (receipt === "primary") this.queueOnly.delete(session);
+    if (
+      receipt === "steer" &&
+      (!active ||
+        this.queueOnly.has(session) ||
+        !isSteerablePrompt(params.prompt) ||
+        userText.startsWith("/"))
+    ) {
+      this.queueOnly.add(session);
       return {
         stopReason: "end_turn",
         _meta: { "bb/steerReceipt": "queueRequired" },
       };
     }
-    const userText = rawPromptText(params.prompt).trim();
     if (active) {
-      if (
-        receipt === "steer" &&
-        (!isSteerablePrompt(params.prompt) || userText.startsWith("/"))
-      ) {
-        return {
-          stopReason: "end_turn",
-          _meta: { "bb/steerReceipt": "queueRequired" },
-        };
-      }
       if (!isSteerablePrompt(params.prompt)) {
         throw RequestError.invalidParams(
           undefined,

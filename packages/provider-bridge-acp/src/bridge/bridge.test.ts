@@ -5855,6 +5855,7 @@ describe("acp bridge", () => {
       [],
     ],
     ["queueRequired,queueRequired", ["queued", "queued"], []],
+    ["stopTimeout,notSent", [], ["steer_unconfirmed", "steer_not_sent"]],
     ["stop,notSent", [], ["steer_unconfirmed", "steer_not_sent"]],
     ["unknown,queueRequired", [], ["steer_unconfirmed", "steer_not_sent"]],
     ["notSent,notSent", [], ["steer_not_sent", "steer_not_sent"]],
@@ -5929,7 +5930,48 @@ describe("acp bridge", () => {
           deliveries.filter((value) => value === "queued").length,
       );
     },
+    10000,
   );
+
+  it("steers the queued prompt once earlier inputs have drained", async () => {
+    const promptLog = join(workspaceDir, "continued.jsonl");
+    const { providerThreadId } = await startThread({
+      agent: {
+        command: process.execPath,
+        args: [resolve(dirname(FAKE_AGENT_PATH), "receipt-peer.mjs")],
+      },
+      envVars: {
+        FAKE_ACP_RECEIPTS: "continue",
+        FAKE_ACP_PROMPT_LOG: promptLog,
+        FAKE_ACP_REQUEST_LOG: join(workspaceDir, "continued-requests.jsonl"),
+      },
+    });
+    await waitForResponse(
+      sendTurnRequest("turn/start", providerThreadId, {
+        input: [{ type: "text", text: "primary", mentions: [] }],
+      }),
+    );
+    const steer = (text: string, clientRequestId: string) =>
+      waitForResponse(
+        sendTurnRequest("turn/steer", providerThreadId, {
+          expectedTurnId: "turn-1",
+          clientRequestId,
+          input: [{ type: "text", text, mentions: [] }],
+        }),
+      );
+    await steer("late", "creq_stermti222");
+    await waitFor(
+      () => (loggedPrompts(promptLog).length === 2 ? true : undefined),
+      "queued prompt",
+    );
+    await steer("correction", "creq_stermti223");
+    await waitForTurnCompleted();
+    expect(loggedPrompts(promptLog)).toEqual(["primary", "late", "correction"]);
+    expect(threadEventsOfType("turn/input/delivery")).toMatchObject([
+      { delivery: "queued" },
+      { delivery: "steer" },
+    ]);
+  });
 
   it("injects multiple steers in order while the prompt runs", async () => {
     const promptLog = join(workspaceDir, "steer-multi-prompts.jsonl");

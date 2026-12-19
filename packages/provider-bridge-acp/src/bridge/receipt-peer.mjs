@@ -26,11 +26,16 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else if (method === "session/prompt") {
     if (params._meta?.["bb/steerReceipts"] === "primary") {
       record(message);
-      if (primary) reply(id, { stopReason: "end_turn" });
+      if (primary && receipts[0] === "continue") {
+        primary = message;
+        batch.length = 0;
+        receipts[0] = "confirmed";
+      } else if (primary) reply(id, { stopReason: "end_turn" });
       else primary = message;
     } else {
       batch.push(message);
-      if (batch.length !== receipts.length || receipts[0] === "stop") continue;
+      if (batch.length !== receipts.length || receipts[0].startsWith("stop"))
+        continue;
       batch.forEach((request, index) => {
         if (receipts[index] === "confirmed") record(request);
       });
@@ -38,15 +43,20 @@ for await (const line of createInterface({ input: process.stdin })) {
       for (let i = batch.length - 1; i >= 0; i--)
         reply(batch[i].id, {
           stopReason: "end_turn",
-          _meta: { "bb/steerReceipt": receipts[i] },
+          _meta: {
+            "bb/steerReceipt":
+              receipts[i] === "continue" ? "queueRequired" : receipts[i],
+          },
         });
     }
   } else if (method === "session/cancel") {
-    batch.forEach((request, index) =>
-      reply(request.id, {
-        stopReason: "end_turn",
-        _meta: { "bb/steerReceipt": index === 0 ? "unknown" : "notSent" },
-      }),
+    batch.forEach(
+      (request, index) =>
+        (receipts[0] !== "stopTimeout" || index !== 0) &&
+        reply(request.id, {
+          stopReason: "end_turn",
+          _meta: { "bb/steerReceipt": index === 0 ? "unknown" : "notSent" },
+        }),
     );
     if (primary) reply(primary.id, { stopReason: "cancelled" });
   } else if (id !== undefined) reply(id, {});

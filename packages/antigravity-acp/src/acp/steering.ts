@@ -7,12 +7,14 @@ import type { AcpClient } from "./client";
 
 export class SubmittedSteerError extends Error {}
 
+type SteerDelivery = "confirmed" | "queueRequired" | "queued";
+
 export interface SteerEntry {
   id: string;
   text: string;
   client: AcpClient;
   initialNumSteps: number | null;
-  resolve: (delivery?: "queueRequired") => void;
+  resolve: (delivery: SteerDelivery) => void;
   reject: (error: Error) => void;
 }
 
@@ -34,14 +36,11 @@ export class SteerQueue {
   private claimed: SteerEntry[] = [];
   private closed = false;
 
-  enqueue(
-    text: string,
-    client: AcpClient,
-  ): Promise<"queueRequired" | undefined> {
+  enqueue(text: string, client: AcpClient): Promise<SteerDelivery> {
     if (this.closed) {
       return Promise.reject(new Error("agy steer queue is closed"));
     }
-    return new Promise<"queueRequired" | undefined>((resolve, reject) => {
+    return new Promise<SteerDelivery>((resolve, reject) => {
       this.pending.push({
         id: randomUUID(),
         text,

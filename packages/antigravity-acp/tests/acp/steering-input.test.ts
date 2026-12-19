@@ -55,6 +55,26 @@ describe("mid-turn prompt validation", () => {
     rmSync(stateDir, { recursive: true, force: true });
   });
 
+  test("a correction cannot overtake an earlier command awaiting a separate prompt", async () => {
+    const send = (text: string) =>
+      agent.prompt(
+        {
+          sessionId: "s1",
+          prompt: [{ type: "text", text }],
+          _meta: { "bb/steerReceipts": "steer" },
+        },
+        client,
+      );
+    const results = await Promise.all([
+      send("/usage"),
+      send("next correction"),
+    ]);
+    expect(results.map((result) => result._meta?.["bb/steerReceipt"])).toEqual([
+      "queueRequired",
+      "queueRequired",
+    ]);
+  });
+
   test.each([
     [{}, "confirmed"],
     [{ queueRequired: true }, "queueRequired"],
