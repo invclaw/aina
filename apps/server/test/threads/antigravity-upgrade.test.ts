@@ -257,3 +257,27 @@ it("adopts recognized AGY settings once, leaving manual agents and later choices
     expect(getDisabledProviderIds(db)).toEqual(["other"]);
   });
 });
+
+it("keeps migrated threads readable and refuses dispatch when Antigravity plugin is disabled", async () => {
+  await withTestHarness(async (harness) => {
+    const { deps, db, app } = harness;
+    const { thread, environment } = seedThreadFixture(harness, {
+      thread: { providerId: "acp-antigravity" },
+    });
+    seedThreadRuntimeState(deps, {
+      threadId: thread.id,
+      providerThreadId: nativeId,
+      environmentId: environment.id,
+      permissionMode: "workspace-write",
+      inputText: "disabled-plugin-marker",
+    });
+    migrateAntigravity(db);
+    const timeline = await app.request(`/api/v1/threads/${thread.id}/timeline`);
+    expect(timeline.status).toBe(200);
+    const body = await timeline.text();
+    expect(body).toContain("disabled-plugin-marker");
+    expect(() => requireDispatchableProviderThreadId(deps, thread.id)).toThrow(
+      /Full access/,
+    );
+  });
+});

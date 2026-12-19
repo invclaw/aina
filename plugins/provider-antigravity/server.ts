@@ -8,7 +8,7 @@ import { enhancedBin } from "bb-plugin-provider-acp/enhanced";
 import { registerUsageSource } from "bb-plugin-provider-acp/usage-source";
 import { ANTIGRAVITY_NATIVE_SKILL_ROOTS } from "./src/native-roots.js";
 import { antigravityHostContract } from "./src/host-contract.js";
-import { antigravityRpcContract } from "./src/rpc.js";
+import { antigravityRpcContract, type AgyDiagnostic } from "./src/rpc.js";
 import { z } from "zod";
 
 const JSON_OPTION = {
@@ -17,14 +17,6 @@ const JSON_OPTION = {
 };
 
 type AgyAction = "status" | "redetect" | "repair";
-type AgyDiagnostic = {
-  status: string;
-  statusMessage: string | null;
-  executablePath: string | null;
-  installedVersion: string | null;
-  modelsProbe: unknown;
-  capabilities: Record<string, { available: boolean; reason: string | null }>;
-};
 
 export default async function antigravity(bb: BbPluginApi) {
   if (!enhancedBin()) return;
@@ -118,10 +110,7 @@ export default async function antigravity(bb: BbPluginApi) {
         `CLI: ${diagnostic.executablePath ?? "unavailable"}`,
         `Version: ${diagnostic.installedVersion ?? "unavailable"}`,
         `Sign-in: ${
-          diagnostic.modelsProbe !== null &&
-          typeof diagnostic.modelsProbe === "object" &&
-          "authenticated" in diagnostic.modelsProbe &&
-          diagnostic.modelsProbe.authenticated === true
+          diagnostic.modelsProbe?.authenticated === true
             ? "signed in"
             : "required or unknown"
         }`,

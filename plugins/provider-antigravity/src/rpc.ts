@@ -6,10 +6,68 @@ const capabilityStatusSchema = z.object({
   reason: z.string().nullable(),
 });
 
+const resolutionSchema = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    path: z.string(),
+    source: z.enum(["explicit", "path"]),
+    configuredPath: z.string().nullable(),
+  }),
+  z.object({
+    ok: z.literal(false),
+    kind: z.enum(["invalid_explicit", "not_installed"]),
+    reason: z.enum(["not_found", "not_file", "not_executable", "not_on_path"]),
+    configuredPath: z.string().nullable(),
+    message: z.string(),
+  }),
+]);
+
+const forkProbeSchema = z.object({
+  supported: z.boolean(),
+  checkpointSupported: z.boolean(),
+  acpVersion: z.string().nullable(),
+  reason: z.string().nullable(),
+  acpReachable: z.boolean(),
+});
+
+const hookEntrySchema = z.object({
+  name: z.string(),
+  enabled: z.boolean(),
+  path: z.string(),
+  hooks: z.array(z.string()),
+});
+
+const hookProbeSchema = z.object({
+  repair: z.enum(["installed", "adopted", "repaired", "failed"]).optional(),
+  available: z.boolean(),
+  status: z.enum(["ready", "missing", "disabled", "invalid", "error"]),
+  entry: hookEntrySchema.nullable(),
+  reason: z.string().nullable(),
+});
+
+const modelsProbeSchema = z.object({
+  ok: z.boolean(),
+  authenticated: z.boolean(),
+  models: z.array(
+    z.object({
+      value: z.string(),
+      name: z.string(),
+    }),
+  ),
+  reason: z.string().nullable(),
+});
+
 export const agyDiagnosticSchema = z.object({
-  status: z.enum(["ready", "not_installed", "unauthenticated", "unknown"]),
+  status: z.enum([
+    "ready",
+    "not_installed",
+    "unauthenticated",
+    "expired",
+    "unsupported_version",
+    "unknown",
+  ]),
   statusMessage: z.string().nullable(),
-  resolution: z.unknown(),
+  resolution: resolutionSchema,
   executablePath: z.string().nullable(),
   executableSource: z.enum(["explicit", "path"]).nullable(),
   configuredPath: z.string().nullable(),
@@ -25,9 +83,9 @@ export const agyDiagnosticSchema = z.object({
     steering: capabilityStatusSchema,
     scheduling: capabilityStatusSchema,
   }),
-  forkProbe: z.unknown().nullable(),
-  hookProbe: z.unknown().nullable(),
-  modelsProbe: z.unknown().nullable(),
+  forkProbe: forkProbeSchema.nullable(),
+  hookProbe: hookProbeSchema.nullable(),
+  modelsProbe: modelsProbeSchema.nullable(),
 });
 
 export type AgyDiagnostic = z.infer<typeof agyDiagnosticSchema>;

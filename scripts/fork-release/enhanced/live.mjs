@@ -160,6 +160,7 @@ if (provider === "acp-agy") {
     assert.ok(usage.windows.length > 0);
   }
   const marker = token();
+  const secondMarker = token();
   const before = log(id).at(-1).seq;
   tell(id, "Run sleep 12 in a shell and then reply DONE.");
   if (fixture) {
@@ -180,25 +181,48 @@ if (provider === "acp-agy") {
     tell(id, "Reply " + marker + " exactly once instead.", "steer").mode,
     "steer",
   );
+  assert.equal(
+    tell(
+      id,
+      "Also reply " + secondMarker + " after " + marker + " exactly once.",
+      "steer",
+    ).mode,
+    "steer",
+  );
   finish(id);
   const events = log(id).filter((e) => e.seq > before);
   assert.equal(events.filter((e) => e.type === "turn/completed").length, 1);
-  const sent = events.find(
+  const sent = events.filter(
     (event) =>
       event.type === "client/turn/requested" &&
       event.data.target.kind === "steer",
   );
-  assert.equal(
-    events.filter(
-      (event) =>
-        event.type === "turn/input/delivery" &&
-        event.data.delivery === "steer" &&
-        event.data.clientRequestId === sent.data.requestId,
-    ).length,
-    1,
+  assert.equal(sent.length, 2);
+  for (const request of sent) {
+    assert.equal(
+      events.filter(
+        (event) =>
+          event.type === "turn/input/delivery" &&
+          event.data.delivery === "steer" &&
+          event.data.clientRequestId === request.data.requestId,
+      ).length,
+      1,
+    );
+  }
+  const combinedReply = replies(events).join("");
+  assert.equal(combinedReply.split(marker).length, 2);
+  assert.equal(combinedReply.split(secondMarker).length, 2);
+  assert.ok(
+    combinedReply.indexOf(marker) < combinedReply.indexOf(secondMarker),
+    "Consecutive steers must preserve FIFO order",
   );
-  assert.equal(replies(events).join("").split(marker).length, 2);
-  console.log("Verified same-turn steer", id, sent.data.requestId, marker);
+  console.log(
+    "Verified consecutive same-turn steers",
+    id,
+    sent.map((request) => request.data.requestId).join(","),
+    marker,
+    secondMarker,
+  );
   const scheduled = token();
   const scheduledAfter = events.at(-1).seq;
   bb(

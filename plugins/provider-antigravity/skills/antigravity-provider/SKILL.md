@@ -25,9 +25,10 @@ does not hide capabilities that remain available.
 
 ```sh
 bb antigravity path /absolute/path/to/agy --json
+bb antigravity path "" --json
 ```
 
-Leave the path empty in Settings → Plugins → Antigravity to use `agy` from the execution
+Pass `""` or leave the path empty in Settings → Plugins → Antigravity to use `agy` from the execution
 host PATH. The setting is applied to subsequent provider launches immediately. There
 is no need to edit a launcher configuration.
 

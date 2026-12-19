@@ -73,7 +73,7 @@ export function AntigravitySettings() {
           onChange={(event) => setDraftPath(event.target.value)}
           placeholder="Leave empty to use agy on the host PATH"
           aria-label="Antigravity CLI path"
-          className="min-h-10 w-full rounded border px-3 text-base"
+          className="pointer-coarse:text-editable! min-h-10 w-full rounded border px-3 text-sm"
         />
       </label>
       <div className="flex flex-wrap gap-2">
@@ -130,7 +130,7 @@ export function AntigravitySettings() {
               <dd className="inline">
                 {diagnostic.modelsProbe === null
                   ? "Unknown"
-                  : diagnostic.capabilities.chat.available
+                  : diagnostic.modelsProbe.authenticated
                     ? "Signed in"
                     : "Required"}
               </dd>
@@ -152,11 +152,9 @@ export function AntigravitySettings() {
               </li>
             ))}
           </ul>
-          {diagnostic.hookProbe &&
-          typeof diagnostic.hookProbe === "object" &&
-          "repair" in diagnostic.hookProbe ? (
+          {diagnostic.hookProbe?.repair ? (
             <p className="mt-2 text-muted-foreground">
-              Hook action: {String(diagnostic.hookProbe.repair)}
+              Hook action: {diagnostic.hookProbe.repair}
             </p>
           ) : null}
         </div>

@@ -151,8 +151,9 @@ editing launcher files:
   bb antigravity redetect [--host <host-id>] [--json]
   bb antigravity repair [--host <host-id>] [--json]
 
-`path` stores an explicit executable for the official plugin. Clear it in
-Settings to return to `agy` on the execution host PATH. `redetect` reruns the
+`path` stores an explicit executable for the official plugin. Pass `""`
+(`bb antigravity path ""`) or clear it in Settings to return to `agy` on the
+execution host PATH. `redetect` reruns the
 independent probes. `repair` installs or repairs the BB-owned hook and returns
 per-capability reasons when repair cannot complete. A degraded result remains
 usable for capabilities that are still marked available. The SDK exposes the

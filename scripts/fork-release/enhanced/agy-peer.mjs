@@ -114,28 +114,52 @@ for await (const line of createInterface({ input: process.stdin })) {
       .map((part) => part.text)
       .join("\n");
     if (text.includes("Run sleep 12")) {
-      pending = { id, sessionId: p.sessionId };
+      pending = { id, sessionId: p.sessionId, corrections: [] };
       message(p.sessionId, "Ready for correction. ");
       continue;
     }
     const remember = text.match(/Remember token ([0-9A-F]{10})/);
     const correction = text.match(/Reply ([0-9A-F]{10}) exactly once instead/);
+    const correction2 = text.match(
+      /Also reply ([0-9A-F]{10}) after ([0-9A-F]{10}) exactly once/,
+    );
     const scheduled = text.match(/Reply only ([0-9A-F]{10})/);
-    if (correction && pending?.sessionId !== p.sessionId) {
+    if ((correction || correction2) && pending?.sessionId !== p.sessionId) {
       send({ id, error: { code: -32000, message: "No running prompt" } });
+      continue;
+    }
+    if (correction) {
+      pending.corrections.push(correction[1]);
+      reply({ stopReason: "end_turn" });
+      continue;
+    }
+    if (correction2) {
+      pending.corrections.push(correction2[1]);
+      const answer =
+        state.model !== "selected"
+          ? "Wrong model"
+          : pending.corrections.join(" ");
+      state.turns.push([]);
+      save(p.sessionId, state);
+      message(p.sessionId, answer);
+      reply({ stopReason: "end_turn" });
+      send({
+        id: pending.id,
+        result: {
+          stopReason: "end_turn",
+          _meta: { [checkpoint]: String(state.turns.length) },
+        },
+      });
+      pending = undefined;
       continue;
     }
     const answer =
       state.model !== "selected"
         ? "Wrong model"
-        : (remember?.[1] ??
-          correction?.[1] ??
-          scheduled?.[1] ??
-          state.turns.flat().join(" "));
+        : (remember?.[1] ?? scheduled?.[1] ?? state.turns.flat().join(" "));
     state.turns.push(remember ? [remember[1]] : []);
     save(p.sessionId, state);
     message(p.sessionId, answer || "No tokens");
-    if (correction) reply({ stopReason: "end_turn" });
     send({
       id: pending?.id ?? id,
       result: {
