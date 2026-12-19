@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { createInterface } from "node:readline";
+import { stripVTControlCharacters } from "node:util";
 import { requiredHookRepair, verifiedBundleVersion } from "./hooks.ts";
 
 export const AGY_FULL_SUPPORT_BASELINE = "1.5.28";
@@ -361,7 +362,7 @@ interface AgyModelEntry {
 }
 
 export function parseAgyModelsOutput(stdout: string): AgyModelEntry[] {
-  return stdout
+  return stripVTControlCharacters(stdout)
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0)

@@ -6,7 +6,7 @@ vi.mock("bb-plugin-provider-acp/enhanced", () => ({
   enhancedBin: () => "/runtime/bin",
 }));
 
-it("offers Antigravity independently with only Full access and its own logo", () => {
+it("offers Antigravity independently with full native skill roots, manual compaction, reasoning controls, Full access, auth hints, and branding", () => {
   const { bb, harness } = createFakePluginHost({
     pluginId: "bb--provider-antigravity",
   });
@@ -17,15 +17,37 @@ it("offers Antigravity independently with only Full access and its own logo", ()
       displayName: "Antigravity",
       family: "acp",
       icon: "./icons/antigravity.svg",
-      capabilities: {
-        permissionModes: ["full"],
-        fork: "checkpoint",
-        experimental_strictHistoricalFork: true,
+      strings: {
+        signInHint: "Run `agy login` on the machine to sign in.",
+        expiredHint:
+          "Your Antigravity session expired. Run `agy login` on the machine to sign in.",
+        installUrl: "https://antigravity.google/docs/cli",
+        iconTint: { light: "#3186FF", dark: "#60A5FA" },
       },
       experimental_nativeSkillRoots: {
-        user: [{ path: ".gemini/config/skills" }],
+        user: [
+          { path: ".gemini/config/skills" },
+          { path: ".gemini/skills" },
+          { path: ".agents/skills" },
+        ],
+        project: [
+          { path: ".agents/skills", ancestors: true },
+          { path: ".agent/skills", ancestors: true },
+        ],
       },
-      maintenance: { health: true, usage: true },
+      experimental_resolvesNativeRoots: true,
+      experimental_bridgeOptions: {
+        acpDialect: "agy",
+      },
+      capabilities: {
+        permissionModes: ["full"],
+        supportsManualCompaction: true,
+        supportsServiceTier: false,
+        fork: "checkpoint",
+        experimental_strictHistoricalFork: true,
+        reasoningLevels: ["low", "medium", "high", "xhigh"],
+      },
+      maintenance: { health: true, usage: true, installation: false },
     },
   ]);
 });

@@ -21,6 +21,7 @@ export const MAX_SESSIONS = 64;
 export const MAX_REPLAY_CACHE = 32;
 
 export const MODEL_CONFIG_ID = "model";
+export const THOUGHT_LEVEL_CONFIG_ID = "thought_level";
 export const MODE_CONFIG_ID = "mode";
 export const DEFAULT_MODE_ID = "default";
 export const PLAN_MODE_ID = "plan";
@@ -30,6 +31,11 @@ export const AUTH_METHOD_ID = "agy-agent";
 
 export const AVAILABLE_COMMANDS = [
   { name: "goal", description: "Run a long-running task thoroughly" },
+  {
+    name: "compact",
+    description:
+      "Compact the conversation now (summarize history to free up the context window).",
+  },
   {
     name: "schedule",
     description: "Run an instruction on a recurring schedule or set a timer",

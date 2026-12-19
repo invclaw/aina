@@ -23,6 +23,50 @@ lifecycle hooks, and tests.
 - Preserves ACP protocol fields required by BB and the `agy` CLI, including
   `cursor-acp/checkpoint` and `jetbrains.air.fork.messageId`.
 
+## Models, reasoning, compaction, and documented gaps
+
+- **Account model discovery**: Queries `agy models` through the resolved binary
+  and account environment without a hardcoded model whitelist or fallback model
+  list. Account-specific Gemini, Claude, Orchestrator, and future model families
+  are discovered directly from the CLI output.
+- **Scoped caching and refusal without substitution**: `models.json` stores
+  versioned entries keyed by execution context (resolved CLI path, CLI version,
+  account home, and a SHA-256 fingerprint of account auth state). Account or CLI
+  changes bypass stale entries and refresh from `agy models`. Cached entries are
+  used only for speed or temporary non-auth outages; authentication errors clear
+  the entry and surface ACP `-32000 Authentication required`. Unavailable model
+  or reasoning selections are rejected clearly without silent substitution.
+- **Reasoning controls (`thought_level`)**: Model families with multiple effort
+  variants (`none`, `low`, `medium`, `high`, `xhigh`, `max`) are grouped into a
+  single model entry with per-family `thought_level` options that map to the
+  exact concrete `agy --model` variant ID on execution. Models without effort
+  variants (such as Orchestrator or single-variant entries) omit `thought_level`
+  and declare empty `supportedReasoningEfforts` so ineffective controls are not
+  shown. Legacy concrete variant IDs remain accepted for existing sessions.
+- **Manual compaction (`/compact`)**: Because `agy -p "/compact"` sends
+  `/compact` as an ordinary user message rather than compacting history, the
+  adapter handles `/compact` by invoking the resolved `agy acp` binary
+  (`session/resume` + `session/prompt "/compact"`), forwarding `usage_update`
+  and `compaction_update` notifications and advancing `lastStepIdx`. Compaction
+  is refused cleanly before a conversation starts or when the CLI lacks ACP
+  `session/resume`.
+- **Documented gaps and omitted controls**:
+  - **Permission modes**: Full access (`["full"]`) only in this iteration;
+    restricted permission modes are omitted until supported end to end.
+  - **Service tiers**: Fast mode is omitted (`supportsServiceTier: false`)
+    because `agy` does not expose a service-tier toggle.
+  - **Audio input**: `promptCapabilities` omits `audio` because `agy -p` runs
+    handle text, embedded context, and image attachments only.
+  - **Per-session ACP MCP servers & systemPrompt append**: Ordinary turns run
+    through `agy -p`, so per-session ACP MCP servers and
+    `_meta.antigravity.systemPrompt.append` are not forwarded; `deferBridgeTools`
+    is intentionally disabled for `acp-agy` so BB does not instruct the agent to
+    call unavailable proxy tools.
+  - **Streaming per-turn context usage**: Ordinary `agy -p` turns stream SQLite
+    conversation steps rather than native ACP `usage_update` events; `/compact`
+    forwards native `usage_update`, and account quota limits are collected via
+    `agy usage --json` (with `--print /usage` fallback for older CLIs).
+
 ## Hook management
 
 ACP initialization installs the bundled plugin on the execution host and checks

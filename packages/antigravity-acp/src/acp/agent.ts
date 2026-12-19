@@ -20,11 +20,16 @@ import type {
 import { RequestError } from "@agentclientprotocol/sdk";
 import { BinaryReader } from "@bufbuild/protobuf/wire";
 import { formatAgyLoginCommand, probeAgyCapabilities } from "../agy/cli";
+import { compactConversation } from "../agy/compact";
 import {
-  type DiscoveredModel,
-  discoverModels,
-  runNonInteractivePrompt,
-} from "../agy/process";
+  type AgyModelCatalog,
+  type AgyModelLoadResult,
+  buildAgyModelCatalog,
+  loadScopedAgyModels,
+  resolveAgyModelContext,
+  resolveModelSelection,
+} from "../agy/models";
+import { type DiscoveredModel, runNonInteractivePrompt } from "../agy/process";
 import {
   assertForkCheckpointBoundary,
   checkpointKey,
@@ -44,6 +49,7 @@ import {
   PLAN_MODE_ID,
   SANDBOX_CONFIG_ID,
   STATE_DIR,
+  THOUGHT_LEVEL_CONFIG_ID,
 } from "../constants";
 import { ReplayCache } from "../conversation/replay";
 import { SessionStore } from "../store/sessionStore";
@@ -67,24 +73,30 @@ type Json = Record<string, unknown>;
 
 interface ConfigResult {
   configOptions: SessionConfigOption[];
+  models?: {
+    currentModelId: string;
+    availableModels: Array<{
+      modelId: string;
+      name: string;
+      _meta?: Record<string, unknown>;
+    }>;
+  };
 }
-
-const DEFAULT_MODELS: DiscoveredModel[] = [
-  { value: "gemini-3.6-flash-medium", name: "Gemini 3.6 Flash (Medium)" },
-  { value: "claude-opus-4-6-thinking", name: "Claude Opus 4.6 (Thinking)" },
-];
 
 export class AgyAcpAgent {
   private readonly sessions: SessionManager;
   private readonly adapter: Adapter;
   private readonly queueOnly = new WeakSet<Session>();
   private readonly replayCache = new ReplayCache();
-  private readonly modelsReady: Promise<void>;
   private readonly stateDir: string;
   private readonly modelsCacheFile: string;
   private availableModels: DiscoveredModel[] = [];
+  private modelCatalog: AgyModelCatalog = buildAgyModelCatalog([]);
+  private lastModelLoad: AgyModelLoadResult | null = null;
+  private modelRefreshInFlight: Promise<AgyModelLoadResult> | null = null;
   private readonly activeClients = new Map<string, AcpClient>();
   private checkpointForkSupported: boolean | null = null;
+  private readonly activeCompactions = new Map<string, AbortController>();
 
   constructor(private readonly config: AgentConfig) {
     this.stateDir = config.stateDir ?? STATE_DIR;
@@ -105,73 +117,117 @@ export class AgyAcpAgent {
       skipNarration: config.skipNarration,
       env: config.env,
     });
-    try {
-      if (fs.existsSync(this.modelsCacheFile)) {
-        const cached = JSON.parse(
-          fs.readFileSync(this.modelsCacheFile, "utf-8"),
-        );
-        if (Array.isArray(cached) && cached.length > 0) {
-          this.availableModels = cached
-            .map((item: any) =>
-              typeof item === "string" ? { value: item, name: item } : item,
-            )
-            .filter(
-              (item): item is DiscoveredModel =>
-                typeof item?.value === "string" &&
-                typeof item?.name === "string" &&
-                /^[a-z0-9][a-z0-9._-]+$/i.test(item.value),
-            );
-        }
-      }
-    } catch {}
 
-    this.modelsReady = discoverModels(config.binary, config.env)
-      .then((models) => {
-        const changed =
-          JSON.stringify(models) !== JSON.stringify(this.availableModels);
-        if (changed && models.length > 0) {
-          this.availableModels = models;
-          this.pushConfigOptionUpdates();
-          try {
-            fs.mkdirSync(this.stateDir, { recursive: true, mode: 0o700 });
-            const tmpFile = `${this.modelsCacheFile}.${process.pid}.tmp`;
-            fs.writeFileSync(tmpFile, JSON.stringify(models), { mode: 0o600 });
-            fs.renameSync(tmpFile, this.modelsCacheFile);
-          } catch {}
-        }
-      })
-      .catch(() => {});
+    if (config.binary) {
+      this.modelRefreshInFlight = this.refreshModels();
+    }
   }
 
-  listModels() {
-    const models =
-      this.availableModels.length > 0 ? this.availableModels : DEFAULT_MODELS;
+  private loginCommand(): string {
+    return this.config.binary
+      ? formatAgyLoginCommand(this.config.binary)
+      : "agy login";
+  }
+
+  private authRequiredError(): RequestError {
+    return new RequestError(
+      -32000,
+      `Authentication required. Run \`${this.loginCommand()}\` on the machine to sign in.`,
+    );
+  }
+
+  private refreshModels(): Promise<AgyModelLoadResult> {
+    const task = loadScopedAgyModels({
+      binary: this.config.binary,
+      stateDir: this.stateDir,
+      cacheFile: this.modelsCacheFile,
+      env: this.config.env,
+    }).then((result) => {
+      const previousJson = JSON.stringify(this.availableModels);
+      this.lastModelLoad = result;
+      this.availableModels = result.ok ? result.models : [];
+      this.modelCatalog = result.catalog;
+      if (JSON.stringify(this.availableModels) !== previousJson) {
+        this.pushConfigOptionUpdates();
+      }
+      return result;
+    });
+    const tracked = task.finally(() => {
+      if (this.modelRefreshInFlight === tracked) {
+        this.modelRefreshInFlight = null;
+      }
+    });
+    this.modelRefreshInFlight = tracked;
+    return tracked;
+  }
+
+  private async ensureModels(options?: {
+    forceRefresh?: boolean;
+  }): Promise<AgyModelLoadResult> {
+    if (this.modelRefreshInFlight) {
+      const inFlight = await this.modelRefreshInFlight;
+      if (!options?.forceRefresh && inFlight.ok) {
+        return inFlight;
+      }
+    }
+    if (!this.config.binary) {
+      if (this.lastModelLoad) return this.lastModelLoad;
+      const fallback = await loadScopedAgyModels({
+        binary: "",
+        stateDir: this.stateDir,
+        cacheFile: this.modelsCacheFile,
+        env: this.config.env,
+      });
+      this.lastModelLoad = fallback;
+      return fallback;
+    }
+    if (!options?.forceRefresh && this.lastModelLoad?.ok) {
+      const currentContext = await resolveAgyModelContext(
+        this.config.binary,
+        this.config.env,
+      );
+      if (currentContext.contextKey === this.lastModelLoad.context.contextKey) {
+        return this.lastModelLoad;
+      }
+    }
+    return this.refreshModels();
+  }
+
+  async listModels() {
+    const loaded = await this.ensureModels();
+    if (!loaded.ok && loaded.kind === "unauthenticated") {
+      throw this.authRequiredError();
+    }
+    const families = this.modelCatalog.families;
     return {
-      models: models.map((m) => ({
-        id: m.value,
-        name: m.name,
-        description: `Google Antigravity ${m.name}`,
+      models: families.map((family) => ({
+        id: family.id,
+        name: family.name,
+        description: `Google Antigravity ${family.name}`,
       })),
-      currentModelId: models[0]?.value,
+      currentModelId: families[0]?.id,
     };
   }
 
   async initialize(): Promise<InitializeResponse> {
-    const probed = this.config.binary
-      ? await probeAgyCapabilities(this.config.binary, {
-          env: this.config.env,
-          cwd: this.config.workingDir,
-          hookBundleDir: this.config.hookBundleDir,
-        })
-      : null;
+    const [probed] = await Promise.all([
+      this.config.binary
+        ? probeAgyCapabilities(this.config.binary, {
+            env: this.config.env,
+            cwd: this.config.workingDir,
+            hookBundleDir: this.config.hookBundleDir,
+          })
+        : Promise.resolve(null),
+      this.config.binary
+        ? this.ensureModels().catch(() => null)
+        : Promise.resolve(null),
+    ]);
     const steerAvailable = probed?.steerAvailable ?? false;
     this.adapter.setSteerAvailable(steerAvailable);
     this.checkpointForkSupported = probed
       ? probed.forkProbe.checkpointSupported
       : null;
-    const loginCommand = this.config.binary
-      ? formatAgyLoginCommand(this.config.binary)
-      : "agy login";
+    const loginCommand = this.loginCommand();
     const response: InitializeResponse = {
       protocolVersion: 1,
       agentInfo: { name: "Antigravity", version: this.config.version },
@@ -220,20 +276,30 @@ export class AgyAcpAgent {
     return {};
   }
 
-  newSession(
+  async newSession(
     params: { cwd?: string; additionalDirectories?: string[] },
     client: AcpClient,
-  ): NewSessionResponse {
+  ): Promise<NewSessionResponse> {
+    const loaded = await this.ensureModels();
+    if (!loaded.ok && loaded.kind === "unauthenticated") {
+      throw this.authRequiredError();
+    }
     const cwd = params.cwd || this.config.workingDir;
     const additionalDirs = params.additionalDirectories ?? [];
     const { sessionId, session } = this.sessions.create(cwd, additionalDirs);
-    session.modelId = this.availableModels[0]?.value ?? null;
+    const defaultFamily = this.modelCatalog.families[0] ?? null;
+    session.modelId = defaultFamily?.id ?? null;
+    session.thoughtLevel = defaultFamily?.defaultEffort ?? null;
     this.activeClients.set(sessionId, client);
     this.announceSession(client, sessionId, session);
     return { sessionId, ...this.configResult(session) };
   }
 
   async forkSession(params: ForkSessionRequest, client: AcpClient) {
+    const loaded = await this.ensureModels();
+    if (!loaded.ok && loaded.kind === "unauthenticated") {
+      throw this.authRequiredError();
+    }
     const source = await this.sessions.ensure(params.sessionId);
     if (!source?.conversationId)
       throw RequestError.resourceNotFound(params.sessionId);
@@ -265,6 +331,7 @@ export class AgyAcpAgent {
     session.conversationId = conversationId;
     session.lastStepIdx = lastStepIdx;
     session.modelId = source.modelId;
+    session.thoughtLevel = source.thoughtLevel ?? null;
     session.permissionMode = source.permissionMode;
     session.sandbox = source.sandbox;
     await this.sessions.persist(sessionId, session);
@@ -285,14 +352,21 @@ export class AgyAcpAgent {
     const session = await this.sessions.ensure(sessionId);
     if (!session) throw RequestError.resourceNotFound(sessionId);
 
+    const loaded = await this.ensureModels();
+    if (!loaded.ok && loaded.kind === "unauthenticated") {
+      throw this.authRequiredError();
+    }
+
     if (params.cwd && params.cwd !== session.cwd) {
       session.cwd = params.cwd;
     }
     if (params.additionalDirectories) {
       session.additionalDirs = params.additionalDirectories;
     }
-    if (!session.modelId && this.availableModels.length > 0) {
-      session.modelId = this.availableModels[0]!.value;
+    if (!session.modelId && this.modelCatalog.families.length > 0) {
+      const defaultFamily = this.modelCatalog.families[0]!;
+      session.modelId = defaultFamily.id;
+      session.thoughtLevel = defaultFamily.defaultEffort;
     }
 
     if (session.conversationId) {
@@ -327,6 +401,11 @@ export class AgyAcpAgent {
     const session = await this.sessions.ensure(sessionId);
     if (!session) throw RequestError.resourceNotFound(sessionId);
 
+    const loaded = await this.ensureModels();
+    if (!loaded.ok && loaded.kind === "unauthenticated") {
+      throw this.authRequiredError();
+    }
+
     let dirty = false;
     if (params.cwd && params.cwd !== session.cwd) {
       session.cwd = params.cwd;
@@ -336,8 +415,10 @@ export class AgyAcpAgent {
       session.additionalDirs = params.additionalDirectories;
       dirty = true;
     }
-    if (!session.modelId && this.availableModels.length > 0) {
-      session.modelId = this.availableModels[0]!.value;
+    if (!session.modelId && this.modelCatalog.families.length > 0) {
+      const defaultFamily = this.modelCatalog.families[0]!;
+      session.modelId = defaultFamily.id;
+      session.thoughtLevel = defaultFamily.defaultEffort;
       dirty = true;
     }
     if (dirty) await this.sessions.persist(sessionId, session);
@@ -444,24 +525,106 @@ export class AgyAcpAgent {
       });
       return { stopReason: "end_turn" };
     }
+    if (
+      !active &&
+      (userText === "/compact" || userText.startsWith("/compact "))
+    ) {
+      if (!session.conversationId) {
+        throw RequestError.invalidParams(
+          undefined,
+          "Cannot compact before a conversation has started.",
+        );
+      }
+      if (!this.config.binary) {
+        throw RequestError.internalError(
+          undefined,
+          "Manual compaction requires an executable AGY CLI.",
+        );
+      }
+      const controller = new AbortController();
+      this.activeCompactions.set(sessionId, controller);
+      try {
+        const result = await compactConversation({
+          binary: this.config.binary,
+          cwd: session.cwd || this.config.workingDir,
+          conversationId: session.conversationId,
+          promptText: userText,
+          env: this.config.env,
+          signal: controller.signal,
+          onUpdate: async (update) => {
+            await client.update(sessionId, update);
+          },
+        });
+        try {
+          session.lastStepIdx = forkLastStep(
+            this.config.conversationsDir,
+            session.conversationId,
+          );
+          session.updatedAt = new Date().toISOString();
+          await this.sessions.persist(sessionId, session);
+        } catch {}
+        return result;
+      } catch (error) {
+        throw RequestError.internalError(
+          undefined,
+          error instanceof Error ? error.message : String(error),
+        );
+      } finally {
+        if (this.activeCompactions.get(sessionId) === controller) {
+          this.activeCompactions.delete(sessionId);
+        }
+      }
+    }
 
     const previousStep = session.lastStepIdx;
+    let executionSession = session;
+    let requestedConcreteModelId: string | null = session.modelId;
     if (!active) {
-      let effectiveModel = this.resolveEffectiveModel(session);
-      if (effectiveModel === null) {
-        await this.modelsReady;
-        effectiveModel = this.resolveEffectiveModel(session);
+      const loaded = await this.ensureModels();
+      if (!loaded.ok && loaded.kind === "unauthenticated") {
+        throw this.authRequiredError();
       }
-      if (effectiveModel === null) {
+      const selectedModel =
+        this.resolveEffectiveModel(session) ??
+        this.modelCatalog.families[0]?.id ??
+        null;
+      if (selectedModel === null) {
         throw RequestError.internalError(
           undefined,
           "No Antigravity model is selected and model discovery returned no models; refusing to run agy with an implicit default.",
         );
       }
-      session.modelId = effectiveModel;
+      if (this.modelCatalog.families.length > 0) {
+        const resolved = resolveModelSelection(
+          this.modelCatalog,
+          selectedModel,
+          session.thoughtLevel,
+        );
+        if (!resolved.ok) {
+          throw RequestError.invalidParams(
+            undefined,
+            `${resolved.message} Choose an available model and retry.`,
+          );
+        }
+        session.modelId = resolved.displayModelId;
+        session.thoughtLevel = resolved.effort;
+        requestedConcreteModelId = resolved.concreteModelId;
+        executionSession = {
+          ...session,
+          modelId: resolved.concreteModelId,
+        };
+      } else if (this.config.binary) {
+        const detail = loaded.ok ? "empty catalog" : loaded.reason;
+        throw RequestError.internalError(
+          undefined,
+          `Could not verify model "${selectedModel}" because Antigravity model discovery failed (${detail}); refusing to run agy with an unverified model.`,
+        );
+      } else {
+        session.modelId = selectedModel;
+        requestedConcreteModelId = selectedModel;
+      }
     }
 
-    const requestedModelId = session.modelId;
     const imagePaths: string[] = [];
     let outcome: PromptOutcome | undefined;
     try {
@@ -471,7 +634,7 @@ export class AgyAcpAgent {
           : promptText(params.prompt, imagePaths);
       outcome = await this.adapter.runPrompt(
         sessionId,
-        session,
+        executionSession,
         rawText,
         client,
         receipt === "primary",
@@ -526,13 +689,23 @@ export class AgyAcpAgent {
       );
       if (
         observedModel !== null &&
-        requestedModelId !== null &&
-        observedModel !== requestedModelId
+        requestedConcreteModelId !== null &&
+        observedModel !== requestedConcreteModelId
       ) {
         console.warn(
-          `[agy-acp] WARN: requested model "${requestedModelId}" but agy executed "${observedModel}"`,
+          `[agy-acp] WARN: requested model "${requestedConcreteModelId}" but agy executed "${observedModel}"`,
         );
-        session.modelId = observedModel;
+        const observedSelection =
+          this.modelCatalog.families.length > 0
+            ? resolveModelSelection(this.modelCatalog, observedModel, null)
+            : null;
+        if (observedSelection?.ok) {
+          session.modelId = observedSelection.displayModelId;
+          session.thoughtLevel = observedSelection.effort;
+        } else {
+          session.modelId = observedModel;
+          session.thoughtLevel = null;
+        }
         const opts = this.configOptions(session);
         if (opts.length > 0) {
           await client
@@ -567,7 +740,10 @@ export class AgyAcpAgent {
   }
 
   cancel(params: { sessionId?: string }): void {
-    if (params.sessionId) this.adapter.cancel(params.sessionId);
+    if (params.sessionId) {
+      this.activeCompactions.get(params.sessionId)?.abort();
+      this.adapter.cancel(params.sessionId);
+    }
   }
 
   async setConfigOption(params: {
@@ -578,6 +754,7 @@ export class AgyAcpAgent {
     const sessionId = this.requireSessionId(params.sessionId);
     if (
       params.configId !== MODEL_CONFIG_ID &&
+      params.configId !== THOUGHT_LEVEL_CONFIG_ID &&
       params.configId !== MODE_CONFIG_ID &&
       params.configId !== SANDBOX_CONFIG_ID
     ) {
@@ -599,19 +776,47 @@ export class AgyAcpAgent {
       const value = typeof params.value === "string" ? params.value : "";
       if (!value) throw RequestError.invalidParams(undefined, "missing value");
       if (params.configId === MODEL_CONFIG_ID) {
-        if (this.availableModels.length === 0) {
-          await this.modelsReady;
+        const loaded = await this.ensureModels();
+        if (!loaded.ok && loaded.kind === "unauthenticated") {
+          throw this.authRequiredError();
         }
-        if (
-          this.availableModels.length > 0 &&
-          !this.availableModels.some((m) => m.value === value)
-        ) {
+        if (this.modelCatalog.families.length === 0) {
           throw RequestError.invalidParams(
             undefined,
-            `unknown model: ${value}`,
+            `Model "${value}" is unavailable because no Antigravity models could be discovered.`,
           );
         }
-        session.modelId = value;
+        const resolved = resolveModelSelection(this.modelCatalog, value, null);
+        if (!resolved.ok) {
+          throw RequestError.invalidParams(undefined, resolved.message);
+        }
+        session.modelId = resolved.displayModelId;
+        session.thoughtLevel = resolved.effort;
+      } else if (params.configId === THOUGHT_LEVEL_CONFIG_ID) {
+        const loaded = await this.ensureModels();
+        if (!loaded.ok && loaded.kind === "unauthenticated") {
+          throw this.authRequiredError();
+        }
+        const activeModel =
+          this.resolveEffectiveModel(session) ??
+          this.modelCatalog.families[0]?.id ??
+          null;
+        if (!activeModel || this.modelCatalog.families.length === 0) {
+          throw RequestError.invalidParams(
+            undefined,
+            "No Antigravity model is selected.",
+          );
+        }
+        const resolved = resolveModelSelection(
+          this.modelCatalog,
+          activeModel,
+          value,
+        );
+        if (!resolved.ok) {
+          throw RequestError.invalidParams(undefined, resolved.message);
+        }
+        session.modelId = resolved.displayModelId;
+        session.thoughtLevel = resolved.effort;
       } else if (params.configId === MODE_CONFIG_ID) {
         session.permissionMode = value;
       }
@@ -687,8 +892,40 @@ export class AgyAcpAgent {
   }
 
   private configResult(session: Session): ConfigResult {
+    const families = this.modelCatalog.families;
+    const configOptions = this.configOptions(session);
+    if (families.length === 0) {
+      return { configOptions };
+    }
+    const modelOpt = configOptions.find((opt) => opt.id === MODEL_CONFIG_ID);
+    const currentModelId =
+      modelOpt &&
+      "currentValue" in modelOpt &&
+      typeof modelOpt.currentValue === "string"
+        ? modelOpt.currentValue
+        : families[0]!.id;
     return {
-      configOptions: this.configOptions(session),
+      configOptions,
+      models: {
+        currentModelId,
+        availableModels: families.map((family) => ({
+          modelId: family.id,
+          name: family.name,
+          _meta: {
+            antigravity: {
+              supportsReasoningEffort: family.efforts.length > 0,
+              reasoningEfforts: family.efforts.map((effort) => ({
+                value: effort.value,
+                label: effort.name,
+                default: effort.value === family.defaultEffort,
+              })),
+              ...(family.defaultEffort !== null
+                ? { reasoningEffort: family.defaultEffort }
+                : {}),
+            },
+          },
+        })),
+      },
     };
   }
 
@@ -699,22 +936,36 @@ export class AgyAcpAgent {
     ) {
       return session.modelId;
     }
-    return this.availableModels[0]?.value ?? null;
+    return this.modelCatalog.families[0]?.id ?? null;
   }
 
   private configOptions(session: Session): SessionConfigOption[] {
     const options: SessionConfigOption[] = [];
-    const models = this.availableModels;
+    const families = this.modelCatalog.families;
 
-    if (models.length > 0) {
-      const currentModel =
-        this.resolveEffectiveModel(session) ?? "gemini-3.6-flash-medium";
-      const optionItems = models.map((m) => ({
-        value: m.value,
-        name: m.name,
+    if (families.length > 0) {
+      const requestedModel =
+        this.resolveEffectiveModel(session) ?? families[0]!.id;
+      const resolved = resolveModelSelection(
+        this.modelCatalog,
+        requestedModel,
+        session.thoughtLevel,
+      );
+      const currentModel = resolved.ok
+        ? resolved.displayModelId
+        : families[0]!.id;
+      const optionItems = families.map((family) => ({
+        value: family.id,
+        name: family.name,
       }));
-      if (!optionItems.some((item) => item.value === currentModel)) {
-        optionItems.push({ value: currentModel, name: currentModel });
+      if (
+        resolved.ok &&
+        !optionItems.some((item) => item.value === resolved.displayModelId)
+      ) {
+        optionItems.push({
+          value: resolved.displayModelId,
+          name: resolved.displayModelId,
+        });
       }
       options.push({
         id: MODEL_CONFIG_ID,
@@ -724,6 +975,23 @@ export class AgyAcpAgent {
         currentValue: currentModel,
         options: optionItems,
       });
+
+      const activeFamily = resolved.ok ? resolved.family : families[0]!;
+      if (activeFamily.efforts.length > 0) {
+        options.push({
+          id: THOUGHT_LEVEL_CONFIG_ID,
+          name: "Thinking Level",
+          category: "thought_level",
+          type: "select",
+          currentValue:
+            (resolved.ok ? resolved.effort : null) ??
+            activeFamily.defaultEffort!,
+          options: activeFamily.efforts.map((effort) => ({
+            value: effort.value,
+            name: effort.name,
+          })),
+        });
+      }
     }
 
     const currentMode =

@@ -1362,17 +1362,19 @@ async function loadSessionDiscoveredModels(
   dialectId: string,
   selectedModel: string | undefined,
 ): Promise<AvailableModel[] | null> {
+  const dialect = resolveAcpDialect({ dialectId, command: agent.command });
+  const discoveryTtlMs =
+    dialect.sessionModelDiscoveryTtlMs ?? SESSION_MODEL_DISCOVERY_TTL_MS;
   const key = declaredSessionOptionsKey(agent);
   if (
     selectedModel === undefined &&
+    discoveryTtlMs > 0 &&
     cachedSessionDiscoveredModels?.key === key &&
-    Date.now() - cachedSessionDiscoveredModels.fetchedAt <
-      SESSION_MODEL_DISCOVERY_TTL_MS
+    Date.now() - cachedSessionDiscoveredModels.fetchedAt < discoveryTtlMs
   ) {
     return cachedSessionDiscoveredModels.models;
   }
 
-  const dialect = resolveAcpDialect({ dialectId, command: agent.command });
   const configUpdates = watchDiscoveryConfigUpdates();
   const childEnv = buildProviderCliEnv(agent.envVars);
   const connection = createBridgeAgentConnection({
@@ -1459,7 +1461,7 @@ async function loadSessionDiscoveredModels(
     }
 
     if (configOptionModels.length === 0) {
-      if (selectedModel === undefined) {
+      if (selectedModel === undefined && discoveryTtlMs > 0) {
         cachedSessionDiscoveredModels = {
           key,
           models: sessionModels,
@@ -1493,7 +1495,7 @@ async function loadSessionDiscoveredModels(
         ? { ...model, description: sessionDescriptions.get(model.id) ?? "" }
         : model,
     );
-    if (selectedModel === undefined) {
+    if (selectedModel === undefined && discoveryTtlMs > 0) {
       cachedSessionDiscoveredModels = { key, models, fetchedAt: Date.now() };
     }
     return models;

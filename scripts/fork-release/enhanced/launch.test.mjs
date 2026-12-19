@@ -447,6 +447,27 @@ printf 'Models\\tDaily Limit Remaining\\t72.5%%\\t\\n'
   assert.deepEqual(usage({ AGY_BIN: binary, PATH: dir }).windows, [
     { label: "Models: Daily limit", usedPercent: 27.5, resetsAt: null },
   ]);
+  const jsonBinary = join(dir, "fixture-agy-json");
+  writeFileSync(
+    jsonBinary,
+    `#!/bin/sh
+if [ "$1" = "usage" ] && [ "$2" = "--json" ]; then
+  printf '{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.75,"reset_time":"2026-12-20T00:00:00Z"}]}]}}}\\n'
+  exit 0
+fi
+exit 1
+`,
+    { mode: 0o755 },
+  );
+  assert.deepEqual(usage({ AGY_BIN: jsonBinary, PATH: dir }).windows, [
+    {
+      label: "Gemini Models: Weekly Limit",
+      model: "Gemini",
+      kind: "weekly",
+      usedPercent: 25,
+      resetsAt: "2026-12-20T00:00:00Z",
+    },
+  ]);
   assert.equal(usage({ PATH: dir }).status, "not_installed");
   assert.equal(
     usage({ AGY_BIN: join(dir, "missing"), PATH: dir }).status,

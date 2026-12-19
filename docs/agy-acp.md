@@ -11,7 +11,7 @@ agy models
 bin/bb-agy status
 ```
 
-BB indexes user skills under `~/.gemini/config/skills`. The CLI discovers project skills. Run `bin/bb-agy repair` to reinstall the bundled hook.
+BB indexes user skills under `~/.gemini/config/skills`, `~/.gemini/skills`, `~/.agents/skills`, and enabled plugins under `~/.gemini/config/plugins` and `~/.gemini/plugins`. It also discovers project ancestor skills under `.agents/skills` and `.agent/skills`, and enabled project plugins under `.agents/plugins` and `.agent/plugins`. Run `bin/bb-agy repair` to reinstall the bundled hook.
 
 ## 2. Choose Antigravity
 
@@ -39,7 +39,9 @@ BB 连接多台机器时，为后两条命令添加 `--machine <目标机器ID>`
 
 在有界的运行中发送一条带图 steer，确认 AGY 通过执行机本地文件读取图片、原轮正常结束。Linux 上已用 AGY `1.5.17` 验证这条路径。错过最后一个 hook 且尚未被领取的 steer 沿用原会话续跑。保持 BB 的默认 steering 配置，让共享 ACP 桥在无法同轮插入时等待当前 prompt 完成，再按顺序发送。缺少插入回执时检查会话告警。
 
-入口会在 `~/.agy-acp/models.json`（或 `AGY_ACP_STATE_DIR/models.json`）缺失或为空时，用 `agy models` 预填缓存，避免 BB 在 `session/new` 后立刻查询却只拿到 `Agent default`。桥还会在后台重新发现并更新目录。换账号、升级后若旧目录不刷新，先保留缓存用于对比，并在没有活跃 AGY 请求时将它改名备份，再新建会话触发预热；不要把旧机器的模型缓存复制过来当成账号权限目录。
+`models.json` under `~/.agy-acp/` (or `AGY_ACP_STATE_DIR`) is scoped to the execution context (resolved CLI path, CLI version, account home, and account auth fingerprint). Switching accounts or upgrading the CLI automatically refreshes from `agy models`; cached entries are used only for speed or temporary non-auth outages, and signed-out states clear the cache and report authentication required. Do not copy another host's cache across accounts.
+
+Models with multiple effort variants (`low`, `medium`, `high`, `xhigh`) expose per-model `thought_level` reasoning controls that resolve to the concrete `agy --model` variant on execution; models without effort variants (such as Orchestrator) omit reasoning controls. Manual compaction (`/compact`) runs through the resolved `agy acp` binary (`session/resume` + `/compact`) rather than `agy -p`, and fails cleanly if the conversation has not started or the CLI lacks ACP `session/resume`. Account quota usage uses `agy usage --json` with a fallback to `agy --print /usage` on older CLIs. Full access is the only permission mode; Fast service tier, audio prompt input, and ACP-injected MCP proxy tools remain intentionally omitted.
 
 ### 显式模型强制契约（Fail-Fast）与状态隔离
 

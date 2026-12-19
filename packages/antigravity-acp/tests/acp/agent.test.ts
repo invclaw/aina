@@ -15,6 +15,10 @@ import * as path from "node:path";
 import { Adapter } from "../../src/acp/adapter";
 import { AgyAcpAgent, readObservedTurnModel } from "../../src/acp/agent";
 import { SessionManager } from "../../src/acp/sessions";
+import {
+  resolveAgyModelContext,
+  writeScopedModelCache,
+} from "../../src/agy/models";
 
 const AUTH_METHOD_ID = "agy-agent";
 const _PLAN_MODE_ID = "plan";
@@ -307,13 +311,12 @@ describe("AgyAcpAgent", () => {
       path.join(os.tmpdir(), "agy-default-model-"),
     );
     try {
-      fs.writeFileSync(
-        path.join(isolated, "models.json"),
-        JSON.stringify([
-          { value: "gemini-4-neon-high", name: "Gemini 4 Neon (High)" },
-          { value: "gemini-3.8-flash-high", name: "Gemini 3.8 Flash (High)" },
-        ]),
-      );
+      const env = { HOME: isolated, PATH: "/usr/bin:/bin" };
+      const ctx = await resolveAgyModelContext("/nonexistent-agy", env);
+      writeScopedModelCache(isolated, path.join(isolated, "models.json"), ctx, [
+        { value: "gemini-4-neon-high", name: "Gemini 4 Neon (High)" },
+        { value: "gemini-3.8-flash-high", name: "Gemini 3.8 Flash (High)" },
+      ]);
       const createdSession: any = {
         cwd: isolated,
         conversationId: null,
@@ -347,9 +350,10 @@ describe("AgyAcpAgent", () => {
         skipNarration: false,
         version: "test",
         stateDir: isolated,
+        env,
       });
 
-      const res = isolatedAgent.newSession({ cwd: isolated }, clientMock);
+      const res = await isolatedAgent.newSession({ cwd: isolated }, clientMock);
       const modelOpt = res.configOptions?.find((opt) => opt.id === "model");
       expect(modelOpt?.currentValue).toBe("gemini-4-neon-high");
       expect(createdSession.modelId).toBe("gemini-4-neon-high");
@@ -390,12 +394,11 @@ describe("AgyAcpAgent", () => {
       path.join(os.tmpdir(), "agy-unknown-model-"),
     );
     try {
-      fs.writeFileSync(
-        path.join(isolated, "models.json"),
-        JSON.stringify([
-          { value: "gemini-4-neon-high", name: "Gemini 4 Neon (High)" },
-        ]),
-      );
+      const env = { HOME: isolated, PATH: "/usr/bin:/bin" };
+      const ctx = await resolveAgyModelContext("/nonexistent-agy", env);
+      writeScopedModelCache(isolated, path.join(isolated, "models.json"), ctx, [
+        { value: "gemini-4-neon-high", name: "Gemini 4 Neon (High)" },
+      ]);
       const isolatedAgent = new AgyAcpAgent({
         binary: "/nonexistent-agy",
         conversationsDir: path.join(isolated, "conversations"),
@@ -403,6 +406,7 @@ describe("AgyAcpAgent", () => {
         skipNarration: false,
         version: "test",
         stateDir: isolated,
+        env,
       });
 
       await expect(
@@ -411,7 +415,7 @@ describe("AgyAcpAgent", () => {
           configId: "model",
           value: "nonexistent-model",
         }),
-      ).rejects.toThrow(/unknown model: nonexistent-model/i);
+      ).rejects.toThrow(/nonexistent-model.*not available/i);
     } finally {
       fs.rmSync(isolated, { recursive: true, force: true });
     }
@@ -432,13 +436,12 @@ describe("AgyAcpAgent", () => {
       fs.mkdirSync(state, { recursive: true });
       fs.mkdirSync(conversationsDir, { recursive: true });
       fs.mkdirSync(logsDir, { recursive: true });
-      fs.writeFileSync(
-        path.join(state, "models.json"),
-        JSON.stringify([
-          { value: "gemini-4-neon-high", name: "Gemini 4 Neon (High)" },
-          { value: "gemini-3.8-flash-high", name: "Gemini 3.8 Flash (High)" },
-        ]),
-      );
+      const env = { HOME: root, PATH: "/usr/bin:/bin" };
+      const ctx = await resolveAgyModelContext("/nonexistent-agy", env);
+      writeScopedModelCache(state, path.join(state, "models.json"), ctx, [
+        { value: "gemini-4-neon-high", name: "Gemini 4 Neon (High)" },
+        { value: "gemini-3.8-flash-high", name: "Gemini 3.8 Flash (High)" },
+      ]);
       fs.writeFileSync(
         path.join(logsDir, "transcript.jsonl"),
         `${JSON.stringify({
@@ -469,6 +472,7 @@ describe("AgyAcpAgent", () => {
         skipNarration: false,
         version: "test",
         stateDir: state,
+        env,
       });
 
       await isolatedAgent.prompt(

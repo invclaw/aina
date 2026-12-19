@@ -81,6 +81,7 @@ export interface AcpDialect {
     models: unknown,
   ): ReadonlyMap<string, AcpNativeModelSupport>;
   readonly modelCatalogUpdateTimeoutMs?: number;
+  readonly sessionModelDiscoveryTtlMs?: number;
   readonly elicitationDescriptionIsHeading?: boolean;
   readonly nativeQuestion?: AcpNativeQuestion;
   systemPromptParams?(
@@ -800,6 +801,87 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
       : undefined,
 };
 
+const agyReasoningEffortSchema = z
+  .object({
+    value: z.string().min(1),
+    label: z.string().nullish(),
+    description: z.string().nullish(),
+    default: z.boolean().nullish(),
+  })
+  .passthrough();
+
+const agyModelMetaSchema = z
+  .object({
+    antigravity: z
+      .object({
+        supportsReasoningEffort: z.boolean().nullish(),
+        reasoningEfforts: z.array(agyReasoningEffortSchema).nullish(),
+        reasoningEffort: z.string().nullish(),
+      })
+      .passthrough()
+      .nullish(),
+  })
+  .passthrough();
+
+const agySessionModelListSchema = z
+  .object({
+    availableModels: z.array(
+      z
+        .object({
+          modelId: z.string().min(1),
+          _meta: agyModelMetaSchema.nullish(),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
+
+function agyModelSupportFromSessionModels(
+  models: unknown,
+): ReadonlyMap<string, AcpNativeModelSupport> {
+  const parsed = agySessionModelListSchema.safeParse(models);
+  const supportByModel = new Map<string, AcpNativeModelSupport>();
+  if (!parsed.success) {
+    return supportByModel;
+  }
+  for (const model of parsed.data.availableModels) {
+    const meta = model._meta?.antigravity;
+    if (meta === null || meta === undefined) {
+      continue;
+    }
+    const efforts =
+      meta.supportsReasoningEffort === false
+        ? []
+        : (meta.reasoningEfforts ?? []);
+    const currentValue =
+      meta.reasoningEffort ??
+      efforts.find((effort) => effort.default === true)?.value;
+    supportByModel.set(model.modelId, {
+      ...buildAcpNativeReasoningSupport({
+        id: "thought_level",
+        category: "thought_level",
+        type: "select",
+        ...(currentValue === undefined || currentValue === null
+          ? {}
+          : { currentValue }),
+        options: efforts.map((effort) => ({
+          value: effort.value,
+          ...(effort.label ? { name: effort.label } : {}),
+          ...(effort.description ? { description: effort.description } : {}),
+        })),
+      }),
+      supportedServiceTiers: [],
+    });
+  }
+  return supportByModel;
+}
+
+export const AGY_ACP_DIALECT: AcpDialect = {
+  id: "agy",
+  sessionModelDiscoveryTtlMs: 0,
+  modelSupportFromSessionModels: agyModelSupportFromSessionModels,
+};
+
 export const DEVIN_ACP_DIALECT: AcpDialect = {
   id: "devin",
   concurrentPrompts: { midTurnPrompts: true, textOnly: true },
@@ -813,6 +895,7 @@ const BUILT_IN_DIALECTS: readonly AcpDialect[] = [
   OPENCODE_ACP_DIALECT,
   FX_ACP_DIALECT,
   ANTIGRAVITY_ACP_DIALECT,
+  AGY_ACP_DIALECT,
 ];
 
 const DIALECTS_BY_ID = new Map<string, AcpDialect>(
@@ -834,6 +917,7 @@ export function registerAcpDialect(dialect: AcpDialect): void {
 const DIALECT_IDS_BY_COMMAND: Readonly<Record<string, string>> = {
   devin: DEVIN_ACP_DIALECT.id,
   agy: ANTIGRAVITY_ACP_DIALECT.id,
+  "bb-agy": AGY_ACP_DIALECT.id,
   fx: FX_ACP_DIALECT.id,
   grok: GROK_ACP_DIALECT.id,
   omp: OMP_ACP_DIALECT.id,

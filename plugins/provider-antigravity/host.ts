@@ -1,8 +1,14 @@
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import {
+  experimental_defineHostEntry,
+  experimental_nativeRootsHostContract,
+} from "@get-bb/plugin-sdk/host";
 import { experimental_defineProviderBridge } from "@get-bb/plugin-sdk/provider-bridge";
 import { experimental_steeringAcpProviderBridge } from "@get-bb/plugin-sdk/provider-bridge/acp";
 import { withEnhancedMaintenance } from "bb-plugin-provider-acp/enhanced-maintenance";
 import { z } from "zod";
+import { resolveAntigravityNativeRoots } from "./src/native-roots.js";
 
 const bin = dirname(process.execPath);
 const bridge = withEnhancedMaintenance(
@@ -38,5 +44,16 @@ export const experimental_providerBridge = experimental_defineProviderBridge({
     if (spec?.command !== "bb-agy") return bridge.handleLine(line);
     spec.command = join(bin, "bb-agy");
     return bridge.handleLine(JSON.stringify(result.data));
+  },
+});
+
+export default experimental_defineHostEntry({
+  contract: experimental_nativeRootsHostContract,
+  handlers: {
+    resolveNativeRoots: (input) =>
+      resolveAntigravityNativeRoots({
+        cwd: input.cwd,
+        homeDir: homedir(),
+      }),
   },
 });

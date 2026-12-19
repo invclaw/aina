@@ -169,9 +169,18 @@ esac
       const cachedRaw: unknown = JSON.parse(
         readFileSync(join(stateDir, "models.json"), "utf8"),
       );
-      expect(Array.isArray(cachedRaw)).toBe(true);
-      const cachedValues = Array.isArray(cachedRaw)
-        ? cachedRaw
+      expect(isRecord(cachedRaw)).toBe(true);
+      expect(isRecord(cachedRaw) ? cachedRaw.version : undefined).toBe(2);
+      const entries =
+        isRecord(cachedRaw) && isRecord(cachedRaw.entries)
+          ? Object.values(cachedRaw.entries).filter(isRecord)
+          : [];
+      expect(entries.length).toBe(1);
+      expect(entries[0]?.binary).toBe(fakeAgy);
+      expect(entries[0]?.cliVersion).toBe("1.5.28");
+      expect(entries[0]?.accountHome).toBe(home);
+      const cachedValues = Array.isArray(entries[0]?.models)
+        ? entries[0].models
             .filter(isRecord)
             .map((model) =>
               typeof model.value === "string" ? model.value : "",
