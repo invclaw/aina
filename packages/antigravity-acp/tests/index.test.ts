@@ -75,7 +75,7 @@ describe("Root index.ts (CLI args & main logic)", () => {
     const preload = path.join(workDir, "reject-preload.mjs");
     fs.writeFileSync(
       preload,
-      'setTimeout(() => { Promise.reject(new Error("baseline rejection")); }, 100);\n',
+      'setTimeout(() => { Promise.reject(new Error("baseline rejection")); }, 2_000);\n',
     );
     const child = spawn(
       process.execPath,
@@ -93,15 +93,20 @@ describe("Root index.ts (CLI args & main logic)", () => {
     child.stderr.on("data", (chunk: Buffer) => {
       stderr += chunk.toString();
     });
+    const closed = new Promise((done) => child.once("close", done));
     const deadline = Date.now() + 12_000;
     while (
       !stderr.includes("[agy-acp] unhandled rejection:") &&
+      child.exitCode === null &&
       Date.now() < deadline
     ) {
       await new Promise((done) => setTimeout(done, 50));
     }
-    child.kill("SIGTERM");
-    await new Promise((done) => child.once("close", done));
+    if (child.exitCode === null) child.kill("SIGTERM");
+    await Promise.race([
+      closed,
+      new Promise((done) => setTimeout(done, 2_000)),
+    ]);
     expect(stderr).toContain("[agy-acp] unhandled rejection:");
     expect(stderr).toContain("baseline rejection");
   }, 20_000);
