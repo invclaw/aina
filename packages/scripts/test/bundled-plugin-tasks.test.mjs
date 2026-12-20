@@ -13,8 +13,8 @@ describe("bundled plugin task graph", () => {
       const manifest = JSON.parse(
         readFileSync(resolve(root, "plugins", name, "package.json"), "utf8"),
       );
-      expect(manifest.scripts["prepare:bundled"]).toBe(
-        "bb-plugin-build prepare-bundled",
+      expect(manifest.scripts["prepare:bundled"]).toMatch(
+        /^bb-plugin-build prepare-bundled(?: && node scripts\/embed-host-assets\.mjs)?$/u,
       );
       expect(manifest.devDependencies["@bb/plugin-build"]).toBe("workspace:*");
       return manifest.name;

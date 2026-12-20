@@ -9,19 +9,19 @@ Save stdout with the archive revision. Compare marker relationships and delivery
 
 ## Offline Linux check
 
-Run on the archive's architecture with its adjacent `.sha256` file. The command checks the checksum, unpacks a disposable copy, uses a temporary home and starts BB on isolated loopback ports. It needs no account or system Bun.
+Run on the archive's architecture with its adjacent `.sha256` file. The command checks the checksum, unpacks a disposable copy, uses a temporary home and starts BB on isolated loopback ports. It needs no account and no Bun or other package manager.
 
 ```sh
 node scripts/fork-release/smoke-runtime.mjs "$ARCHIVE"
 node scripts/fork-release/smoke-runtime.mjs "$ARCHIVE" --agy-baseline
 ```
 
-1. `smoke-runtime.mjs "$ARCHIVE"` verifies the archive checksum, bundled Bun architecture, license notices, single `acp-agy` registration (`bb--provider-antigravity`), Cursor SDK and Codex preservation, packaged CLI/SDK conversations with `provider-acp` enabled and disabled, hook recovery and stale private binary rejection, relocation, and Linux update startup-failure rollback/retry.
+1. `smoke-runtime.mjs "$ARCHIVE"` verifies the archive checksum, bundled Node architecture, absence of a staged Bun binary, license notices, single `acp-agy` registration (`bb--provider-antigravity`), Cursor SDK and Codex preservation, packaged CLI/SDK conversations with `provider-acp` enabled and disabled, hook recovery and stale private binary rejection, relocation, and Linux update startup-failure rollback/retry.
 2. `smoke-runtime.mjs "$ARCHIVE" --agy-baseline` first runs the packaged `bb-agy` against a fixture CLI (1.5.24 degraded hooks -> 1.5.28 repair -> stale private CLI ignored -> disabled/missing hook steering loss with checkpoints retained), then substitutes the deterministic [ACP peer](../scripts/fork-release/enhanced/agy-peer.mjs) to exercise BB discovery, model selection, checkpoint forks, Side Chat, branch independence, steering, and Automations offline.
 
 ## Signed-in check
 
-Use an isolated test instance (`--data-dir`, free loopback ports, isolated `HOME` with the signed-in `agy` OAuth token), an empty project, the signed-in official `agy` CLI, and the [real-host setup](enhanced-distribution.md). Clear inherited `BB_*` session variables including `BB_CLI`, put the extracted `bin` first on `PATH` without system `bun`, and set `BB_SERVER_URL` to the test server. These commands create threads and consume quota. Use an available non-default model ID for Antigravity.
+Use an isolated test instance (`--data-dir`, free loopback ports, isolated `HOME` with the signed-in `agy` OAuth token), an empty project, the signed-in official `agy` CLI, and the [real-host setup](enhanced-distribution.md). Clear inherited `BB_*` session variables including `BB_CLI`, put the extracted `bin` first on `PATH` with no Bun or other package manager, and set `BB_SERVER_URL` to the test server. These commands create threads and consume quota. Use an available non-default model ID for Antigravity.
 
 ```sh
 node scripts/fork-release/enhanced/live.mjs "$PROJECT" "$HOST" acp-agy "$AGY_MODEL"
@@ -31,7 +31,34 @@ The live run verifies clean-home hook installation/repair, real model discovery 
 
 ## Recorded delivery evidence
 
+### 2026-12-20 · Node runtime and Bun-free distribution (#147)
+
+- **Branch**: `agy/147-dist`, based on `dc49571e76274d8dd12f7ce6c52be5560ce4597b` (`origin/main`); task-1 head `f854c4f1d83848f90faec4b0702f444c255ceac1`, plus this branch's #147 implementation commit.
+- **Archive (`linux-x64`)**: `bb-fork-v0.52.0-20261220.148-linux-x64.tar.gz` (`sha256: 74b97db1edc21ec01f23c62229df677fd48d177ed8eef8fc2909bd71df932153`).
+- **Host architecture**: `linux-x64` (`x86_64`).
+- **Runtimes**: host Node `24.22.1`; packaged Node `24.22.1`; Electron `45.6.1` used as Node via `ELECTRON_RUN_AS_NODE=1` (Node `24.23.0`, SQLite `3.54.1`).
+- **Official CLI version**: `agy 1.6.1` (signed-in isolated `HOME`).
+- **Selected model (live)**: `gemini-4-neon`.
+
+#### Node and packaged checks
+
+| Check                                   | Status     | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source registration and adapter runtime | Pass       | `bb antigravity status --json` returned `status: "ready"` for `acp-agy` (`bb--provider-antigravity`), adapter `1.2.0`, Node `24.22.1`, `node:sqlite` `3.53.4`, all five capabilities available. The adapter was materialized from the prepared host artifact at `/tmp/bb-agy-adapter-uid-0/...`. A real signed-in thread (`thr_zy46t9se3s`, `gemini-4-neon`) completed with reply `SOURCE`.                                        |
+| Packaged runtime smoke                  | Pass       | `smoke-runtime.mjs` verified checksum, bundled Node `x64`, no staged Bun binary, licenses, a single `acp-agy` registration, Cursor/Codex preservation, packaged CLI/SDK conversations with `provider-acp` on and off, AGY hook recovery, relocation, and Linux update rollback/retry/restart. See `.local/evidence/release/smoke148.log`.                                                                                          |
+| Archive contains no Bun runtime         | Pass       | No `bin/bun`, `bun.exe`, `@oven/bun*`, or `bun-types` entries in the archive; `enhanced/antigravity-acp` runs on the bundled Node. `bin/node -p process.arch` reports `x64`; `bin/bb-agy --version` reports `1.2.0`.                                                                                                                                                                                                               |
+| Electron-as-Node (Linux)                | Pass       | `bb antigravity status --json` under Electron `45.6.1` returned adapter runtime `kind: "electron"`, Electron `45.6.1`, Node `24.23.0`, SQLite `3.54.1`, all capabilities available. A real thread (`thr_r6p6gi5nfq`) completed with reply `ELECTRON148`; the adapter process had `ELECTRON_RUN_AS_NODE=1`, and its `agy` child had `BB_AGY_NODE` but not `ELECTRON_RUN_AS_NODE`.                                                   |
+| Missing `node:sqlite` diagnosis         | Pass       | With `NODE_OPTIONS=--no-experimental-sqlite`, `bb antigravity status --json` still returned the provider with `status: "unknown"`, `adapter.available: false`, cause `The adapter runtime cannot load the node:sqlite built-in module`, the actionable fix, and every capability unavailable. The provider did not disappear.                                                                                                      |
+| Upgrade from Bun hooks                  | Pass       | Started `0.52.0-fork.20261218.1`, whose `bb-agy repair` installed `$BB_AGY_BUN` `.ts` hooks, then started `.148` on the same data directory. `bb antigravity repair` migrated the installed hooks to `$BB_AGY_NODE` `.mjs`; all five capabilities became available without duplicate registrations.                                                                                                                                |
+| Signed-in live acceptance (#142)        | Pass       | On the upgraded `.148` instance: chat, model selection and resume (`thr_f687v5sv6k`, tokens `BD77D9E0DE` / `30A789FC45`); checkpoint fork `thr_s3s9xz4w7q` and Side Chat `thr_ptcq969mzd` at seq 12; consecutive same-turn steers `creq_chqj4bizvq,creq_3fpunqczr3` delivered both tokens in one turn; scheduled continuation `B5099A4EA6` delivered once; branch independence and tip fork `thr_e58x5sxkvn`. `live.mjs` exited 0. |
+| macOS packaged desktop                  | Unverified | Needs a macOS host with the packaged app; registration and chat/fork remain to be recorded.                                                                                                                                                                                                                                                                                                                                        |
+| Windows live                            | Unverified | Adapted but not run on Windows. The desktop hook command still uses the platform `cmd` environment prefix (`set "ELECTRON_RUN_AS_NODE=1" && ...`) because AGY invokes hook commands through the platform shell; the issue's no-shell-syntax goal is only partially met and needs a native launcher or AGY environment support.                                                                                                     |
+| Linux ARM64                             | Unverified | Release workflow builds `ubuntu-22.04-arm` only from `main`; this run is `x86_64`.                                                                                                                                                                                                                                                                                                                                                 |
+| Packaged Linux desktop UI               | Partial    | The Electron runtime was exercised with BB's own packaged `bb-app` under Electron-as-Node, not the full desktop shell/UI. The adapter asset extraction and `app.asar.unpacked` resolver are unit-tested; the packaged desktop app still needs a UI-level run.                                                                                                                                                                      |
+
 ### 2026-12-20 · Consolidated single-provider verification (#129 / #142)
+
+> This section records the pre-Node-port artifact (`fork-v0.52.0-20261220.142`) and intentionally keeps its Bun-based hook evidence as history. The Bun-free Node build is recorded in the next section.
 
 - **Artifact revision**: `f73de4b6e25191757291cae73dceae25c14f868a` (`fork-v0.52.0-20261220.142`)
 - **Archive (`linux-x64`)**: `bb-fork-v0.52.0-20261220.142-linux-x64.tar.gz` (`sha256: d01e92dff9310e37612ce7bfc5585cbffd4f3248ca989bbc688f3492acc51b5a`)

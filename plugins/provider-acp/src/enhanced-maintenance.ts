@@ -1,17 +1,14 @@
 import { experimental_execHostFile } from "@get-bb/plugin-sdk/process";
 import { join } from "node:path";
 import {
-  bridgeRequestEnvelopeSchema,
-  createBridgeIo,
-  experimental_defineProviderBridge,
   providerHealthResultSchema,
-  providerMaintenanceParamsSchema,
   providerUsageResultSchema,
   withoutBridgeRuntimeEnv,
   type ProviderBridgeEntry,
 } from "@get-bb/plugin-sdk/provider-bridge";
 import { experimental_acpLaunchSpecSchema } from "@get-bb/plugin-sdk/provider-bridge/acp";
 import { z } from "zod";
+import { withProviderMaintenance } from "./maintenance-bridge";
 
 const capabilityStatusSchema = z.object({
   available: z.boolean(),
@@ -76,57 +73,28 @@ export function withEnhancedMaintenance(
   write?: (line: string) => void,
 ): ProviderBridgeEntry {
   if (!bin) return delegate;
-  const io = createBridgeIo({ write });
-  const controller = new AbortController();
-  const pending = new Set<Promise<void>>();
-  let closing = false;
-  const close = (handler = delegate.onClose) => {
-    if (closing) return;
-    closing = true;
-    controller.abort();
-    void Promise.allSettled(pending).then(() => handler?.());
-  };
-  return experimental_defineProviderBridge({
-    ...delegate,
-    handleLine(line) {
-      let raw: unknown;
-      try {
-        raw = JSON.parse(line);
-      } catch {
-        return delegate.handleLine(line);
-      }
-      const request = bridgeRequestEnvelopeSchema.safeParse(raw);
-      if (
-        !request.success ||
-        !["provider/health", "provider/usage"].includes(request.data.method)
-      )
-        return delegate.handleLine(line);
-      const { id, method } = request.data;
-      const params = providerMaintenanceParamsSchema.safeParse(
-        request.data.params,
-      );
-      if (!params.success) return delegate.handleLine(line);
-      const cursor = params.data.providerId === "acp-cursor-sdk";
+  return withProviderMaintenance(
+    delegate,
+    ({ id, method, params }) => {
+      const cursor = params.providerId === "acp-cursor-sdk";
       const usage = method === "provider/usage";
-      if (params.data.providerId !== "acp-agy" && (!cursor || usage))
-        return delegate.handleLine(line);
+      if (params.providerId !== "acp-agy" && (!cursor || usage)) return null;
       const command = join(bin, cursor ? "bb-cursor" : "bb-agy");
       const launch = experimental_acpLaunchSpecSchema.safeParse(
-        params.data.providerOptions?.acpLaunchSpec,
+        params.providerOptions?.acpLaunchSpec,
       );
-      if (!launch.success || launch.data.command !== command)
-        return delegate.handleLine(line);
-      const task = (async () => {
+      if (!launch.success || launch.data.command !== command) return null;
+      return async (io, signal) => {
         try {
           const { stdout } = await experimental_execHostFile(
             command,
             [usage ? "usage" : "status"],
             {
               timeout: 25000,
-              signal: controller.signal,
+              signal,
               env: withoutBridgeRuntimeEnv({
                 ...process.env,
-                ...params.data.envVars,
+                ...params.envVars,
                 ...launch.data.env,
               }),
             },
@@ -161,7 +129,7 @@ export function withEnhancedMaintenance(
             }),
           );
         } catch {
-          if (closing) return;
+          if (signal.aborted) return;
           io.sendError(
             id,
             -32000,
@@ -174,18 +142,8 @@ export function withEnhancedMaintenance(
                   " status.",
           );
         }
-      })();
-      pending.add(task);
-      void task.finally(() => pending.delete(task));
+      };
     },
-    onClose() {
-      close();
-    },
-    onSigterm() {
-      close(delegate.onSigterm ?? delegate.onClose);
-    },
-    onSigint() {
-      close(delegate.onSigint ?? delegate.onClose);
-    },
-  });
+    write,
+  );
 }

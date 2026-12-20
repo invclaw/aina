@@ -3,6 +3,7 @@ import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { readFile, writeFile, cp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -101,16 +102,13 @@ export async function verifyEdition({
   }
   assert.equal(manifest.edition, "enhanced");
   assert.equal(
-    execFileSync(
-      join(runtime, "enhanced/bun"),
-      ["-e", "console.log(process.arch)"],
-      {
-        env,
-        encoding: "utf8",
-      },
-    ).trim(),
+    execFileSync(join(runtime, "bin/node"), ["-p", "process.arch"], {
+      env,
+      encoding: "utf8",
+    }).trim(),
     manifest.arch,
   );
+  assert.equal(existsSync(join(runtime, "enhanced/bun")), false);
   assert.equal(invoke("bb", ["--version"]).trim(), manifest.updateVersion);
   const response = await fetch(
     new URL("/api/v1/system/version", env.BB_SERVER_URL),

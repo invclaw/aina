@@ -6148,6 +6148,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@bb/antigravity-acp':
+        specifier: workspace:*
+        version: link:../../packages/antigravity-acp
       '@bb/plugin-build':
         specifier: workspace:*
         version: link:../../packages/plugin-build

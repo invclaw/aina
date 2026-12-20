@@ -4,7 +4,6 @@ import {
   defineCli,
   type BbPluginApi,
 } from "@get-bb/plugin-sdk";
-import { enhancedBin } from "bb-plugin-provider-acp/enhanced";
 import { registerUsageSource } from "bb-plugin-provider-acp/usage-source";
 import { ANTIGRAVITY_NATIVE_SKILL_ROOTS } from "./src/native-roots.js";
 import { antigravityHostContract } from "./src/host-contract.js";
@@ -19,7 +18,6 @@ const JSON_OPTION = {
 type AgyAction = "status" | "redetect" | "repair";
 
 export default async function antigravity(bb: BbPluginApi) {
-  if (!enhancedBin()) return;
   registerUsageSource(bb);
   const nativeSkillRoots = {
     user: [...ANTIGRAVITY_NATIVE_SKILL_ROOTS.user],
@@ -98,6 +96,24 @@ export default async function antigravity(bb: BbPluginApi) {
 
   function formatDiagnostic(diagnostic: AgyDiagnostic, json: boolean): string {
     if (json) return `${JSON.stringify(diagnostic, null, 2)}\n`;
+    const adapterRuntime = diagnostic.adapter.runtime;
+    const adapter = diagnostic.adapter.available
+      ? [
+          diagnostic.adapter.version ?? "bundled",
+          adapterRuntime
+            ? adapterRuntime.kind === "electron"
+              ? `Electron ${adapterRuntime.electronVersion ?? "unknown"} (Node ${adapterRuntime.nodeVersion})`
+              : `Node ${adapterRuntime.nodeVersion}`
+            : "runtime unknown",
+          adapterRuntime
+            ? `node:sqlite ${adapterRuntime.sqlite.available ? (adapterRuntime.sqlite.version ?? "available") : "unavailable"}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : [diagnostic.adapter.reason, diagnostic.adapter.fix]
+          .filter(Boolean)
+          .join(" ");
     const capabilities = Object.entries(diagnostic.capabilities)
       .map(
         ([name, value]) =>
@@ -109,6 +125,7 @@ export default async function antigravity(bb: BbPluginApi) {
         `Antigravity ${diagnostic.status}`,
         `CLI: ${diagnostic.executablePath ?? "unavailable"}`,
         `Version: ${diagnostic.installedVersion ?? "unavailable"}`,
+        `Adapter: ${adapter || "unavailable"}`,
         `Sign-in: ${
           diagnostic.modelsProbe?.authenticated === true
             ? "signed in"

@@ -6,7 +6,7 @@ Linux ships one `bb-<tag>-linux-<arch>.tar.gz` per architecture (x64 and arm64).
 
 1. 从 BB Release 下载对应架构的 Linux 包，解压后照常运行 `bin/bb-app`。
 2. 要用 AGY，在运行 BB 的用户下安装并登录官方 `agy`。BB 自动识别它并准备配套功能。要用 Cursor，直接从 BB 的登录入口完成 Cursor SDK 登录。二者可独立使用。
-3. 从 BB 的模型选择器开始会话。无需手动编辑 `customAgents`、安装 Bun、克隆插件仓库或运行 npm。
+3. 从 BB 的模型选择器开始会话。无需手动编辑 `customAgents`、安装额外运行时、克隆插件仓库或运行 npm。
 4. 升级时换到新版增强包。保留各自的启停状态和现有自定义配置。
 
 ## 首版能力
@@ -28,7 +28,7 @@ Linux ships one `bb-<tag>-linux-<arch>.tar.gz` per architecture (x64 and arm64).
 
 ### 2. 打包 Linux x64 和 ARM64 运行时
 
-在归档前放入适配器、运行时、必要插件和 Hook。每个版本按架构各生成一个 Linux 归档及对应校验文件。复用 BB 随包的 Node，AGY 的 Bun 和 Hook 由增强包提供。安装路径从当前运行包和运行用户环境解析，不带入打包机的路径、凭据或插件数据。
+在归档前放入适配器、运行时、必要插件和 Hook。每个版本按架构各生成一个 Linux 归档及对应校验文件。复用 BB 随包的 Node，AGY 适配器和 Hook 直接在 BB 的 Node 运行时上执行，增强包不再提供 Bun。安装路径从当前运行包和运行用户环境解析，不带入打包机的路径、凭据或插件数据。
 
 ### 3. 接入与配置
 
@@ -36,7 +36,7 @@ Linux ships one `bb-<tag>-linux-<arch>.tar.gz` per architecture (x64 and arm64).
 - The official `bb--provider-antigravity` plugin owns `acp-agy` even when `provider-acp` is disabled. Saved custom AGY commands cannot take over this ID. See [Antigravity setup](agy-acp.md).
 - BB migrates verified Antigravity conversations in place and preserves unresolved transcripts as read-only.
 - Cursor 登录可复用首次引导的终端。还要覆盖跳过引导和登录过期两种情况，提供可再次访问的登录入口与随包登录命令。
-- AGY 启动器和 Hook 必须能在没有系统 Bun 的环境中找到随包运行时。Hook 仅处理由增强版发起的任务，单独运行官方 CLI 时保持原有行为。
+- AGY 启动器和 Hook 必须能在没有系统 Bun 的环境中直接使用 BB 随包的 Node 运行时。Hook 仅处理由增强版发起的任务，单独运行官方 CLI 时保持原有行为。
 
 ### 4. 能力不完整时
 
@@ -61,15 +61,15 @@ AGY 和 Cursor 分别运行真实多轮会话。前两轮分别写入不同标�
 
 用干净环境和已有配置的环境分别验证安装与升级。
 
-| 场景                                     | 预期                                                 |
-| ---------------------------------------- | ---------------------------------------------------- |
-| 新装，只登录 AGY                         | AGY 可选，Cursor 未登录不阻塞使用                    |
-| 新装，只登录 Cursor SDK                  | Cursor 可用，无需安装 AGY 或 Cursor CLI              |
-| 两者同时启用                             | 分别对话，切换模型不串用配置                         |
-| 手动关闭其中一个，再重启或升级           | 关闭状态保持，另一个仍可用                           |
-| 已有用户自定义接入                       | 原配置和已有会话保留，提示如何切换                   |
-| 无系统 Bun、npm、Git，也无法访问依赖仓库 | 用随包组件完成本机初始化。账号登录和模型服务仍需网络 |
-| 原有下载脚本                             | 文件名和解压目录保持兼容，其他提供方的权限保持不变   |
+| 场景                                                  | 预期                                                 |
+| ----------------------------------------------------- | ---------------------------------------------------- |
+| 新装，只登录 AGY                                      | AGY 可选，Cursor 未登录不阻塞使用                    |
+| 新装，只登录 Cursor SDK                               | Cursor 可用，无需安装 AGY 或 Cursor CLI              |
+| 两者同时启用                                          | 分别对话，切换模型不串用配置                         |
+| 手动关闭其中一个，再重启或升级                        | 关闭状态保持，另一个仍可用                           |
+| 已有用户自定义接入                                    | 原配置和已有会话保留，提示如何切换                   |
+| 无系统 Bun 等额外运行时、npm、Git，也无法访问依赖仓库 | 用随包组件完成本机初始化。账号登录和模型服务仍需网络 |
+| 原有下载脚本                                          | 文件名和解压目录保持兼容，其他提供方的权限保持不变   |
 
 ## 可选插件
 

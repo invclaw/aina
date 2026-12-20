@@ -43,12 +43,16 @@ export async function buildAntigravityAcp({
   mkdirSync(pluginOutDir, { recursive: true });
 
   const result = await buildFn({
-    entryPoints: [join(sourceDir, "agy-entry.mjs")],
-    outfile: join(targetDir, "agy-entry.mjs"),
+    entryPoints: { "agy-entry": join(sourceDir, "agy-entry.mjs") },
+    outdir: targetDir,
+    entryNames: "[name]",
+    chunkNames: "chunks/adapter-[hash]",
+    outExtension: { ".js": ".mjs" },
     platform: "node",
     target: "node22",
     format: "esm",
     bundle: true,
+    splitting: true,
     metafile: true,
     banner: {
       js: 'import { createRequire as bbAgyCreateRequire } from "node:module"; const require = bbAgyCreateRequire(import.meta.url);',

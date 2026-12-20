@@ -164,6 +164,64 @@ esac
         bbVersion,
       );
 
+      const status = spawnSync(process.execPath, [entry, "status"], {
+        env: { HOME: home, PATH: "/usr/bin:/bin", AGY_BIN: fakeAgy },
+        encoding: "utf8",
+      });
+      expect(status.status).toBe(0);
+      const statusDiagnostic: unknown = JSON.parse(status.stdout);
+      expect(
+        isRecord(statusDiagnostic) && isRecord(statusDiagnostic.adapter)
+          ? statusDiagnostic.adapter.hookBundleDir
+          : null,
+      ).toBe(pluginDir);
+      const adapterRuntime =
+        isRecord(statusDiagnostic) && isRecord(statusDiagnostic.adapter)
+          ? statusDiagnostic.adapter.runtime
+          : undefined;
+      expect(isRecord(adapterRuntime) ? adapterRuntime.kind : undefined).toBe(
+        "node",
+      );
+      expect(
+        isRecord(adapterRuntime) && isRecord(adapterRuntime.sqlite)
+          ? adapterRuntime.sqlite.available
+          : undefined,
+      ).toBe(true);
+
+      const missingSqlite = spawnSync(process.execPath, [entry, "status"], {
+        env: {
+          HOME: home,
+          PATH: "/usr/bin:/bin",
+          AGY_BIN: fakeAgy,
+          NODE_OPTIONS: "--no-experimental-sqlite",
+        },
+        encoding: "utf8",
+      });
+      expect(missingSqlite.status).toBe(0);
+      const missingSqliteDiagnostic: unknown = JSON.parse(missingSqlite.stdout);
+      expect(
+        isRecord(missingSqliteDiagnostic)
+          ? missingSqliteDiagnostic.status
+          : undefined,
+      ).toBe("unknown");
+      const missingSqliteAdapter =
+        isRecord(missingSqliteDiagnostic) &&
+        isRecord(missingSqliteDiagnostic.adapter)
+          ? missingSqliteDiagnostic.adapter
+          : undefined;
+      expect(
+        isRecord(missingSqliteAdapter) &&
+          isRecord(missingSqliteAdapter.runtime) &&
+          isRecord(missingSqliteAdapter.runtime.sqlite)
+          ? missingSqliteAdapter.runtime.sqlite.available
+          : undefined,
+      ).toBe(false);
+      expect(
+        isRecord(missingSqliteAdapter)
+          ? missingSqliteAdapter.reason
+          : undefined,
+      ).toContain("node:sqlite");
+
       const cachedRaw: unknown = JSON.parse(
         readFileSync(join(stateDir, "models.json"), "utf8"),
       );

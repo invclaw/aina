@@ -49,6 +49,23 @@ const sampleDiagnostic: AgyDiagnostic = {
     models: [{ value: "claude-sonnet-5-5-low", name: "Claude Sonnet 5.5" }],
     reason: null,
   },
+  adapter: {
+    available: true,
+    version: "1.2.0",
+    entry: "/opt/bb/antigravity-acp/agy-entry.mjs",
+    hookBundleDir: "/opt/bb/antigravity-acp/plugin",
+    reason: null,
+    fix: null,
+    runtime: {
+      kind: "node",
+      nodeVersion: "24.22.1",
+      electronVersion: null,
+      platform: "linux",
+      arch: "x64",
+      execPath: "/opt/bb/bin/node",
+      sqlite: { available: true, version: "3.53.4", reason: null },
+    },
+  },
 };
 
 it("renders the official color mark and monochrome fallback without loading ACP providers", async () => {
@@ -114,6 +131,8 @@ it("renders Antigravity settings with 16px touch-editable typography and runs pa
   expect(input.className).toContain("pointer-coarse:text-editable!");
   expect(await slot.findByText("/usr/local/bin/agy")).toBeTruthy();
   expect(slot.getByText("Signed in")).toBeTruthy();
+  expect(slot.getByText(/Node 24\.22\.1/)).toBeTruthy();
+  expect(slot.getByText(/node:sqlite 3\.53\.4/)).toBeTruthy();
 
   fireEvent.change(input, { target: { value: "/opt/google/agy" } });
   fireEvent.click(slot.getByRole("button", { name: "Save path" }));

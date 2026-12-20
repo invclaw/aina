@@ -126,6 +126,37 @@ export function AntigravitySettings() {
               </dd>
             </div>
             <div>
+              <dt className="inline font-medium">Adapter </dt>
+              <dd className="inline break-all">
+                {diagnostic.adapter.available
+                  ? [
+                      diagnostic.adapter.version ?? "bundled",
+                      diagnostic.adapter.runtime?.kind === "electron"
+                        ? `Electron ${diagnostic.adapter.runtime.electronVersion ?? "unknown"} (Node ${diagnostic.adapter.runtime.nodeVersion})`
+                        : diagnostic.adapter.runtime
+                          ? `Node ${diagnostic.adapter.runtime.nodeVersion}`
+                          : null,
+                      diagnostic.adapter.runtime
+                        ? `node:sqlite ${
+                            diagnostic.adapter.runtime.sqlite.available
+                              ? (diagnostic.adapter.runtime.sqlite.version ??
+                                "available")
+                              : "unavailable"
+                          }`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : (diagnostic.adapter.reason ?? "Unavailable")}
+              </dd>
+            </div>
+            {!diagnostic.adapter.available && diagnostic.adapter.fix ? (
+              <div>
+                <dt className="inline font-medium">Adapter fix </dt>
+                <dd className="inline">{diagnostic.adapter.fix}</dd>
+              </div>
+            ) : null}
+            <div>
               <dt className="inline font-medium">Sign-in </dt>
               <dd className="inline">
                 {diagnostic.modelsProbe === null

@@ -7,11 +7,17 @@ import { stripVTControlCharacters } from "node:util";
 import {
   adaptHookManifestForWindows,
   type HookRuntimeTarget,
+  hookBundleFiles,
   hookVersion,
   pluginFiles,
   requiredHookRepair,
   verifiedBundleVersion,
 } from "./hooks.ts";
+import {
+  adapterRuntimeFix,
+  probeAdapterRuntime,
+  type AdapterRuntime,
+} from "./runtime.ts";
 
 export const AGY_FULL_SUPPORT_BASELINE = "1.5.28";
 export const AGY_STEER_PLUGIN_NAME = "agy-acp-steer";
@@ -115,8 +121,13 @@ export type AgyCliResolution =
     }
   | {
       ok: false;
-      kind: "invalid_explicit" | "not_installed";
-      reason: "not_found" | "not_file" | "not_executable" | "not_on_path";
+      kind: "invalid_explicit" | "not_installed" | "adapter_missing";
+      reason:
+        | "not_found"
+        | "not_file"
+        | "not_executable"
+        | "not_on_path"
+        | "adapter_missing";
       configuredPath: string | null;
       message: string;
     };
@@ -1029,6 +1040,17 @@ export interface AgyCliDiagnostic {
   forkProbe: AgyForkProbeResult | null;
   hookProbe: AgyHookProbeResult | null;
   modelsProbe: AgyModelsProbeResult | null;
+  adapter: AgyAdapterDiagnostic;
+}
+
+export interface AgyAdapterDiagnostic {
+  available: boolean;
+  version: string | null;
+  entry: string | null;
+  hookBundleDir: string | null;
+  reason: string | null;
+  fix: string | null;
+  runtime: AdapterRuntime;
 }
 
 function unavailableCapabilities(reason: string): AgyCliCapabilities {
@@ -1041,14 +1063,14 @@ function unavailableCapabilities(reason: string): AgyCliCapabilities {
   };
 }
 
-export async function probeAgyCli(
+async function probeAgyCliCore(
   options: ResolveAgyCliOptions & {
     timeoutMs?: number;
     hookBundleDir?: string;
     repairHooks?: boolean;
     hookRuntime?: HookRuntimeTarget;
   } = {},
-): Promise<AgyCliDiagnostic> {
+): Promise<Omit<AgyCliDiagnostic, "adapter">> {
   const platform = options.platform ?? process.platform;
   const resolution = resolveAgyCli(options);
   if (!resolution.ok) {
@@ -1207,4 +1229,96 @@ export async function probeAgyCli(
     hookProbe,
     modelsProbe,
   };
+}
+
+export interface AgyCliProbeOptions extends ResolveAgyCliOptions {
+  timeoutMs?: number;
+  hookBundleDir?: string;
+  repairHooks?: boolean;
+  hookRuntime?: HookRuntimeTarget;
+  adapterVersion?: string | null;
+  adapterEntry?: string | null;
+}
+
+function hookBundleAvailable(dir: string | null): boolean {
+  if (dir === null) return false;
+  return hookBundleFiles.every((file) => fs.existsSync(path.join(dir, file)));
+}
+
+export function applyAdapterDiagnostic(
+  diagnostic: Omit<AgyCliDiagnostic, "adapter">,
+  runtime: AdapterRuntime,
+  options: AgyCliProbeOptions = {},
+): AgyCliDiagnostic {
+  const hookBundleDir = options.hookBundleDir ?? null;
+  const adapterEntry = options.adapterEntry ?? null;
+  const runtimeFix = adapterRuntimeFix(runtime);
+  const bundleMissing =
+    hookBundleDir !== null && !hookBundleAvailable(hookBundleDir);
+  const sqliteReason = runtime.sqlite.available
+    ? null
+    : `${runtime.sqlite.reason ?? "node:sqlite is unavailable."} Antigravity chat, forks, steering and scheduling need node:sqlite.`;
+  const reasons = [
+    sqliteReason,
+    bundleMissing
+      ? `The bundled Antigravity hook directory is missing at ${hookBundleDir}. Steering and scheduling are unavailable.`
+      : null,
+  ].filter((value): value is string => value !== null);
+  const fix = runtimeFix
+    ? runtimeFix
+    : bundleMissing
+      ? "Reinstall BB, or rebuild the Antigravity plugin assets with pnpm --filter bb-plugin-bb--provider-antigravity build."
+      : null;
+  const available = !bundleMissing && runtime.sqlite.available;
+
+  if (sqliteReason !== null) {
+    const statusMessage = [diagnostic.statusMessage, ...reasons, fix]
+      .filter(Boolean)
+      .join(" ");
+    return {
+      ...diagnostic,
+      status: diagnostic.status === "ready" ? "unknown" : diagnostic.status,
+      statusMessage: statusMessage || sqliteReason,
+      capabilities: unavailableCapabilities(
+        [sqliteReason, fix].filter(Boolean).join(" "),
+      ),
+      adapter: {
+        available,
+        version: options.adapterVersion ?? null,
+        entry: adapterEntry,
+        hookBundleDir,
+        reason: reasons.join(" ") || null,
+        fix,
+        runtime,
+      },
+    };
+  }
+
+  const statusMessage = bundleMissing
+    ? [diagnostic.statusMessage, ...reasons].filter(Boolean).join(" ")
+    : diagnostic.statusMessage;
+  return {
+    ...diagnostic,
+    statusMessage: statusMessage || null,
+    adapter: {
+      available,
+      version: options.adapterVersion ?? null,
+      entry: adapterEntry,
+      hookBundleDir,
+      reason: reasons.join(" ") || null,
+      fix,
+      runtime,
+    },
+  };
+}
+
+export async function probeAgyCli(
+  options: AgyCliProbeOptions = {},
+): Promise<AgyCliDiagnostic> {
+  const runtime = await probeAdapterRuntime();
+  return applyAdapterDiagnostic(
+    await probeAgyCliCore(options),
+    runtime,
+    options,
+  );
 }

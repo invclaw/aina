@@ -8,7 +8,7 @@ export const pluginFiles: readonly string[] = [
   "steer-hook.mjs",
   "schedule-hook.mjs",
 ];
-const hookFiles = [...pluginFiles, "hooks.json"].sort();
+export const hookBundleFiles = [...pluginFiles, "hooks.json"].sort();
 const legacyHookFiles: readonly string[] = [
   "hooks.json",
   "plugin.json",
@@ -19,7 +19,10 @@ const legacyHookFiles: readonly string[] = [
 const POSIX_HOOK_COMMAND_RE =
   /^if \[ -n "\$BB_AGY_NODE" \]; then ELECTRON_RUN_AS_NODE=1 exec "\$BB_AGY_NODE" (\.\/[^;]+); else echo '\{\}'; fi$/;
 
-export function hookVersion(dir: string, files: readonly string[] = hookFiles) {
+export function hookVersion(
+  dir: string,
+  files: readonly string[] = hookBundleFiles,
+) {
   const hash = createHash("sha256");
   for (const file of files) {
     hash.update(file);
@@ -144,8 +147,8 @@ export function requiredHookRepair(
   } else {
     const entries = readdirSync(dir);
     if (
-      entries.every((file) => hookFiles.includes(file)) &&
-      hookFiles.every((file) => existsSync(join(dir, file)))
+      entries.every((file) => hookBundleFiles.includes(file)) &&
+      hookBundleFiles.every((file) => existsSync(join(dir, file)))
     ) {
       const installed = hookVersion(dir);
       if (

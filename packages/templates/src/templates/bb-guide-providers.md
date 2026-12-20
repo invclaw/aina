@@ -120,15 +120,18 @@ subscription-window limits come from the bundled Provider retry plugin
 (`bb provider-retry status`); see `bb guide plugins`. For a manual retry of a
 failed turn, use `bb thread retry`.
 
-On enhanced Linux builds the Antigravity plugin (`bb--provider-antigravity`)
-provides `acp-agy` independently of ACP providers. Install and sign in to the
-official `agy` CLI on the execution host. Use `bb provider enable acp-agy` or
-`bb provider disable acp-agy` to change its availability. Antigravity discovers
-account models from `agy models` (refreshing on account or CLI changes without
-a hardcoded whitelist), exposes per-model reasoning controls where supported,
-supports manual `/compact` compaction via `agy acp`, reads quota usage via
-`agy usage --json` (falling back to `--print /usage`), and indexes both user
-and project native skill/plugin roots. Antigravity requires Full access.
+The Antigravity plugin (`bb--provider-antigravity`) provides `acp-agy`
+independently of ACP providers on every installation where BB runs: source,
+desktop, standalone/npm and the Linux enhanced distribution. Install and sign
+in to the official `agy` CLI on the execution host. The bundled adapter runs on
+BB's Node runtime, so neither BB nor the CLI needs Bun. Use
+`bb provider enable acp-agy` or `bb provider disable acp-agy` to change its
+availability. Antigravity discovers account models from `agy models`
+(refreshing on account or CLI changes without a hardcoded whitelist), exposes
+per-model reasoning controls where supported, supports manual `/compact`
+compaction via `agy acp`, reads quota usage via `agy usage --json` (falling
+back to `--print /usage`), and indexes both user and project native
+skill/plugin roots. Antigravity requires Full access.
 
 On an upgraded thread, inspect `bb thread options <id>` and use
 `bb thread options <id> --set antigravity-access=full` to grant Full access or
@@ -142,9 +145,11 @@ Antigravity diagnostics use the execution host's resolved CLI for every check.
 The provider row in Settings → Providers controls availability and default order.
 The SDK currently has no provider-detail settings slot, so the diagnostic panel
 is rendered under Settings → Plugins → Antigravity. It shows the effective path,
-version, sign-in state, Full access permission, and independent chat, fork,
-steering, and scheduling capabilities. The same operations are available without
-editing launcher files:
+version, sign-in state, Full access permission, the adapter runtime (Node or
+Electron and `node:sqlite` availability), and independent chat, fork, steering,
+and scheduling capabilities. A missing adapter runtime capability keeps the
+provider listed and reports its cause and fix. The same operations are
+available without editing launcher files:
 
   bb antigravity status [--host <host-id>] [--json]
   bb antigravity path <absolute-path> [--host <host-id>] [--json]

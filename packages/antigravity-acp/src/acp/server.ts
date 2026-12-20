@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { agent, methods, ndJsonStream } from "@agentclientprotocol/sdk";
 import pkg from "../../package.json";
@@ -24,6 +25,20 @@ const raw = <T>() => ({ parse: (p: unknown) => p as T });
 
 type SetSessionModelParams = { sessionId?: string; modelId?: string };
 
+function resolveHookBundleDir(): string {
+  let directory = import.meta.dirname;
+  for (let depth = 0; depth < 4; depth += 1) {
+    for (const candidate of [
+      join(directory, "dist", "plugin"),
+      join(directory, "plugin"),
+    ]) {
+      if (existsSync(join(candidate, "hooks.json"))) return candidate;
+    }
+    directory = dirname(directory);
+  }
+  return join(import.meta.dirname, "plugin");
+}
+
 export function runAcp() {
   const skipNarration = process.argv.includes("--skip-narration");
   const binary = resolveAgyBinary();
@@ -37,9 +52,7 @@ export function runAcp() {
     skipNarration,
     version: pkg.version ?? "0.0.0",
     stateDir,
-    hookBundleDir: import.meta.filename.endsWith(".ts")
-      ? join(import.meta.dirname, "../../dist/plugin")
-      : join(import.meta.dirname, "plugin"),
+    hookBundleDir: resolveHookBundleDir(),
     env,
   });
 

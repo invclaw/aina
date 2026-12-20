@@ -1,10 +1,6 @@
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import antigravity from "./server.js";
-
-vi.mock("bb-plugin-provider-acp/enhanced", () => ({
-  enhancedBin: () => "/runtime/bin",
-}));
 
 it("offers Antigravity independently with full native skill roots, manual compaction, reasoning controls, Full access, auth hints, and branding", async () => {
   const { bb, harness } = createFakePluginHost({
@@ -96,6 +92,23 @@ const healthyDiagnostic = {
   forkProbe: null,
   hookProbe: { available: true, status: "ready", entry: null, reason: null },
   modelsProbe: { ok: true, authenticated: true, models: [], reason: null },
+  adapter: {
+    available: true,
+    version: "1.2.0",
+    entry: "/opt/bb/antigravity-acp/agy-entry.mjs",
+    hookBundleDir: "/opt/bb/antigravity-acp/plugin",
+    reason: null,
+    fix: null,
+    runtime: {
+      kind: "node",
+      nodeVersion: "24.22.1",
+      electronVersion: null,
+      platform: "linux",
+      arch: "x64",
+      execPath: "/opt/bb/bin/node",
+      sqlite: { available: true, version: "3.53.4", reason: null },
+    },
+  },
 };
 
 it("returns the same host diagnostic through RPC and CLI and applies a selected path to launches", async () => {

@@ -2,16 +2,16 @@
 
 ## 1. Prepare the execution host
 
-Install and sign in to the [official AGY CLI](https://antigravity.google/docs/cli) as the user running the BB host daemon. Linux x64 and ARM64 archives include the [workspace adapter and hooks](../packages/antigravity-acp), Bun and the [official plugin](../plugins/provider-antigravity). The plugin uses BB's shared ACP bridge. Set `AGY_BIN` to select an explicit executable. Invalid selections fail without falling back to `PATH`. Otherwise BB resolves `agy` on the execution host. Authentication, probes, model discovery, chat, usage, forks and hooks share that executable and account environment. BB ignores private CLI copies. Version 1.5.28 is the full-support baseline. Historical forks also require `agy acp` to advertise `sessionCapabilities.fork`.
+Install and sign in to the [official AGY CLI](https://antigravity.google/docs/cli) as the user running the BB host daemon. The [official plugin](../plugins/provider-antigravity) ships the [workspace adapter and hooks](../packages/antigravity-acp) in every installation: source runs, desktop, standalone/npm and the Linux enhanced distribution. The adapter runs on BB's own Node runtime (Electron used as Node in the desktop app), so neither BB nor the AGY CLI needs Bun. The plugin uses BB's shared ACP bridge. Source checkouts resolve `dist/antigravity-acp` directly; prepared plugin hosts embed the adapter tree in the host artifact delivered to local and remote execution hosts and materialize it under a private temporary directory, so the provider does not depend on the server's install path. Packaged filesystem assets still prefer `app.asar.unpacked`. Set `AGY_BIN` to select an explicit executable. Invalid selections fail without falling back to `PATH`. Otherwise BB resolves `agy` on the execution host. Authentication, probes, model discovery, chat, usage, forks and hooks share that executable and account environment. BB ignores private CLI copies. Version 1.5.28 is the full-support baseline. Historical forks also require `agy acp` to advertise `sessionCapabilities.fork`.
 
 ```sh
 agy --version
 agy login
 agy models
-bin/bb-agy status
+bb antigravity status --json
 ```
 
-BB indexes user skills under `~/.gemini/config/skills`, `~/.gemini/skills`, `~/.agents/skills`, and enabled plugins under `~/.gemini/config/plugins` and `~/.gemini/plugins`. It also discovers project ancestor skills under `.agents/skills` and `.agent/skills`, and enabled project plugins under `.agents/plugins` and `.agent/plugins`. Run `bin/bb-agy repair` to reinstall the bundled hook.
+BB indexes user skills under `~/.gemini/config/skills`, `~/.gemini/skills`, `~/.agents/skills`, and enabled plugins under `~/.gemini/config/plugins` and `~/.gemini/plugins`. It also discovers project ancestor skills under `.agents/skills` and `.agent/skills`, and enabled project plugins under `.agents/plugins` and `.agent/plugins`. Run `bb antigravity repair` to reinstall the bundled hook.
 
 ## 2. Diagnose and repair Antigravity
 
@@ -28,11 +28,23 @@ bb antigravity path /absolute/path/to/agy --json
 Settings → Plugins → Antigravity and the SDK plugin RPC expose the same status and actions. Settings → Providers currently controls the provider's availability and default order only because the SDK has no provider-detail settings slot.
 Clear the path in Settings, or pass an empty value to `path`, to return to
 `agy` on the host PATH. The result reports the effective executable, version,
-sign-in state, Full access permission, and independent capability reasons.
+sign-in state, Full access permission, and independent capability reasons. The
+`adapter` field reports the bundled adapter version and entry, its hook bundle,
+and the runtime that will run it: Node or Electron plus the Node version,
+`node:sqlite` availability and the SQLite version. If `node:sqlite` cannot be
+loaded, Antigravity stays listed and the status explains the cause and fix
+(for example `NODE_OPTIONS` disabling SQLite, or an obsolete runtime) instead
+of hiding the provider.
+
+The desktop app runs the adapter from `app.asar.unpacked` with BB's Electron
+binary and `ELECTRON_RUN_AS_NODE=1`. The variable is scoped to the adapter and
+the hook command; it is removed from the environment of the `agy` process.
+Windows support is adapted (named-pipe steering IPC and generated hook
+commands) but is not yet verified on a live Windows host.
 
 ## 3. Choose Antigravity
 
-Select **Antigravity** in Settings → Providers and in the new thread composer. Open Settings → Plugins → Antigravity for diagnostics and repair. It supports **Full access** only. The official plugin owns `acp-agy` independently of `provider-acp`. The first enhanced upgrade adopts recognized `bb-agy` and Bun `agy-entry.mjs` profiles, including explicit CLI, account home and history paths, and preserves unrelated agents. Profiles with additional environment variables stay in ACP settings for reference. The official launcher does not inherit arbitrary command flags. The official plugin's saved paths take precedence. An existing provider disablement carries over to `acp-agy`.
+Select **Antigravity** in Settings → Providers and in the new thread composer. Open Settings → Plugins → Antigravity for diagnostics and repair. It supports **Full access** only. The official plugin owns `acp-agy` independently of `provider-acp`. Upgrades adopt recognized legacy `bb-agy` and Bun-launcher `agy-entry.mjs` profiles, including explicit CLI, account home and history paths, and preserve unrelated agents. Profiles with additional environment variables stay in ACP settings for reference. The official launcher does not inherit arbitrary command flags. The official plugin's saved paths take precedence. An existing provider disablement carries over to `acp-agy`.
 
 ### Continue an existing thread
 
@@ -91,7 +103,7 @@ When an older version leaves a card stuck, check whether AGY finished its reply 
 
 ## 6. Diagnose a host that only shows Gemini
 
-Compare `agy --version`, the execution user, the configured executable and `bin/bb-agy status` on each host.
+Compare `agy --version`, the execution user, the configured executable and `bb antigravity status --json` on each host.
 
 If `agy acp` logs `Advertising available models ... count=6`, the count only proves that six models were advertised. Inspect the actual IDs returned by ACP. If the CLI runs a Claude ID but native ACP rejects it in `session/set_model`, compare the executable version, arguments, user, account home, and working directory before identifying a directory mismatch.
 

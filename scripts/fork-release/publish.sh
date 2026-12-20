@@ -48,7 +48,7 @@ Prebuilt BB from commit ${GITHUB_SHA}.
 
 For Linux x64 and ARM64, use Settings → Updates or bb updates app apply --when-idle to upgrade from this fork. Older packages showing npm as their source need one manual upgrade.
 
-Both Linux archives include AGY and Cursor SDK adapters, Bun and the AGY hook. Install and sign in to the official agy CLI for AGY (Full access), or run bin/bb-cursor login for Cursor (Auto Review). See [optional plugins and setup](https://github.com/${GH_REPO}/blob/${RELEASE_TAG}/scripts/fork-release/enhanced/README.md).
+Both Linux archives include AGY and Cursor SDK adapters and the AGY hook, running on BB's bundled Node runtime without Bun. Install and sign in to the official agy CLI for AGY (Full access), or run bin/bb-cursor login for Cursor (Auto Review). See [optional plugins and setup](https://github.com/${GH_REPO}/blob/${RELEASE_TAG}/scripts/fork-release/enhanced/README.md).
 
 The universal Plugin SDK npm tarball and provenance JSON come from the same commit. They are for plugin development; SDK package names and versions match the source checkout.
 
