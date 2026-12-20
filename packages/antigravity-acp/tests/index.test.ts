@@ -93,12 +93,18 @@ describe("Root index.ts (CLI args & main logic)", () => {
     child.stderr.on("data", (chunk: Buffer) => {
       stderr += chunk.toString();
     });
-    await new Promise((done) => setTimeout(done, 1_000));
+    const deadline = Date.now() + 12_000;
+    while (
+      !stderr.includes("[agy-acp] unhandled rejection:") &&
+      Date.now() < deadline
+    ) {
+      await new Promise((done) => setTimeout(done, 50));
+    }
     child.kill("SIGTERM");
     await new Promise((done) => child.once("close", done));
     expect(stderr).toContain("[agy-acp] unhandled rejection:");
     expect(stderr).toContain("baseline rejection");
-  });
+  }, 20_000);
 
   test("exits with status 1 and logs fatal error when the entrypoint throws", () => {
     const res = spawnSync(process.execPath, ["--import", "tsx", "index.ts"], {
