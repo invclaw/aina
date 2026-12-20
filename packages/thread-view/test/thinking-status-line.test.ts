@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { extractThinkingStatusLine } from "../src/index.js";
+import {
+  extractThinkingStatusLine,
+  formatThinkingStatusLabel,
+} from "../src/index.js";
 
 describe("extractThinkingStatusLine", () => {
   it("extracts a bold markdown heading and strips its wrapper", () => {
@@ -101,5 +104,19 @@ describe("extractThinkingStatusLine", () => {
     expect(extractThinkingStatusLine(undefined)).toBeNull();
     expect(extractThinkingStatusLine("   \n\n  ")).toBeNull();
     expect(extractThinkingStatusLine("---\n***")).toBeNull();
+  });
+});
+
+describe("formatThinkingStatusLabel", () => {
+  it("prefixes extracted thinking status lines with Thinking · and falls back to Thinking…", () => {
+    expect(formatThinkingStatusLabel("Checking config")).toBe(
+      "Thinking · Checking config",
+    );
+    expect(formatThinkingStatusLabel("  Checking config  ")).toBe(
+      "Thinking · Checking config",
+    );
+    expect(formatThinkingStatusLabel(null)).toBe("Thinking…");
+    expect(formatThinkingStatusLabel(undefined)).toBe("Thinking…");
+    expect(formatThinkingStatusLabel("   ")).toBe("Thinking…");
   });
 });

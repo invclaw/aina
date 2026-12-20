@@ -88,11 +88,15 @@ describe("reasoning disclosure lifecycle", () => {
         <Fixture phase="live" nested={nested} />,
       );
       fireEvent.click(
-        screen.getByRole("button", { name: "Compare both render paths." }),
+        screen.getByRole("button", {
+          name: "Thinking · Compare both render paths.",
+        }),
       );
       expect(
         screen
-          .getByRole("button", { name: "Compare both render paths." })
+          .getByRole("button", {
+            name: "Thinking · Compare both render paths.",
+          })
           .getAttribute("aria-expanded"),
       ).toBe("true");
       expect(container.querySelector('[data-icon="AiBrain01"]')).toBeNull();
@@ -122,12 +126,14 @@ describe("reasoning disclosure lifecycle", () => {
     expect(screen.getByText("Thinking…")).toBeTruthy();
     rerender(<Fixture phase="live" />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Compare both render paths." }),
+      screen.getByRole("button", {
+        name: "Thinking · Compare both render paths.",
+      }),
     );
     rerender(<Fixture phase="live" id="next-reasoning" />);
     expect(
       screen
-        .getByRole("button", { name: "Compare both render paths." })
+        .getByRole("button", { name: "Thinking · Compare both render paths." })
         .getAttribute("aria-expanded"),
     ).toBe("false");
   });
@@ -140,7 +146,7 @@ describe("reasoning disclosure lifecycle", () => {
       />,
     );
     expect(
-      screen.getByRole("button", { name: "Checking config" }),
+      screen.getByRole("button", { name: "Thinking · Checking config" }),
     ).toBeTruthy();
 
     rerender(
@@ -152,7 +158,7 @@ describe("reasoning disclosure lifecycle", () => {
       />,
     );
     expect(
-      screen.getByRole("button", { name: "Inspecting tests" }),
+      screen.getByRole("button", { name: "Thinking · Inspecting tests" }),
     ).toBeTruthy();
   });
 });

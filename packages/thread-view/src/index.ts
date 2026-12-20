@@ -60,7 +60,10 @@ export { extractThreadTimelineModelFallback } from "./model-fallback-extraction.
 export { threadEventJoinsRunningTurn } from "./running-turn-thread-events.js";
 export { extractThreadTimelinePendingTodos } from "./todo-snapshot-extraction.js";
 export type { AcceptedClientRequestContext } from "./accepted-client-request-context.js";
-export { extractThinkingStatusLine } from "./thinking-status-line.js";
+export {
+  extractThinkingStatusLine,
+  formatThinkingStatusLabel,
+} from "./thinking-status-line.js";
 export {
   buildTimelineViewRows,
   createTimelineViewRowsCache,

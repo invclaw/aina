@@ -1143,6 +1143,7 @@
   },
   "components-thread-timeline-timeline-working-indicator": {
     "thinking": "思考中…",
+    "thinkingPrefix": "思考中",
     "working": "执行中..."
   },
   "components-tools-tools-navigation": {

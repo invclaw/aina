@@ -24,10 +24,21 @@ const workingIndicatorI18n = createAppI18n(
   {
     en: {
       thinking: "Thinking…",
+      thinkingPrefix: "Thinking",
       working: "Working...",
     },
   },
 );
+
+export function formatWorkingThinkingStatusLabel(
+  statusLine: string | null | undefined,
+  locale = getAppI18nLocale(),
+): string {
+  const trimmed = statusLine?.trim() ?? "";
+  return trimmed.length > 0
+    ? `${workingIndicatorI18n.translate(locale, "thinkingPrefix")} · ${trimmed}`
+    : workingIndicatorI18n.translate(locale, "thinking");
+}
 
 export function workingIndicatorLabel({
   label,
@@ -41,9 +52,9 @@ export function workingIndicatorLabel({
     return label;
   }
   if (isThinking) {
-    return (
-      extractThinkingStatusLine(details) ??
-      workingIndicatorI18n.translate(locale, "thinking")
+    return formatWorkingThinkingStatusLabel(
+      extractThinkingStatusLine(details),
+      locale,
     );
   }
   return workingIndicatorI18n.translate(locale, "working");
@@ -56,6 +67,10 @@ export function TimelineWorkingIndicator({
   reasoningId,
 }: TimelineWorkingIndicatorProps) {
   const locale = useAppI18nLocale();
+  const statusLine =
+    label === undefined && isThinking
+      ? extractThinkingStatusLine(details)
+      : null;
   const resolvedLabel = workingIndicatorLabel({
     label,
     isThinking,
@@ -65,6 +80,25 @@ export function TimelineWorkingIndicator({
   const hasDetails = (details?.trim().length ?? 0) > 0;
 
   if (isThinking || hasDetails) {
+    const segments =
+      statusLine !== null
+        ? [
+            {
+              text: workingIndicatorI18n.translate(locale, "thinkingPrefix"),
+              em: false,
+              shimmer: true,
+              truncate: false,
+            },
+            {
+              text: "·",
+              em: false,
+              shimmer: false,
+              truncate: false,
+              accent: "subtle" as const,
+            },
+            { text: statusLine, em: false, shimmer: false, truncate: true },
+          ]
+        : [{ text: resolvedLabel, em: false, shimmer: true, truncate: true }];
     return (
       <div className="mt-4">
         <ExpandableTimelineRow
@@ -72,9 +106,7 @@ export function TimelineWorkingIndicator({
           expandable={hasDetails}
           headerClassName={INDICATOR_HEADER_CLASS_NAME}
           title={{
-            segments: [
-              { text: resolvedLabel, em: false, shimmer: true, truncate: true },
-            ],
+            segments,
             decorations: [],
             tone: "default",
             action: null,
