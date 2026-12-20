@@ -27,7 +27,7 @@ type SteerDelivery = "confirmed" | "queueRequired" | "queued";
 export interface SteerEntry {
   id: string;
   text: string;
-  client: AcpClient;
+  client: Pick<AcpClient, "update">;
   initialNumSteps: number | null;
   resolve: (delivery: SteerDelivery) => void;
   reject: (error: Error) => void;
@@ -51,7 +51,10 @@ export class SteerQueue {
   private claimed: SteerEntry[] = [];
   private closed = false;
 
-  enqueue(text: string, client: AcpClient): Promise<SteerDelivery> {
+  enqueue(
+    text: string,
+    client: Pick<AcpClient, "update">,
+  ): Promise<SteerDelivery> {
     if (this.closed) {
       return Promise.reject(new Error("agy steer queue is closed"));
     }

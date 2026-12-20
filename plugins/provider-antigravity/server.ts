@@ -8,6 +8,10 @@ import { registerUsageSource } from "bb-plugin-provider-acp/usage-source";
 import { ANTIGRAVITY_NATIVE_SKILL_ROOTS } from "./src/native-roots.js";
 import { antigravityHostContract } from "./src/host-contract.js";
 import { antigravityRpcContract, type AgyDiagnostic } from "./src/rpc.js";
+import {
+  formatAdapterRuntime,
+  formatAdapterSqlite,
+} from "./src/runtime-format.js";
 import { z } from "zod";
 
 const JSON_OPTION = {
@@ -96,18 +100,11 @@ export default async function antigravity(bb: BbPluginApi) {
 
   function formatDiagnostic(diagnostic: AgyDiagnostic, json: boolean): string {
     if (json) return `${JSON.stringify(diagnostic, null, 2)}\n`;
-    const adapterRuntime = diagnostic.adapter.runtime;
     const adapter = diagnostic.adapter.available
       ? [
           diagnostic.adapter.version ?? "bundled",
-          adapterRuntime
-            ? adapterRuntime.kind === "electron"
-              ? `Electron ${adapterRuntime.electronVersion ?? "unknown"} (Node ${adapterRuntime.nodeVersion})`
-              : `Node ${adapterRuntime.nodeVersion}`
-            : "runtime unknown",
-          adapterRuntime
-            ? `node:sqlite ${adapterRuntime.sqlite.available ? (adapterRuntime.sqlite.version ?? "available") : "unavailable"}`
-            : null,
+          formatAdapterRuntime(diagnostic.adapter.runtime) ?? "runtime unknown",
+          formatAdapterSqlite(diagnostic.adapter.runtime),
         ]
           .filter(Boolean)
           .join(" · ")

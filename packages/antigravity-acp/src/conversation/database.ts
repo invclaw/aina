@@ -27,17 +27,24 @@ interface RawRow {
   task_details: unknown;
 }
 
+function integerField(value: unknown, name: string): number {
+  const parsed =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim() !== ""
+        ? Number(value)
+        : Number.NaN;
+  if (!Number.isSafeInteger(parsed)) {
+    throw new Error(`Invalid AGY conversation row: ${name} is not an integer`);
+  }
+  return parsed;
+}
+
 function toRawRow(record: Record<string, unknown>): RawRow {
   return {
-    idx: typeof record.idx === "number" ? record.idx : Number(record.idx ?? 0),
-    step_type:
-      typeof record.step_type === "number"
-        ? record.step_type
-        : Number(record.step_type ?? 0),
-    status:
-      typeof record.status === "number"
-        ? record.status
-        : Number(record.status ?? 0),
+    idx: integerField(record.idx, "idx"),
+    step_type: integerField(record.step_type, "step_type"),
+    status: integerField(record.status, "status"),
     step_payload: record.step_payload,
     error_details: record.error_details,
     permissions: record.permissions,
@@ -63,7 +70,7 @@ function rowToStep(r: RawRow): StepRow {
   return {
     idx: r.idx,
     stepType: r.step_type,
-    status: r.status ?? 0,
+    status: r.status,
     stepPayload: StepPayload.decode(rawPayload),
     toolOutput: decodeColumn(rawPayload, decodeToolOutput),
     error:

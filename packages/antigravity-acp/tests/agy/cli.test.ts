@@ -123,6 +123,21 @@ describe("AGY version parsing and baseline comparison", () => {
     expect(env.AGY_BIN).toBe("/usr/local/bin/agy");
     expect(env.BB_AGY_NODE).toBe("/Applications/BB.app/Contents/MacOS/BB");
   });
+
+  test("keeps ELECTRON_RUN_AS_NODE on the agy process on win32 for shell-free hooks", () => {
+    const env = buildAgyExecutionEnv(
+      {
+        HOME: "C:\\Users\\Alice",
+        PATH: "C:\\Windows",
+        ELECTRON_RUN_AS_NODE: "1",
+      },
+      "C:\\Tools\\agy.exe",
+      { BB_AGY_NODE: "C:\\BB\\BB.exe" },
+      { platform: "win32" },
+    );
+    expect(env.ELECTRON_RUN_AS_NODE).toBe("1");
+    expect(env.BB_AGY_NODE).toBe("C:\\BB\\BB.exe");
+  });
 });
 
 describe.skipIf(process.platform === "win32")("AGY CLI resolution", () => {

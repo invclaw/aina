@@ -5,6 +5,10 @@ import {
   useSettings,
 } from "@get-bb/plugin-sdk/app";
 import { antigravityRpcContract, type AgyDiagnostic } from "./src/rpc.js";
+import {
+  formatAdapterRuntime,
+  formatAdapterSqlite,
+} from "./src/runtime-format.js";
 
 const antigravityI18n = experimental_createPluginI18n({
   en: {
@@ -144,19 +148,8 @@ export function AntigravitySettings() {
                 {diagnostic.adapter.available
                   ? [
                       diagnostic.adapter.version ?? "bundled",
-                      diagnostic.adapter.runtime?.kind === "electron"
-                        ? `Electron ${diagnostic.adapter.runtime.electronVersion ?? "unknown"} (Node ${diagnostic.adapter.runtime.nodeVersion})`
-                        : diagnostic.adapter.runtime
-                          ? `Node ${diagnostic.adapter.runtime.nodeVersion}`
-                          : null,
-                      diagnostic.adapter.runtime
-                        ? `node:sqlite ${
-                            diagnostic.adapter.runtime.sqlite.available
-                              ? (diagnostic.adapter.runtime.sqlite.version ??
-                                "available")
-                              : "unavailable"
-                          }`
-                        : null,
+                      formatAdapterRuntime(diagnostic.adapter.runtime),
+                      formatAdapterSqlite(diagnostic.adapter.runtime),
                     ]
                       .filter(Boolean)
                       .join(" · ")

@@ -349,9 +349,11 @@ export function buildAgyExecutionEnv(
   baseEnv: NodeJS.ProcessEnv,
   resolvedPath: string,
   extra?: Record<string, string | undefined>,
+  options: { platform?: NodeJS.Platform } = {},
 ): Record<string, string> {
   const result = toStringEnv(baseEnv);
-  delete result.ELECTRON_RUN_AS_NODE;
+  if ((options.platform ?? process.platform) !== "win32")
+    delete result.ELECTRON_RUN_AS_NODE;
   result.AGY_BIN = resolvedPath;
   if (extra) {
     for (const [key, value] of Object.entries(extra)) {
@@ -746,7 +748,6 @@ export async function probeAgyHook(
         JSON.parse(fs.readFileSync(path.join(bundle, "hooks.json"), "utf8")),
         options.hookRuntime ?? {
           execPath: process.execPath,
-          isElectron: Boolean(process.versions.electron),
         },
       );
       fs.writeFileSync(
@@ -1267,9 +1268,18 @@ export function applyAdapterDiagnostic(
   const fix = runtimeFix
     ? runtimeFix
     : bundleMissing
-      ? "Reinstall BB, or rebuild the Antigravity plugin assets with pnpm --filter bb-plugin-bb--provider-antigravity build."
+      ? "Reinstall BB, or rebuild the Antigravity plugin assets with pnpm exec turbo run prepare:bundled --filter=bb-plugin-bb--provider-antigravity."
       : null;
   const available = !bundleMissing && runtime.sqlite.available;
+  const adapter = {
+    available,
+    version: options.adapterVersion ?? null,
+    entry: adapterEntry,
+    hookBundleDir,
+    reason: reasons.join(" ") || null,
+    fix,
+    runtime,
+  };
 
   if (sqliteReason !== null) {
     const statusMessage = [diagnostic.statusMessage, ...reasons, fix]
@@ -1282,15 +1292,7 @@ export function applyAdapterDiagnostic(
       capabilities: unavailableCapabilities(
         [sqliteReason, fix].filter(Boolean).join(" "),
       ),
-      adapter: {
-        available,
-        version: options.adapterVersion ?? null,
-        entry: adapterEntry,
-        hookBundleDir,
-        reason: reasons.join(" ") || null,
-        fix,
-        runtime,
-      },
+      adapter,
     };
   }
 
@@ -1300,15 +1302,7 @@ export function applyAdapterDiagnostic(
   return {
     ...diagnostic,
     statusMessage: statusMessage || null,
-    adapter: {
-      available,
-      version: options.adapterVersion ?? null,
-      entry: adapterEntry,
-      hookBundleDir,
-      reason: reasons.join(" ") || null,
-      fix,
-      runtime,
-    },
+    adapter,
   };
 }
 

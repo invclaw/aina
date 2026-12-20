@@ -87,11 +87,11 @@ describe("adapter runtime diagnostics", () => {
     );
     expect(result.status).toBe("unknown");
     expect(result.statusMessage).toContain("node:sqlite");
-    expect(result.statusMessage).toContain("Node 22.13 or newer");
+    expect(result.statusMessage).toContain("Node 22.19.0 or newer");
     expect(result.capabilities.chat.available).toBe(false);
     expect(result.capabilities.checkpointFork.available).toBe(false);
     expect(result.adapter.available).toBe(false);
-    expect(result.adapter.fix).toContain("Node 22.13 or newer");
+    expect(result.adapter.fix).toContain("Node 22.19.0 or newer");
     expect(result.adapter.runtime?.sqlite.available).toBe(false);
   });
 

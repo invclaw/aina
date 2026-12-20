@@ -1,17 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyRecovery } from "./smoke.mjs";
 
-export async function prepareBaseline(runtime, env) {
+export async function prepareBaseline(runtime, env, options = {}) {
   await mkdir(env.HOME, { recursive: true });
-  await verifyRecovery(runtime, env);
-  const peer = fileURLToPath(new URL("./agy-peer.mjs", import.meta.url));
-  await writeFile(
-    join(runtime, "bin/bb-agy"),
-    `#!/bin/sh\nexec "${runtime}/bin/node" "${peer}" "$@"\n`,
-    { mode: 0o755 },
+  if (options.verifyEnhanced !== false) await verifyRecovery(runtime, env);
+  env.AGY_ACP_BASELINE_PEER = fileURLToPath(
+    new URL("./agy-peer.mjs", import.meta.url),
   );
 }
 

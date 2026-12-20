@@ -106,7 +106,7 @@ describe("conversation/database", () => {
       .prepare(
         "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
       )
-      .run(2, 15, null, emptyPayload);
+      .run(2, 15, 0, emptyPayload);
 
     sqlite.close();
 
@@ -146,6 +146,25 @@ describe("conversation/database", () => {
     expect(rows).not.toBeNull();
     expect(rows!.length).toBe(1);
     expect(rows![0].idx).toBe(10);
+  });
+
+  test("readRows rejects malformed integer columns instead of defaulting to zero", () => {
+    const dbPath = conversationDbPath(tempDir, "malformed");
+    const sqlite = new DatabaseSync(dbPath);
+    sqlite.exec(
+      "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
+    );
+    const emptyPayload = StepPayload.encode(StepPayload.create({})).finish();
+    sqlite
+      .prepare(
+        "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
+      )
+      .run(1, 14, null, emptyPayload);
+    sqlite.close();
+
+    expect(() => readRows(tempDir, "malformed", 0)).toThrow(
+      /status is not an integer/,
+    );
   });
 
   test("readRows returns null for missing DB", () => {

@@ -17,7 +17,10 @@ node scripts/fork-release/smoke-runtime.mjs "$ARCHIVE" --agy-baseline
 ```
 
 1. `smoke-runtime.mjs "$ARCHIVE"` verifies the archive checksum, bundled Node architecture, absence of a staged Bun binary, license notices, single `acp-agy` registration (`bb--provider-antigravity`), Cursor SDK and Codex preservation, packaged CLI/SDK conversations with `provider-acp` enabled and disabled, hook recovery and stale private binary rejection, relocation, and Linux update startup-failure rollback/retry.
-2. `smoke-runtime.mjs "$ARCHIVE" --agy-baseline` first runs the packaged `bb-agy` against a fixture CLI (1.5.24 degraded hooks -> 1.5.28 repair -> stale private CLI ignored -> disabled/missing hook steering loss with checkpoints retained), then substitutes the deterministic [ACP peer](../scripts/fork-release/enhanced/agy-peer.mjs) to exercise BB discovery, model selection, checkpoint forks, Side Chat, branch independence, steering, and Automations offline.
+2. `smoke-runtime.mjs "$ARCHIVE" --agy-baseline` first runs the packaged `bb-agy` against a fixture CLI (1.5.24 degraded hooks -> 1.5.28 repair -> stale private CLI ignored -> disabled/missing hook steering loss with checkpoints retained), then sets `AGY_ACP_BASELINE_PEER` so the real packaged adapter entrypoint execs the deterministic [ACP peer](../scripts/fork-release/enhanced/agy-peer.mjs) on the same launch path used in production. This exercises BB discovery, model selection, checkpoint forks, Side Chat, branch independence, steering, and Automations offline. The source harness uses the same seam:
+   ```sh
+   node scripts/fork-release/enhanced/source-baseline.mjs
+   ```
 
 ## Signed-in check
 

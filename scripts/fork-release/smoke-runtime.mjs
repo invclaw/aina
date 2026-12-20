@@ -200,7 +200,6 @@ try {
     ? await import("./enhanced/agy-baseline.mjs")
     : null;
   if (baseline) {
-    assert.ok(linux);
     delete env.AGY_ACP_STATE_DIR;
     await baseline.prepareBaseline(runtime, env);
   }

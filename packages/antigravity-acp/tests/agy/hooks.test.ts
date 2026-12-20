@@ -58,7 +58,7 @@ esac`,
     hookBundleDir = pluginDir,
     extra?: {
       platform?: NodeJS.Platform;
-      hookRuntime?: { execPath: string; isElectron?: boolean };
+      hookRuntime?: { execPath: string };
     },
   ) =>
     probeAgyCli({
@@ -72,7 +72,6 @@ esac`,
 test("formats Windows hook commands with quoted runtime path and no POSIX shell syntax", () => {
   const nodeCmd = formatWindowsHookCommand("./steer-hook.mjs pre", {
     execPath: "C:\\Program Files\\nodejs\\node.exe",
-    isElectron: false,
   });
   expect(nodeCmd).toBe(
     '"C:\\Program Files\\nodejs\\node.exe" ./steer-hook.mjs pre',
@@ -82,11 +81,11 @@ test("formats Windows hook commands with quoted runtime path and no POSIX shell 
 
   const electronCmd = formatWindowsHookCommand("./schedule-hook.mjs", {
     execPath: "C:\\Users\\Alice\\AppData\\Local\\BB\\BB.exe",
-    isElectron: true,
   });
   expect(electronCmd).toBe(
-    'set "ELECTRON_RUN_AS_NODE=1" && "C:\\Users\\Alice\\AppData\\Local\\BB\\BB.exe" ./schedule-hook.mjs',
+    '"C:\\Users\\Alice\\AppData\\Local\\BB\\BB.exe" ./schedule-hook.mjs',
   );
+  expect(electronCmd).not.toContain("set ");
 
   const adapted = adaptHookManifestForWindows(
     {
@@ -120,7 +119,7 @@ test("formats Windows hook commands with quoted runtime path and no POSIX shell 
         ],
       },
     },
-    { execPath: "C:\\Program Files\\nodejs\\node.exe", isElectron: false },
+    { execPath: "C:\\Program Files\\nodejs\\node.exe" },
   );
   const steer = adapted["agy-acp-steer"] as Record<string, any>;
   expect(steer.PreInvocation[0].command).toBe(
@@ -285,7 +284,7 @@ unixTest(
 
     const first = await probe(pluginDir, {
       platform: "win32",
-      hookRuntime: { execPath: firstExec, isElectron: false },
+      hookRuntime: { execPath: firstExec },
     });
     expect(first.hookProbe?.repair).toBe("installed");
     expect(first.capabilities.steering.available).toBe(true);
@@ -299,7 +298,7 @@ unixTest(
 
     const repeated = await probe(pluginDir, {
       platform: "win32",
-      hookRuntime: { execPath: firstExec, isElectron: false },
+      hookRuntime: { execPath: firstExec },
     });
     expect(repeated.hookProbe?.repair).toBeUndefined();
     expect(
@@ -308,14 +307,14 @@ unixTest(
 
     const relocated = await probe(pluginDir, {
       platform: "win32",
-      hookRuntime: { execPath: secondExec, isElectron: true },
+      hookRuntime: { execPath: secondExec },
     });
     expect(relocated.hookProbe?.repair).toBe("repaired");
     const secondHooks = JSON.parse(
       readFileSync(join(installed, "hooks.json"), "utf8"),
     );
     expect(secondHooks["agy-acp-steer"].PreInvocation[0].command).toBe(
-      `set "ELECTRON_RUN_AS_NODE=1" && "${secondExec}" ./steer-hook.mjs pre`,
+      `"${secondExec}" ./steer-hook.mjs pre`,
     );
   },
 );

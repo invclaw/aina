@@ -70,9 +70,7 @@ describe("runAcp", () => {
         controller.close();
       },
     });
-    const toWebSpy = vi
-      .spyOn(Readable, "toWeb")
-      .mockReturnValue(fakeReadable as never);
+    const toWebSpy = vi.spyOn(Readable, "toWeb").mockReturnValue(fakeReadable);
 
     const writtenChunks: Uint8Array[] = [];
     const stdoutWriteSpy = vi

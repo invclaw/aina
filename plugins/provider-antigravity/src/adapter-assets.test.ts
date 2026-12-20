@@ -88,10 +88,23 @@ describe("Antigravity adapter assets", () => {
     );
   });
 
-  it("reports no assets when the hook bundle is incomplete", async () => {
+  it("keeps the adapter available when the hook bundle is incomplete", async () => {
     await writeAssets(join(root, "dist"));
     await rm(join(root, "dist", "antigravity-acp", "plugin", "hooks.json"));
-    expect(resolveAdapterAssets(root)).toBeNull();
+    const assets = resolveAdapterAssets(root);
+    expect(assets?.entry).toBe(
+      join(root, "dist", "antigravity-acp", "agy-entry.mjs"),
+    );
+    expect(assets?.pluginDir).toBeNull();
+  });
+
+  it("keeps an embedded adapter available without hook files", () => {
+    const entry = Buffer.from("// entry\n").toString("base64");
+    const assets = materializeEmbeddedAdapterAssets({
+      "agy-entry.mjs": entry,
+    });
+    expect(assets?.entry).toContain("bb-agy-adapter-");
+    expect(assets?.pluginDir).toBeNull();
   });
 
   it("materializes embedded host assets once on a real filesystem path", async () => {

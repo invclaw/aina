@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -53,6 +53,64 @@ describe("Root index.ts (CLI args & main logic)", () => {
     );
     expect(res.status).toBe(0);
     expect(res.stderr).not.toContain("UNEXPECTED_FETCH");
+  });
+
+  test("runs the deterministic baseline peer through the adapter entry", () => {
+    const peer = path.join(workDir, "baseline-peer.mjs");
+    fs.writeFileSync(peer, 'process.stdout.write("BASELINE_PEER\\n");\n');
+    const res = spawnSync(process.execPath, [entryPath], {
+      encoding: "utf8",
+      env: { ...process.env, AGY_ACP_BASELINE_PEER: peer },
+    });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain("BASELINE_PEER");
+  });
+
+  test("logs unhandled rejections from the running entrypoint", async () => {
+    const binDir = path.join(workDir, "bin");
+    fs.mkdirSync(binDir, { recursive: true });
+    fs.writeFileSync(path.join(binDir, "agy"), "#!/bin/sh\nexit 0\n", {
+      mode: 0o755,
+    });
+    const preload = path.join(workDir, "reject-preload.mjs");
+    fs.writeFileSync(
+      preload,
+      'setTimeout(() => { Promise.reject(new Error("baseline rejection")); }, 100);\n',
+    );
+    const child = spawn(
+      process.execPath,
+      ["--import", "tsx", "--import", preload, "index.ts"],
+      {
+        cwd: path.resolve(import.meta.dirname, ".."),
+        env: {
+          HOME: workDir,
+          PATH: binDir,
+        },
+        stdio: ["pipe", "ignore", "pipe"],
+      },
+    );
+    let stderr = "";
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    await new Promise((done) => setTimeout(done, 1_000));
+    child.kill("SIGTERM");
+    await new Promise((done) => child.once("close", done));
+    expect(stderr).toContain("[agy-acp] unhandled rejection:");
+    expect(stderr).toContain("baseline rejection");
+  });
+
+  test("exits with status 1 and logs fatal error when the entrypoint throws", () => {
+    const res = spawnSync(process.execPath, ["--import", "tsx", "index.ts"], {
+      cwd: path.resolve(import.meta.dirname, ".."),
+      encoding: "utf8",
+      env: {
+        HOME: workDir,
+        PATH: "/nonexistent",
+      },
+    });
+    expect(res.status).toBe(1);
+    expect(res.stderr).toContain("[agy-acp] fatal:");
   });
 
   test("exits with status 1 and logs fatal error when AGY CLI is missing", () => {

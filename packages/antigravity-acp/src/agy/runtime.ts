@@ -105,7 +105,7 @@ export function adapterRuntimeFix(runtime: AdapterRuntime): string | null {
     return "Upgrade BB to a desktop build whose Electron runtime includes node:sqlite.";
   }
   return (
-    "Run BB on Node 22.13 or newer with node:sqlite enabled, or use the packaged BB runtime. " +
+    "Run BB on Node 22.19.0 or newer with node:sqlite enabled, or use the packaged BB runtime. " +
     "Remove NODE_OPTIONS flags that disable SQLite, then restart BB and redetect."
   );
 }

@@ -128,7 +128,7 @@ export class Adapter {
     sessionId: string,
     session: Session,
     promptText: string,
-    client: AcpClient,
+    client: Pick<AcpClient, "update">,
     bridgeQueuesLateInputs = false,
   ): Promise<PromptOutcome> {
     const current = this.active.get(sessionId);
@@ -215,7 +215,7 @@ export class Adapter {
     run: ActiveRun,
     session: Session,
     promptText: string,
-    client: AcpClient,
+    client: Pick<AcpClient, "update">,
     onSubmitted?: () => void,
   ): Promise<AgyOutcome> {
     const { sessionId } = run;
@@ -465,7 +465,7 @@ export class Adapter {
   private async steer(
     run: ActiveRun,
     promptText: string,
-    client: AcpClient,
+    client: Pick<AcpClient, "update">,
   ): Promise<PromptOutcome> {
     const fail = (error: string): PromptOutcome => ({
       stopReason: "end_turn",

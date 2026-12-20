@@ -28,7 +28,6 @@ import {
 } from "./src/adapter-assets.js";
 
 const LAUNCH_COMMAND = "bb-agy";
-const BASELINE_VERSION = "1.5.28";
 
 const options = z.looseObject({
   providerId: z.literal("acp-agy").optional(),
@@ -84,10 +83,11 @@ export function rewriteLaunchSpec(
   if (spec?.command !== LAUNCH_COMMAND) return line;
   spec.command = options.execPath ?? process.execPath;
   spec.args = [assets.entry, ...(spec.args ?? [])];
-  spec.env = adapterProcessEnv(
-    { ...spec.env },
-    options.electron ?? isElectron(),
-  );
+  const env = { ...spec.env };
+  if (process.env.AGY_ACP_BASELINE_PEER) {
+    env.AGY_ACP_BASELINE_PEER = process.env.AGY_ACP_BASELINE_PEER;
+  }
+  spec.env = adapterProcessEnv(env, options.electron ?? isElectron());
   return JSON.stringify(result.data);
 }
 
@@ -110,7 +110,7 @@ function missingAdapterDiagnostic(
     executableSource: null,
     configuredPath,
     installedVersion: null,
-    baselineVersion: BASELINE_VERSION,
+    baselineVersion: null,
     meetsBaseline: false,
     outdated: false,
     loginCommand: null,
@@ -201,7 +201,7 @@ export function withAgyMaintenance(
                 accountEmail: null,
                 planLabel: null,
                 installedVersion: diagnostic.installedVersion,
-                minimumSupportedVersion: diagnostic.baselineVersion,
+                minimumSupportedVersion: diagnostic.baselineVersion ?? null,
                 canInstall: false,
                 canUpdate: false,
                 loginCommand: diagnostic.loginCommand ?? "agy login",
@@ -253,7 +253,7 @@ function sendMaintenanceError(
             accountEmail: null,
             planLabel: null,
             installedVersion: null,
-            minimumSupportedVersion: BASELINE_VERSION,
+            minimumSupportedVersion: null,
             canInstall: false,
             canUpdate: false,
             loginCommand: "agy login",

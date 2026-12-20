@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, test } from "vitest";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type {
   AgentContext,
   ForkSessionRequest,
@@ -620,6 +623,91 @@ describe.skipIf(process.platform === "win32")(
       const tipReply = recorder.takeReply(tipFork.sessionId);
       expect(tipReply).toContain("ALPHA-1111");
       expect(tipReply).toContain("BRAVO-2222");
+    });
+
+    test("forks through the adapter ACP request while another SQLite writer holds rows", async () => {
+      const { agent, dir, recorder } = createTestAgyHarness(
+        "agy-concurrent-fork-",
+        { version: "1.6.1", hooks: "missing" },
+      );
+      await agent.initialize();
+      const created = await agent.newSession({ cwd: dir }, recorder.client);
+      await agent.prompt(
+        {
+          sessionId: created.sessionId,
+          prompt: [{ type: "text", text: "Remember marker ALPHA-3333." }],
+        },
+        recorder.client,
+      );
+      const convDir = path.join(
+        dir,
+        "home",
+        ".gemini",
+        "antigravity-cli",
+        "conversations",
+      );
+      const lock = path.join(dir, "writer.lock");
+      const sourceFile = fs
+        .readdirSync(convDir)
+        .find((file) => file.endsWith(".db"));
+      if (sourceFile === undefined)
+        throw new Error("Source conversation DB was not created");
+      const writerScript = path.join(dir, "writer.mjs");
+      fs.writeFileSync(
+        writerScript,
+        `import { DatabaseSync } from "node:sqlite";
+import { writeFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
+const [dbPath, lockPath] = process.argv.slice(2);
+const db = new DatabaseSync(dbPath);
+db.exec("PRAGMA journal_mode = WAL");
+db.exec("PRAGMA busy_timeout = 5000");
+db.exec("BEGIN IMMEDIATE");
+writeFileSync(lockPath, "ready");
+await sleep(750);
+db.prepare("INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)").run(2, 14, 3, new Uint8Array());
+db.prepare("INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)").run(3, 15, 3, new Uint8Array());
+db.exec("COMMIT");
+db.close();
+`,
+      );
+      const writer = spawn(
+        process.execPath,
+        [writerScript, path.join(convDir, sourceFile), lock],
+        { stdio: ["ignore", "pipe", "pipe"] },
+      );
+      let writerErrors = "";
+      writer.stderr.on("data", (chunk: Buffer) => {
+        writerErrors += chunk.toString();
+      });
+      const deadline = Date.now() + 10_000;
+      while (!fs.existsSync(lock)) {
+        if (writer.exitCode !== null)
+          throw new Error(`Writer exited early: ${writerErrors}`);
+        if (Date.now() > deadline) throw new Error("Writer did not acquire");
+        await new Promise((done) => setTimeout(done, 25));
+      }
+      const forked = await agent.forkSession(
+        forkRequest(created.sessionId, dir, "step-1"),
+        recorder.client,
+      );
+      const [code] = await once(writer, "close");
+      expect(code, writerErrors).toBe(0);
+      const forkFile = fs
+        .readdirSync(convDir)
+        .find((file) => file.endsWith(".db") && file !== sourceFile);
+      if (forkFile === undefined) throw new Error("Fork DB was not created");
+      const db = new DatabaseSync(path.join(convDir, forkFile), {
+        readOnly: true,
+      });
+      try {
+        const row = db.prepare("SELECT MAX(idx) AS last FROM steps").get() as {
+          last: number;
+        };
+        expect(row.last).toBe(1);
+      } finally {
+        db.close();
+      }
     });
   },
 );

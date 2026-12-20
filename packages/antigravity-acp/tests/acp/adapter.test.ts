@@ -5,7 +5,6 @@ import { DatabaseSync } from "node:sqlite";
 import { BinaryWriter } from "@bufbuild/protobuf/wire";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Adapter, formatQuotaError } from "../../src/acp/adapter";
-import type { AcpClient } from "../../src/acp/client";
 import * as processUtils from "../../src/agy/process";
 import { conversationDbPath } from "../../src/conversation/database";
 import { newSession } from "../../src/types/session";
@@ -79,7 +78,7 @@ describe("Adapter", () => {
         conversationsDir: tempDir,
         skipNarration: false,
       });
-      const client = { update: async () => {} } as unknown as AcpClient;
+      const client = { update: async () => {} };
       const outcome = await adapter.runPrompt(
         "s-missing",
         newSession(tempDir),
@@ -150,7 +149,7 @@ describe("Adapter quota handling", () => {
       conversationsDir: tempDir,
       skipNarration: false,
     });
-    const client = { update: async () => {} } as unknown as AcpClient;
+    const client = { update: async () => {} };
     return adapter.runPrompt("s1", newSession(tempDir), "hi", client);
   }
 

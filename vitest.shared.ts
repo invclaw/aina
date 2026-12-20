@@ -6,7 +6,7 @@ import { mergeConfig, type ViteUserConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 import { TestDurationReporter } from "./vitest.test-durations.js";
 
-const GLOBAL_OBJECT = String.raw`(?:window|globalThis|global|document|navigator|process|[A-Z][\w$]*\.prototype)`;
+const GLOBAL_OBJECT = String.raw`(?:window|globalThis|global|document|navigator|console|process|[A-Z][\w$]*\.prototype)`;
 const GLOBAL_TARGET = String.raw`(?:${GLOBAL_OBJECT}|\(\s*${GLOBAL_OBJECT}\s+as\b[^)]*\))`;
 const GLOBAL_MEMBER = String.raw`(?:\.[A-Za-z_$][\w$]*|\[[^\]]+\])`;
 

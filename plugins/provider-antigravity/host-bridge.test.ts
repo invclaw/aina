@@ -130,6 +130,24 @@ it("runs the provider adapter with BB's own Node runtime and keeps ELECTRON_RUN_
   ).toBeUndefined();
 });
 
+it("passes the deterministic baseline peer through the real launch spec", async () => {
+  const { rewriteLaunchSpec } = await import("./host.js");
+  vi.stubEnv("AGY_ACP_BASELINE_PEER", "/tmp/agy-peer.mjs");
+  try {
+    const rewritten = JSON.parse(
+      rewriteLaunchSpec(launchLine(), assets, {
+        electron: false,
+        execPath: "/runtime/bin/node",
+      }),
+    );
+    expect(
+      rewritten.params.providerOptions.acpLaunchSpec.env.AGY_ACP_BASELINE_PEER,
+    ).toBe("/tmp/agy-peer.mjs");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it("re-injects ELECTRON_RUN_AS_NODE for the adapter when BB runs under Electron", async () => {
   const { rewriteLaunchSpec } = await import("./host.js");
   const rewritten = JSON.parse(
@@ -182,6 +200,81 @@ it("serves provider health and usage from the adapter runtime", async () => {
     process.execPath,
     ["/runtime/antigravity-acp/usage.mjs"],
     expect.objectContaining({ timeout: 25000 }),
+  );
+});
+
+it("keeps the provider healthy when the hook bundle is incomplete", async () => {
+  const { rewriteLaunchSpec, withAgyMaintenance } = await import("./host.js");
+  executeHostFile.mockResolvedValueOnce({
+    stdout: JSON.stringify({
+      status: "ready",
+      statusMessage: "The bundled Antigravity hook directory is missing.",
+      resolution: {
+        ok: true,
+        path: "/opt/agy",
+        source: "path",
+        configuredPath: null,
+      },
+      executablePath: "/opt/agy",
+      executableSource: "path",
+      configuredPath: null,
+      installedVersion: "1.6.1",
+      baselineVersion: "1.5.28",
+      meetsBaseline: true,
+      outdated: false,
+      loginCommand: "/opt/agy login",
+      capabilities: {
+        chat: { available: true, reason: null },
+        tipFork: { available: true, reason: null },
+        checkpointFork: { available: true, reason: null },
+        steering: {
+          available: false,
+          reason: "The hook bundle is incomplete.",
+        },
+        scheduling: {
+          available: false,
+          reason: "The hook bundle is incomplete.",
+        },
+      },
+      forkProbe: null,
+      hookProbe: null,
+      modelsProbe: null,
+      adapter: {
+        available: false,
+        version: "1.2.0",
+        entry: assets.entry,
+        hookBundleDir: null,
+        reason: "The hook bundle is incomplete.",
+        fix: "Reinstall BB.",
+        runtime: {
+          kind: "node",
+          nodeVersion: "24.22.1",
+          electronVersion: null,
+          platform: "linux",
+          arch: "x64",
+          execPath: "/runtime/bin/node",
+          sqlite: { available: true, version: "3.53.4", reason: null },
+        },
+      },
+    }),
+  });
+  const lines: string[] = [];
+  const bridge = withAgyMaintenance(
+    { experimental_apiVersion: 1, handleLine() {} },
+    { ...assets, pluginDir: null },
+    (line) => lines.push(line),
+  );
+  bridge.handleLine(maintenanceLine("provider/health"));
+  await vi.waitFor(() => expect(lines).toHaveLength(1));
+  const health = JSON.parse(lines[0]!).result;
+  expect(health.supported).toBe(true);
+  expect(health.health.status).toBe("ready");
+  expect(health.health.adapter.available).toBe(false);
+  const rewritten = JSON.parse(
+    rewriteLaunchSpec(launchLine(), { ...assets, pluginDir: null }),
+  );
+  expect(rewritten.params.providerOptions.acpLaunchSpec.args[0]).toBe(
+    assets.entry,
   );
 });
 

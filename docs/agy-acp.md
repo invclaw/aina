@@ -37,10 +37,11 @@ loaded, Antigravity stays listed and the status explains the cause and fix
 of hiding the provider.
 
 The desktop app runs the adapter from `app.asar.unpacked` with BB's Electron
-binary and `ELECTRON_RUN_AS_NODE=1`. The variable is scoped to the adapter and
-the hook command; it is removed from the environment of the `agy` process.
-Windows support is adapted (named-pipe steering IPC and generated hook
-commands) but is not yet verified on a live Windows host.
+binary and `ELECTRON_RUN_AS_NODE=1`. On POSIX it is scoped to the adapter and
+the hook command and removed from `agy`; on Windows Electron it stays on the
+native `agy` process so inherited shell-free hook commands can run the Electron
+binary. Windows support is adapted (named-pipe steering IPC and shell-free
+generated hook commands) but is not yet verified on a live Windows host.
 
 ## 3. Choose Antigravity
 

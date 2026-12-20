@@ -23,13 +23,15 @@
 
 **Verdict: GO**
 
+> **Timing note:** Study thread `thr_5dxrqrw2fc` completed before the Node port landed (`fbd1aa6bfb`, rebased as `bcbcbaba1e`). Its probe results and plan describe the intended migration; the post-migration evidence is recorded in [`antigravity-baseline.md`](antigravity-baseline.md).
+
 ### Target Runtimes Verified
 
 1. **Host Node**: `v24.22.1` (`/root/.nvm/versions/node/v24.22.1/bin/node`)
 2. **Standalone/enhanced bundled Node**: `v24.15.0` (pinned in `.github/workflows/fork-release.yml` lines 42, 100, 141, 172, 218; `scripts/fork-release/package-runtime.mjs` copies `process.execPath` into `<runtime>/bin/node`)
 3. **Desktop Electron (`apps/desktop/package.json`)**: `electron@45.6.1`, extracted from `/root/.cache/electron/f99b0d5148739f499cd150742d05d943b7049eaef6568de0f2f58c95fcc97bce/electron-v45.6.1-linux-x64.zip` and executed live with `ELECTRON_RUN_AS_NODE=1` (bundles Node `24.23.0`, V8 `15.6.75.95-electron.3a67486a9f260d90`, SQLite `3.54.1`)
 4. **Engines floor (`package.json`: `>=22.19.0`; `packages/bb-app/package.json`: `^22.19.0 || ^24.0.0 || ^26.0.0`)**:
-   - Tested live on `v22.23.2` and `v26.12.1`.
+   - Tested live on the exact floor `v22.19.0` (`node:sqlite` `3.50.4`, `ExperimentalWarning` on stderr only) and on `v22.23.2`, `v24.15.0`, `v24.22.1`, `v26.12.1` and `v26.7.0`.
    - Upstream Node.js release history: `node:sqlite` was introduced behind `--experimental-sqlite` in Node `v22.5.0` and **unflagged in Node `v22.13.0`** (and `v23.4.0`), six minor releases before BB's `22.19.0` floor (Node.js API docs & release notes at `nodejs.org`).
 
 ### Probe Results (Zero CLI Flags)
@@ -39,6 +41,7 @@ Command: ran `probe-sqlite.mjs` (creates WAL DB, inserts BLOB, reopens with `new
 | Runtime                                      | `process.versions.node` | `process.versions.electron` | SQLite Version | `readOnly` + `timeout`               | BLOB type    | `module.builtinModules` | `getBuiltinModule` | Stderr Warnings                                                                       |
 | -------------------------------------------- | ----------------------- | --------------------------- | -------------- | ------------------------------------ | ------------ | ----------------------- | ------------------ | ------------------------------------------------------------------------------------- |
 | Node `22.23.2`                               | `22.23.2`               | `null`                      | `3.51.3`       | Pass (`ERR_SQLITE_ERROR:8` on write) | `Uint8Array` | `[]` (not listed)       | `function`         | `ExperimentalWarning: SQLite is an experimental feature and might change at any time` |
+| Node `22.19.0` (repo floor)                  | `22.19.0`               | `null`                      | `3.50.4`       | Pass (`ERR_SQLITE_ERROR` on write)   | `Uint8Array` | `[]` (not listed)       | `function`         | `ExperimentalWarning: SQLite is an experimental feature and might change at any time` |
 | Node `24.15.0` (release)                     | `24.15.0`               | `null`                      | `3.51.3`       | Pass (`ERR_SQLITE_ERROR:8` on write) | `Uint8Array` | `["node:sqlite"]`       | `function`         | None                                                                                  |
 | Node `24.22.1` (host)                        | `24.22.1`               | `null`                      | `3.53.4`       | Pass (`ERR_SQLITE_ERROR:8` on write) | `Uint8Array` | `["node:sqlite"]`       | `function`         | None                                                                                  |
 | Node `26.12.1`                               | `26.12.1`               | `null`                      | `3.54.0`       | Pass                                 | `Uint8Array` | —                       | —                  | None                                                                                  |
@@ -58,6 +61,8 @@ Command: ran `probe-sqlite.mjs` (creates WAL DB, inserts BLOB, reopens with `new
 ## Gate 2: SQLite Concurrency with Live `agy` CLI
 
 **Verdict: GO**
+
+> **Timing note:** Study thread `thr_5dxrqrw2fc` completed before the Node port landed (`fbd1aa6bfb`, rebased as `bcbcbaba1e`). Its probe results and plan describe the intended migration; the post-migration evidence is recorded in [`antigravity-baseline.md`](antigravity-baseline.md).
 
 ### Current Adapter SQLite Access Profile
 
@@ -110,6 +115,8 @@ Against `/root/.local/bin/agy` `1.6.1` (model `gemini-4-hydrogen-low`) in temp `
 
 **Verdict: GO**
 
+> **Timing note:** Study thread `thr_5dxrqrw2fc` completed before the Node port landed (`fbd1aa6bfb`, rebased as `bcbcbaba1e`). Its probe results and plan describe the intended migration; the post-migration evidence is recorded in [`antigravity-baseline.md`](antigravity-baseline.md).
+
 ### 1. `Bun.spawn` / `Bun.Subprocess` -> `node:child_process.spawn`
 
 Tested in `proto-q3-spawn-compare.mjs` (`bun 1.4.2` vs `node 24.22.1` vs Electron `45.6.1`) and against live `agy acp` (fork + compaction in `live-concurrency.mjs`):
@@ -147,6 +154,8 @@ Tested in `proto-q3-steer-server.mjs` + `proto-q3-steer-hook.mjs` (ported from `
 
 **Verdict: GO**
 
+> **Timing note:** Study thread `thr_5dxrqrw2fc` completed before the Node port landed (`fbd1aa6bfb`, rebased as `bcbcbaba1e`). Its probe results and plan describe the intended migration; the post-migration evidence is recorded in [`antigravity-baseline.md`](antigravity-baseline.md).
+
 ### Live `agy 1.6.1` End-to-End Verification (`proto-q4-hooks.mjs`)
 
 1. **Hook bundle format & Bun→Node upgrade**:
@@ -181,6 +190,8 @@ Tested in `proto-q3-steer-server.mjs` + `proto-q3-steer-hook.mjs` (ported from `
 ## Gate 5: Footprint (No New Native Dependencies or Install-Time Downloads)
 
 **Verdict: GO**
+
+> **Timing note:** Study thread `thr_5dxrqrw2fc` completed before the Node port landed (`fbd1aa6bfb`, rebased as `bcbcbaba1e`). Its probe results and plan describe the intended migration; the post-migration evidence is recorded in [`antigravity-baseline.md`](antigravity-baseline.md).
 
 - **Runtime dependencies**: `packages/antigravity-acp/package.json` depends only on `@agentclientprotocol/sdk@1.9.0` and `@bufbuild/protobuf@2.16.0` (both pure JS/TS, already bundled into `dist/agy-entry.mjs` by existing `esbuild`). All Bun replacements use Node built-ins (`node:sqlite`, `node:child_process`, `node:http`, `node:stream`, `node:stream/consumers`).
 - **Native dependencies added**: **0**. No `@electron/rebuild`, `node-gyp`, or prebuild downloads.

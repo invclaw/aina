@@ -35,7 +35,6 @@ export function hookVersion(
 
 export interface HookRuntimeTarget {
   execPath: string;
-  isElectron?: boolean;
 }
 
 export function formatWindowsHookCommand(
@@ -43,9 +42,6 @@ export function formatWindowsHookCommand(
   runtime: HookRuntimeTarget,
 ): string {
   const quoted = `"${runtime.execPath.replaceAll('"', '\\"')}"`;
-  if (runtime.isElectron) {
-    return `set "ELECTRON_RUN_AS_NODE=1" && ${quoted} ${scriptArgs}`;
-  }
   return `${quoted} ${scriptArgs}`;
 }
 

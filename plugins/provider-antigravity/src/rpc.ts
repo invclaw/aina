@@ -104,7 +104,7 @@ export const agyDiagnosticSchema = z.object({
   executableSource: z.enum(["explicit", "path"]).nullable(),
   configuredPath: z.string().nullable(),
   installedVersion: z.string().nullable(),
-  baselineVersion: z.string(),
+  baselineVersion: z.string().nullable(),
   meetsBaseline: z.boolean(),
   outdated: z.boolean(),
   loginCommand: z.string().nullable(),

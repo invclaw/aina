@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 export interface AdapterAssets {
   entry: string;
-  pluginDir: string;
+  pluginDir: string | null;
   usageEntry: string | null;
 }
 
@@ -179,12 +179,11 @@ function isSecureMaterialization(directory: string): boolean {
 
 function assetsAt(root: string): AdapterAssets | null {
   const entry = realPath(join(root, "agy-entry.mjs"));
+  if (entry === null) return null;
   const pluginDir = realDirectory(join(root, "plugin"));
-  if (entry === null || pluginDir === null || !isHookBundle(pluginDir))
-    return null;
   return {
     entry,
-    pluginDir,
+    pluginDir: pluginDir !== null && isHookBundle(pluginDir) ? pluginDir : null,
     usageEntry: realPath(join(root, "usage.mjs")),
   };
 }
@@ -230,4 +229,4 @@ export function readSelfEmbeddedAdapterAssets(
 export const ADAPTER_MISSING_REASON =
   "The bundled Antigravity adapter is missing from this BB installation.";
 export const ADAPTER_MISSING_FIX =
-  "Reinstall BB. Source checkouts can rebuild the embedded adapter with pnpm --filter bb-plugin-bb--provider-antigravity prepare:bundled, then restart BB.";
+  "Reinstall BB. Source checkouts can rebuild the embedded adapter with pnpm exec turbo run prepare:bundled --filter=bb-plugin-bb--provider-antigravity, then restart BB.";
