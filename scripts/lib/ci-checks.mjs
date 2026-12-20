@@ -161,6 +161,15 @@ function concurrency(ctx, maximum = 4) {
   return Math.max(1, Math.min(maximum, requested));
 }
 
+function staticConcurrency(ctx) {
+  const memory = ctx.budget?.memoryMaxBytes;
+  if (Number.isFinite(memory) && memory < 8 * 1024 ** 3) return 1;
+  if (Number.isFinite(memory) && memory < 12 * 1024 ** 3) {
+    return concurrency(ctx, 2);
+  }
+  return concurrency(ctx);
+}
+
 function testShardEnv(ctx, shard, includeShard = false) {
   const env = {};
   if (shard.testFiles?.length) {
@@ -679,7 +688,10 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
             "typecheck",
             ...splitFilterArgs(ctx.selection.staticFilters),
           ],
-          ["--output-logs=errors-only", `--concurrency=${concurrency(ctx)}`],
+          [
+            "--output-logs=errors-only",
+            `--concurrency=${staticConcurrency(ctx)}`,
+          ],
         ),
       semantic: (ctx) =>
         semanticCheck({
