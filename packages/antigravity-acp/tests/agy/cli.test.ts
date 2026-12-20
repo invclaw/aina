@@ -363,6 +363,32 @@ esac
       expect(noAcpVersionCaps.forkProbe.checkpointSupported).toBe(false);
     });
 
+    test("missing bundled hooks override a healthy installed registration", async () => {
+      const dir = makeTempDir("agy-missing-hooks-");
+      const home = path.join(dir, "home");
+      fs.mkdirSync(home, { recursive: true });
+      const binary = writeExecutable(
+        path.join(dir, "agy"),
+        fakeAgyScript({ version: "1.6.1", hooks: "enabled" }),
+      );
+
+      const diag = await probeAgyCli({
+        env: { HOME: home, PATH: "/usr/bin:/bin", AGY_BIN: binary },
+        hookBundleDir: path.join(dir, "missing-bundle"),
+        repairHooks: false,
+        adapterVersion: "1.2.0",
+      });
+
+      expect(diag.adapter.available).toBe(false);
+      expect(diag.adapter.reason).toContain("hook directory is missing");
+      expect(diag.capabilities.chat.available).toBe(true);
+      expect(diag.capabilities.steering.available).toBe(false);
+      expect(diag.capabilities.scheduling.available).toBe(false);
+      expect(diag.capabilities.steering.reason).toContain(
+        "hook directory is missing",
+      );
+    });
+
     test("reflects in-place upgrade from 1.5.24 to 1.5.28 and replacement with 2.0.0 without a whitelist", async () => {
       const dir = makeTempDir("agy-upgrade-");
       const binary = path.join(dir, "agy");

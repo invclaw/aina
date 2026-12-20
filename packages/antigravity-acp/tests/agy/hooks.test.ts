@@ -13,10 +13,7 @@ import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { buildAntigravityAcp } from "../../scripts/build.mjs";
 import { probeAgyCli } from "../../src/agy/cli";
-import {
-  adaptHookManifestForWindows,
-  formatWindowsHookCommand,
-} from "../../src/agy/hooks";
+import { adaptHookManifestForWindows } from "../../src/agy/hooks";
 
 const homes: string[] = [];
 afterEach(() => {
@@ -69,24 +66,7 @@ esac`,
   return { home, installed, pluginDir, bbVersion, probe };
 }
 
-test("formats Windows hook commands with quoted runtime path and no POSIX shell syntax", () => {
-  const nodeCmd = formatWindowsHookCommand("./steer-hook.mjs pre", {
-    execPath: "C:\\Program Files\\nodejs\\node.exe",
-  });
-  expect(nodeCmd).toBe(
-    '"C:\\Program Files\\nodejs\\node.exe" ./steer-hook.mjs pre',
-  );
-  expect(nodeCmd).not.toContain("if [");
-  expect(nodeCmd).not.toContain("exec ");
-
-  const electronCmd = formatWindowsHookCommand("./schedule-hook.mjs", {
-    execPath: "C:\\Users\\Alice\\AppData\\Local\\BB\\BB.exe",
-  });
-  expect(electronCmd).toBe(
-    '"C:\\Users\\Alice\\AppData\\Local\\BB\\BB.exe" ./schedule-hook.mjs',
-  );
-  expect(electronCmd).not.toContain("set ");
-
+test("adapts Windows hook manifests with quoted runtime paths and no shell syntax", () => {
   const adapted = adaptHookManifestForWindows(
     {
       "agy-acp-steer": {
@@ -131,6 +111,28 @@ test("formats Windows hook commands with quoted runtime path and no POSIX shell 
   expect(steer.PreToolUse[0].hooks[0].command).toBe(
     '"C:\\Program Files\\nodejs\\node.exe" ./schedule-hook.mjs',
   );
+
+  const electronAdapted = adaptHookManifestForWindows(
+    {
+      "agy-acp-steer": {
+        PreInvocation: [
+          {
+            type: "command",
+            command: "node ./schedule-hook.mjs",
+            timeout: 10,
+          },
+        ],
+      },
+    },
+    {
+      execPath: "C:\\Users\\Alice\\AppData\\Local\\BB\\BB.exe",
+    },
+  );
+  const electronSteer = electronAdapted["agy-acp-steer"] as Record<string, any>;
+  expect(electronSteer.PreInvocation[0].command).toBe(
+    '"C:\\Users\\Alice\\AppData\\Local\\BB\\BB.exe" ./schedule-hook.mjs',
+  );
+  expect(electronSteer.PreInvocation[0].command).not.toContain("set ");
 });
 
 const unixTest = test.skipIf(process.platform === "win32");

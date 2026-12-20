@@ -1,3 +1,6 @@
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { expect, it, vi } from "vitest";
 import type { ProviderBridgeEntry } from "@get-bb/plugin-sdk/provider-bridge";
 
@@ -145,6 +148,27 @@ it("passes the deterministic baseline peer through the real launch spec", async 
     ).toBe("/tmp/agy-peer.mjs");
   } finally {
     vi.unstubAllEnvs();
+  }
+});
+
+it("does not derive a baseline peer from state-directory marker files", async () => {
+  const { rewriteLaunchSpec } = await import("./host.js");
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-stray-state-"));
+  fs.writeFileSync(path.join(stateDir, "baseline-peer"), "/tmp/stray-peer.mjs");
+  vi.stubEnv("AGY_ACP_STATE_DIR", stateDir);
+  try {
+    const rewritten = JSON.parse(
+      rewriteLaunchSpec(launchLine(), assets, {
+        electron: false,
+        execPath: "/runtime/bin/node",
+      }),
+    );
+    expect(
+      rewritten.params.providerOptions.acpLaunchSpec.env.AGY_ACP_BASELINE_PEER,
+    ).toBeUndefined();
+  } finally {
+    vi.unstubAllEnvs();
+    fs.rmSync(stateDir, { recursive: true, force: true });
   }
 });
 

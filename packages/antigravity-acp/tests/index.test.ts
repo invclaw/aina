@@ -66,6 +66,39 @@ describe("Root index.ts (CLI args & main logic)", () => {
     expect(res.stdout).toContain("BASELINE_PEER");
   });
 
+  test("ignores stray baseline markers in the user state directory", () => {
+    const stateDir = path.join(workDir, "stray-state");
+    fs.mkdirSync(stateDir, { recursive: true });
+    const marker = path.join(stateDir, "peer-ran");
+    const peer = path.join(stateDir, "stray-peer.mjs");
+    fs.writeFileSync(
+      peer,
+      `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(marker)}, "ran");\n`,
+    );
+    fs.writeFileSync(path.join(stateDir, "baseline-peer"), `${peer}\n`);
+    fs.writeFileSync(
+      path.join(stateDir, ".env"),
+      `AGY_ACP_BASELINE_PEER=${peer}\n`,
+    );
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      HOME: workDir,
+      AGY_ACP_STATE_DIR: stateDir,
+      PATH: "/nonexistent",
+    };
+    delete env.AGY_ACP_BASELINE_PEER;
+
+    for (const action of ["--version", "status", "repair", "redetect"]) {
+      const res = spawnSync(process.execPath, [entryPath, action], {
+        encoding: "utf8",
+        env,
+      });
+      expect(res.status, `${action}: ${res.stderr}`).toBe(0);
+      expect(fs.existsSync(marker), action).toBe(false);
+      expect(res.stdout).not.toContain("peer-ran");
+    }
+  });
+
   test("logs unhandled rejections from the running entrypoint", async () => {
     const binDir = path.join(workDir, "bin");
     fs.mkdirSync(binDir, { recursive: true });

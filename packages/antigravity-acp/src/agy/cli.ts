@@ -1271,6 +1271,17 @@ export function applyAdapterDiagnostic(
       ? "Reinstall BB, or rebuild the Antigravity plugin assets with pnpm exec turbo run prepare:bundled --filter=bb-plugin-bb--provider-antigravity."
       : null;
   const available = !bundleMissing && runtime.sqlite.available;
+  const hookReason = bundleMissing
+    ? `The bundled Antigravity hook directory is missing at ${hookBundleDir}. Steering and scheduling are unavailable.`
+    : null;
+  const capabilities =
+    bundleMissing && hookReason !== null
+      ? {
+          ...diagnostic.capabilities,
+          steering: { available: false, reason: hookReason },
+          scheduling: { available: false, reason: hookReason },
+        }
+      : diagnostic.capabilities;
   const adapter = {
     available,
     version: options.adapterVersion ?? null,
@@ -1302,6 +1313,7 @@ export function applyAdapterDiagnostic(
   return {
     ...diagnostic,
     statusMessage: statusMessage || null,
+    capabilities,
     adapter,
   };
 }

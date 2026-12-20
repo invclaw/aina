@@ -647,6 +647,8 @@ describe.skipIf(process.platform === "win32")(
         "conversations",
       );
       const lock = path.join(dir, "writer.lock");
+      const release = path.join(dir, "writer.release");
+      const committed = path.join(dir, "writer.committed");
       const sourceFile = fs
         .readdirSync(convDir)
         .find((file) => file.endsWith(".db"));
@@ -656,24 +658,31 @@ describe.skipIf(process.platform === "win32")(
       fs.writeFileSync(
         writerScript,
         `import { DatabaseSync } from "node:sqlite";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-const [dbPath, lockPath] = process.argv.slice(2);
+const [dbPath, lockPath, releasePath, committedPath] = process.argv.slice(2);
 const db = new DatabaseSync(dbPath);
 db.exec("PRAGMA journal_mode = WAL");
 db.exec("PRAGMA busy_timeout = 5000");
 db.exec("BEGIN IMMEDIATE");
 writeFileSync(lockPath, "ready");
-await sleep(750);
+while (!existsSync(releasePath)) await sleep(10);
 db.prepare("INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)").run(2, 14, 3, new Uint8Array());
 db.prepare("INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)").run(3, 15, 3, new Uint8Array());
+writeFileSync(committedPath, "1");
 db.exec("COMMIT");
 db.close();
 `,
       );
       const writer = spawn(
         process.execPath,
-        [writerScript, path.join(convDir, sourceFile), lock],
+        [
+          writerScript,
+          path.join(convDir, sourceFile),
+          lock,
+          release,
+          committed,
+        ],
         { stdio: ["ignore", "pipe", "pipe"] },
       );
       let writerErrors = "";
@@ -687,11 +696,14 @@ db.close();
         if (Date.now() > deadline) throw new Error("Writer did not acquire");
         await new Promise((done) => setTimeout(done, 25));
       }
+      const closed = once(writer, "close");
       const forked = await agent.forkSession(
         forkRequest(created.sessionId, dir, "step-1"),
         recorder.client,
       );
-      const [code] = await once(writer, "close");
+      expect(fs.existsSync(committed)).toBe(false);
+      fs.writeFileSync(release, "go");
+      const [code] = await closed;
       expect(code, writerErrors).toBe(0);
       const forkFile = fs
         .readdirSync(convDir)
