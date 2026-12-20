@@ -689,36 +689,47 @@ db.close();
       writer.stderr.on("data", (chunk: Buffer) => {
         writerErrors += chunk.toString();
       });
-      const deadline = Date.now() + 10_000;
-      while (!fs.existsSync(lock)) {
-        if (writer.exitCode !== null)
-          throw new Error(`Writer exited early: ${writerErrors}`);
-        if (Date.now() > deadline) throw new Error("Writer did not acquire");
-        await new Promise((done) => setTimeout(done, 25));
-      }
       const closed = once(writer, "close");
-      const forked = await agent.forkSession(
-        forkRequest(created.sessionId, dir, "step-1"),
-        recorder.client,
-      );
-      expect(fs.existsSync(committed)).toBe(false);
-      fs.writeFileSync(release, "go");
-      const [code] = await closed;
-      expect(code, writerErrors).toBe(0);
-      const forkFile = fs
-        .readdirSync(convDir)
-        .find((file) => file.endsWith(".db") && file !== sourceFile);
-      if (forkFile === undefined) throw new Error("Fork DB was not created");
-      const db = new DatabaseSync(path.join(convDir, forkFile), {
-        readOnly: true,
-      });
       try {
-        const row = db.prepare("SELECT MAX(idx) AS last FROM steps").get() as {
-          last: number;
-        };
-        expect(row.last).toBe(1);
+        const deadline = Date.now() + 10_000;
+        while (!fs.existsSync(lock)) {
+          if (writer.exitCode !== null)
+            throw new Error(`Writer exited early: ${writerErrors}`);
+          if (Date.now() > deadline) throw new Error("Writer did not acquire");
+          await new Promise((done) => setTimeout(done, 25));
+        }
+        const forked = await agent.forkSession(
+          forkRequest(created.sessionId, dir, "step-1"),
+          recorder.client,
+        );
+        expect(fs.existsSync(committed)).toBe(false);
+        fs.writeFileSync(release, "go");
+        const [code] = await closed;
+        expect(code, writerErrors).toBe(0);
+        const forkFile = fs
+          .readdirSync(convDir)
+          .find((file) => file.endsWith(".db") && file !== sourceFile);
+        if (forkFile === undefined) throw new Error("Fork DB was not created");
+        const db = new DatabaseSync(path.join(convDir, forkFile), {
+          readOnly: true,
+        });
+        try {
+          const row = db
+            .prepare("SELECT MAX(idx) AS last FROM steps")
+            .get() as {
+            last: number;
+          };
+          expect(row.last).toBe(1);
+        } finally {
+          db.close();
+        }
       } finally {
-        db.close();
+        fs.writeFileSync(release, "cleanup");
+        if (writer.exitCode === null) writer.kill("SIGTERM");
+        await Promise.race([
+          closed,
+          new Promise((done) => setTimeout(done, 2_000)),
+        ]);
       }
     });
   },

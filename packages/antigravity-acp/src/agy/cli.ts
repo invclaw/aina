@@ -1241,9 +1241,22 @@ export interface AgyCliProbeOptions extends ResolveAgyCliOptions {
   adapterEntry?: string | null;
 }
 
-function hookBundleAvailable(dir: string | null): boolean {
-  if (dir === null) return false;
-  return hookBundleFiles.every((file) => fs.existsSync(path.join(dir, file)));
+function hookBundleProblem(dir: string | null): string | null {
+  if (dir === null) return null;
+  if (!hookBundleFiles.every((file) => fs.existsSync(path.join(dir, file)))) {
+    return `The bundled Antigravity hook directory is missing required files at ${dir}.`;
+  }
+  if (!fs.existsSync(path.join(dir, "bb-version"))) {
+    return `The bundled Antigravity hook directory is missing bb-version at ${dir}.`;
+  }
+  try {
+    verifiedBundleVersion(dir);
+    return null;
+  } catch (error) {
+    return `The bundled Antigravity hooks at ${dir} are damaged: ${
+      error instanceof Error ? error.message : String(error)
+    }`;
+  }
 }
 
 export function applyAdapterDiagnostic(
@@ -1254,28 +1267,28 @@ export function applyAdapterDiagnostic(
   const hookBundleDir = options.hookBundleDir ?? null;
   const adapterEntry = options.adapterEntry ?? null;
   const runtimeFix = adapterRuntimeFix(runtime);
-  const bundleMissing =
-    hookBundleDir !== null && !hookBundleAvailable(hookBundleDir);
+  const bundleProblem = hookBundleProblem(hookBundleDir);
   const sqliteReason = runtime.sqlite.available
     ? null
     : `${runtime.sqlite.reason ?? "node:sqlite is unavailable."} Antigravity chat, forks, steering and scheduling need node:sqlite.`;
   const reasons = [
     sqliteReason,
-    bundleMissing
-      ? `The bundled Antigravity hook directory is missing at ${hookBundleDir}. Steering and scheduling are unavailable.`
+    bundleProblem !== null
+      ? `${bundleProblem} Steering and scheduling are unavailable.`
       : null,
   ].filter((value): value is string => value !== null);
   const fix = runtimeFix
     ? runtimeFix
-    : bundleMissing
+    : bundleProblem !== null
       ? "Reinstall BB, or rebuild the Antigravity plugin assets with pnpm exec turbo run prepare:bundled --filter=bb-plugin-bb--provider-antigravity."
       : null;
-  const available = !bundleMissing && runtime.sqlite.available;
-  const hookReason = bundleMissing
-    ? `The bundled Antigravity hook directory is missing at ${hookBundleDir}. Steering and scheduling are unavailable.`
-    : null;
+  const available = bundleProblem === null && runtime.sqlite.available;
+  const hookReason =
+    bundleProblem !== null
+      ? `${bundleProblem} Steering and scheduling are unavailable. Reinstall BB.`
+      : null;
   const capabilities =
-    bundleMissing && hookReason !== null
+    hookReason !== null
       ? {
           ...diagnostic.capabilities,
           steering: { available: false, reason: hookReason },
@@ -1307,9 +1320,10 @@ export function applyAdapterDiagnostic(
     };
   }
 
-  const statusMessage = bundleMissing
-    ? [diagnostic.statusMessage, ...reasons].filter(Boolean).join(" ")
-    : diagnostic.statusMessage;
+  const statusMessage =
+    bundleProblem !== null
+      ? [diagnostic.statusMessage, ...reasons].filter(Boolean).join(" ")
+      : diagnostic.statusMessage;
   return {
     ...diagnostic,
     statusMessage: statusMessage || null,
