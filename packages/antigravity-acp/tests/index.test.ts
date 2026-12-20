@@ -1,100 +1,69 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { buildAntigravityAcp } from "../scripts/build.mjs";
 
 describe("Root index.ts (CLI args & main logic)", () => {
-  const originalArgv = process.argv;
+  let workDir: string;
+  let entryPath: string;
 
-  afterEach(() => {
-    process.argv = originalArgv;
-    mock.restore();
+  beforeAll(async () => {
+    workDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-index-test-"));
+    const built = await buildAntigravityAcp({ outDir: workDir });
+    entryPath = built.entry;
   });
 
-  test("should exit with 0 and print version for -v flag", async () => {
-    const proc = Bun.spawn([process.execPath, "run", "index.ts", "-v"], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const exitCode = await proc.exited;
-    expect(exitCode).toBe(0);
-
-    const stdout = await new Response(proc.stdout).text();
-    expect(stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
+  afterAll(() => {
+    if (workDir) {
+      fs.rmSync(workDir, { recursive: true, force: true });
+    }
   });
 
-  test("should exit with 0 and print version for --version flag", async () => {
-    const proc = Bun.spawn([process.execPath, "run", "index.ts", "--version"], {
-      stdout: "pipe",
-      stderr: "pipe",
+  test("should exit with 0 and print version for -v flag", () => {
+    const res = spawnSync(process.execPath, [entryPath, "-v"], {
+      encoding: "utf8",
     });
-    const exitCode = await proc.exited;
-    expect(exitCode).toBe(0);
-
-    const stdout = await new Response(proc.stdout).text();
-    expect(stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(res.status).toBe(0);
+    expect(res.stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  test("does not perform any private CLI download on startup", async () => {
-    const script = `
-			import { mock } from "bun:test";
-			globalThis.fetch = () => { console.error("UNEXPECTED_FETCH"); throw new Error("unexpected fetch"); };
-			mock.module("./src/acp/server", () => ({ runAcp: () => ({ connection: { closed: new Promise(() => {}) } }) }));
-			await import("./index.ts");
-			setTimeout(() => process.exit(0), 50);
-		`;
-    const testFile = path.join(process.cwd(), "test-no-download.ts");
-    fs.writeFileSync(testFile, script);
-    const proc = Bun.spawn([process.execPath, "run", "test-no-download.ts"], {
-      stderr: "pipe",
-      stdout: "pipe",
-      env: { ...process.env, PATH: "/nonexistent" },
+  test("should exit with 0 and print version for --version flag", () => {
+    const res = spawnSync(process.execPath, [entryPath, "--version"], {
+      encoding: "utf8",
     });
-    const exitCode = await proc.exited;
-    const stderr = await new Response(proc.stderr).text();
-    fs.unlinkSync(testFile);
-
-    expect(exitCode).toBe(0);
-    expect(stderr).not.toContain("UNEXPECTED_FETCH");
+    expect(res.status).toBe(0);
+    expect(res.stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  test("unhandled rejection logging", async () => {
-    const script = `
-			import { mock } from "bun:test";
-			mock.module("./src/acp/server", () => ({ runAcp: () => ({ connection: { closed: new Promise(() => {}) } }) }));
-			await import("./index.ts");
-			Promise.reject(new Error("Test unhandled rejection"));
-			setTimeout(() => process.exit(0), 50);
-		`;
-    const testFile = path.join(process.cwd(), "test-unhandled.ts");
-    fs.writeFileSync(testFile, script);
-    const proc = Bun.spawn([process.execPath, "run", "test-unhandled.ts"], {
-      stderr: "pipe",
-      stdout: "pipe",
-    });
-    const _exitCode = await proc.exited;
-    const stderr = await new Response(proc.stderr).text();
-    fs.unlinkSync(testFile);
-
-    expect(stderr).toContain("[agy-acp] unhandled rejection:");
-    expect(stderr).toContain("Test unhandled rejection");
+  test("does not perform any private CLI download on startup", () => {
+    const preload = path.join(workDir, "no-fetch-preload.mjs");
+    fs.writeFileSync(
+      preload,
+      `globalThis.fetch = () => { console.error("UNEXPECTED_FETCH"); throw new Error("unexpected fetch"); };`,
+    );
+    const res = spawnSync(
+      process.execPath,
+      ["--import", preload, entryPath, "--version"],
+      {
+        encoding: "utf8",
+        env: { ...process.env, PATH: "/nonexistent" },
+      },
+    );
+    expect(res.status).toBe(0);
+    expect(res.stderr).not.toContain("UNEXPECTED_FETCH");
   });
 
-  test("fatal error catch block triggers process.exit(1)", async () => {
-    const script = `
-			import { mock } from "bun:test";
-			mock.module("./src/acp/server", () => ({ runAcp: () => { throw new Error("Test fatal error"); } }));
-			await import("./index.ts");
-		`;
-    const testFile = path.join(process.cwd(), "test-fatal.ts");
-    fs.writeFileSync(testFile, script);
-    const proc = Bun.spawn([process.execPath, "run", "test-fatal.ts"], {
-      stderr: "pipe",
+  test("exits with status 1 and logs fatal error when AGY CLI is missing", () => {
+    const res = spawnSync(process.execPath, [entryPath], {
+      encoding: "utf8",
+      env: {
+        HOME: workDir,
+        PATH: "/nonexistent",
+      },
     });
-    const exitCode = await proc.exited;
-    const stderr = await new Response(proc.stderr).text();
-    fs.unlinkSync(testFile);
-
-    expect(exitCode).toBe(1);
-    expect(stderr).toContain("[agy-acp] fatal: Test fatal error");
+    expect(res.status).toBe(1);
+    expect(res.stderr).toMatch(/Official agy CLI was not found on PATH/i);
   });
 });

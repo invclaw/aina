@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import { Readable, Writable } from "node:stream";
 import { client, methods, ndJsonStream } from "@agentclientprotocol/sdk";
 import type { PromptResponse, SessionUpdate } from "@agentclientprotocol/sdk";
 import { buildAgyExecutionEnv } from "./cli";
@@ -72,12 +74,28 @@ export async function compactConversation(
     return { stopReason: "cancelled" };
   }
 
-  const child = Bun.spawn([options.binary, "acp"], {
+  const child = spawn(options.binary, ["acp"], {
     cwd: options.cwd,
     env: buildAgyExecutionEnv(options.env ?? process.env, options.binary),
-    stdin: "pipe",
-    stdout: "pipe",
-    stderr: "pipe",
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
+
+  let spawnError: Error | null = null;
+  let rejectSpawn!: (err: Error) => void;
+  const spawnFailed = new Promise<never>((_, reject) => {
+    rejectSpawn = reject;
+  });
+  spawnFailed.catch(() => {});
+  child.stdin.on("error", () => {});
+  child.stdout.on("error", () => {});
+  child.stderr.resume();
+  child.stderr.on("error", () => {});
+  child.once("error", (err) => {
+    spawnError = err;
+    child.stdin.destroy();
+    child.stdout.destroy();
+    rejectSpawn(err);
   });
 
   let aborted = false;
@@ -97,13 +115,8 @@ export async function compactConversation(
 
   try {
     const stream = ndJsonStream(
-      new WritableStream<Uint8Array>({
-        async write(bytes) {
-          await child.stdin.write(bytes);
-          await child.stdin.flush();
-        },
-      }),
-      child.stdout,
+      Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
+      Readable.toWeb(child.stdout) as unknown as ReadableStream<Uint8Array>,
     );
 
     const builder = client({ name: "agy-acp" }).onNotification(
@@ -116,41 +129,49 @@ export async function compactConversation(
       },
     );
 
-    return await builder.connectWith(stream, async (ctx) => {
-      const info = await ctx.request("initialize", {
-        protocolVersion: 1,
-        clientCapabilities: {},
-      });
-      const sessionCaps = isRecord(info.agentCapabilities?.sessionCapabilities)
-        ? info.agentCapabilities.sessionCapabilities
-        : null;
-      if (!sessionCaps?.resume) {
-        throw new Error(
-          "Manual compaction is unavailable because the resolved AGY CLI does not advertise ACP session/resume.",
-        );
-      }
+    return await Promise.race([
+      spawnFailed,
+      builder.connectWith(stream, async (ctx) => {
+        const info = await ctx.request("initialize", {
+          protocolVersion: 1,
+          clientCapabilities: {},
+        });
+        const sessionCaps = isRecord(
+          info.agentCapabilities?.sessionCapabilities,
+        )
+          ? info.agentCapabilities.sessionCapabilities
+          : null;
+        if (!sessionCaps?.resume) {
+          throw new Error(
+            "Manual compaction is unavailable because the resolved AGY CLI does not advertise ACP session/resume.",
+          );
+        }
 
-      await ctx.request("session/resume", {
-        sessionId: options.conversationId,
-        cwd: options.cwd,
-        mcpServers: [],
-      });
+        await ctx.request("session/resume", {
+          sessionId: options.conversationId,
+          cwd: options.cwd,
+          mcpServers: [],
+        });
 
-      return await ctx.request("session/prompt", {
-        sessionId: options.conversationId,
-        prompt: [{ type: "text", text: options.promptText }],
-      });
-    });
+        return await ctx.request("session/prompt", {
+          sessionId: options.conversationId,
+          prompt: [{ type: "text", text: options.promptText }],
+        });
+      }),
+    ]);
   } catch (error) {
     if (aborted) {
       return { stopReason: "cancelled" };
+    }
+    if (spawnError) {
+      throw spawnError;
     }
     throw error;
   } finally {
     clearTimeout(timeout);
     options.signal?.removeEventListener("abort", onAbort);
     try {
-      void child.stdin.end();
+      if (!child.stdin.destroyed) child.stdin.end();
     } catch {}
     try {
       child.kill();

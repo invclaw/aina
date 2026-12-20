@@ -1,13 +1,5 @@
 // @ts-nocheck
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  mock,
-  spyOn,
-  test,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   existsSync,
   mkdtempSync,
@@ -30,15 +22,15 @@ describe("mid-turn prompt validation", () => {
 
   beforeEach(() => {
     stateDir = mkdtempSync(path.join(os.tmpdir(), "agy-steer-input-state-"));
-    client = { update: mock(async () => {}) };
-    spyOn(SessionManager.prototype, "ensure").mockResolvedValue({
+    client = { update: vi.fn(async () => {}) };
+    vi.spyOn(SessionManager.prototype, "ensure").mockResolvedValue({
       cwd: process.cwd(),
       conversationId: "c1",
       lastStepIdx: 1,
       modelId: "gemini-4-neon-high",
     } as any);
-    spyOn(Adapter.prototype, "hasActiveRun").mockReturnValue(true);
-    runPrompt = spyOn(Adapter.prototype, "runPrompt").mockResolvedValue({
+    vi.spyOn(Adapter.prototype, "hasActiveRun").mockReturnValue(true);
+    runPrompt = vi.spyOn(Adapter.prototype, "runPrompt").mockResolvedValue({
       stopReason: "end_turn",
       hadUpdates: true,
       steered: true,
@@ -51,7 +43,7 @@ describe("mid-turn prompt validation", () => {
   });
 
   afterEach(() => {
-    mock.restore();
+    vi.restoreAllMocks();
     rmSync(stateDir, { recursive: true, force: true });
   });
 

@@ -1,19 +1,12 @@
-import { Database } from "bun:sqlite";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  mock,
-  spyOn,
-  test,
-} from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { BinaryWriter } from "@bufbuild/protobuf/wire";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Adapter, formatQuotaError } from "../../src/acp/adapter";
 import type { AcpClient } from "../../src/acp/client";
+import * as processUtils from "../../src/agy/process";
 import { conversationDbPath } from "../../src/conversation/database";
 import { newSession } from "../../src/types/session";
 
@@ -77,15 +70,28 @@ describe("Adapter", () => {
     expect(true).toBe(true);
   });
 
-  test("runPrompt should handle spawn failure", async () => {
-    const adapter = new Adapter({
-      workingDir: process.cwd(),
-      binary: "agy",
-      conversationsDir: "/tmp",
-      skipNarration: false,
-    });
-
-    expect(adapter).toBeDefined();
+  test("runPrompt handles async ENOENT spawn failure cleanly without unhandled errors", async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-enoent-test-"));
+    try {
+      const adapter = new Adapter({
+        workingDir: tempDir,
+        binary: path.join(tempDir, "missing-agy-binary"),
+        conversationsDir: tempDir,
+        skipNarration: false,
+      });
+      const client = { update: async () => {} } as unknown as AcpClient;
+      const outcome = await adapter.runPrompt(
+        "s-missing",
+        newSession(tempDir),
+        "hello",
+        client,
+      );
+      expect(outcome.error).toMatch(/failed to run agy:.*ENOENT/i);
+      expect(outcome.hadUpdates).toBe(false);
+      expect(adapter.hasActiveRun("s-missing")).toBe(false);
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -99,24 +105,22 @@ describe("Adapter quota handling", () => {
   });
 
   afterEach(() => {
-    mock.restore();
+    vi.restoreAllMocks();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
   function mockAgy(errorText: string, exitAfterMs?: number) {
-    spyOn(Bun, "spawn").mockImplementation((() => {
-      const sqlite = new Database(conversationDbPath(tempDir, "conv"));
-      sqlite
-        .query(
-          "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
-        )
-        .run();
+    vi.spyOn(processUtils, "spawnAgy").mockImplementation(() => {
+      const sqlite = new DatabaseSync(conversationDbPath(tempDir, "conv"));
+      sqlite.exec(
+        "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
+      );
       const writer = new BinaryWriter();
       writer.tag(24, 2).fork().tag(3, 2).fork();
       writer.tag(2, 2).string(errorText);
       writer.join().join();
       sqlite
-        .query(
+        .prepare(
           "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (0, 17, 3, ?)",
         )
         .run(writer.finish());
@@ -133,9 +137,10 @@ describe("Adapter quota handling", () => {
         kill: () => {
           killed = true;
           exit(130);
+          return true;
         },
       };
-    }) as unknown as typeof Bun.spawn);
+    });
   }
 
   function runPrompt() {
@@ -156,7 +161,7 @@ describe("Adapter quota handling", () => {
     const outcome = await runPrompt();
 
     expect(killed).toBe(true);
-    expect(outcome.error).toStartWith("Individual quota reached.");
+    expect(outcome.error?.startsWith("Individual quota reached.")).toBe(true);
     expect(outcome.error).toContain("baseline quota will refresh on");
   });
 

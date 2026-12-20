@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -59,23 +59,24 @@ describe("conversation/scan", () => {
   });
 
   test("newConversationId returns null and logs error if multiple new dbs", () => {
-    const errorMock = mock(() => {});
+    const errorMock = vi.fn();
     const originalError = console.error;
     console.error = errorMock;
+    try {
+      fs.writeFileSync(path.join(tempDir, "a.db"), "");
+      const before = conversationSnapshot(tempDir);
 
-    fs.writeFileSync(path.join(tempDir, "a.db"), "");
-    const before = conversationSnapshot(tempDir);
+      fs.writeFileSync(path.join(tempDir, "b.db"), "");
+      fs.writeFileSync(path.join(tempDir, "c.db"), "");
 
-    fs.writeFileSync(path.join(tempDir, "b.db"), "");
-    fs.writeFileSync(path.join(tempDir, "c.db"), "");
-
-    const newId = newConversationId(tempDir, before);
-    expect(newId).toBeNull();
-    expect(errorMock).toHaveBeenCalled();
-    expect(errorMock.mock.calls[0][0]).toContain(
-      "multiple new agy conversation files appeared",
-    );
-
-    console.error = originalError;
+      const newId = newConversationId(tempDir, before);
+      expect(newId).toBeNull();
+      expect(errorMock).toHaveBeenCalled();
+      expect(errorMock.mock.calls[0][0]).toContain(
+        "multiple new agy conversation files appeared",
+      );
+    } finally {
+      console.error = originalError;
+    }
   });
 });

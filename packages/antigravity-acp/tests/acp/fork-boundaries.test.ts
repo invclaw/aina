@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -60,6 +60,7 @@ interface FakeAgyOptions {
 
 function writeStatefulFakeAgy(dir: string, opts: FakeAgyOptions): string {
   const binary = path.join(dir, "agy");
+  const script = path.join(dir, "agy-fake.mjs");
   const config = {
     version: opts.version,
     acpFork: opts.acpFork ?? "default",
@@ -68,9 +69,8 @@ function writeStatefulFakeAgy(dir: string, opts: FakeAgyOptions): string {
     rpcLogFile: opts.rpcLogFile ?? null,
   };
   fs.writeFileSync(
-    binary,
-    `#!/usr/bin/env bun
-import { Database } from "bun:sqlite";
+    script,
+    `import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { request as httpRequest } from "node:http";
@@ -107,7 +107,7 @@ function encodeAgentText(text) {
 }
 
 function extractMarkersFromSteps(db) {
-  const rows = db.query("SELECT step_type, step_payload FROM steps ORDER BY idx ASC").all();
+  const rows = db.prepare("SELECT step_type, step_payload FROM steps ORDER BY idx ASC").all();
   const markers = [];
   for (const row of rows) {
     if (row.step_type !== 14) continue;
@@ -174,8 +174,8 @@ if (args[0] === "acp") {
       const sourceId = msg.params.sessionId;
       const messageId = msg.params._meta?.jetbrains?.air?.fork?.messageId;
       const newId = "conv-" + randomUUID().slice(0, 8);
-      const srcDb = new Database(join(convDir, sourceId + ".db"), { readonly: true });
-      const dstDb = new Database(join(convDir, newId + ".db"));
+      const srcDb = new DatabaseSync(join(convDir, sourceId + ".db"), { readOnly: true });
+      const dstDb = new DatabaseSync(join(convDir, newId + ".db"));
       dstDb.exec("CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)");
       const parsedIdx =
         typeof messageId === "string" && /^step-\\d+$/.test(messageId)
@@ -188,7 +188,7 @@ if (args[0] === "acp") {
             ? parsedIdx - 1
             : parsedIdx;
       const rows = srcDb
-        .query("SELECT idx, step_type, status, step_payload, error_details, permissions, task_details FROM steps WHERE idx <= ? ORDER BY idx ASC")
+        .prepare("SELECT idx, step_type, status, step_payload, error_details, permissions, task_details FROM steps WHERE idx <= ? ORDER BY idx ASC")
         .all(maxIdx);
       const insert = dstDb.prepare("INSERT INTO steps (idx, step_type, status, step_payload, error_details, permissions, task_details) VALUES (?, ?, ?, ?, ?, ?, ?)");
       for (const row of rows) {
@@ -215,9 +215,9 @@ if (!prompt) process.exit(1);
 
 mkdirSync(convDir, { recursive: true });
 const cid = conversationId || ("conv-" + randomUUID().slice(0, 8));
-const db = new Database(join(convDir, cid + ".db"));
+const db = new DatabaseSync(join(convDir, cid + ".db"));
 db.exec("CREATE TABLE IF NOT EXISTS steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)");
-const rowCount = db.query("SELECT COUNT(*) AS count FROM steps").get();
+const rowCount = db.prepare("SELECT COUNT(*) AS count FROM steps").get();
 const nextIdx = Number(rowCount?.count ?? 0);
 
 if (process.env.AGY_ACP_STEER_IPC) {
@@ -258,6 +258,10 @@ insert.run(nextIdx, 14, 3, encodeUserPrompt(prompt));
 insert.run(nextIdx + 1, 15, 3, encodeAgentText(reply));
 db.close();
 `,
+  );
+  fs.writeFileSync(
+    binary,
+    `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(script)} "$@"\n`,
     { mode: 0o755 },
   );
   return binary;

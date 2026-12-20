@@ -228,7 +228,7 @@ await test("workspace-built AGY adapter uses one CLI, ignores stale private bin/
       input: "{}",
       env: {
         PATH: cleanPath,
-        BB_AGY_BUN: join(dir, "bun"),
+        BB_AGY_NODE: process.execPath,
         AGY_ACP_USE_BB_AUTOMATIONS: "1",
       },
       encoding: "utf8",

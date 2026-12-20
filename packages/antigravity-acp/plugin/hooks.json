@@ -3,14 +3,14 @@
     "PreInvocation": [
       {
         "type": "command",
-        "command": "bun ./steer-hook.ts pre",
+        "command": "node ./steer-hook.mjs pre",
         "timeout": 10
       }
     ],
     "PostInvocation": [
       {
         "type": "command",
-        "command": "bun ./steer-hook.ts post",
+        "command": "node ./steer-hook.mjs post",
         "timeout": 10
       }
     ],
@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun ./schedule-hook.ts",
+            "command": "node ./schedule-hook.mjs",
             "timeout": 10
           }
         ]

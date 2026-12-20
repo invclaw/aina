@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import type { StepRow } from "../../../src/types";
 import { questionUpdate } from "../../../src/updates/tools/question";
 

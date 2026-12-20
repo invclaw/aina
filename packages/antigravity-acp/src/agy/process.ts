@@ -1,10 +1,72 @@
+import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import type { Readable } from "node:stream";
 import { parseAgyModelsOutput, toStringEnv } from "./cli";
 
 export const MAX_PROMPT_ARG_LENGTH = 64 * 1024;
 export const STEER_PLUGIN_NAME = "agy-acp-steer";
+
+export function normalizeExitCode(
+  code: number | null,
+  signal: NodeJS.Signals | null,
+): number {
+  if (code !== null) return code;
+  if (signal) {
+    const sigNum = os.constants.signals[signal];
+    return typeof sigNum === "number" ? 128 + sigNum : 1;
+  }
+  return 1;
+}
+
+export interface AgyChildProcess {
+  readonly stderr: Readable | null;
+  readonly exited: Promise<number>;
+  kill(signal?: NodeJS.Signals | number): boolean;
+}
+
+function execStdout(
+  binary: string,
+  args: string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv },
+): Promise<{ exitCode: number; stdout: string } | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let child: ChildProcess;
+    try {
+      child = spawn(binary, args, {
+        cwd: options.cwd,
+        stdio: ["ignore", "pipe", "ignore"],
+        windowsHide: true,
+        ...(options.env ? { env: toStringEnv(options.env) } : {}),
+      });
+    } catch {
+      resolve(null);
+      return;
+    }
+    const chunks: Buffer[] = [];
+    child.stdout?.on("data", (chunk: Buffer | string) => {
+      chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+    });
+    child.stdout?.on("error", () => {});
+    child.once("error", () => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    });
+    child.once("close", (code, signal) => {
+      if (!settled) {
+        settled = true;
+        resolve({
+          exitCode: normalizeExitCode(code, signal),
+          stdout: Buffer.concat(chunks).toString("utf8"),
+        });
+      }
+    });
+  });
+}
 
 export function preparePromptArg(
   prompt: string,
@@ -30,20 +92,9 @@ export async function discoverModels(
   binary: string,
   env?: NodeJS.ProcessEnv,
 ): Promise<DiscoveredModel[]> {
-  try {
-    const proc = Bun.spawn([binary, "models"], {
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
-      ...(env ? { env: toStringEnv(env) } : {}),
-    });
-    const text = await new Response(proc.stdout).text();
-    const exitCode = await proc.exited;
-    if (exitCode !== 0) return [];
-    return parseAgyModelsOutput(text);
-  } catch {
-    return [];
-  }
+  const result = await execStdout(binary, ["models"], { env });
+  if (!result || result.exitCode !== 0) return [];
+  return parseAgyModelsOutput(result.stdout);
 }
 
 export interface AgyArgsOptions {
@@ -84,14 +135,34 @@ export function spawnAgy(
   args: string[],
   cwd: string,
   env?: Record<string, string>,
-): Bun.Subprocess<"ignore", "ignore", "pipe"> {
-  return Bun.spawn([binary, ...args], {
+): AgyChildProcess {
+  const child = spawn(binary, args, {
     cwd,
-    stdin: "ignore",
-    stdout: "ignore",
-    stderr: "pipe",
+    stdio: ["ignore", "ignore", "pipe"],
+    windowsHide: true,
     ...(env ? { env } : {}),
   });
+  const exited = new Promise<number>((resolve, reject) => {
+    let settled = false;
+    child.once("error", (err) => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
+    child.once("close", (code, signal) => {
+      if (!settled) {
+        settled = true;
+        resolve(normalizeExitCode(code, signal));
+      }
+    });
+  });
+  exited.catch(() => {});
+  return {
+    stderr: child.stderr,
+    exited,
+    kill: (signal) => child.kill(signal),
+  };
 }
 
 export function extraArgsFromEnv(
@@ -107,19 +178,7 @@ export async function runNonInteractivePrompt(
   cwd?: string,
   env?: NodeJS.ProcessEnv,
 ): Promise<string> {
-  try {
-    const proc = Bun.spawn([binary, "-p", prompt], {
-      cwd,
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
-      ...(env ? { env: toStringEnv(env) } : {}),
-    });
-    const text = await new Response(proc.stdout).text();
-    const exitCode = await proc.exited;
-    if (exitCode !== 0) return "";
-    return text.trim();
-  } catch {
-    return "";
-  }
+  const result = await execStdout(binary, ["-p", prompt], { cwd, env });
+  if (!result || result.exitCode !== 0) return "";
+  return result.stdout.trim();
 }

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { buildUpdatefromStepPayload } from "../../src/conversation/updates";
 import type { StepRow } from "../../src/types";
 

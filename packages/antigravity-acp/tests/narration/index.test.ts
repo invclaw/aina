@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { filterNarration, isNarration } from "../../src/narration/index";
 
 describe("narration/index.ts", () => {

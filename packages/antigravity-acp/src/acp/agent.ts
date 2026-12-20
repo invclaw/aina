@@ -1,7 +1,7 @@
-import { Database } from "bun:sqlite";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type {
   AuthenticateResponse,
   ForkSessionRequest,
@@ -1255,15 +1255,15 @@ function readObservedModelFromConversationDb(
 ): string | null {
   const dbPath = path.join(conversationsDir, `${conversationId}.db`);
   if (!fs.existsSync(dbPath)) return null;
-  let db: Database | undefined;
+  let db: DatabaseSync | undefined;
   try {
-    db = new Database(dbPath, { readonly: true });
+    db = new DatabaseSync(dbPath, { readOnly: true, timeout: 5000 });
     const row = db
-      .query(
+      .prepare(
         "SELECT metadata FROM steps WHERE step_type = 15 AND metadata IS NOT NULL ORDER BY idx DESC LIMIT 1",
       )
-      .get() as { metadata?: Uint8Array | null } | null;
-    if (!row?.metadata) return null;
+      .get();
+    if (!row || !(row.metadata instanceof Uint8Array)) return null;
     const modelEnum = decodeObservedModelEnum(row.metadata);
     return modelEnum !== null
       ? (KNOWN_MODEL_ENUM_IDS[modelEnum] ?? null)

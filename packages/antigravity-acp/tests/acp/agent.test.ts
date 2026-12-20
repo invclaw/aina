@@ -1,17 +1,9 @@
 // @ts-nocheck
-import { Database } from "bun:sqlite";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  mock,
-  spyOn,
-  test,
-} from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Adapter } from "../../src/acp/adapter";
 import { AgyAcpAgent, readObservedTurnModel } from "../../src/acp/agent";
 import { SessionManager } from "../../src/acp/sessions";
@@ -30,31 +22,31 @@ describe("AgyAcpAgent", () => {
 
   beforeEach(() => {
     stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-agent-test-state-"));
-    clientMock = { update: mock(async () => {}) };
+    clientMock = { update: vi.fn(async () => {}) };
 
-    spyOn(SessionManager.prototype, "create").mockReturnValue({
+    vi.spyOn(SessionManager.prototype, "create").mockReturnValue({
       sessionId: "s1",
       session: { cwd: process.cwd(), modelId: null },
     } as any);
-    spyOn(SessionManager.prototype, "ensure").mockResolvedValue({
+    vi.spyOn(SessionManager.prototype, "ensure").mockResolvedValue({
       cwd: process.cwd(),
       modelId: "gemini-4-neon-high",
     } as any);
-    spyOn(SessionManager.prototype, "peek").mockReturnValue({
+    vi.spyOn(SessionManager.prototype, "peek").mockReturnValue({
       cwd: process.cwd(),
       conversationId: "c1",
       modelId: "gemini-4-neon-high",
     } as any);
-    spyOn(SessionManager.prototype, "list").mockResolvedValue([
+    vi.spyOn(SessionManager.prototype, "list").mockResolvedValue([
       { sessionId: "s1", session: { cwd: process.cwd() } },
     ] as any);
-    spyOn(SessionManager.prototype, "delete").mockResolvedValue(true);
-    spyOn(SessionManager.prototype, "evict").mockImplementation(() => {});
-    spyOn(SessionManager.prototype, "adopt").mockImplementation(() => {});
-    spyOn(SessionManager.prototype, "persist").mockResolvedValue();
+    vi.spyOn(SessionManager.prototype, "delete").mockResolvedValue(true);
+    vi.spyOn(SessionManager.prototype, "evict").mockImplementation(() => {});
+    vi.spyOn(SessionManager.prototype, "adopt").mockImplementation(() => {});
+    vi.spyOn(SessionManager.prototype, "persist").mockResolvedValue();
 
-    spyOn(Adapter.prototype, "cancel").mockImplementation(() => {});
-    spyOn(Adapter.prototype, "runPrompt").mockResolvedValue({
+    vi.spyOn(Adapter.prototype, "cancel").mockImplementation(() => {});
+    vi.spyOn(Adapter.prototype, "runPrompt").mockResolvedValue({
       stopReason: "end_turn",
       error: undefined,
       conversationId: "c1",
@@ -70,7 +62,7 @@ describe("AgyAcpAgent", () => {
   });
 
   afterEach(() => {
-    mock.restore();
+    vi.restoreAllMocks();
     fs.rmSync(stateDir, { recursive: true, force: true });
   });
 
@@ -99,11 +91,11 @@ describe("AgyAcpAgent", () => {
   });
 
   test("loadSession throws if sessionId is missing", async () => {
-    expect(agent.loadSession({} as any, clientMock)).rejects.toThrow();
+    await expect(agent.loadSession({} as any, clientMock)).rejects.toThrow();
   });
 
   test("resume refuses a stored session without a conversation", async () => {
-    spyOn(SessionManager.prototype, "ensure").mockResolvedValueOnce({
+    vi.spyOn(SessionManager.prototype, "ensure").mockResolvedValueOnce({
       cwd: process.cwd(),
       modelId: null,
     } as any);
@@ -133,7 +125,7 @@ describe("AgyAcpAgent", () => {
 
   test("setConfigOption sets sandbox boolean option", async () => {
     const session: any = { cwd: process.cwd() };
-    spyOn(SessionManager.prototype, "ensure").mockResolvedValue(session);
+    vi.spyOn(SessionManager.prototype, "ensure").mockResolvedValue(session);
 
     const res = await agent.setConfigOption({
       sessionId: "s1",
@@ -155,16 +147,15 @@ describe("AgyAcpAgent", () => {
   });
 
   test("prompt sends the raw prompt text without string injection, regardless of mode", async () => {
-    const runPromptSpy = spyOn(
-      Adapter.prototype,
-      "runPrompt",
-    ).mockResolvedValue({
-      stopReason: "end_turn",
-      error: undefined,
-      conversationId: "c1",
-      lastStepIdx: 1,
-      hadUpdates: true,
-    });
+    const runPromptSpy = vi
+      .spyOn(Adapter.prototype, "runPrompt")
+      .mockResolvedValue({
+        stopReason: "end_turn",
+        error: undefined,
+        conversationId: "c1",
+        lastStepIdx: 1,
+        hadUpdates: true,
+      });
 
     const res = await agent.prompt(
       { sessionId: "s1", prompt: [{ type: "text", text: "hello" }] } as any,
@@ -178,17 +169,16 @@ describe("AgyAcpAgent", () => {
   });
 
   test("prompt sends raw text unmodified in plan mode (no injected system prompt)", async () => {
-    const runPromptSpy = spyOn(
-      Adapter.prototype,
-      "runPrompt",
-    ).mockResolvedValue({
-      stopReason: "end_turn",
-      error: undefined,
-      conversationId: "c1",
-      lastStepIdx: 1,
-      hadUpdates: true,
-    });
-    spyOn(SessionManager.prototype, "ensure").mockResolvedValue({
+    const runPromptSpy = vi
+      .spyOn(Adapter.prototype, "runPrompt")
+      .mockResolvedValue({
+        stopReason: "end_turn",
+        error: undefined,
+        conversationId: "c1",
+        lastStepIdx: 1,
+        hadUpdates: true,
+      });
+    vi.spyOn(SessionManager.prototype, "ensure").mockResolvedValue({
       cwd: process.cwd(),
       permissionMode: "plan",
       modelId: "gemini-4-neon-high",
@@ -210,8 +200,10 @@ describe("AgyAcpAgent", () => {
       lastStepIdx: 3,
       modelId: "gemini-4-neon-high",
     };
-    spyOn(SessionManager.prototype, "ensure").mockResolvedValue(session as any);
-    spyOn(Adapter.prototype, "runPrompt").mockResolvedValue({
+    vi.spyOn(SessionManager.prototype, "ensure").mockResolvedValue(
+      session as any,
+    );
+    vi.spyOn(Adapter.prototype, "runPrompt").mockResolvedValue({
       stopReason: "cancelled",
       error: "Individual quota reached.",
       conversationId: "c1",
@@ -229,16 +221,15 @@ describe("AgyAcpAgent", () => {
   });
 
   test("prompt formats ACP blocks into XML strings", async () => {
-    const runPromptSpy = spyOn(
-      Adapter.prototype,
-      "runPrompt",
-    ).mockResolvedValue({
-      stopReason: "end_turn",
-      error: undefined,
-      conversationId: "c1",
-      lastStepIdx: 1,
-      hadUpdates: true,
-    });
+    const runPromptSpy = vi
+      .spyOn(Adapter.prototype, "runPrompt")
+      .mockResolvedValue({
+        stopReason: "end_turn",
+        error: undefined,
+        conversationId: "c1",
+        lastStepIdx: 1,
+        hadUpdates: true,
+      });
 
     await agent.prompt(
       {
@@ -267,16 +258,15 @@ describe("AgyAcpAgent", () => {
   });
 
   test("prompt writes image blocks to a private temp file", async () => {
-    const runPromptSpy = spyOn(
-      Adapter.prototype,
-      "runPrompt",
-    ).mockResolvedValue({
-      stopReason: "end_turn",
-      error: undefined,
-      conversationId: "c1",
-      lastStepIdx: 1,
-      hadUpdates: true,
-    });
+    const runPromptSpy = vi
+      .spyOn(Adapter.prototype, "runPrompt")
+      .mockResolvedValue({
+        stopReason: "end_turn",
+        error: undefined,
+        conversationId: "c1",
+        lastStepIdx: 1,
+        hadUpdates: true,
+      });
 
     await agent.prompt(
       {
@@ -327,23 +317,22 @@ describe("AgyAcpAgent", () => {
         permissionMode: null,
         additionalDirs: [],
       };
-      spyOn(SessionManager.prototype, "create").mockReturnValue({
+      vi.spyOn(SessionManager.prototype, "create").mockReturnValue({
         sessionId: "s-bound",
         session: createdSession,
       });
-      spyOn(SessionManager.prototype, "ensure").mockResolvedValue(
+      vi.spyOn(SessionManager.prototype, "ensure").mockResolvedValue(
         createdSession,
       );
-      const runPromptSpy = spyOn(
-        Adapter.prototype,
-        "runPrompt",
-      ).mockResolvedValue({
-        stopReason: "end_turn",
-        error: undefined,
-        conversationId: "c-bound",
-        lastStepIdx: 1,
-        hadUpdates: true,
-      });
+      const runPromptSpy = vi
+        .spyOn(Adapter.prototype, "runPrompt")
+        .mockResolvedValue({
+          stopReason: "end_turn",
+          error: undefined,
+          conversationId: "c-bound",
+          lastStepIdx: 1,
+          hadUpdates: true,
+        });
 
       const isolatedAgent = new AgyAcpAgent({
         binary: "/nonexistent-agy",
@@ -379,8 +368,8 @@ describe("AgyAcpAgent", () => {
       lastStepIdx: -1,
       modelId: null,
     };
-    spyOn(SessionManager.prototype, "ensure").mockResolvedValue(session);
-    const runPromptSpy = spyOn(Adapter.prototype, "runPrompt");
+    vi.spyOn(SessionManager.prototype, "ensure").mockResolvedValue(session);
+    const runPromptSpy = vi.spyOn(Adapter.prototype, "runPrompt");
 
     await expect(
       agent.prompt(
@@ -458,8 +447,8 @@ describe("AgyAcpAgent", () => {
         lastStepIdx: -1,
         modelId: "gemini-4-neon-high",
       };
-      spyOn(SessionManager.prototype, "ensure").mockResolvedValue(session);
-      spyOn(Adapter.prototype, "runPrompt").mockResolvedValue({
+      vi.spyOn(SessionManager.prototype, "ensure").mockResolvedValue(session);
+      vi.spyOn(Adapter.prototype, "runPrompt").mockResolvedValue({
         stopReason: "end_turn",
         error: undefined,
         conversationId: "conv-drift",
@@ -554,7 +543,7 @@ describe("AgyAcpAgent", () => {
         ...encodeVarint(inner.length),
         ...inner,
       ]);
-      const db = new Database(path.join(conversationsDir, "conv-bot.db"));
+      const db = new DatabaseSync(path.join(conversationsDir, "conv-bot.db"));
       db.exec(
         "CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, metadata BLOB)",
       );

@@ -1,5 +1,3 @@
-import { Database } from "bun:sqlite";
-import { expect, test } from "bun:test";
 import {
   existsSync,
   mkdtempSync,
@@ -9,6 +7,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { expect, test } from "vitest";
 import {
   forkConversation,
   forkLastStep,
@@ -26,6 +26,7 @@ function writeFakeAgyForkCli(
   },
 ): string {
   const binary = join(dir, "agy");
+  const script = join(dir, "agy-fork-fake.mjs");
   const initResult = {
     protocolVersion: 1,
     agentInfo: {
@@ -39,9 +40,8 @@ function writeFakeAgyForkCli(
   };
   const forkedId = opts.forkedSessionId ?? "forked-conv-1";
   writeFileSync(
-    binary,
-    `#!/usr/bin/env bun
-import { appendFileSync } from "node:fs";
+    script,
+    `import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 const logFile = ${JSON.stringify(opts.logFile)};
@@ -59,6 +59,10 @@ for await (const line of createInterface({ input: process.stdin })) {
   }
 }
 `,
+  );
+  writeFileSync(
+    binary,
+    `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(script)} "$@"\n`,
     { mode: 0o755 },
   );
   return binary;
@@ -67,7 +71,7 @@ for await (const line of createInterface({ input: process.stdin })) {
 test("checkpoints use the final assistant step in the requested turn only", () => {
   const dir = mkdtempSync(join(tmpdir(), "agy-fork-"));
   try {
-    const db = new Database(join(dir, "test.db"));
+    const db = new DatabaseSync(join(dir, "test.db"));
     db.exec(
       "CREATE TABLE steps(idx INTEGER PRIMARY KEY, step_type INTEGER); INSERT INTO steps VALUES (0,14),(1,15),(2,23),(3,14),(4,15),(5,15),(6,23)",
     );

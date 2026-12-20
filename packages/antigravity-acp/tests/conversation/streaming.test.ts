@@ -1,6 +1,6 @@
 // @ts-nocheck
-import { Database } from "bun:sqlite";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -22,12 +22,10 @@ describe("conversation/streaming", () => {
 
   function createMockDb(id: string) {
     const dbPath = conversationDbPath(tempDir, id);
-    const sqlite = new Database(dbPath);
-    sqlite
-      .query(
-        "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
-      )
-      .run();
+    const sqlite = new DatabaseSync(dbPath);
+    sqlite.exec(
+      "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
+    );
     sqlite.close();
   }
 
@@ -38,10 +36,10 @@ describe("conversation/streaming", () => {
     payloadObj: any,
   ) {
     const dbPath = conversationDbPath(tempDir, id);
-    const sqlite = new Database(dbPath);
+    const sqlite = new DatabaseSync(dbPath);
     const payload = StepPayload.encode(StepPayload.create(payloadObj)).finish();
     sqlite
-      .query(
+      .prepare(
         "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
       )
       .run(idx, stepType, 0, payload);

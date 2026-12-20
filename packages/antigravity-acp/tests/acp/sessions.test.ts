@@ -5,7 +5,7 @@ import {
   describe,
   expect,
   test,
-} from "bun:test";
+} from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { SessionManager } from "../../src/acp/sessions";

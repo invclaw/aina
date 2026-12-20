@@ -11,6 +11,7 @@ import { hookVersion, pluginFiles } from "../src/agy/hooks.ts";
 
 const PACKAGE_ROOT = resolve(import.meta.dirname, "..");
 const NOTICE_FILES = ["LICENSE", "NOTICE", "BB-PLUGINS-LICENSE"];
+const HOOK_ENTRIES = ["steer-hook", "schedule-hook"];
 
 export function adaptHookManifest(rawHooks) {
   if (!rawHooks || typeof rawHooks !== "object" || Array.isArray(rawHooks)) {
@@ -35,13 +36,13 @@ export function adaptHookManifest(rawHooks) {
       for (const hook of entries) {
         if (
           typeof hook?.command !== "string" ||
-          !hook.command.startsWith("bun ./")
+          !hook.command.startsWith("node ./")
         ) {
           throw new Error(`Unexpected AGY hook command: ${hook?.command}`);
         }
         hook.command =
-          'if [ -n "$BB_AGY_BUN" ]; then exec "$BB_AGY_BUN" ' +
-          hook.command.slice(4) +
+          'if [ -n "$BB_AGY_NODE" ]; then ELECTRON_RUN_AS_NODE=1 exec "$BB_AGY_NODE" ' +
+          hook.command.slice(5) +
           "; else echo '{}'; fi";
         adaptedCount += 1;
       }
@@ -69,10 +70,9 @@ export async function buildAntigravityAcp({
     entryPoints: [join(sourceDir, "agy-entry.mjs")],
     outfile: join(targetDir, "agy-entry.mjs"),
     platform: "node",
-    target: "node24",
+    target: "node22",
     format: "esm",
     bundle: true,
-    external: ["bun:*"],
     metafile: true,
     banner: {
       js: 'import { createRequire as bbAgyCreateRequire } from "node:module"; const require = bbAgyCreateRequire(import.meta.url);',
@@ -81,7 +81,18 @@ export async function buildAntigravityAcp({
 
   const sourcePluginDir = join(sourceDir, "plugin");
   for (const file of pluginFiles) {
+    if (file.endsWith(".mjs")) continue;
     copyFileSync(join(sourcePluginDir, file), join(pluginOutDir, file));
+  }
+  for (const hookName of HOOK_ENTRIES) {
+    await buildFn({
+      entryPoints: [join(sourcePluginDir, `${hookName}.ts`)],
+      outfile: join(pluginOutDir, `${hookName}.mjs`),
+      platform: "node",
+      target: "node22",
+      format: "esm",
+      bundle: true,
+    });
   }
   const adaptedHooks = adaptHookManifest(
     JSON.parse(readFileSync(join(sourcePluginDir, "hooks.json"), "utf8")),

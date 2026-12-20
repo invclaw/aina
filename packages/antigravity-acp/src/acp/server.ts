@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { agent, methods, ndJsonStream } from "@agentclientprotocol/sdk";
 import pkg from "../../package.json";
 import { resolveAgyBinary } from "../agy/binary";
@@ -7,14 +8,14 @@ import { AgyAcpAgent } from "./agent";
 import { AcpClient } from "./client";
 
 function stdoutWritable(): WritableStream<Uint8Array> {
-  const sink = Bun.stdout.writer();
   return new WritableStream<Uint8Array>({
-    async write(chunk) {
-      await sink.write(chunk);
-      await sink.flush();
-    },
-    async close() {
-      await sink.end();
+    write(chunk) {
+      return new Promise<void>((resolve, reject) => {
+        process.stdout.write(chunk, (error) => {
+          if (error) reject(error);
+          else resolve();
+        });
+      });
     },
   });
 }
@@ -42,7 +43,10 @@ export function runAcp() {
     env,
   });
 
-  const stream = ndJsonStream(stdoutWritable(), Bun.stdin.stream());
+  const stream = ndJsonStream(
+    stdoutWritable(),
+    Readable.toWeb(process.stdin) as unknown as ReadableStream<Uint8Array>,
+  );
 
   const connection = agent({ name: "agy-acp" })
     .onRequest(methods.agent.initialize, () => agentImpl.initialize())

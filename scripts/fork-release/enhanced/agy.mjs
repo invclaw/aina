@@ -52,13 +52,14 @@ if (action === "status" || action === "redetect" || action === "repair") {
     execEnv,
   );
 } else {
-  const bun = join(root, "bun");
-  const args = [bun, join(adapter, "agy-entry.mjs"), ...process.argv.slice(2)];
-  if (action === "--version" || action === "-v") execve(bun, args, process.env);
+  const node = process.execPath;
+  const args = [node, join(adapter, "agy-entry.mjs"), ...process.argv.slice(2)];
+  if (action === "--version" || action === "-v")
+    execve(node, args, process.env);
   const resolved = resolveAgyCli({ env: process.env });
   if (!resolved.ok) {
     process.stderr.write(`${resolved.message}\n`);
     process.exit(1);
   }
-  execve(bun, args, buildAgyExecutionEnv(process.env, resolved.path));
+  execve(node, args, buildAgyExecutionEnv(process.env, resolved.path));
 }

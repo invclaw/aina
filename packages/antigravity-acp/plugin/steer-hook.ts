@@ -1,4 +1,5 @@
 import { request } from "node:http";
+import { text as readStreamText } from "node:stream/consumers";
 
 const event = process.argv[2] === "post" ? "post" : "pre";
 const socketPath = process.env.AGY_ACP_STEER_IPC;
@@ -56,7 +57,7 @@ if (!socketPath) {
 }
 
 try {
-  const input = await new Response(Bun.stdin.stream()).text();
+  const input = await readStreamText(process.stdin);
   const payload = JSON.parse(input);
   const result = (await postClaim(JSON.stringify(payload))) as {
     messages?: Array<{ id?: unknown; text?: unknown }>;
