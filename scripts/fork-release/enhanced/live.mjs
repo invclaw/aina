@@ -52,11 +52,11 @@ const remember = (t) =>
   "Remember token " + t + ". Reply only " + t + ". No tools.";
 const recall =
   "List only the exact tokens you were asked to remember. No tools.";
-assert.ok(
-  bb("provider", "models", provider, "--machine", machine).some(
-    (entry) => entry.model === model,
-  ),
-);
+const providerModels = bb("provider", "models", provider, "--machine", machine);
+if (!providerModels.some((entry) => entry.model === model)) {
+  console.error("Provider models:", JSON.stringify(providerModels));
+}
+assert.ok(providerModels.some((entry) => entry.model === model));
 const { id } = bb(
   "thread",
   "spawn",

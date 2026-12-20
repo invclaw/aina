@@ -1,10 +1,24 @@
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import pkg from "./package.json" with { type: "json" };
 import { probeAgyCli, resolveAgyCli } from "./src/agy/cli.ts";
 
-if (process.env.AGY_ACP_BASELINE_PEER) {
-  await import(process.env.AGY_ACP_BASELINE_PEER);
+function baselinePeer() {
+  if (process.env.AGY_ACP_BASELINE_PEER)
+    return process.env.AGY_ACP_BASELINE_PEER;
+  const stateDir =
+    process.env.AGY_ACP_STATE_DIR ??
+    (process.env.HOME ? join(process.env.HOME, ".agy-acp") : null);
+  if (stateDir === null) return null;
+  const file = join(stateDir, "baseline-peer");
+  if (!existsSync(file)) return null;
+  return readFileSync(file, "utf8").trim() || null;
+}
+
+const baseline = baselinePeer();
+if (baseline !== null) {
+  await import(pathToFileURL(baseline).href);
   process.exit(0);
 }
 

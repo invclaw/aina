@@ -20,14 +20,16 @@ function parse(text: string): unknown {
 }
 
 function timerRequest(event: unknown) {
-  if (
-    !record(event) ||
-    event.tool_name !== "schedule" ||
-    !record(event.tool_input)
-  )
-    return null;
-  const { DurationSeconds, Prompt, CronExpression, TimerCondition } =
-    event.tool_input;
+  if (!record(event)) return null;
+  const tool = record(event.toolCall) ? event.toolCall : event;
+  const name = tool.name ?? tool.tool_name;
+  const input = record(tool.args)
+    ? tool.args
+    : record(tool.tool_input)
+      ? tool.tool_input
+      : null;
+  if (name !== "schedule" || input === null) return null;
+  const { DurationSeconds, Prompt, CronExpression, TimerCondition } = input;
   if (
     typeof Prompt !== "string" ||
     !Prompt.trim() ||
@@ -42,7 +44,11 @@ function timerRequest(event: unknown) {
     return null;
   if (!/^[1-9]\d*$/.test(String(DurationSeconds))) return null;
   const callId =
-    typeof event.tool_use_id === "string" ? event.tool_use_id : undefined;
+    typeof tool.id === "string"
+      ? tool.id
+      : typeof event.tool_use_id === "string"
+        ? event.tool_use_id
+        : undefined;
   return { prompt: Prompt, delay: `${DurationSeconds}s`, callId };
 }
 

@@ -84,6 +84,49 @@ echo '{"id":"auto_timer"}'
   },
 );
 
+test.skipIf(process.platform === "win32")(
+  "routes a timer from AGY's native PreToolUse toolCall envelope",
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), "agy-schedule-native-"));
+    try {
+      const cli = join(dir, "bb");
+      writeFileSync(
+        cli,
+        `#!/bin/sh
+printf '%s\\0' "$@" >> "$0.args"
+echo '{"id":"auto_native"}'
+`,
+        { mode: 0o755 },
+      );
+      const result = spawnSync(process.execPath, [scheduleHook], {
+        env: {
+          BB_CLI: cli,
+          AGY_ACP_USE_BB_AUTOMATIONS: "1",
+          BB_THREAD_ID: "thr_origin",
+          BB_PROJECT_ID: "proj_one",
+        },
+        input: JSON.stringify({
+          hookEventName: "PreToolUse",
+          toolCall: {
+            name: "schedule",
+            id: "call-native",
+            args: { DurationSeconds: 45, Prompt: "Follow up" },
+          },
+        }),
+        encoding: "utf8",
+      });
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        decision: "deny",
+        reason: expect.stringContaining("auto_native"),
+      });
+      expect(readFileSync(`${cli}.args`, "utf8")).toContain("45s");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
 test("reports unavailable when the BB CLI cannot start and suppresses the native timer", () => {
   const result = spawnSync(process.execPath, [scheduleHook], {
     env: {
