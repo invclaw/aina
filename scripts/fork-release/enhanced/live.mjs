@@ -231,6 +231,7 @@ if (provider === "acp-agy") {
       `Call the schedule tool now with DurationSeconds 30 and Prompt "Reply only ${scheduled}. No tools." Do not call any other tool.`,
     );
     finish(id);
+    const scheduleTurnEnd = log(id).at(-1).seq;
     for (
       let n = 0;
       n < 40 && !replies(log(id)).join("").includes(scheduled);
@@ -238,7 +239,7 @@ if (provider === "acp-agy") {
     )
       await sleep(3000);
     finish(id);
-    const continuation = log(id).filter((e) => e.seq > scheduledAfter);
+    const continuation = log(id).filter((e) => e.seq > scheduleTurnEnd);
     assert.equal(
       continuation.filter((e) => e.type === "turn/completed").length,
       1,

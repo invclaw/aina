@@ -94,6 +94,12 @@ try {
       timeout: 155_000,
       maxBuffer: 8_000_000,
     });
+  const machineDeadline = Date.now() + 60_000;
+  while (Date.now() < machineDeadline) {
+    const machines = JSON.parse(invoke("bb", ["machine", "list", "--json"]));
+    if (machines.some((machine) => machine.status === "connected")) break;
+    await new Promise((done) => setTimeout(done, 500));
+  }
   await verifyBaseline(repoRoot, env, invoke);
   process.stdout.write("Source AGY deterministic baseline passed\n");
 } finally {
