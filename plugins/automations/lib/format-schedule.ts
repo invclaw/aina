@@ -1,14 +1,15 @@
 import { toString as cronstrueToString } from "cronstrue";
 import type { AutomationTrigger } from "../src/rpc-types";
+import { automationsI18n, experimental_getLocale } from "../i18n.js";
 
 export const PERSONAL_PROJECT_ID = "proj_personal";
 
-const SCHEDULE_RUN_FORMATTER = new Intl.DateTimeFormat(undefined, {
+const SCHEDULE_RUN_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
   month: "short",
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
-});
+};
 
 interface FormatScheduleStatusLabelArgs {
   enabled: boolean;
@@ -58,7 +59,7 @@ function formatCronCadence(cron: string): string {
   try {
     text = cronstrueToString(cron, { verbose: false });
   } catch {
-    return "Custom schedule";
+    return automationsI18n.tFor(experimental_getLocale(), "customSchedule");
   }
   return text
     .replace(/^At /, "")
@@ -86,7 +87,7 @@ function formatCronCadence(cron: string): string {
 
 export function formatAutomationTrigger(trigger: AutomationTrigger): string {
   if (trigger.triggerType === "once") {
-    return "One time";
+    return automationsI18n.tFor(experimental_getLocale(), "oneTime");
   }
   return formatCronCadence(trigger.cron);
 }
@@ -118,17 +119,34 @@ export function oneShotLifecycleAllowsToggle(
 }
 
 export function formatScheduleRunTime(timestamp: number): string {
-  return SCHEDULE_RUN_FORMATTER.format(new Date(timestamp));
+  const locale = experimental_getLocale();
+  return new Intl.DateTimeFormat(
+    locale === "en" ? undefined : locale,
+    SCHEDULE_RUN_DATE_OPTIONS,
+  ).format(new Date(timestamp));
 }
 
-export function formatScheduleStatusLabel({
+type ScheduleStatusResolution =
+  | {
+      kind:
+        | "running"
+        | "failed"
+        | "skipped"
+        | "completed"
+        | "expired"
+        | "paused"
+        | "not-scheduled";
+    }
+  | { kind: "next"; nextRunAt: number };
+
+function resolveScheduleStatus({
   enabled,
   nextRunAt,
   trigger,
   runCount = 0,
   lastRunStatus = null,
   now = Date.now(),
-}: FormatScheduleStatusLabelArgs): string {
+}: FormatScheduleStatusLabelArgs): ScheduleStatusResolution {
   if (trigger !== undefined) {
     const oneShotLifecycle = getOneShotLifecycle({
       enabled,
@@ -137,44 +155,97 @@ export function formatScheduleStatusLabel({
       lastRunStatus,
       now,
     });
-    if (oneShotLifecycle === "running") return "Running";
-    if (oneShotLifecycle === "failed") return "Failed";
-    if (oneShotLifecycle === "skipped") return "Skipped";
-    if (oneShotLifecycle === "completed") return "Completed";
-    if (oneShotLifecycle === "expired") return "Expired — edit to reschedule";
+    if (oneShotLifecycle === "running") return { kind: "running" };
+    if (oneShotLifecycle === "failed") return { kind: "failed" };
+    if (oneShotLifecycle === "skipped") return { kind: "skipped" };
+    if (oneShotLifecycle === "completed") return { kind: "completed" };
+    if (oneShotLifecycle === "expired") return { kind: "expired" };
   }
   if (!enabled) {
-    return "Paused";
+    return { kind: "paused" };
   }
   if (nextRunAt === null) {
-    return "Not scheduled";
+    return { kind: "not-scheduled" };
   }
-  return `Next ${formatScheduleRunTime(nextRunAt)}`;
+  return { kind: "next", nextRunAt };
+}
+
+function formatResolvedScheduleStatus(
+  resolution: ScheduleStatusResolution,
+): string {
+  const locale = experimental_getLocale();
+  switch (resolution.kind) {
+    case "running":
+      return automationsI18n.tFor(locale, "running");
+    case "failed":
+      return automationsI18n.tFor(locale, "failed");
+    case "skipped":
+      return automationsI18n.tFor(locale, "skipped");
+    case "completed":
+      return automationsI18n.tFor(locale, "completed");
+    case "expired":
+      return automationsI18n.tFor(locale, "expiredReschedule");
+    case "paused":
+      return automationsI18n.tFor(locale, "paused");
+    case "not-scheduled":
+      return automationsI18n.tFor(locale, "notScheduled");
+    case "next":
+      return automationsI18n.tFor(locale, "nextRunPrefix", {
+        time: formatScheduleRunTime(resolution.nextRunAt),
+      });
+  }
+}
+
+export function formatScheduleStatusLabel(
+  args: FormatScheduleStatusLabelArgs,
+): string {
+  return formatResolvedScheduleStatus(resolveScheduleStatus(args));
 }
 
 export function formatOverviewScheduleMetadata(
   args: FormatScheduleStatusLabelArgs,
 ): OverviewScheduleMetadata | null {
-  const label = formatScheduleStatusLabel(args);
+  const resolution = resolveScheduleStatus(args);
   if (
-    label === "Failed" ||
-    label === "Paused" ||
-    label === "Completed" ||
-    label === "Expired — edit to reschedule"
+    resolution.kind === "failed" ||
+    resolution.kind === "paused" ||
+    resolution.kind === "completed" ||
+    resolution.kind === "expired"
   ) {
     return null;
   }
-  if (label.startsWith("Next ")) {
-    return { isNextRun: true, text: label.slice("Next ".length) };
+  if (resolution.kind === "next") {
+    return {
+      isNextRun: true,
+      text: formatScheduleRunTime(resolution.nextRunAt),
+    };
   }
-  return { isNextRun: false, text: label };
+  return { isNextRun: false, text: formatResolvedScheduleStatus(resolution) };
+}
+
+export function formatDetailScheduleStatusMetadata(
+  args: FormatScheduleStatusLabelArgs,
+): OverviewScheduleMetadata | null {
+  const resolution = resolveScheduleStatus(args);
+  if (resolution.kind === "paused" || resolution.kind === "completed") {
+    return null;
+  }
+  if (resolution.kind === "next") {
+    return {
+      isNextRun: true,
+      text: formatScheduleRunTime(resolution.nextRunAt),
+    };
+  }
+  return { isNextRun: false, text: formatResolvedScheduleStatus(resolution) };
 }
 
 export function formatDetailScheduleStatusLabel(
   args: FormatScheduleStatusLabelArgs,
 ): string | null {
-  const label = formatScheduleStatusLabel(args);
-  return label === "Paused" || label === "Completed" ? null : label;
+  const resolution = resolveScheduleStatus(args);
+  return resolution.kind === "paused" || resolution.kind === "completed"
+    ? null
+    : formatResolvedScheduleStatus(resolution);
 }
 
 export function matchesAutomationStatusFilters(

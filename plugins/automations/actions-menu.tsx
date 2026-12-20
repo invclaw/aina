@@ -1,4 +1,5 @@
 import { ResourceOverflowMenu } from "@/components/ui/resource-list";
+import { automationsI18n } from "./i18n.js";
 
 export function AutomationActionsMenu({
   name,
@@ -13,13 +14,14 @@ export function AutomationActionsMenu({
   onRunNow: () => void;
   onDelete: () => void;
 }) {
+  const { t } = automationsI18n.useI18n();
   return (
     <ResourceOverflowMenu
-      label={`${name} actions`}
+      label={t("actionsAria", { name })}
       disabled={pending}
       items={[
         {
-          label: "Run now",
+          label: t("runNow"),
           icon: "Play",
           disabled: runDisabledReason !== undefined,
           disabledReason: runDisabledReason,
@@ -27,7 +29,7 @@ export function AutomationActionsMenu({
         },
         { kind: "separator" },
         {
-          label: "Delete",
+          label: t("delete"),
           icon: "Trash2",
           tone: "destructive",
           onSelect: onDelete,

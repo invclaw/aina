@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@bb/shared-ui/button";
 import { Icon, type IconName } from "@bb/shared-ui/icon";
 import { COARSE_POINTER_ICON_SIZE_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import {
   SidebarContent,
@@ -17,6 +18,10 @@ import { PROJECT_LIST_ACTION_BUTTON_CLASS } from "@bb/shared-ui/sidebar-row-clas
 import { SIDEBAR_STANDARD_ROW_PADDING_CLASS } from "@bb/shared-ui/sidebar-row-classes";
 import { CHROME_SECTION_LABEL_CLASS } from "@bb/shared-ui/chrome-style-tokens";
 import { RouteNavigationCallbackContext } from "@/components/ui/app-route-anchor";
+
+const sectionSidebarI18n = createAppI18n("section-sidebar", {
+  en: { backToApp: "Back to app" },
+});
 
 export function SectionSidebarIcon({ name }: { name: IconName }) {
   return <Icon name={name} className={COARSE_POINTER_ICON_SIZE_CLASS} />;
@@ -126,6 +131,7 @@ export function SectionSidebar({
   testIdPrefix: string;
   title: string;
 }) {
+  const { t } = sectionSidebarI18n.useTranslate();
   const isFramed = useIsSidebarFramed();
   const closeOnMobile = useCloseMobileSidebar();
   return (
@@ -149,7 +155,7 @@ export function SectionSidebar({
       />
       {backTo === null ? null : (
         <div className="shrink-0 px-2 py-2">
-          <SectionSidebarRow active={false} label="Back to app" to={backTo}>
+          <SectionSidebarRow active={false} label={t("backToApp")} to={backTo}>
             <SectionSidebarIcon name="ChevronLeft" />
           </SectionSidebarRow>
         </div>

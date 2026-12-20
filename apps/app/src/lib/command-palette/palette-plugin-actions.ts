@@ -1,4 +1,9 @@
-import { pluginCommandId, type PluginCommandId } from "@bb/domain";
+import {
+  pluginCommandId,
+  type PluginCommandId,
+  type PluginLocaleCatalog,
+} from "@bb/domain";
+import { splitPluginDisplayName } from "@bb/domain/plugin-display-name";
 import type {
   ExperimentalPluginActionContext,
   PluginCommandContext,
@@ -9,6 +14,11 @@ import { bindFocusedSurfaceActionContext } from "@/lib/plugin-action-context-pro
 import { createRetiredOpenPanel } from "@/lib/plugin-panel-controller";
 import type { PluginCommandPaletteActionSlot } from "@/lib/plugin-slots";
 import { getPluginDisplayName } from "@/lib/plugin-logos";
+import {
+  getPluginLocalesSnapshot,
+  localizePluginCommandTitle,
+  localizePluginDisplayName,
+} from "@/lib/plugin-locales";
 import type { PaletteAction } from "./palette-action";
 
 type AppCommandSlot = Extract<
@@ -25,6 +35,7 @@ export interface BuildPluginPaletteActionsArgs {
   threadId: string | null;
   projectId: string | null;
   actionContext: (pluginId: string) => ExperimentalPluginActionContext;
+  pluginLocales?: Readonly<Record<string, PluginLocaleCatalog>>;
 }
 
 function describeError(error: unknown): string {
@@ -50,6 +61,7 @@ function actionContext(
 export function buildPluginPaletteActions(
   args: BuildPluginPaletteActionsArgs,
 ): PaletteAction[] {
+  const pluginLocales = args.pluginLocales ?? getPluginLocalesSnapshot();
   const actions: PaletteAction[] = [];
   for (const slot of args.slots) {
     const context = actionContext(slot, args);
@@ -65,11 +77,29 @@ export function buildPluginPaletteActions(
       }
       if (!available) continue;
     }
+    const englishGroup = getPluginDisplayName(slot.pluginId);
+    const localizedGroup = localizePluginDisplayName(
+      slot.pluginId,
+      englishGroup,
+      pluginLocales,
+    );
+    const group =
+      localizedGroup === englishGroup
+        ? englishGroup
+        : splitPluginDisplayName(localizedGroup).name;
+    const title = localizePluginCommandTitle(
+      slot.pluginId,
+      slot.id,
+      slot.title,
+      pluginLocales,
+    );
+    const hasTranslation = title !== slot.title || group !== englishGroup;
     actions.push({
       id: `plugin:${slot.pluginId}/${slot.id}`,
       bucket: "Plugins",
-      group: getPluginDisplayName(slot.pluginId),
-      title: slot.title,
+      group,
+      title,
+      ...(hasTranslation ? { aliases: [slot.title, englishGroup] } : {}),
       shortcut: null,
       run: () => {
         const warn = (error: unknown) => {
@@ -97,6 +127,7 @@ export interface BuildPluginComposerCommandActionsArgs {
     target: EventTarget | null,
   ) => boolean;
   dispatch: (command: PluginCommandId, target: EventTarget | null) => void;
+  pluginLocales?: Readonly<Record<string, PluginLocaleCatalog>>;
 }
 
 export function buildFocusedSurfacePaletteActions({
@@ -116,15 +147,34 @@ export function buildFocusedSurfacePaletteActions({
 export function buildPluginComposerCommandActions(
   args: BuildPluginComposerCommandActionsArgs,
 ): PaletteAction[] {
+  const pluginLocales = args.pluginLocales ?? getPluginLocalesSnapshot();
   return args.slots.flatMap((slot) => {
     const command = pluginCommandId(slot.pluginId, slot.id);
     if (!args.isCommandAvailable(command, args.target)) return [];
+    const englishGroup = getPluginDisplayName(slot.pluginId);
+    const localizedGroup = localizePluginDisplayName(
+      slot.pluginId,
+      englishGroup,
+      pluginLocales,
+    );
+    const group =
+      localizedGroup === englishGroup
+        ? englishGroup
+        : splitPluginDisplayName(localizedGroup).name;
+    const title = localizePluginCommandTitle(
+      slot.pluginId,
+      slot.id,
+      slot.title,
+      pluginLocales,
+    );
+    const hasTranslation = title !== slot.title || group !== englishGroup;
     return [
       {
         id: command,
         bucket: "Plugins",
-        group: getPluginDisplayName(slot.pluginId),
-        title: slot.title,
+        group,
+        title,
+        ...(hasTranslation ? { aliases: [slot.title, englishGroup] } : {}),
         shortcut: null,
         run: () => args.dispatch(command, args.target),
       },

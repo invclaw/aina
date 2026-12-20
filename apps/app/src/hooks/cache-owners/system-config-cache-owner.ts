@@ -108,12 +108,17 @@ export function rollbackGeneralSettingsCacheTransaction({
   const queryKey = systemConfigQueryKey();
   const current = queryClient.getQueryData<SystemConfigResponse>(queryKey);
   if (current === undefined) return;
-  const reverted = Object.fromEntries(
-    Object.entries(previous).filter(([key]) => Object.hasOwn(patch, key)),
-  );
+  const nextGeneralSettings = { ...current.generalSettings };
+  for (const key of Object.keys(patch)) {
+    if (Object.hasOwn(previous, key)) {
+      Reflect.set(nextGeneralSettings, key, Reflect.get(previous, key));
+    } else {
+      Reflect.deleteProperty(nextGeneralSettings, key);
+    }
+  }
   queryClient.setQueryData<SystemConfigResponse>(queryKey, {
     ...current,
-    generalSettings: { ...current.generalSettings, ...reverted },
+    generalSettings: nextGeneralSettings,
   });
 }
 

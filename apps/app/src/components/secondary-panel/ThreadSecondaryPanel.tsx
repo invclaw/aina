@@ -21,6 +21,7 @@ import { Button } from "@bb/shared-ui/button";
 import { HEADER_PANE_ACTION_ICON_BUTTON_CLASS } from "@/components/layout/AppPageHeader";
 import { CHROME_SUBTLE_ICON_BUTTON_FOREGROUND_CLASS } from "@bb/shared-ui/chrome-style-tokens";
 import { COARSE_POINTER_COMPACT_ICON_BUTTON_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import {
   getPanelCollapseTransitionClass,
@@ -166,7 +167,21 @@ export function resolveCollapsedPanelTrafficLightReserveClassName({
   );
 }
 
-const HIDE_PANEL_LABEL = "Hide right panel";
+const secondaryPanelI18n = createAppI18n(
+  "components-secondary-panel-thread-secondary-panel",
+  {
+    en: {
+      hideRightPanel: "Hide right panel",
+      removeSplit: "Remove split",
+      rightPanelViews: "Right panel views",
+      openNewTab: "Open new tab",
+      openNewTabInPane: "Open new tab in this pane",
+      noFilePreviewContent: "No file preview content provided.",
+      panelViewUnavailable: "This panel view is unavailable.",
+      resizePanel: "Resize thread and right panel",
+    },
+  },
+);
 
 export interface SecondaryPanelFixedTab {
   ariaLabel: string;
@@ -255,6 +270,7 @@ export function ThreadSecondaryPanel({
   renderAsDrawer,
   isAtWindowTop = false,
 }: ThreadSecondaryPanelProps) {
+  const { t } = secondaryPanelI18n.useTranslate();
   const transitionsReady = usePanelCollapseTransitionsReadyContext();
   const newTabShortcut = useAppCommandShortcut("panel.newTab");
   const togglePanelShortcut = useAppCommandShortcut("panel.toggle");
@@ -434,8 +450,8 @@ export function ThreadSecondaryPanel({
       onClick={onClose}
       aria-label={
         togglePanelShortcut
-          ? `${HIDE_PANEL_LABEL} (${togglePanelShortcut.label})`
-          : HIDE_PANEL_LABEL
+          ? `${t("hideRightPanel")} (${togglePanelShortcut.label})`
+          : t("hideRightPanel")
       }
       aria-keyshortcuts={togglePanelShortcut?.ariaKeyshortcuts}
     >
@@ -461,7 +477,7 @@ export function ThreadSecondaryPanel({
           "shrink-0",
           usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
         )}
-        aria-label="Remove split"
+        aria-label={t("removeSplit")}
         onClick={onRemoveSplit}
       >
         <Icon name="CloseThreadPane" />
@@ -601,6 +617,10 @@ export function ThreadSecondaryPanel({
           <PinnedIconTab
             key={fixedTab.tab.id}
             ariaLabel={fixedTab.ariaLabel}
+            isInfoTab={
+              fixedTab.tab.id === SIDEBAR_FIXED_INFO_TAB_ID ||
+              fixedTab.label === "Info"
+            }
             isActive={
               activeSurfaceFixedTab?.tab.id === fixedTab.tab.id &&
               !hasActiveSurfaceTab
@@ -733,7 +753,7 @@ export function ThreadSecondaryPanel({
               )}
               data-sidebar-split-tab-group={paneId ?? undefined}
               role="toolbar"
-              aria-label="Right panel views"
+              aria-label={t("rightPanelViews")}
             >
               {renderPanelTabGroup({
                 activeSurfaceFixedTab,
@@ -742,8 +762,8 @@ export function ThreadSecondaryPanel({
                 fixedSurfaceTabs,
                 newTabAriaLabel:
                   onRemoveSplit === undefined
-                    ? "Open new tab"
-                    : "Open new tab in this pane",
+                    ? t("openNewTab")
+                    : t("openNewTabInPane"),
                 onBeginTabDrag,
                 onSurfaceTabReorder,
                 reserveNewTabButton: reserveNewTabControl,
@@ -802,7 +822,7 @@ export function ThreadSecondaryPanel({
                 >
                   {surfaceContent ?? (
                     <EmptyStatePanel className="mx-4 rounded-lg">
-                      No file preview content provided.
+                      {t("noFilePreviewContent")}
                     </EmptyStatePanel>
                   )}
                 </FilePreviewScrollPositionContext.Provider>
@@ -820,7 +840,7 @@ export function ThreadSecondaryPanel({
               </div>
             ) : isLayoutOpen ? (
               <EmptyStatePanel className="m-4 rounded-lg">
-                This panel view is unavailable.
+                {t("panelViewUnavailable")}
               </EmptyStatePanel>
             ) : null}
           </TabVisibleContext.Provider>
@@ -1040,6 +1060,7 @@ interface PinnedIconTabProps {
   ariaLabel: string;
   ariaKeyshortcuts?: string;
   isActive: boolean;
+  isInfoTab?: boolean;
   label: string;
   leadingVisual: ReactNode;
   onClick: () => void;
@@ -1052,6 +1073,7 @@ function PinnedIconTab({
   ariaLabel,
   ariaKeyshortcuts,
   isActive,
+  isInfoTab,
   label,
   leadingVisual,
   onClick,
@@ -1063,7 +1085,9 @@ function PinnedIconTab({
     <Tooltip>
       <TooltipTrigger asChild>
         <div
-          data-testid={label === "Info" ? "thread-info-tab" : undefined}
+          data-testid={
+            isInfoTab || label === "Info" ? "thread-info-tab" : undefined
+          }
           className={cn(
             "shrink-0",
             usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
@@ -1130,6 +1154,7 @@ function SecondaryPanelResizeHandle({
   matchesSplitDividers,
   hitTargetRef,
 }: SecondaryPanelResizeHandleProps) {
+  const { t } = secondaryPanelI18n.useTranslate();
   const transitionsReady = usePanelCollapseTransitionsReadyContext();
   const isResizing = useAtomValue(threadSecondaryPanelResizingAtom);
   const dividerClass = useIsSidebarFramed() ? "bg-border" : "bg-border-seam";
@@ -1162,7 +1187,7 @@ function SecondaryPanelResizeHandle({
               isResizing && "bg-accent/20",
             ],
       )}
-      aria-label="Resize thread and right panel"
+      aria-label={t("resizePanel")}
     >
       <span
         aria-hidden

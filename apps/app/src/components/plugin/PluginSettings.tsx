@@ -45,6 +45,38 @@ import {
   SETTINGS_DROPDOWN_CONTENT_CLASS,
   SETTINGS_DROPDOWN_TRIGGER_CLASS,
 } from "@/components/settings/settings-dropdown";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
+import {
+  localizePluginDescription,
+  localizePluginDisplayName,
+  localizePluginSettingStrings,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
+
+const pluginSettingsPageI18n = createAppI18n(
+  "components-plugin-plugin-settings",
+  {
+    en: {
+      selectPlaceholder: "Select…",
+      selectProjectPlaceholder: "Select a project…",
+      secretSetPlaceholder: "[set]",
+      secretNotSetPlaceholder: "[not set]",
+      enterFiniteNumber: "Enter a finite number",
+      couldNotSaveSetting: "Could not save this setting",
+      secretBadge: "secret",
+      loadingPluginSettings: "Loading plugin settings…",
+      couldNotLoadPluginSettings: "Could not load plugin settings.",
+      pluginNotInstalled: "This plugin is not installed.",
+      pluginDetails: "Plugin details",
+      disablePluginAria: "Disable {id}",
+      enablePluginAria: "Enable {id}",
+      configurationSection: "Configuration",
+      settingsUnavailableWhileStatus:
+        "Settings are unavailable while the plugin is {status}.",
+      enablePluginToEditSettings: "Enable this plugin to edit its settings.",
+    },
+  },
+);
 
 const MULTILINE_MIN_ROWS = 6;
 const MULTILINE_MAX_ROWS = 24;
@@ -132,6 +164,7 @@ function PluginSettingField({
   onChange,
   storedValue,
 }: PluginSettingFieldProps) {
+  const { t } = pluginSettingsPageI18n.useTranslate();
   const projects = useSidebarNavigation({
     enabled: descriptor.type === "project",
   });
@@ -169,7 +202,7 @@ function PluginSettingField({
         valueLabel={
           value.length > 0
             ? (descriptor.experimental_optionLabels?.[value] ?? value)
-            : "Select…"
+            : t("selectPlaceholder")
         }
         options={descriptor.options.map((option) => ({
           label: descriptor.experimental_optionLabels?.[option] ?? option,
@@ -202,7 +235,7 @@ function PluginSettingField({
       : [];
     const valueLabel =
       options.find((option) => option.value === value)?.label ??
-      (value.length > 0 ? value : "Select a project…");
+      (value.length > 0 ? value : t("selectProjectPlaceholder"));
     return (
       <SettingOptionPicker
         ariaDescribedBy={ariaDescribedBy}
@@ -275,7 +308,13 @@ function PluginSettingField({
       aria-label={descriptor.label}
       aria-describedby={ariaDescribedBy}
       aria-invalid={ariaInvalid}
-      placeholder={isSecret ? (secretIsSet ? "[set]" : "[not set]") : undefined}
+      placeholder={
+        isSecret
+          ? secretIsSet
+            ? t("secretSetPlaceholder")
+            : t("secretNotSetPlaceholder")
+          : undefined
+      }
       onChange={(event) => onChange(event.target.value)}
       onBlur={onBlur}
       className="h-7 w-full text-xs @min-[36rem]/settings:w-64"
@@ -310,6 +349,7 @@ function AutosavingPluginSetting({
   settingKey,
   storedValue,
 }: AutosavingPluginSettingProps) {
+  const { t } = pluginSettingsPageI18n.useTranslate();
   const queryClient = useQueryClient();
   const messageId = useId();
   const initialDraft = initialSettingDraft(descriptor, storedValue);
@@ -322,13 +362,13 @@ function AutosavingPluginSetting({
     scope: { id: `plugin-setting:${pluginId}:${settingKey}` },
     mutationFn: (value: string | boolean | typeof INVALID_NUMBER_DRAFT) => {
       if (value === INVALID_NUMBER_DRAFT)
-        throw new Error("Enter a finite number");
+        throw new Error(t("enterFiniteNumber"));
       let settingValue: string | number | boolean | null = value;
       if (descriptor.type === "number") {
         const trimmed = typeof value === "string" ? value.trim() : "";
         const parsed = Number(trimmed);
         if (trimmed.length > 0 && !Number.isFinite(parsed)) {
-          throw new Error("Enter a finite number");
+          throw new Error(t("enterFiniteNumber"));
         }
         settingValue = trimmed.length === 0 ? null : parsed;
       }
@@ -410,36 +450,72 @@ function AutosavingPluginSetting({
     save.mutate(draft);
   }
 
+  const pluginLocales = usePluginLocalesMap();
+  const localizedStrings = localizePluginSettingStrings(
+    pluginId,
+    settingKey,
+    {
+      label: descriptor.label,
+      ...(descriptor.description !== undefined
+        ? { description: descriptor.description }
+        : {}),
+      ...(descriptor.type === "select" &&
+      descriptor.experimental_optionLabels !== undefined
+        ? { optionLabels: descriptor.experimental_optionLabels }
+        : {}),
+    },
+    pluginLocales,
+  );
+  const localizedDescriptor: PluginSettingFieldDescriptor =
+    descriptor.type === "select"
+      ? {
+          ...descriptor,
+          label: localizedStrings.label,
+          ...(localizedStrings.description !== undefined
+            ? { description: localizedStrings.description }
+            : {}),
+          ...(localizedStrings.optionLabels !== undefined
+            ? { experimental_optionLabels: localizedStrings.optionLabels }
+            : {}),
+        }
+      : {
+          ...descriptor,
+          label: localizedStrings.label,
+          ...(localizedStrings.description !== undefined
+            ? { description: localizedStrings.description }
+            : {}),
+        };
   const saveError = save.isError
     ? getMutationErrorMessage({
         error: save.error,
-        fallbackMessage: "Could not save this setting",
+        fallbackMessage: t("couldNotSaveSetting"),
       })
     : null;
   return (
     <SettingsWithControl
-      label={descriptor.label}
+      label={localizedDescriptor.label}
       labelBadge={
-        descriptor.type === "string" && descriptor.secret === true
-          ? "secret"
+        localizedDescriptor.type === "string" &&
+        localizedDescriptor.secret === true
+          ? t("secretBadge")
           : undefined
       }
       controlPlacement={
-        descriptor.type === "boolean"
+        localizedDescriptor.type === "boolean"
           ? "trailing"
-          : isMultilineSetting(descriptor)
+          : isMultilineSetting(localizedDescriptor)
             ? "below"
             : "inline"
       }
-      {...(descriptor.description !== undefined
-        ? { description: descriptor.description }
+      {...(localizedDescriptor.description !== undefined
+        ? { description: localizedDescriptor.description }
         : {})}
     >
       <div className="space-y-1">
         <PluginSettingField
           ariaDescribedBy={saveError !== null ? messageId : undefined}
           ariaInvalid={saveError !== null}
-          descriptor={descriptor}
+          descriptor={localizedDescriptor}
           storedValue={storedValue}
           draft={draft}
           onBlur={saveDraft}
@@ -490,9 +566,10 @@ function PluginSettingsFieldSkeleton() {
 }
 
 function PluginSettingsFieldsSkeleton() {
+  const { t } = pluginSettingsPageI18n.useTranslate();
   return (
     <div className="space-y-4" role="status" aria-busy="true">
-      <span className="sr-only">Loading plugin settings…</span>
+      <span className="sr-only">{t("loadingPluginSettings")}</span>
       <PluginSettingsFieldSkeleton />
       <PluginSettingsFieldSkeleton />
     </div>
@@ -500,6 +577,7 @@ function PluginSettingsFieldsSkeleton() {
 }
 
 function PluginSettingsPageSkeleton() {
+  const { t } = pluginSettingsPageI18n.useTranslate();
   return (
     <div
       className="mx-auto w-full max-w-3xl"
@@ -507,7 +585,7 @@ function PluginSettingsPageSkeleton() {
       role="status"
       aria-busy="true"
     >
-      <span className="sr-only">Loading plugin settings…</span>
+      <span className="sr-only">{t("loadingPluginSettings")}</span>
       <div aria-hidden>
         <div className="mb-3 flex h-7 items-center">
           <Skeleton className="h-3 w-24" />
@@ -550,6 +628,7 @@ export function PluginSettingsPage({
   pluginId: string;
   onBackToDetails?: () => void;
 }) {
+  const { t } = pluginSettingsPageI18n.useTranslate();
   const listQuery = usePluginList({ enabled: true });
   const plugin =
     listQuery.data?.plugins.find(
@@ -561,14 +640,14 @@ export function PluginSettingsPage({
   if (listQuery.data === undefined && listQuery.isError) {
     return (
       <p className="text-sm text-muted-foreground" role="status">
-        Could not load plugin settings.
+        {t("couldNotLoadPluginSettings")}
       </p>
     );
   }
   if (plugin === null) {
     return (
       <p className="text-sm text-muted-foreground" role="status">
-        This plugin is not installed.
+        {t("pluginNotInstalled")}
       </p>
     );
   }
@@ -588,10 +667,11 @@ function PluginSettingsDetailsLink({
   pluginId: string;
   onBackToDetails?: () => void;
 }) {
+  const { t } = pluginSettingsPageI18n.useTranslate();
   const content = (
     <>
       <Icon name="ChevronLeft" className="size-3.5" aria-hidden />
-      Plugin details
+      {t("pluginDetails")}
     </>
   );
   const className =
@@ -621,6 +701,8 @@ function PluginSettingsContent({
   plugin: PluginListItem;
   onBackToDetails?: () => void;
 }) {
+  const { t } = pluginSettingsPageI18n.useTranslate();
+  const pluginLocales = usePluginLocalesMap();
   const queryClient = useQueryClient();
   const settingsSections = usePluginSlotKind("settingsSections");
   const { toggle, enabled } = usePluginEnabledMutation(plugin, () =>
@@ -629,7 +711,15 @@ function PluginSettingsContent({
   const hasAvailableSettings =
     plugin.hasSettings ||
     settingsSections.some((section) => section.pluginId === plugin.id);
-  const title = splitPluginDisplayName(plugin.name ?? plugin.id);
+  const rawName = plugin.name ?? plugin.id;
+  const title = splitPluginDisplayName(
+    localizePluginDisplayName(plugin.id, rawName, pluginLocales),
+  );
+  const localizedDescription = localizePluginDescription(
+    plugin.id,
+    plugin.description,
+    pluginLocales,
+  );
   return (
     <div className="mx-auto w-full max-w-3xl">
       <PluginSettingsDetailsLink
@@ -650,9 +740,9 @@ function PluginSettingsContent({
               <span className="min-w-0 truncate">{title.name}</span>
               {title.tag ? <PluginNameTagSlot tag={title.tag} /> : null}
             </h1>
-            {plugin.description ? (
+            {localizedDescription ? (
               <ExpandableText className="text-xs text-subtle-foreground">
-                {plugin.description}
+                {localizedDescription}
               </ExpandableText>
             ) : null}
           </div>
@@ -662,7 +752,9 @@ function PluginSettingsContent({
           checked={enabled}
           disabled={toggle.isPending}
           onCheckedChange={(next) => toggle.mutate(next)}
-          aria-label={`${enabled ? "Disable" : "Enable"} ${plugin.id}`}
+          aria-label={t(enabled ? "disablePluginAria" : "enablePluginAria", {
+            id: plugin.id,
+          })}
         />
       </header>
       <ResourceDetailStack className="mt-6">
@@ -670,7 +762,7 @@ function PluginSettingsContent({
           <PluginMachineServerAccessNotice pluginId={plugin.id} />
         ) : null}
         {enabled && plugin.enabled && hasAvailableSettings ? (
-          <ResourceDetailConfigurationSection label="Configuration">
+          <ResourceDetailConfigurationSection label={t("configurationSection")}>
             <PluginSettingsDetail plugin={plugin} />
           </ResourceDetailConfigurationSection>
         ) : null}
@@ -680,6 +772,7 @@ function PluginSettingsContent({
 }
 
 export function PluginSettingsDetail({ plugin }: { plugin: PluginListItem }) {
+  const { t } = pluginSettingsPageI18n.useTranslate();
   const settingsSections = usePluginSlotKind("settingsSections");
   const hasSettingsSections = settingsSections.some(
     (section) => section.pluginId === plugin.id,
@@ -696,8 +789,8 @@ export function PluginSettingsDetail({ plugin }: { plugin: PluginListItem }) {
           ) : (
             <p className="text-xs text-muted-foreground">
               {plugin.enabled
-                ? `Settings are unavailable while the plugin is ${plugin.status}.`
-                : "Enable this plugin to edit its settings."}
+                ? t("settingsUnavailableWhileStatus", { status: plugin.status })
+                : t("enablePluginToEditSettings")}
             </p>
           )}
         </div>

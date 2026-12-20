@@ -12,6 +12,7 @@ import { cn } from "@bb/shared-ui/lib/utils";
 import { parseSkillsPage } from "./routes";
 import { SkillsLibrary } from "./SkillsLibrary";
 import { skillsQueryClient } from "./detail-queries";
+import { skillsI18n } from "./i18n";
 
 function ResourceScrollPage({
   children,
@@ -63,6 +64,7 @@ function ResourceScrollPage({
 }
 
 export default function SkillsPanel({ subPath }: PluginNavPanelProps) {
+  const { t } = skillsI18n.useI18n();
   const sdk = useSdk();
   const page = parseSkillsPage(subPath);
   return (
@@ -74,7 +76,7 @@ export default function SkillsPanel({ subPath }: PluginNavPanelProps) {
           {page.kind === "not-found" ? (
             <ResourceListState
               state="empty"
-              message="Skill not found."
+              message={t("skillNotFound")}
               layout="detail"
             />
           ) : (

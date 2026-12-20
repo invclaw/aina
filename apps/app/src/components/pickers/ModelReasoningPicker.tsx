@@ -41,7 +41,12 @@ import {
 import { retryAuthRequiredExecutionOptions } from "@/hooks/cache-owners/system-cache-effects";
 import { resolveModelCatalogSelection } from "@/hooks/thread-creation-options/model-catalog-selection";
 import { formatModelLabel as formatFallbackModelLabel } from "@/hooks/thread-creation-options/selection-state";
-import { reasoningLevelLabel } from "@/lib/reasoning-labels";
+import {
+  localizeReasoningDisplayLabel,
+  localizeServiceTierLabel,
+  reasoningLevelLabel,
+} from "@/lib/reasoning-labels";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { useIsCompactViewport } from "@bb/shared-ui/hooks/use-compact-viewport";
 import {
   OPTION_BASE_CLASS_NAME,
@@ -114,6 +119,30 @@ export interface ModelReasoningPickerHandoff {
   onExit: () => void;
   onSelect: (selection: ModelReasoningPickerHandoffSelection) => void;
 }
+
+const modelPickerI18n = createAppI18n(
+  "components-pickers-model-reasoning-picker",
+  {
+    en: {
+      failedLoadModels: "Failed to load models",
+      couldNotLoadModels: "Could not load models.",
+      loadingModelsTrigger: "Loading models...",
+      loadingModelsSr: "Loading models",
+      mixed: "Mixed",
+      selectModel: "Select model",
+      noModelsAvailable: "No models available",
+      reasoningSuffix: " · {label} reasoning",
+      tierModeSuffix: " ({label} mode)",
+      pickerAria: "Provider, model and reasoning",
+      handoffTitle: "Handoff to new thread",
+      modelTitle: "Model",
+      providersAria: "Providers",
+      currentThreadSuffix: "{label} (current thread)",
+      exitHandoff: "Exit handoff",
+      searchModels: "Search models",
+    },
+  },
+);
 
 const FAILED_TO_LOAD_MODELS_LABEL = "Failed to load models";
 const EMPTY_MODEL_OPTIONS: readonly ModelPickerOption[] = [];
@@ -253,6 +282,7 @@ export function ModelReasoningPicker({
   handoff,
   mixed = false,
 }: ModelReasoningPickerProps) {
+  const { locale, t } = modelPickerI18n.useTranslate();
   const isCompactViewport = useIsCompactViewport();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -362,17 +392,18 @@ export function ModelReasoningPicker({
   const hasAlternateSelectionPath =
     modelOptions.length > 0 ||
     (selectedModelLoadErrorMatches && canSwitchProviders);
+  const failedToLoadModelsLabel = t("failedLoadModels");
   const selectedModelLoadErrorText =
     selectedModelLoadErrorMatches && modelLoadError
       ? formatModelLoadErrorText({
           error: modelLoadError,
           providerLabel: selectedProviderLabel,
         })
-      : "Could not load models.";
+      : t("couldNotLoadModels");
   const triggerModelLabel = showLoadingTrigger
-    ? "Loading models..."
+    ? t("loadingModelsTrigger")
     : mixed
-      ? "Mixed"
+      ? t("mixed")
       : hasSelectedModel
         ? stripModelBrandPrefix(
             selectedModelLabel,
@@ -380,14 +411,15 @@ export function ModelReasoningPicker({
           )
         : selectedModelLoadFailed
           ? hasAlternateSelectionPath
-            ? "Select model"
-            : FAILED_TO_LOAD_MODELS_LABEL
+            ? t("selectModel")
+            : failedToLoadModelsLabel
           : modelOptions.length === 0
             ? canSwitchProviders
-              ? "Select model"
-              : "No models available"
-            : "Select model";
+              ? t("selectModel")
+              : t("noModelsAvailable")
+            : t("selectModel");
   const triggerModelValueIsDestructive =
+    triggerModelLabel === failedToLoadModelsLabel ||
     triggerModelLabel === FAILED_TO_LOAD_MODELS_LABEL;
   const { base: triggerModelBase, tag: triggerModelTag } =
     splitModelLabelTag(triggerModelLabel);
@@ -395,13 +427,21 @@ export function ModelReasoningPicker({
   const selectedReasoningOption = reasoningOptions.find(
     (r) => r.value === reasoningValue,
   );
-  const triggerReasoningLabel =
+  const rawTriggerReasoningLabel =
     !hasSelectedModel || mixed
       ? null
       : (selectedReasoningOption?.label ??
         (modelIsLoading
-          ? reasoningLevelLabel(reasoningValue, undefined)
+          ? reasoningLevelLabel(reasoningValue, undefined, undefined, locale)
           : null));
+  const triggerReasoningLabel =
+    rawTriggerReasoningLabel === null
+      ? null
+      : localizeReasoningDisplayLabel(
+          reasoningValue,
+          rawTriggerReasoningLabel,
+          locale,
+        );
 
   const isPreviewing =
     previewProviderId !== null && previewProviderId !== selectedProviderId;
@@ -990,17 +1030,26 @@ export function ModelReasoningPicker({
   const TriggerIcon =
     hasSelectedModel || modelIsLoading ? ProviderIcon : undefined;
   const triggerTitleModelLabel = showLoadingTrigger
-    ? "Loading models..."
+    ? t("loadingModelsTrigger")
     : selectedModelLoadFailed
       ? selectedModelLoadErrorText
       : triggerModelLabel;
   const triggerTitle = [
     `${selectedProviderLabel}: ${triggerTitleModelLabel}`,
-    triggerReasoningLabel ? ` · ${triggerReasoningLabel} reasoning` : "",
+    triggerReasoningLabel
+      ? t("reasoningSuffix", { label: triggerReasoningLabel })
+      : "",
     selectedServiceTierOption
-      ? ` (${selectedServiceTierOption.label} mode)`
+      ? t("tierModeSuffix", {
+          label: localizeServiceTierLabel(
+            selectedServiceTierOption.id,
+            selectedServiceTierOption.label,
+            locale,
+          ),
+        })
       : "",
   ].join("");
+  const pickerAriaBase = t("pickerAria");
   const trigger = (
     <Button
       ref={triggerRef}
@@ -1009,8 +1058,8 @@ export function ModelReasoningPicker({
       size="sm"
       aria-label={
         toggleShortcut
-          ? `Provider, model and reasoning (${toggleShortcut.label})`
-          : "Provider, model and reasoning"
+          ? `${pickerAriaBase} (${toggleShortcut.label})`
+          : pickerAriaBase
       }
       aria-keyshortcuts={toggleShortcut?.ariaKeyshortcuts}
       disabled={disabled}
@@ -1040,7 +1089,7 @@ export function ModelReasoningPicker({
                 aria-hidden
               />
             )}
-            <span className="sr-only">Loading models</span>
+            <span className="sr-only">{t("loadingModelsSr")}</span>
             <Skeleton
               aria-hidden
               data-model-loading-placeholder="trigger-model"
@@ -1128,7 +1177,7 @@ export function ModelReasoningPicker({
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
         align={align}
-        mobileTitle={handoffMode ? "Handoff to new thread" : "Model"}
+        mobileTitle={handoffMode ? t("handoffTitle") : t("modelTitle")}
         mobileClassName={cn(
           "h-[min(32rem,80dvh)]",
           handoffMode && HANDOFF_DRAWER_TOP_CLASS_NAME,
@@ -1149,7 +1198,7 @@ export function ModelReasoningPicker({
         {showProviderTabs ? (
           <div
             role="group"
-            aria-label="Providers"
+            aria-label={t("providersAria")}
             className="flex shrink-0 items-center gap-0.5 overflow-x-auto overscroll-x-contain border-b border-border bg-background px-2.5 pt-1"
           >
             {providerOptions.map((provider) => {
@@ -1167,7 +1216,7 @@ export function ModelReasoningPicker({
                 handoff !== undefined &&
                 provider.value === handoff.sourceProviderId;
               const tabName = isHandoffSource
-                ? `${provider.label} (current thread)`
+                ? t("currentThreadSuffix", { label: provider.label })
                 : provider.label;
               return (
                 <button
@@ -1297,11 +1346,12 @@ export function ModelReasoningPicker({
 }
 
 function HandoffModeHeader({ onBack }: { onBack: () => void }) {
+  const { t } = modelPickerI18n.useTranslate();
   return (
     <div className="flex shrink-0 items-center gap-1 bg-background px-2 pb-1 pt-1.5">
       <button
         type="button"
-        aria-label="Exit handoff"
+        aria-label={t("exitHandoff")}
         onClick={onBack}
         className={cn(
           "flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-state-hover hover:text-foreground",
@@ -1311,7 +1361,7 @@ function HandoffModeHeader({ onBack }: { onBack: () => void }) {
         <Icon name="X" className="size-3.5" aria-hidden />
       </button>
       <span className="min-w-0 truncate text-xs font-normal text-subtle-foreground">
-        Handoff to new thread
+        {t("handoffTitle")}
       </span>
     </div>
   );
@@ -1343,6 +1393,8 @@ function ModelSearchInput({
   listboxId,
   activeOptionId,
 }: ModelSearchInputProps) {
+  const { t } = modelPickerI18n.useTranslate();
+  const searchModelsLabel = t("searchModels");
   return (
     <div className="shrink-0 border-b border-border px-1.5 py-1">
       <div className="relative">
@@ -1355,8 +1407,8 @@ function ModelSearchInput({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Search models"
-          aria-label="Search models"
+          placeholder={searchModelsLabel}
+          aria-label={searchModelsLabel}
           role="combobox"
           aria-expanded
           aria-controls={listboxId}

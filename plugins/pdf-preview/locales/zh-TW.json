@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "PDF 預覽",
+    "description": "使用瀏覽器內建檢視器預覽 PDF 檔案。"
+  }
+}

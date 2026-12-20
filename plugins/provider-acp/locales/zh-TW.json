@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "name": "ACP 供應商",
+    "description": "使用相容 ACP 協定的代理程式執行 bb 對話（支援 Grok Build、opencode、omp 等）。"
+  },
+  "settings": {
+    "preferBundledAgy": {
+      "label": "對現有 AGY 設定優先使用內建 AGY",
+      "description": "使用內建全權限介面卡，同時保留自訂指令以便隨時切回。"
+    },
+    "customAgents": {
+      "label": "自訂 Agent",
+      "description": "設定自訂 ACP Agent 清單（支援 JSON 格式）。"
+    }
+  }
+}

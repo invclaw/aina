@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "自动化",
+    "description": "定时执行周期性或单次智能体与脚本任务。"
+  },
+  "navPanels": {
+    "automations": {
+      "title": "自动化"
+    }
+  }
+}

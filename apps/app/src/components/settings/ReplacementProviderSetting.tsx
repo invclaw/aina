@@ -7,6 +7,7 @@ import {
   type ExclusiveRule,
 } from "@/lib/plugin-replacement-preference";
 import { useBbPluginIds } from "@/lib/plugin-slots";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import {
   ChoiceDropdownSetting,
   type ChoiceDropdownOption,
@@ -24,7 +25,26 @@ export interface BuiltInChoice {
   description: string;
 }
 
+const replacementProviderI18n = createAppI18n(
+  "components-settings-replacement-provider-setting",
+  {
+    en: {
+      notChosenTitle: "Not chosen",
+      notChosenDesc:
+        "Shows a plugin picker in the message, with the directive text, until you pick a plugin.",
+      automaticTitle: "Automatic",
+      choosesBuiltin: "Chooses {name}.",
+      choosesProvider: "Chooses {title} ({source}).",
+      fromBb: "from bb",
+      bundledTitle: "{title} (from bb)",
+      fromPlugin: "From the {pluginId} plugin.",
+      pluginWithDesc: "{pluginId} plugin. {description}",
+    },
+  },
+);
+
 export function ReplacementProviderSetting({
+  anchor,
   label,
   description,
   triggerAriaLabel,
@@ -34,6 +54,7 @@ export function ReplacementProviderSetting({
   value,
   onSelect,
 }: {
+  anchor?: string;
   label: string;
   description: string | null;
   triggerAriaLabel: string;
@@ -43,6 +64,7 @@ export function ReplacementProviderSetting({
   value: string;
   onSelect: (value: string) => void;
 }) {
+  const { t } = replacementProviderI18n.useTranslate();
   const bbPluginIds = useBbPluginIds();
   const isBundled = (slot: ReplacementProviderSlot) =>
     bbPluginIds.has(slot.pluginId);
@@ -55,21 +77,21 @@ export function ReplacementProviderSetting({
     rule.automatic === "none"
       ? {
           key: AUTOMATIC_REPLACEMENT_PROVIDER,
-          title: "Not chosen",
-          description:
-            "Shows a plugin picker in the message, with the directive text, until you pick a plugin.",
+          title: t("notChosenTitle"),
+          description: t("notChosenDesc"),
         }
       : {
           key: AUTOMATIC_REPLACEMENT_PROVIDER,
-          title: "Automatic",
+          title: t("automaticTitle"),
           description:
             automaticProvider === undefined
-              ? `Chooses ${builtIn?.title ?? "bb"}.`
-              : `Chooses ${automaticProvider.title} (${
-                  isBundled(automaticProvider)
-                    ? "from bb"
-                    : automaticProvider.pluginId
-                }).`,
+              ? t("choosesBuiltin", { name: builtIn?.title ?? "bb" })
+              : t("choosesProvider", {
+                  title: automaticProvider.title,
+                  source: isBundled(automaticProvider)
+                    ? t("fromBb")
+                    : automaticProvider.pluginId,
+                }),
         };
   const sharedTitles = new Set(
     slots
@@ -89,16 +111,20 @@ export function ReplacementProviderSetting({
     isBundled(slot)
       ? {
           key: replacementProviderKey(slot),
-          title: `${titleOf(slot)} (from bb)`,
-          description: slot.description ?? `From the ${slot.pluginId} plugin.`,
+          title: t("bundledTitle", { title: titleOf(slot) }),
+          description:
+            slot.description ?? t("fromPlugin", { pluginId: slot.pluginId }),
         }
       : {
           key: replacementProviderKey(slot),
           title: titleOf(slot),
           description:
             slot.description === undefined
-              ? `From the ${slot.pluginId} plugin.`
-              : `${slot.pluginId} plugin. ${slot.description}`,
+              ? t("fromPlugin", { pluginId: slot.pluginId })
+              : t("pluginWithDesc", {
+                  pluginId: slot.pluginId,
+                  description: slot.description,
+                }),
         };
   const options = [
     automaticOption,
@@ -114,6 +140,7 @@ export function ReplacementProviderSetting({
 
   return (
     <ChoiceDropdownSetting
+      anchor={anchor}
       label={label}
       description={description}
       triggerAriaLabel={triggerAriaLabel}

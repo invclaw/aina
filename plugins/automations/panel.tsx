@@ -58,6 +58,7 @@ import {
   useAutomation,
   type DetailRoute,
 } from "./automation-route.js";
+import { automationsI18n } from "./i18n.js";
 
 type OverviewEntry = AutomationsOverviewResponse["automations"][number];
 
@@ -218,10 +219,11 @@ function AutomationThreadInfoRow({
 export function AutomationsThreadInfoSection({
   threadId,
 }: ExperimentalThreadInfoProps) {
+  const { t } = automationsI18n.useI18n();
   const automations = useTargetThreadAutomations(threadId);
   if (automations.length === 0) return null;
   return (
-    <InfoSection label="Automations" count={automations.length}>
+    <InfoSection label={t("automations")} count={automations.length}>
       <InfoList
         items={automations}
         getKey={(automation) => automation.id}
@@ -377,16 +379,16 @@ function DeleteAutomationDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { t } = automationsI18n.useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         {open ? (
           <>
             <DialogHeader>
-              <DialogTitle>Delete automation?</DialogTitle>
+              <DialogTitle>{t("deleteAutomationTitle")}</DialogTitle>
               <DialogDescription>
-                &ldquo;{name}&rdquo; and its run history will be permanently
-                removed.
+                {t("deleteAutomationDesc", { name })}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -396,7 +398,7 @@ function DeleteAutomationDialog({
                 disabled={pending}
                 onClick={onCancel}
               >
-                Cancel
+                {t("cancel")}
               </Button>
               <Button
                 type="button"
@@ -404,7 +406,7 @@ function DeleteAutomationDialog({
                 disabled={pending}
                 onClick={onConfirm}
               >
-                Delete
+                {t("delete")}
               </Button>
             </DialogFooter>
           </>
@@ -423,6 +425,7 @@ function OverviewView({
   activeMode: AutomationCollectionMode;
   onModeChange: (mode: AutomationCollectionMode) => void;
 }) {
+  const { t } = automationsI18n.useI18n();
   const navigate = useBbNavigate();
   const { entries, error, refetch } = useOverview();
   const mutations = useMutations();
@@ -435,22 +438,26 @@ function OverviewView({
       try {
         await mutations[method](route);
       } catch (rpcError: unknown) {
-        toast.error(`Failed to ${method} automation: ${errorText(rpcError)}`);
+        toast.error(
+          t(enabled ? "failedToResume" : "failedToPause", {
+            error: errorText(rpcError),
+          }),
+        );
       }
     },
-    [mutations],
+    [mutations, t],
   );
 
   const runNow = useCallback(
     async (route: DetailRoute) => {
       try {
         await mutations.run(route);
-        toast.success("Run started");
+        toast.success(t("runStarted"));
       } catch (rpcError: unknown) {
-        toast.error(`Failed to run automation: ${errorText(rpcError)}`);
+        toast.error(t("failedToRun", { error: errorText(rpcError) }));
       }
     },
-    [mutations],
+    [mutations, t],
   );
 
   const requestDelete = useCallback((route: DetailRoute, name: string) => {
@@ -468,15 +475,15 @@ function OverviewView({
       .delete(deleteTarget.route)
       .then(
         () => {
-          toast.success("Automation deleted");
+          toast.success(t("automationDeleted"));
           setDeleteTarget(null);
           refetch();
         },
         (rpcError: unknown) =>
-          toast.error(`Failed to delete automation: ${errorText(rpcError)}`),
+          toast.error(t("failedToDelete", { error: errorText(rpcError) })),
       )
       .finally(() => setDeleting(false));
-  }, [deleteTarget, mutations, refetch]);
+  }, [deleteTarget, mutations, refetch, t]);
 
   const createViaChat = useCallback(
     (prompt?: string) => {
@@ -526,6 +533,7 @@ function DetailView({
   initialEditing: boolean;
   onBack: () => void;
 }) {
+  const { t } = automationsI18n.useI18n();
   const navigate = useBbNavigate();
   const { automation, error, refetch } = useAutomation(route);
   const [editingRequested, setEditingRequested] = useState(initialEditing);
@@ -562,16 +570,23 @@ function DetailView({
       mutations[method](route)
         .then(
           () => {
-            if (method === "run") toast.success("Run started");
+            if (method === "run") toast.success(t("runStarted"));
           },
           (rpcError: unknown) =>
             toast.error(
-              `Failed to ${method} automation: ${errorText(rpcError)}`,
+              t(
+                method === "pause"
+                  ? "failedToPause"
+                  : method === "resume"
+                    ? "failedToResume"
+                    : "failedToRun",
+                { error: errorText(rpcError) },
+              ),
             ),
         )
         .finally(() => setActionPending(false));
     },
-    [mutations, route],
+    [mutations, route, t],
   );
 
   const openEdit = useCallback(() => {
@@ -588,17 +603,17 @@ function DetailView({
       setActionPending(true);
       try {
         await mutations.update(route, agent);
-        toast.success("Automation updated");
+        toast.success(t("automationUpdated"));
         setEditingRequested(false);
         refetch();
       } catch (rpcError: unknown) {
-        toast.error(`Failed to update automation: ${errorText(rpcError)}`);
+        toast.error(t("failedToUpdate", { error: errorText(rpcError) }));
         throw rpcError;
       } finally {
         setActionPending(false);
       }
     },
-    [mutations, refetch, route],
+    [mutations, refetch, route, t],
   );
 
   const confirmDelete = useCallback(() => {
@@ -607,21 +622,21 @@ function DetailView({
       .delete(route)
       .then(
         () => {
-          toast.success("Automation deleted");
+          toast.success(t("automationDeleted"));
           setDeleteOpen(false);
           onBack();
         },
         (rpcError: unknown) =>
-          toast.error(`Failed to delete automation: ${errorText(rpcError)}`),
+          toast.error(t("failedToDelete", { error: errorText(rpcError) })),
       )
       .finally(() => setDeleting(false));
-  }, [mutations, route, onBack]);
+  }, [mutations, route, onBack, t]);
 
   if (error !== null) {
     return (
       <ResourceListState
         state="error"
-        message={`Couldn't load automation: ${error}`}
+        message={t("couldntLoadAutomation", { error })}
         layout="detail"
         onRetry={refetch}
       />
@@ -633,7 +648,7 @@ function DetailView({
       <DelayedLoading>
         <ResourceListState
           state="loading"
-          message="Loading automation"
+          message={t("loadingAutomation")}
           layout="detail"
         />
       </DelayedLoading>
@@ -657,7 +672,7 @@ function DetailView({
         <div className="mx-auto w-full max-w-3xl space-y-3">
           <ResourceListState
             state="error"
-            message="The stored automation configuration cannot be read."
+            message={t("storedAutomationConfigUnreadable")}
             layout="detail"
             onRetry={refetch}
           />
@@ -669,7 +684,7 @@ function DetailView({
               disabled={deleting}
               onClick={() => setDeleteOpen(true)}
             >
-              Delete automation
+              {t("deleteAutomationButton")}
             </Button>
           </div>
         </div>
@@ -691,7 +706,7 @@ function DetailView({
     overviewEntry !== undefined
       ? automationProjectLabel(overviewEntry.project)
       : route.projectId === PERSONAL_PROJECT_ID
-        ? "Personal"
+        ? t("personalProject")
         : route.projectId;
 
   return (

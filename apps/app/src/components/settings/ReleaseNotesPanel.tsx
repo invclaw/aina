@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { useQuery } from "@tanstack/react-query";
 import { Icon } from "@bb/shared-ui/icon";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { OverflowFade } from "@bb/shared-ui/overflow-fade";
 import { forkReleaseTagUrl } from "@bb/config/fork-release";
 import { openUrlInExternalBrowser } from "@/lib/url-open-routing";
@@ -29,6 +30,26 @@ const COMMIT_SUBJECT_PULL_REQUEST = /^(.*?)\s*\(#(\d+)\)$/;
 const PULL_REQUEST_BASE_URL = "https://github.com/get-bb/bb/pull/";
 const FOOTER_LINK_CLASS_NAME =
   "inline-flex w-fit shrink-0 cursor-pointer items-center gap-1 rounded-sm text-xs whitespace-nowrap text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none";
+
+const releaseNotesI18n = createAppI18n(
+  "components-settings-release-notes-panel",
+  {
+    en: {
+      oneCommitOnMain: "1 new commit on main",
+      manyCommitsOnMain: "{count} new commits on main",
+      andMore: "and {count} more",
+      changelogAria: "bb {version} changelog",
+      whatsNewInVersion: "What's new in bb {version}",
+      loadingChangelog: "Loading the changelog…",
+      couldntLoadChangelog: "Couldn't load the changelog.",
+      noChangelogInApp: "bb {version} has no changelog in the app.",
+      includesChangesSince: "This build includes changes since {version}",
+      fullChangelog: "Full changelog",
+      compareOnGitHub: "Compare on GitHub",
+      viewTagOnGitHub: "View {tag} on GitHub",
+    },
+  },
+);
 
 function ExternalLink({
   href,
@@ -121,11 +142,8 @@ function Blocks({ blocks }: { blocks: ChangelogBlock[] }) {
   });
 }
 
-function pluralCommits(count: number): string {
-  return `${String(count)} new commit${count === 1 ? "" : "s"} on main`;
-}
-
 function IncomingCommits({ update }: { update: SourceUpdateNotes }) {
+  const { t } = releaseNotesI18n.useTranslate();
   const remaining = update.commitCount - update.subjects.length;
   return (
     <ul className="mt-1 space-y-1">
@@ -155,7 +173,7 @@ function IncomingCommits({ update }: { update: SourceUpdateNotes }) {
         );
       })}
       {remaining > 0 ? (
-        <li className="pl-3">and {String(remaining)} more</li>
+        <li className="pl-3">{t("andMore", { count: String(remaining) })}</li>
       ) : null}
     </ul>
   );
@@ -170,11 +188,12 @@ export function ForkReleaseNotes({
   version: string;
   release: { tag: string; notes: string };
 }) {
+  const { t } = releaseNotesI18n.useTranslate();
   const href = forkReleaseTagUrl + encodeURIComponent(release.tag);
   return (
     <section
       id={id}
-      aria-label={`bb ${version} changelog`}
+      aria-label={t("changelogAria", { version })}
       data-updates-domain="release-notes"
       className="bg-sidebar px-4 py-3 text-xs leading-relaxed text-muted-foreground"
     >
@@ -190,7 +209,7 @@ export function ForkReleaseNotes({
         className={FOOTER_LINK_CLASS_NAME}
         onOpen={() => openUrlInExternalBrowser(href)}
       >
-        View {release.tag} on GitHub
+        {t("viewTagOnGitHub", { tag: release.tag })}
       </ExternalLink>
     </section>
   );
@@ -207,6 +226,7 @@ export function ReleaseNotesPanel({
   version,
   sourceUpdate,
 }: ReleaseNotesPanelProps) {
+  const { t } = releaseNotesI18n.useTranslate();
   const changelogQuery = useQuery(changelogEntriesQueryOptions());
   const entry = findReleaseEntry(
     version,
@@ -235,14 +255,18 @@ export function ReleaseNotesPanel({
   return (
     <section
       id={id}
-      aria-label={`bb ${version} changelog`}
+      aria-label={t("changelogAria", { version })}
       data-updates-domain="release-notes"
       className="bg-sidebar px-4 py-3 text-xs leading-relaxed text-muted-foreground"
     >
       {sourceUpdate !== null ? (
         <div className="mb-2">
           <h3 className="text-xs font-medium text-foreground">
-            {pluralCommits(sourceUpdate.commitCount)}
+            {sourceUpdate.commitCount === 1
+              ? t("oneCommitOnMain")
+              : t("manyCommitsOnMain", {
+                  count: String(sourceUpdate.commitCount),
+                })}
           </h3>
           <p className="text-2xs">
             {sourceUpdate.from === null
@@ -252,7 +276,7 @@ export function ReleaseNotesPanel({
         </div>
       ) : releaseMeta === undefined ? (
         <h3 className="mb-2 text-xs font-medium text-foreground">
-          What&apos;s new in bb {notesVersion}
+          {t("whatsNewInVersion", { version: notesVersion })}
         </h3>
       ) : (
         <div className="mb-2">
@@ -267,10 +291,10 @@ export function ReleaseNotesPanel({
       {sourceUpdate === null && entry === null ? (
         <p>
           {changelogQuery.isPending
-            ? "Loading the changelog…"
+            ? t("loadingChangelog")
             : changelogQuery.isError
-              ? "Couldn't load the changelog."
-              : `bb ${version} has no changelog in the app.`}
+              ? t("couldntLoadChangelog")
+              : t("noChangelogInApp", { version })}
         </p>
       ) : null}
       {sourceUpdate !== null || entry !== null ? (
@@ -308,7 +332,7 @@ export function ReleaseNotesPanel({
       <div className="mt-2 flex items-baseline justify-end gap-3">
         {entry !== null && nightlyBaseVersion(version) !== null ? (
           <p className="mr-auto min-w-0 text-2xs">
-            This build includes changes since {entry.version}
+            {t("includesChangesSince", { version: entry.version })}
           </p>
         ) : null}
         {sourceUpdate === null ? (
@@ -317,7 +341,7 @@ export function ReleaseNotesPanel({
             className={FOOTER_LINK_CLASS_NAME}
             onOpen={() => openReleaseNotesOnWeb(version, notesVersion)}
           >
-            Full changelog
+            {t("fullChangelog")}
             <Icon aria-hidden name="ExternalLink" className="size-3" />
           </ExternalLink>
         ) : (
@@ -326,7 +350,7 @@ export function ReleaseNotesPanel({
             className={FOOTER_LINK_CLASS_NAME}
             onOpen={() => openSourceCompareOnWeb(version, sourceUpdate)}
           >
-            Compare on GitHub
+            {t("compareOnGitHub")}
             <Icon aria-hidden name="ExternalLink" className="size-3" />
           </ExternalLink>
         )}

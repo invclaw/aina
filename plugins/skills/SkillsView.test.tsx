@@ -32,7 +32,8 @@ const sdk = createBrowserBbSdk({
   fetch: (...args) => fetch(...args),
 });
 const navigate = { toCompose: vi.fn(), toPluginPanel: vi.fn() };
-vi.mock("@get-bb/plugin-sdk/app", () => ({
+vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@get-bb/plugin-sdk/app")>()),
   useSdk: () => sdk,
   useBbNavigate: () => navigate,
   experimental_useProviders: () => ({ providers: [] }),

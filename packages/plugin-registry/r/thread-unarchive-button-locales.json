@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "thread-unarchive-button-locales",
+  "type": "registry:ui",
+  "title": "thread-unarchive-button-locales",
+  "description": "BB ui \"thread-unarchive-button-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/thread-unarchive-button-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": {\n    ariaLabel: \"取消归档会话\",\n    restoring: \"正在恢复…\",\n    unarchive: \"取消归档\",\n  },\n  \"zh-TW\": {\n    ariaLabel: \"取消封存對話\",\n    restoring: \"正在復原…\",\n    unarchive: \"取消封存\",\n  },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/thread-unarchive-button-locales.ts"
+    }
+  ]
+}

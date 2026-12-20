@@ -4,6 +4,7 @@ import {
   type Host,
   type MachineKind,
 } from "@bb/domain";
+import { createAppI18n, getAppI18nLocale } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { MACHINE_KIND_LABELS } from "@bb/shared-ui/machine-icon";
 import {
@@ -26,28 +27,71 @@ import { showMutationErrorToast } from "@/lib/mutation-errors";
 
 const DETECTED_VALUE = "detected";
 
-const KIND_PLURALS: Readonly<Record<MachineKind, string>> = {
-  laptop: "laptops",
-  desktop: "desktops",
-  server: "servers",
-  cloud: "cloud machines",
-};
+const machineTypeI18n = createAppI18n(
+  "components-settings-machine-type-settings",
+  {
+    en: {
+      unknownKind: "Unknown",
+      kind_laptop: "Laptop",
+      kind_desktop: "Desktop",
+      kind_server: "Server",
+      kind_cloud: "Cloud",
+      plural_laptop: "laptops",
+      plural_desktop: "desktops",
+      plural_server: "servers",
+      plural_cloud: "cloud machines",
+      plural_unknown: "machines of unknown type",
+      stateOn: "on",
+      stateOff: "off",
+      defaultForMachines: "Default for {machines}: {state}.",
+      couldntChangeSettings: "Couldn't change the settings for {name}.",
+      detectedSuffix: "{kind} (detected)",
+      sectionTitle: "Machine type",
+      typeLabel: "Type",
+      typeDesc:
+        "Sets the machine's icon and whether it warns when offline. bb detects it from the hardware.",
+      warnOfflineLabel: "Warn when offline",
+      warnOfflineDesc:
+        "Show a warning in the sidebar while this machine is offline. {defaultText}",
+    },
+  },
+);
 
-function kindLabel(kind: MachineKind | null): string {
-  return kind === null ? "Unknown" : MACHINE_KIND_LABELS[kind];
+function kindLabel(
+  kind: MachineKind | null,
+  locale: string = getAppI18nLocale(),
+): string {
+  if (kind === null) {
+    return machineTypeI18n.translate(locale, "unknownKind");
+  }
+  if (locale === "en") return MACHINE_KIND_LABELS[kind];
+  return machineTypeI18n.translate(locale, `kind_${kind}`);
 }
 
 function isMachineKind(value: string): value is MachineKind {
   return MACHINE_KINDS.some((kind) => kind === value);
 }
 
-export function offlineWarningDefaultText(kind: MachineKind | null): string {
+export function offlineWarningDefaultText(
+  kind: MachineKind | null,
+  locale: string = getAppI18nLocale(),
+): string {
   const machines =
-    kind === null ? "machines of unknown type" : KIND_PLURALS[kind];
-  return `Default for ${machines}: ${defaultNotifyWhenOffline(kind) ? "on" : "off"}.`;
+    kind === null
+      ? machineTypeI18n.translate(locale, "plural_unknown")
+      : machineTypeI18n.translate(locale, `plural_${kind}`);
+  const state = machineTypeI18n.translate(
+    locale,
+    defaultNotifyWhenOffline(kind) ? "stateOn" : "stateOff",
+  );
+  return machineTypeI18n.translate(locale, "defaultForMachines", {
+    machines,
+    state,
+  });
 }
 
 export function MachineTypeSettings({ host }: { host: Host }) {
+  const { locale, t } = machineTypeI18n.useTranslate();
   const update = useUpdateHostMachineSettings();
   const save = (
     change: Pick<Host, "kindOverride"> | Pick<Host, "notifyWhenOffline">,
@@ -58,19 +102,21 @@ export function MachineTypeSettings({ host }: { host: Host }) {
         onError: (error) => {
           showMutationErrorToast({
             error,
-            fallbackMessage: `Couldn't change the settings for ${host.name}.`,
+            fallbackMessage: t("couldntChangeSettings", { name: host.name }),
           });
         },
       },
     );
-  const detectedLabel = `${kindLabel(host.detectedKind)} (detected)`;
+  const detectedLabel = t("detectedSuffix", {
+    kind: kindLabel(host.detectedKind, locale),
+  });
   return (
-    <SettingsSection title="Machine type">
+    <SettingsSection title={t("sectionTitle")}>
       <SettingsRowList>
         <SettingsRow>
           <SettingsWithControl
-            label="Type"
-            description="Sets the machine's icon and whether it warns when offline. bb detects it from the hardware."
+            label={t("typeLabel")}
+            description={t("typeDesc")}
           >
             <Select
               value={host.kindOverride ?? DETECTED_VALUE}
@@ -84,7 +130,7 @@ export function MachineTypeSettings({ host }: { host: Host }) {
                   SETTINGS_INLINE_SELECT_CLASS,
                   host.kindOverride === null && "text-subtle-foreground",
                 )}
-                aria-label="Type"
+                aria-label={t("typeLabel")}
               >
                 <SelectValue />
               </SelectTrigger>
@@ -92,7 +138,7 @@ export function MachineTypeSettings({ host }: { host: Host }) {
                 <SelectItem value={DETECTED_VALUE}>{detectedLabel}</SelectItem>
                 {MACHINE_KINDS.map((kind) => (
                   <SelectItem key={kind} value={kind}>
-                    {MACHINE_KIND_LABELS[kind]}
+                    {kindLabel(kind, locale)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -101,13 +147,15 @@ export function MachineTypeSettings({ host }: { host: Host }) {
         </SettingsRow>
         <SettingsRow>
           <SettingsWithControl
-            label="Warn when offline"
-            description={`Show a warning in the sidebar while this machine is offline. ${offlineWarningDefaultText(host.kind)}`}
+            label={t("warnOfflineLabel")}
+            description={t("warnOfflineDesc", {
+              defaultText: offlineWarningDefaultText(host.kind, locale),
+            })}
           >
             <Switch
               checked={host.warnWhenOffline}
               disabled={update.isPending}
-              aria-label="Warn when offline"
+              aria-label={t("warnOfflineLabel")}
               onCheckedChange={(checked) =>
                 save({
                   notifyWhenOffline:

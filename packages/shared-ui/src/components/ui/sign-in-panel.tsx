@@ -1,4 +1,6 @@
+import { localeCatalogs } from "./sign-in-panel-locales.js";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import { createSharedTranslator } from "../../lib/document-locale";
 import { cn } from "../../lib/utils";
 import { Button } from "./button";
 import { ActivityMotion } from "./activity-motion";
@@ -269,6 +271,15 @@ export function CodeEntryForm({
   );
 }
 
+const signInPanelI18n = createSharedTranslator("shared-ui-sign-in-panel", {
+  en: {
+    pasteCodePlaceholder: "Paste the code here",
+    complete: "Complete",
+    copyCode: "Copy code",
+  },
+  ...localeCatalogs,
+});
+
 export function PasteCodeForm({
   label,
   value,
@@ -280,12 +291,13 @@ export function PasteCodeForm({
   onChange: (value: string) => void;
   onSubmit: () => void;
 }) {
+  const { t } = signInPanelI18n.useTranslate();
   return (
     <CodeEntryForm
       label={label}
       value={value}
-      placeholder="Paste the code here"
-      submitLabel="Complete"
+      placeholder={t("pasteCodePlaceholder")}
+      submitLabel={t("complete")}
       canSubmit={value.trim().length > 0}
       pending={false}
       invalid={false}
@@ -322,6 +334,7 @@ export function SignInPanel({
   toggles?: ReactNode;
   expanded?: ReactNode;
 }) {
+  const { t } = signInPanelI18n.useTranslate();
   return (
     <InlinePanel
       hasBody={status !== undefined || variant.kind !== "waiting"}
@@ -333,7 +346,7 @@ export function SignInPanel({
         <CodeDisplay
           code={variant.code}
           label={variant.label}
-          copyLabel="Copy code"
+          copyLabel={t("copyCode")}
           onCopy={variant.onCopyCode}
         />
       ) : variant.kind === "paste" ? (

@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "name": "Conductor 布局",
+    "description": "按项目与工作区组织的侧边栏：每个环境占一行，集中展示分支、PR 与代码变更行数。"
+  },
+  "commands": {
+    "run": {
+      "title": "运行工作区脚本"
+    }
+  },
+  "navPanels": {
+    "new-chat": {
+      "title": "新建对话"
+    }
+  }
+}

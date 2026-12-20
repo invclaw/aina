@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@bb/shared-ui/dialog";
 import { cn } from "@bb/shared-ui/lib/utils";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { BrowserSourceIcon } from "./BrowserSourceIcon";
 import {
   canCloseDialog,
@@ -44,12 +45,54 @@ const TILE_SELECTED_CLASS =
   "border-surface-selected-border bg-surface-selected";
 const TILE_IDLE_CLASS = "border-border";
 
+const browserImportDialogI18n = createAppI18n(
+  "components-settings-browser-import-dialog",
+  {
+    en: {
+      allowFullDiskTitle: "Allow Full Disk Access for {name}",
+      allowFullDiskDesc:
+        "{name} keeps its cookies in a protected folder. Turn on Full Disk Access for BB in System Settings → Privacy & Security, then come back. You can turn it off again after the import.",
+      fullDiskStillOff:
+        "Full Disk Access is still off. macOS may require quitting and reopening BB before the grant applies.",
+      cancel: "Cancel",
+      openSystemSettings: "Open System Settings",
+      iveTurnedItOn: "I've turned it on",
+      checkingTitle: "Checking {name}…",
+      checkingDesc: "This only takes a moment.",
+      importingTitle: "Importing from {name}…",
+      importingDesc:
+        "Reading and decrypting cookies. macOS may ask for Keychain access.",
+      cantImportTitle: "Can't import from {name}",
+      close: "Close",
+      iveQuitIt: "I've quit it",
+      tryAgain: "Try again",
+      importFromTitle: "Import from {name}",
+      whichProfileDesc:
+        "Which profile's cookies should be copied into the BB browser?",
+      sourceProfileAria: "Source profile",
+      stayClosedNotice:
+        "{name} must stay closed during the import. macOS may ask for Keychain access to its encryption key; choose Allow.",
+      importWithCount: "Import {count}",
+      import: "Import",
+      cookieCountSingular: "{count} cookie",
+      cookieCountPlural: "{count} cookies",
+    },
+  },
+);
+
 export function BrowserImportDialog({
   source: initialSource,
   desktopBrowser,
   onClose,
   onImported,
 }: BrowserImportDialogProps) {
+  const { locale, t } = browserImportDialogI18n.useTranslate();
+  const formatLocalizedCookieCount = (count: number) =>
+    locale === "en"
+      ? formatCookieCount(count)
+      : t(count === 1 ? "cookieCountSingular" : "cookieCountPlural", {
+          count: count.toLocaleString(locale),
+        });
   const [source, setSource] = useState(initialSource);
   const [step, setStep] = useState<BrowserImportDialogStep>(() =>
     initialDialogStep(initialSource),
@@ -150,64 +193,58 @@ export function BrowserImportDialog({
         {step.step === "fullDiskAccess" ? (
           <>
             <DialogHeader>
-              {title(`Allow Full Disk Access for ${source.name}`)}
+              {title(t("allowFullDiskTitle", { name: source.name }))}
               <DialogDescription>
-                {source.name} keeps its cookies in a protected folder. Turn on
-                Full Disk Access for BB in System Settings → Privacy &amp;
-                Security, then come back. You can turn it off again after the
-                import.
+                {t("allowFullDiskDesc", { name: source.name })}
               </DialogDescription>
             </DialogHeader>
             {step.checked ? (
               <p className="text-xs text-destructive-text">
-                Full Disk Access is still off. macOS may require quitting and
-                reopening BB before the grant applies.
+                {t("fullDiskStillOff")}
               </p>
             ) : null}
             <DialogFooter>
               <Button variant="outline" onClick={onClose}>
-                Cancel
+                {t("cancel")}
               </Button>
               {desktopBrowser.openFullDiskAccessSettings ? (
                 <Button
                   variant="outline"
                   onClick={() => desktopBrowser.openFullDiskAccessSettings?.()}
                 >
-                  Open System Settings
+                  {t("openSystemSettings")}
                 </Button>
               ) : null}
-              <Button onClick={recheck}>I've turned it on</Button>
+              <Button onClick={recheck}>{t("iveTurnedItOn")}</Button>
             </DialogFooter>
           </>
         ) : step.step === "checking" ? (
           <DialogHeader>
-            {title(`Checking ${source.name}…`)}
-            <DialogDescription>This only takes a moment.</DialogDescription>
+            {title(t("checkingTitle", { name: source.name }))}
+            <DialogDescription>{t("checkingDesc")}</DialogDescription>
           </DialogHeader>
         ) : step.step === "importing" ? (
           <DialogHeader>
-            {title(`Importing from ${source.name}…`)}
-            <DialogDescription>
-              Reading and decrypting cookies. macOS may ask for Keychain access.
-            </DialogDescription>
+            {title(t("importingTitle", { name: source.name }))}
+            <DialogDescription>{t("importingDesc")}</DialogDescription>
           </DialogHeader>
         ) : step.step === "blocked" ? (
           <>
             <DialogHeader>
-              {title(`Can't import from ${source.name}`)}
+              {title(t("cantImportTitle", { name: source.name }))}
               <DialogDescription>
                 {DESKTOP_BROWSER_IMPORT_FAILURE_COPY[step.reason]}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button variant="outline" onClick={onClose}>
-                Close
+                {t("close")}
               </Button>
               {isRetryableDesktopBrowserImportReason(step.reason) ? (
                 <Button onClick={recheck}>
                   {step.reason === "browserRunning"
-                    ? "I've quit it"
-                    : "Try again"}
+                    ? t("iveQuitIt")
+                    : t("tryAgain")}
                 </Button>
               ) : null}
             </DialogFooter>
@@ -215,14 +252,12 @@ export function BrowserImportDialog({
         ) : (
           <>
             <DialogHeader>
-              {title(`Import from ${source.name}`)}
-              <DialogDescription>
-                Which profile's cookies should be copied into the BB browser?
-              </DialogDescription>
+              {title(t("importFromTitle", { name: source.name }))}
+              <DialogDescription>{t("whichProfileDesc")}</DialogDescription>
             </DialogHeader>
             <div
               role="radiogroup"
-              aria-label="Source profile"
+              aria-label={t("sourceProfileAria")}
               className="flex flex-col gap-1.5"
             >
               {source.profiles.map((profile) => {
@@ -256,7 +291,7 @@ export function BrowserImportDialog({
                       </span>
                       {profile.cookieCount !== undefined ? (
                         <span className="block text-xs text-subtle-foreground">
-                          {formatCookieCount(profile.cookieCount)}
+                          {formatLocalizedCookieCount(profile.cookieCount)}
                         </span>
                       ) : null}
                     </span>
@@ -265,20 +300,23 @@ export function BrowserImportDialog({
               })}
             </div>
             <p className="text-xs text-subtle-foreground">
-              {source.name} must stay closed during the import. macOS may ask
-              for Keychain access to its encryption key; choose Allow.
+              {t("stayClosedNotice", { name: source.name })}
             </p>
             <DialogFooter>
               <Button variant="outline" onClick={onClose}>
-                Cancel
+                {t("cancel")}
               </Button>
               <Button
                 onClick={runImport}
                 disabled={sourceProfileDirectory === null}
               >
                 {selectedProfile?.cookieCount !== undefined
-                  ? `Import ${formatCookieCount(selectedProfile.cookieCount)}`
-                  : "Import"}
+                  ? t("importWithCount", {
+                      count: formatLocalizedCookieCount(
+                        selectedProfile.cookieCount,
+                      ),
+                    })
+                  : t("import")}
               </Button>
             </DialogFooter>
           </>

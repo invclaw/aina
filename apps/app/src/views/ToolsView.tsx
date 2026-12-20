@@ -65,6 +65,7 @@ import {
 import { ResourceListState } from "@bb/shared-ui/resource-list";
 import { Skeleton } from "@bb/shared-ui/skeleton";
 import { PluginsOverview } from "@/components/plugin/PluginsOverview";
+import { pluginsI18n } from "@/components/plugin/plugins-i18n";
 import {
   CatalogPluginDetail,
   CatalogPluginDetailBanner,
@@ -178,6 +179,7 @@ function PluginsToolView({
 }
 
 function PluginDetailToolView({ detailKey }: { detailKey: string }) {
+  const { t } = pluginsI18n.useTranslate();
   const navigate = useNavigate();
   const openNewThread = useOpenNewThread();
   const location = useLocation();
@@ -264,7 +266,7 @@ function PluginDetailToolView({ detailKey }: { detailKey: string }) {
     onSuccess: (_data, deletedPlugin) => {
       const isLocal = pluginIsLocalSource(deletedPlugin);
       pluginToast.success(
-        isLocal ? "Plugin removed from bb" : "Plugin uninstalled",
+        isLocal ? t("pluginRemovedToast") : t("pluginUninstalledToast"),
         deletedPlugin,
         "catalog",
       );
@@ -275,7 +277,9 @@ function PluginDetailToolView({ detailKey }: { detailKey: string }) {
     onError: (error, plugin) => {
       const isLocal = pluginIsLocalSource(plugin);
       pluginToast.error(
-        isLocal ? "Plugin removal failed" : "Plugin uninstall failed",
+        isLocal
+          ? t("pluginRemovalFailedToast")
+          : t("pluginUninstallFailedToast"),
         plugin,
         "installed",
         pluginAdminErrorMessage(error),
@@ -334,7 +338,7 @@ function PluginDetailToolView({ detailKey }: { detailKey: string }) {
     detailContent = (
       <ResourceListState
         state="error"
-        message="Couldn't load plugin."
+        message={t("couldntLoadPlugin")}
         layout="detail"
         maxWidthClassName="max-w-5xl"
         onRetry={() => void listQuery.refetch()}
@@ -380,7 +384,7 @@ function PluginDetailToolView({ detailKey }: { detailKey: string }) {
     detailContent = (
       <ResourceListState
         state="error"
-        message="Couldn't load plugin."
+        message={t("couldntLoadPlugin")}
         layout="detail"
         maxWidthClassName="max-w-5xl"
         onRetry={() => void catalogQuery.refetch()}
@@ -392,7 +396,7 @@ function PluginDetailToolView({ detailKey }: { detailKey: string }) {
     detailContent = (
       <ResourceListState
         state="error"
-        message="Couldn't load the installed plugin."
+        message={t("couldntLoadInstalledPlugin")}
         layout="detail"
         maxWidthClassName="max-w-5xl"
         onRetry={() => void listQuery.refetch()}
@@ -402,7 +406,7 @@ function PluginDetailToolView({ detailKey }: { detailKey: string }) {
     detailContent = (
       <ResourceListState
         state="empty"
-        message="Plugin not found."
+        message={t("pluginNotFound")}
         layout="detail"
         maxWidthClassName="max-w-5xl"
       />
@@ -438,8 +442,8 @@ function PluginDetailToolView({ detailKey }: { detailKey: string }) {
               <ConfirmDeleteDialogContent
                 title={
                   pluginIsLocalSource(deleteTarget)
-                    ? "Remove plugin from bb?"
-                    : "Uninstall plugin?"
+                    ? t("removePluginTitle")
+                    : t("uninstallPluginTitle")
                 }
                 description={pluginRemovalDescription(deleteTarget)}
                 confirmLabel={pluginRemovalLabel(deleteTarget)}
@@ -480,6 +484,7 @@ const BROWSE_TAB_CONTEXT = { kind: "thread" } as const;
 const NO_FIXED_TABS: readonly SecondaryPanelFixedTab[] = [];
 
 export function PluginsView({ detailKey }: { detailKey?: string } = {}) {
+  const { t } = pluginsI18n.useTranslate();
   const location = useLocation();
   const navigate = useNavigate();
   const focusReturnRef = useRef<HTMLButtonElement | null>(null);
@@ -713,7 +718,7 @@ export function PluginsView({ detailKey }: { detailKey?: string } = {}) {
           panelGroupKey="extensions-plugin-details"
           resetKey="extensions-plugin-details"
           contentKey={activePluginId ?? "extensions-plugins"}
-          drawerLabel="Plugin details"
+          drawerLabel={t("pluginDetails")}
           drawerFallback={<ResourceBodyFallback />}
           mainPanelId="extensions-main-panel"
           main={mainContent}

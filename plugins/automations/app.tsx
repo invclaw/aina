@@ -6,6 +6,7 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { composerCustomization } from "./composer";
 import { PANEL_PATH, parseSubPath, useAutomation } from "./automation-route.js";
+import { automationsI18n } from "./i18n.js";
 
 const loadPanel = () => import("./panel.js");
 
@@ -20,16 +21,17 @@ const AutomationsThreadInfoSection = experimental_lazy(() =>
 );
 
 function useAutomationsPageTitle({ subPath }: PluginNavPanelProps) {
+  const { t } = automationsI18n.useI18n();
   const parsed = parseSubPath(subPath);
   const { automation } = useAutomation(parsed?.route ?? null);
   return parsed
     ? {
         breadcrumbs: [
-          { label: "Installed", to: "/plugins/automations/automations" },
+          { label: t("installed"), to: "/plugins/automations/automations" },
           { label: automation?.name ?? parsed.route.automationId },
         ],
       }
-    : { title: subPath === "browse" ? "Browse" : "Installed" };
+    : { title: subPath === "browse" ? t("browse") : t("installed") };
 }
 
 export default definePluginApp((app) => {

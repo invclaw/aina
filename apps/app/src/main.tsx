@@ -1,7 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { I18nextProvider } from "react-i18next";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
+import { getResolvedLocale } from "./hooks/useAppLocale";
+import { appI18next, syncI18nextLocale } from "./lib/i18n/i18next";
+import { preloadInitialRouteLocale } from "./lib/i18n/preload-locale";
 import { PluginActionContextProvider } from "./lib/plugin-action-context-provider";
 import { App } from "./App";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
@@ -56,6 +60,10 @@ if (window.location.pathname === PAIR_ROUTE_PATH) {
     window.history.replaceState(window.history.state, "", "/");
   }
 }
+const initialLocale = getResolvedLocale();
+syncI18nextLocale(initialLocale);
+preloadInitialRouteLocale(initialLocale);
+
 startInitialThreadReads(appQueryClient, {
   pathname: window.location.pathname,
   signedIn: getAccessState().signedIn,
@@ -92,20 +100,22 @@ createRoot(document.getElementById("root")!, {
   },
 }).render(
   <StrictMode>
-    <AppErrorBoundary>
-      <QueryClientProvider client={appQueryClient}>
-        <AccessGate>
-          <BrowserRouter>
-            <RouteNavigationProvider>
-              <PluginActionContextProvider>
-                <App />
-              </PluginActionContextProvider>
-            </RouteNavigationProvider>
-            <AppToaster />
-            <ApplicationUrlDialog />
-          </BrowserRouter>
-        </AccessGate>
-      </QueryClientProvider>
-    </AppErrorBoundary>
+    <I18nextProvider i18n={appI18next}>
+      <AppErrorBoundary>
+        <QueryClientProvider client={appQueryClient}>
+          <AccessGate>
+            <BrowserRouter>
+              <RouteNavigationProvider>
+                <PluginActionContextProvider>
+                  <App />
+                </PluginActionContextProvider>
+              </RouteNavigationProvider>
+              <AppToaster />
+              <ApplicationUrlDialog />
+            </BrowserRouter>
+          </AccessGate>
+        </QueryClientProvider>
+      </AppErrorBoundary>
+    </I18nextProvider>
   </StrictMode>,
 );

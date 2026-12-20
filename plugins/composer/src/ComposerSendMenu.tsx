@@ -15,12 +15,7 @@ import {
   experimental_useComposerContributions as useComposerContributions,
   type ExperimentalComposerAction,
 } from "@get-bb/plugin-sdk/app";
-
-const MODIFIER_LABELS: Record<ExperimentalComposerAction["kind"], string> = {
-  send: "Send",
-  queue: "Queue",
-  steer: "Steer",
-};
+import { composerPluginI18n } from "./i18n.js";
 
 export function ComposerSendMenu({
   children,
@@ -37,6 +32,8 @@ export function ComposerSendMenu({
   canSubmit: boolean;
   onSubmit: (() => void) | undefined;
 }) {
+  const { t } = composerPluginI18n.useI18n();
+  const sendOptionsLabel = t("sendOptions");
   const isCompactViewport = useIsCompactViewport();
   const { sendMenuItems: contributions, MenuEntry } =
     useComposerContributions();
@@ -59,7 +56,7 @@ export function ComposerSendMenu({
             name={queue ? "ListEnd" : "CornerDownRight"}
             className={cn("size-4", queue && "-scale-x-100")}
           />
-          {MODIFIER_LABELS[modifierKind ?? "steer"]}
+          {t(modifierKind ?? "steer")}
         </DropdownMenuItem>
       ) : null}
       {contributions.map((contribution) => (
@@ -76,7 +73,7 @@ export function ComposerSendMenu({
     if (!canSubmit) return children;
     return (
       <CompactLongPressMenu
-        label="Send options"
+        label={sendOptionsLabel}
         onOpenChange={handleOpenChange}
         items={items}
       >
@@ -114,7 +111,7 @@ export function ComposerSendMenu({
             type="button"
             size="sm"
             variant="ghost"
-            aria-label="Send options"
+            aria-label={sendOptionsLabel}
             disabled={!canSubmit}
             aria-hidden={hasInput ? undefined : true}
             className={cn(
@@ -128,7 +125,11 @@ export function ComposerSendMenu({
             />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" side="top" mobileTitle="Send options">
+        <DropdownMenuContent
+          align="end"
+          side="top"
+          mobileTitle={sendOptionsLabel}
+        >
           {items}
         </DropdownMenuContent>
       </DropdownMenu>

@@ -7,6 +7,7 @@ import {
 } from "@dnd-kit/sortable";
 import { COARSE_POINTER_COMPACT_ICON_SIZE_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
 import { Icon, type IconName } from "@bb/shared-ui/icon";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { AppCommandShortcutHint } from "@/components/commands/AppCommandShortcutHint";
 import { useAppCommandShortcut } from "@/components/commands/AppCommandProvider";
@@ -69,7 +70,18 @@ interface NewTabActionRowProps {
   dragHandle?: ReactNode;
 }
 
-const ACTIONS_SECTION_LABEL = "Actions";
+const newTabActionsI18n = createAppI18n(
+  "components-secondary-panel-new-tab-actions",
+  {
+    en: {
+      actions: "Actions",
+      openBrowser: "Open browser",
+      startTerminal: "Start terminal",
+      reorder: "Reorder {label}",
+    },
+  },
+);
+
 const NEW_TAB_ACTION_DRAG_HANDLE_CLASS =
   "relative cursor-grab touch-none opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring active:cursor-grabbing group-hover:opacity-100 [@media(hover:none)]:opacity-100";
 const OPEN_BROWSER_ACTION_ID = "file-search-result-open-browser";
@@ -92,6 +104,7 @@ export function useNewTabActions({
   startTerminalDisabled = false,
   startTerminalTrailing,
 }: UseNewTabActionsArgs): NewTabAction[] {
+  const { t } = newTabActionsI18n.useTranslate();
   const storedOrder = useAtomValue(newTabActionOrderAtom);
   const terminalShortcut = useAppCommandShortcut("terminal.open");
   const showOpenBrowser =
@@ -102,7 +115,7 @@ export function useNewTabActions({
     actions.push({
       id: OPEN_BROWSER_ACTION_ID,
       icon: actionIcon("Globe"),
-      label: "Open browser",
+      label: t("openBrowser"),
       disabled: false,
       shortcut: null,
       trailing: null,
@@ -113,7 +126,7 @@ export function useNewTabActions({
     actions.push({
       id: START_TERMINAL_ACTION_ID,
       icon: actionIcon("Terminal"),
-      label: "Start terminal",
+      label: t("startTerminal"),
       disabled: startTerminalDisabled,
       shortcut: terminalShortcut,
       trailing: startTerminalTrailing ?? null,
@@ -170,6 +183,7 @@ export function matchNewTabActions(
 }
 
 export function NewTabActions({ actions }: NewTabActionsProps) {
+  const { t } = newTabActionsI18n.useTranslate();
   if (actions.length === 0) {
     return null;
   }
@@ -177,7 +191,7 @@ export function NewTabActions({ actions }: NewTabActionsProps) {
   return (
     <div data-testid="new-tab-actions" className="flex min-w-0 flex-col">
       <section>
-        <LauncherSectionHeader label={ACTIONS_SECTION_LABEL} className="pb-1" />
+        <LauncherSectionHeader label={t("actions")} className="pb-1" />
         <NewTabActionList actions={actions} />
       </section>
     </div>
@@ -264,6 +278,7 @@ function ReorderableNewTabActionList({
 }
 
 function SortableNewTabActionRow({ action }: SortableNewTabActionRowProps) {
+  const { t } = newTabActionsI18n.useTranslate();
   const { dragBindings, setNodeRef, style } = useSidebarSortable({
     id: action.id,
     disabled: false,
@@ -278,7 +293,7 @@ function SortableNewTabActionRow({ action }: SortableNewTabActionRowProps) {
           <button
             type="button"
             ref={setActivatorNodeRef}
-            aria-label={`Reorder ${action.label}`}
+            aria-label={t("reorder", { label: action.label })}
             className={cn(
               LAUNCHER_ROW_ICON_CLASS,
               NEW_TAB_ACTION_DRAG_HANDLE_CLASS,

@@ -18,6 +18,7 @@ import {
   DropdownMenuSubTrigger,
 } from "@bb/shared-ui/dropdown-menu";
 import { Icon } from "@bb/shared-ui/icon";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import {
   ActionMenuItem,
   ActionMenuSeparator,
@@ -238,6 +239,10 @@ function ThreadActionMenuRow({
   );
 }
 
+const threadActionMenuItemsI18n = createAppI18n("thread-action-menu-items", {
+  en: { back: "Back" },
+});
+
 function ThreadActionDrawerStep({
   entry,
   onBack,
@@ -245,6 +250,7 @@ function ThreadActionDrawerStep({
   entry: ThreadActionMenuEntry;
   onBack: () => void;
 }) {
+  const { t } = threadActionMenuItemsI18n.useTranslate();
   return (
     <>
       <DropdownMenuItem
@@ -254,7 +260,7 @@ function ThreadActionDrawerStep({
         }}
       >
         <Icon name="ChevronLeft" aria-hidden="true" />
-        Back
+        {t("back")}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuLabel>

@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "内联可视化",
+    "description": "在智能体回复消息中内联渲染 HTML 可视化图表与文件 Markdown 文档。"
+  }
+}

@@ -1,0 +1,26 @@
+export const localeCatalogs = {
+  "zh-CN": {
+    timeJustPassed: "该时间刚刚过去，请重新选择。",
+    sendingWhen: "将于 {when} 发送",
+    sendLaterTitle: "定时发送",
+    newThreadDesc: "选择此会话开始的时间。将使用输入框中已选的模型和环境。",
+    messageDesc: "选择此消息发送的时间。",
+    cancel: "取消",
+    scheduling: "定时中…",
+    scheduleSend: "确认定时发送",
+    nothingToSchedule: "没有可定时发送的内容",
+    nothingToScheduleDesc: "请先输入消息，再选择定时发送。",
+  },
+  "zh-TW": {
+    timeJustPassed: "該時間剛剛過去，請重新選擇。",
+    sendingWhen: "將於 {when} 傳送",
+    sendLaterTitle: "排程傳送",
+    newThreadDesc: "選擇此對話開始的時間。將使用輸入框中已選的模型與環境。",
+    messageDesc: "選擇此訊息傳送的時間。",
+    cancel: "取消",
+    scheduling: "排程中…",
+    scheduleSend: "確認排程傳送",
+    nothingToSchedule: "沒有可排程傳送的內容",
+    nothingToScheduleDesc: "請先輸入訊息，再選擇排程傳送。",
+  },
+};

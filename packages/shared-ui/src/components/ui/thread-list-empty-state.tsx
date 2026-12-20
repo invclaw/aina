@@ -1,9 +1,16 @@
+import { localeCatalogs } from "./thread-list-empty-state-locales.js";
+import { createSharedTranslator } from "../../lib/document-locale";
 import { EmptyState } from "./empty-state";
 
-export const NO_THREADS_MESSAGE = "No threads";
+const messages = createSharedTranslator("shared-ui-thread-list-empty-state", {
+  en: { noThreads: "No threads" },
+  ...localeCatalogs,
+});
+
+export const NO_THREADS_MESSAGE = messages.catalog.en.noThreads;
 
 export function ThreadListEmptyState({
-  message = NO_THREADS_MESSAGE,
+  message,
   showIcon = true,
   className,
 }: {
@@ -11,9 +18,14 @@ export function ThreadListEmptyState({
   showIcon?: boolean;
   className?: string;
 }) {
+  const { t } = messages.useTranslate();
+  const resolvedMessage =
+    message === undefined || message === NO_THREADS_MESSAGE
+      ? t("noThreads")
+      : message;
   return (
     <EmptyState
-      message={message}
+      message={resolvedMessage}
       icon={showIcon ? "MessageSquare" : undefined}
       className={className}
       iconClassName="size-3.5 text-subtle-foreground/50"

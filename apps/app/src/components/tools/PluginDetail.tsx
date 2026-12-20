@@ -87,6 +87,13 @@ import {
   isOfficialPlugin,
   OFFICIAL_PLUGIN_MARKETPLACE,
 } from "@/lib/official-plugins";
+import { getAppI18nLocale } from "@/lib/i18n/create-namespace";
+import { pluginsI18n } from "@/components/plugin/plugins-i18n";
+import {
+  localizePluginDescription,
+  localizePluginDisplayName,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
 
 function pluginMarketplaceUrl({
   marketplace,
@@ -105,14 +112,21 @@ function copyMarketplaceLinkItems(
   url: string | null,
 ): ResourceOverflowMenuItem[] {
   if (url === null) return [];
+  const locale = getAppI18nLocale();
   return [
     {
-      label: "Copy marketplace link",
+      label: pluginsI18n.translate(locale, "copyMarketplaceLink"),
       icon: "Copy",
       onSelect: () =>
         void copyToClipboardWithToast(url, {
-          successMessage: "Marketplace link copied",
-          errorMessage: "Failed to copy marketplace link.",
+          successMessage: pluginsI18n.translate(
+            locale,
+            "marketplaceLinkCopied",
+          ),
+          errorMessage: pluginsI18n.translate(
+            locale,
+            "failedToCopyMarketplaceLink",
+          ),
         }),
     },
   ];
@@ -123,13 +137,17 @@ export function pluginIsLocalSource(plugin: PluginListItem): boolean {
 }
 
 export function pluginRemovalLabel(plugin: PluginListItem): string {
-  return pluginIsLocalSource(plugin) ? "Remove from bb" : "Uninstall";
+  const locale = getAppI18nLocale();
+  return pluginIsLocalSource(plugin)
+    ? pluginsI18n.translate(locale, "removeFromBb")
+    : pluginsI18n.translate(locale, "uninstall");
 }
 
 export function pluginRemovalDescription(plugin: PluginListItem): string {
+  const locale = getAppI18nLocale();
   return pluginIsLocalSource(plugin)
-    ? `Remove "${plugin.id}" from bb and delete its settings, secrets, stored files, and schedules? Its source files stay on disk. To move it to another directory, install the new path instead; that keeps its settings.`
-    : `Uninstall "${plugin.id}" and delete its managed files, settings, secrets, stored files, and schedules?`;
+    ? pluginsI18n.translate(locale, "removeLocalConfirmDesc", { id: plugin.id })
+    : pluginsI18n.translate(locale, "uninstallConfirmDesc", { id: plugin.id });
 }
 
 function PluginLocalSource({
@@ -143,13 +161,14 @@ function PluginLocalSource({
   openDisabled: boolean;
   onOpen: () => void;
 }) {
+  const { t } = pluginsI18n.useTranslate();
   const { copied, copy } = useClipboardCopy({
     text: path,
-    errorMessage: "Failed to copy path.",
+    errorMessage: t("failedToCopyPath"),
   });
 
   return (
-    <ResourceDefinitionSection label="Source">
+    <ResourceDefinitionSection label={t("sourceSection")}>
       <div className="flex min-w-0 items-center gap-3">
         <Icon
           name="Folder"
@@ -175,15 +194,15 @@ function PluginLocalSource({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <ResourceActionButton
-            label="Open source"
+            label={t("openSource")}
             icon="ExternalLink"
             disabled={openDisabled}
-            disabledReason={openDisabled ? "No editor configured" : undefined}
+            disabledReason={openDisabled ? t("noEditorConfigured") : undefined}
             onClick={onOpen}
           />
           <ResourceActionButton
             label={`Copy plugin path: ${path}`}
-            tooltipLabel={copied ? "Copied" : "Copy path"}
+            tooltipLabel={copied ? t("copied") : t("copyPath")}
             icon={copied ? "Check" : "Copy"}
             onClick={() => void copy()}
           />
@@ -211,8 +230,9 @@ function PluginListingPicker({
   selectedMarketplace: string;
   onSelect: (marketplace: string) => void;
 }) {
+  const { t } = pluginsI18n.useTranslate();
   return (
-    <ResourceDefinitionSection label="Install from">
+    <ResourceDefinitionSection label={t("installFromSection")}>
       <RadioGroup
         value={selectedMarketplace}
         onValueChange={onSelect}
@@ -285,6 +305,26 @@ export function CatalogPluginDetail({
   catalogEntries: readonly PluginCatalogSearchEntry[];
   onOpenPlugin: (pluginId: string) => void;
 }) {
+  const pluginLocales = usePluginLocalesMap();
+  const localizedDisplayName = localizePluginDisplayName(
+    entry.pluginId,
+    entry.displayName,
+    pluginLocales,
+  );
+  const localizedDescription = localizePluginDescription(
+    entry.pluginId,
+    entry.description,
+    pluginLocales,
+  );
+  const localizedEntry =
+    localizedDisplayName !== entry.displayName ||
+    localizedDescription !== entry.description
+      ? {
+          ...entry,
+          displayName: localizedDisplayName,
+          description: localizedDescription ?? entry.description,
+        }
+      : entry;
   const presentation = pluginInstallCountPresentation(entry);
   const count = presentation?.tone === "count" ? presentation : undefined;
   const installBlocker = catalogEntryInstallBlocker(entry);
@@ -294,7 +334,7 @@ export function CatalogPluginDetail({
     entry.marketplace,
   );
   const overflowItems = copyMarketplaceLinkItems(pluginMarketplaceUrl(entry));
-  const entryTitle = splitPluginDisplayName(entry.displayName);
+  const entryTitle = splitPluginDisplayName(localizedDisplayName);
   return (
     <ResourceDetailPage
       maxWidthClassName="max-w-5xl"
@@ -308,7 +348,7 @@ export function CatalogPluginDetail({
       metadata={<PluginMarketplaceByline entry={entry} />}
       actions={
         <PluginCatalogInstallControl
-          displayName={entry.displayName}
+          displayName={localizedDisplayName}
           installed={false}
           showLabel
           disabled={installBlocker !== null}
@@ -324,14 +364,14 @@ export function CatalogPluginDetail({
       overflowMenu={
         overflowItems.length === 0 ? undefined : (
           <ResourceOverflowMenu
-            label={`${entry.displayName} actions`}
+            label={`${localizedDisplayName} actions`}
             items={overflowItems}
           />
         )
       }
     >
       <ResourceDetailStack>
-        <PluginMarketplaceListingSections entry={entry} />
+        <PluginMarketplaceListingSections entry={localizedEntry} />
         {entry.listings.length > 1 ? (
           <PluginListingPicker
             entry={entry}
@@ -356,12 +396,13 @@ export function CatalogPluginDetailBanner({
   entry: PluginCatalogSearchEntry;
   onOpenPlugin: (pluginId: string) => void;
 }) {
+  const { t } = pluginsI18n.useTranslate();
   if (entry.incompatibleReason !== null) {
     return (
       <PluginBannerBar
         tone="warning"
         icon="AlertTriangle"
-        title="Update bb to install this plugin"
+        title={t("updateBbToInstall")}
         detail={entry.incompatibleReason}
       />
     );
@@ -371,11 +412,11 @@ export function CatalogPluginDetailBanner({
     <PluginBannerBar
       tone="warning"
       icon="AlertTriangle"
-      title="Another plugin uses this ID"
+      title={t("anotherPluginUsesId")}
       detail={`remove the installed “${entry.pluginId}” to install this one.`}
       action={
         <PluginBannerOpenButton
-          label="View installed plugin"
+          label={t("viewInstalledPlugin")}
           onClick={() => onOpenPlugin(entry.pluginId)}
         />
       }
@@ -504,6 +545,8 @@ export function PluginDetail({
   onConfigure?: () => void;
   configurationPath?: string;
 }) {
+  const { t } = pluginsI18n.useTranslate();
+  const pluginLocales = usePluginLocalesMap();
   const navigate = useNavigate();
   const settingsSections = usePluginSlotKind("settingsSections");
   const sourceQuery = usePluginSource(plugin?.id ?? "", {
@@ -520,7 +563,7 @@ export function PluginDetail({
     return (
       <ResourceListState
         state="empty"
-        message="Plugin not found."
+        message={t("pluginNotFound")}
         layout="detail"
         maxWidthClassName="max-w-5xl"
       />
@@ -532,12 +575,12 @@ export function PluginDetail({
   const updatesWithBb = plugin.source.startsWith("builtin:");
   const installedAt = sourceQuery.data?.installedAt ?? null;
   const installedValue = updatesWithBb
-    ? "Updates with bb"
+    ? t("updatesWithBb")
     : installedAt !== null
       ? formatAbsoluteDate(installedAt)
       : sourceQuery.isPending
-        ? "Loading…"
-        : "Install date unavailable";
+        ? t("loadingEllipsis")
+        : t("installDateUnavailable");
   const hasReleaseControl =
     hasUpdateManagement &&
     (plugin.updateState.availableVersion !== null ||
@@ -552,7 +595,16 @@ export function PluginDetail({
     plugin.hasSettings ||
     settingsSections.some((section) => section.pluginId === plugin.id);
 
-  const pluginName = plugin.name ?? plugin.id;
+  const pluginName = localizePluginDisplayName(
+    plugin.id,
+    plugin.name ?? plugin.id,
+    pluginLocales,
+  );
+  const pluginDescription = localizePluginDescription(
+    plugin.id,
+    plugin.description,
+    pluginLocales,
+  );
   const pluginTitle = splitPluginDisplayName(pluginName);
   const marketplaceUrl = pluginMarketplaceUrl(
     catalogEntry ?? {
@@ -565,7 +617,7 @@ export function PluginDetail({
     ...(canEditSource
       ? [
           {
-            label: "Edit",
+            label: t("edit"),
             icon: "Edit" as const,
             disabled: pending,
             onSelect: () => onEdit(plugin),
@@ -579,7 +631,7 @@ export function PluginDetail({
       disabled: pending || plugin.provenance === "builtin",
       disabledReason:
         plugin.provenance === "builtin"
-          ? "Included with BB; disable this plugin instead."
+          ? t("includedDisableInstead")
           : undefined,
       onSelect: () => onDelete(plugin),
     },
@@ -609,7 +661,7 @@ export function PluginDetail({
         hasConfiguration ? (
           <ResourceActionButton
             label={`${pluginName} settings`}
-            tooltipLabel="Settings"
+            tooltipLabel={t("settingsTooltip")}
             icon="Settings"
             onClick={() => {
               if (onConfigure) {
@@ -625,7 +677,11 @@ export function PluginDetail({
         <Switch
           checked={plugin.enabled}
           disabled={pending}
-          aria-label={`${plugin.enabled ? "Disable" : "Enable"} ${pluginName}`}
+          aria-label={
+            plugin.enabled
+              ? t("disablePluginAria", { name: pluginName })
+              : t("enablePluginAria", { name: pluginName })
+          }
           onCheckedChange={() => onToggle(plugin)}
         />
       }
@@ -643,13 +699,29 @@ export function PluginDetail({
             data-resource-detail-section="overview"
           >
             <PluginOverviewLead
-              description={
-                plugin.description ?? "This plugin does not describe itself."
-              }
+              description={pluginDescription ?? t("noPluginDescription")}
             />
           </section>
         ) : (
-          <PluginMarketplaceOverview entry={catalogEntry} />
+          <PluginMarketplaceOverview
+            entry={
+              localizePluginDescription(
+                catalogEntry.pluginId,
+                catalogEntry.description,
+                pluginLocales,
+              ) !== catalogEntry.description
+                ? {
+                    ...catalogEntry,
+                    description:
+                      localizePluginDescription(
+                        catalogEntry.pluginId,
+                        catalogEntry.description,
+                        pluginLocales,
+                      ) ?? catalogEntry.description,
+                  }
+                : catalogEntry
+            }
+          />
         )}
         {canEditSource ? (
           <PluginLocalSource
@@ -662,7 +734,7 @@ export function PluginDetail({
           <PluginMarketplaceSource entry={catalogEntry} />
         ) : null}
         <ResourceDetailReleaseSection
-          label="Details"
+          label={t("detailsSection")}
           actions={
             hasReleaseControl ? (
               <PluginDetailReleaseControl plugin={plugin} />
@@ -674,25 +746,29 @@ export function PluginDetail({
               <PluginMarketplaceDetailMetadata entry={catalogEntry} />
             )}
             <PluginDetailMetadataItem
-              label={updatesWithBb ? "Delivery" : "Installed"}
+              label={updatesWithBb ? t("deliveryLabel") : t("installedLabel")}
             >
               {installedValue}
             </PluginDetailMetadataItem>
-            <PluginDetailMetadataItem label="Version">
+            <PluginDetailMetadataItem label={t("versionLabel")}>
               <span className="font-mono">{plugin.version}</span>
             </PluginDetailMetadataItem>
             {plugin.offeredBy === null ? null : (
-              <PluginDetailMetadataItem label="Installed by">
+              <PluginDetailMetadataItem label={t("installedByLabel")}>
                 {plugin.offeredBy.installedBy === "source"
-                  ? `${plugin.offeredBy.sourceName}, automatically`
-                  : `You, from ${plugin.offeredBy.sourceName}`}
+                  ? t("installedByAuto", {
+                      source: plugin.offeredBy.sourceName,
+                    })
+                  : t("installedByYou", {
+                      source: plugin.offeredBy.sourceName,
+                    })}
               </PluginDetailMetadataItem>
             )}
           </PluginDetailMetadata>
           {hasReleaseUpdate ? (
             <div className="space-y-1">
               <p className="text-2xs font-medium text-subtle-foreground">
-                Update
+                {t("updateLabel")}
               </p>
               <PluginDetailReleaseStatus plugin={plugin} />
             </div>
@@ -700,12 +776,12 @@ export function PluginDetail({
         </ResourceDetailReleaseSection>
         <PluginIncludes plugin={plugin} configurationPath={configurationPath} />
         {plugin.services.length > 0 ? (
-          <ResourceActivitySection label="Background services">
+          <ResourceActivitySection label={t("backgroundServices")}>
             <PluginServices plugin={plugin} />
           </ResourceActivitySection>
         ) : null}
         {plugin.schedules.length > 0 ? (
-          <ResourceActivitySection label="Scheduled jobs">
+          <ResourceActivitySection label={t("scheduledJobs")}>
             <PluginSchedules plugin={plugin} />
           </ResourceActivitySection>
         ) : null}

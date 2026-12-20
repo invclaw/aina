@@ -12,6 +12,7 @@ import {
 } from "@bb/shared-ui/copy-button";
 import { formatHomePathForDisplay } from "@bb/shared-ui/lib/utils";
 import { useFittedPathMiddle } from "@bb/shared-ui/truncate-path-middle";
+import { createSharedTranslator } from "@bb/shared-ui/lib/document-locale";
 
 function measureCopyIconWidth(container: HTMLElement): number {
   const label = container.querySelector("button");
@@ -21,7 +22,20 @@ function measureCopyIconWidth(container: HTMLElement): number {
   return icon.getBoundingClientRect().width + (Number.isNaN(gap) ? 0 : gap);
 }
 
+const directoryRowI18n = createSharedTranslator(
+  "core-contributions-directory-row",
+  {
+    en: {
+      directoryCopied: "Directory copied",
+      failedToCopyDirectory: "Failed to copy directory",
+      directory: "Directory",
+      copyDirectory: "Copy directory",
+    },
+  },
+);
+
 function DirectoryValue({ path }: { path: string }) {
+  const { t } = directoryRowI18n.useTranslate();
   const { containerRef, fitted } = useFittedPathMiddle<HTMLDivElement>(
     formatHomePathForDisplay(path),
     measureCopyIconWidth,
@@ -30,18 +44,18 @@ function DirectoryValue({ path }: { path: string }) {
   const copy = useCallback(async () => {
     if (copied) return;
     if (await copyToClipboard({ text: path })) {
-      toast.success("Directory copied");
+      toast.success(t("directoryCopied"));
       markCopied();
     } else {
-      toast.error("Failed to copy directory");
+      toast.error(t("failedToCopyDirectory"));
     }
-  }, [copied, markCopied, path]);
+  }, [copied, markCopied, path, t]);
   return (
-    <DetailRow icon="FolderOpen" label="Directory">
+    <DetailRow icon="FolderOpen" label={t("directory")}>
       <div ref={containerRef} className="min-w-0">
         <CopyableInlineLabelView
           text={path}
-          label="Copy directory"
+          label={t("copyDirectory")}
           title={path}
           copied={copied}
           onCopy={() => {

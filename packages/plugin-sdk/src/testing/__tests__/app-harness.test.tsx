@@ -32,6 +32,9 @@ const {
   UrlLink: UrlLink,
   experimental_useAppPanel,
   experimental_useFixedTabTarget,
+  experimental_useLocale,
+  experimental_getLocale,
+  experimental_createPluginI18n,
   ThreadChat,
   useBbNavigate,
   useSdk,
@@ -2026,7 +2029,7 @@ describe("sidebar navigation test runtime", () => {
 });
 
 it("defaults missing distribution fields in baseline slot fixtures", async () => {
-  const { hiddenProviders, ...settings } = defaultAppSettings;
+  const { hiddenProviders, locale, ...settings } = defaultAppSettings;
   const config = {
     serverId: "",
     routes: [],
@@ -2071,7 +2074,7 @@ it("defaults missing distribution fields in baseline slot fixtures", async () =>
       return config;
     }
     async updateGeneralSettings() {
-      return { ...settings, hiddenProviders: undefined };
+      return { ...settings, hiddenProviders: undefined, locale: undefined };
     }
   }
   function Probe() {
@@ -2086,6 +2089,8 @@ it("defaults missing distribution fields in baseline slot fixtures", async () =>
           hasAttention,
           generalSettings.hiddenProviders,
           result.hiddenProviders,
+          generalSettings.locale,
+          result.locale,
         ]),
       );
     }
@@ -2104,7 +2109,7 @@ it("defaults missing distribution fields in baseline slot fixtures", async () =>
   fireEvent.click(slot.getByText("Save"));
   expect(
     await slot.findByText(
-      JSON.stringify([true, hiddenProviders, hiddenProviders]),
+      JSON.stringify([true, hiddenProviders, hiddenProviders, locale, locale]),
     ),
   ).toBeDefined();
 });
@@ -2286,5 +2291,75 @@ describe("thread creation context clients", () => {
     stop = host.mount("team", app);
     expect(() => host.capture()).toThrow("plugin_context_changed");
     expect(host.capture()).toEqual({});
+  });
+
+  it("exposes experimental_useLocale and experimental_getLocale with reactive updates", async () => {
+    function LocaleProbe() {
+      const locale = experimental_useLocale();
+      return (
+        <div data-testid="locale-probe">
+          {locale}:{experimental_getLocale()}
+        </div>
+      );
+    }
+
+    const view = renderSlot(
+      { component: LocaleProbe },
+      {},
+      { experimental_locale: "zh-CN" },
+    );
+    expect(view.getByTestId("locale-probe").textContent).toBe("zh-CN:zh-CN");
+
+    await view.experimental_setLocale("ja");
+    expect(view.getByTestId("locale-probe").textContent).toBe("ja:ja");
+    view.unmount();
+  });
+
+  it("provides experimental_createPluginI18n with reactive locale switching, fallback, and interpolation", async () => {
+    const pluginI18n = experimental_createPluginI18n({
+      en: {
+        greeting: "Hello {name}",
+        onlyEnglish: "English fallback",
+      },
+      "zh-CN": {
+        greeting: "你好，{name}",
+      },
+      "zh-TW": {
+        greeting: "哈囉，{name}",
+      },
+    });
+
+    function I18nProbe() {
+      const { locale, t } = pluginI18n.useI18n();
+      return (
+        <div data-testid="i18n-probe">
+          {locale}|{t("greeting", { name: "bb" })}|{t("onlyEnglish")}|
+          {pluginI18n.t("greeting", { name: "sync" })}
+        </div>
+      );
+    }
+
+    const view = renderSlot(
+      { component: I18nProbe },
+      {},
+      { experimental_locale: "zh-Hant-HK" },
+    );
+    expect(view.getByTestId("i18n-probe").textContent).toBe(
+      "zh-Hant-HK|哈囉，bb|English fallback|哈囉，sync",
+    );
+
+    await view.experimental_setLocale("zh-SG");
+    expect(view.getByTestId("i18n-probe").textContent).toBe(
+      "zh-SG|你好，bb|English fallback|你好，sync",
+    );
+
+    await view.experimental_setLocale("fr-FR");
+    expect(view.getByTestId("i18n-probe").textContent).toBe(
+      "fr-FR|Hello bb|English fallback|Hello sync",
+    );
+    expect(pluginI18n.tFor("zh-CN", "greeting", { name: "测试" })).toBe(
+      "你好，测试",
+    );
+    view.unmount();
   });
 });

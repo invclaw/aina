@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "Tailscale",
+    "description": "一键配置 Tailscale Serve，通过 https://<machine>.<tailnet>.ts.net 私密访问当前 bb。"
+  }
+}

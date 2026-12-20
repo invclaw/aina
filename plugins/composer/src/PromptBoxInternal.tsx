@@ -1004,6 +1004,8 @@ function usePostCompositionKeyDownEvents(): WeakSet<KeyboardEvent> {
   return ref.current;
 }
 
+import { composerPluginI18n } from "./i18n.js";
+
 function isIPadHardwareEnterCandidate(event: KeyboardEvent): boolean {
   return (
     isNonImeKey(event, "Enter") &&
@@ -1014,7 +1016,7 @@ function isIPadHardwareEnterCandidate(event: KeyboardEvent): boolean {
 export function PromptBoxInternal({
   id,
   onEscape,
-  placeholder = "Ask anything. @ to mention files, folders, or sections",
+  placeholder: placeholderProp,
   autoFocus = true,
   destination,
   executionControls,
@@ -1034,6 +1036,8 @@ export function PromptBoxInternal({
   history,
   voice,
 }: ExperimentalComposerInput) {
+  const { t: tComposer } = composerPluginI18n.useI18n();
+  const placeholder = placeholderProp ?? tComposer("defaultPlaceholder");
   const compactWhen = compact?.when ?? null;
   const compactPlaceholder = compact?.placeholder;
   const renderer = useComposerRenderer();
@@ -1056,13 +1060,14 @@ export function PromptBoxInternal({
     disabledReason: submitDisabledReason,
     label: submitLabel,
     icon: submitIcon,
-    title: submitTitle = "Submit (Enter)",
+    title: submitTitleProp,
     isRunning = false,
     onStop,
     enter: primarySubmitAction,
     modifier: modifierSubmitAction,
     showModifierInMenu,
   } = submission;
+  const submitTitle = submitTitleProp ?? tComposer("submitEnter");
   const onSubmit = primarySubmitAction.run;
   const onModifierSubmit = modifierSubmitAction?.run;
   const {
@@ -3487,7 +3492,7 @@ export function PromptBoxInternal({
                         event.preventDefault();
                       }}
                       onClick={collapsePromptBox}
-                      aria-label="Collapse prompt box"
+                      aria-label={tComposer("collapsePromptBox")}
                       className={cn(
                         CHROME_SUBTLE_ICON_BUTTON_FOREGROUND_CLASS,
                         COARSE_POINTER_PROMPT_ICON_ACTION_BUTTON_CLASS,
@@ -3521,7 +3526,7 @@ export function PromptBoxInternal({
             <ComposerPopupHost
               open={composerMenuOpen}
               placement={mentionMenuPlacement}
-              label={popupContribution?.popup.label ?? "Suggestions"}
+              label={popupContribution?.popup.label ?? tComposer("suggestions")}
               interactive={popupContribution !== null}
               popupKey={popupContribution?.key ?? null}
               popupRef={typeaheadMenuRef}
@@ -3661,7 +3666,7 @@ export function PromptBoxInternal({
                           aria-label={
                             !voice.isSupported
                               ? voice.unsupportedMessage
-                              : "Start voice input"
+                              : tComposer("startVoiceInput")
                           }
                           disabled={!canStartVoiceInput}
                           onPointerDown={handleVoicePointerDown}
@@ -3687,7 +3692,7 @@ export function PromptBoxInternal({
                         type="button"
                         size="icon"
                         variant="secondary"
-                        aria-label="Stop run"
+                        aria-label={tComposer("stopRun")}
                         onClick={onStop}
                         className={
                           showCompactLayout
@@ -3707,7 +3712,7 @@ export function PromptBoxInternal({
                         type="button"
                         size={showCompactLayout ? "icon" : "sm"}
                         variant="default"
-                        aria-label="Start voice input"
+                        aria-label={tComposer("startVoiceInput")}
                         onPointerDown={handleVoicePointerDown}
                         onClick={startVoiceInput}
                         className={cn(

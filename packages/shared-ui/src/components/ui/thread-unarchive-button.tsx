@@ -1,6 +1,20 @@
+import { localeCatalogs } from "./thread-unarchive-button-locales.js";
 import { Button } from "./button";
+import { createSharedTranslator } from "../../lib/document-locale";
 import { ActivityMotion } from "./activity-motion";
 import { Icon } from "./icon";
+
+const threadUnarchiveI18n = createSharedTranslator(
+  "shared-ui-thread-unarchive-button",
+  {
+    en: {
+      ariaLabel: "Unarchive thread",
+      restoring: "Restoring…",
+      unarchive: "Unarchive",
+    },
+    ...localeCatalogs,
+  },
+);
 
 export function ThreadUnarchiveButton({
   isPending,
@@ -11,13 +25,14 @@ export function ThreadUnarchiveButton({
   onUnarchive: () => void;
   variant?: "icon" | "secondary";
 }) {
+  const { t } = threadUnarchiveI18n.useTranslate();
   const isSecondary = variant === "secondary";
   return (
     <Button
       type="button"
       variant={isSecondary ? "secondary" : "ghost"}
       size={isSecondary ? undefined : "icon"}
-      aria-label="Unarchive thread"
+      aria-label={t("ariaLabel")}
       onClick={onUnarchive}
       disabled={Boolean(isPending)}
       className={
@@ -26,9 +41,9 @@ export function ThreadUnarchiveButton({
     >
       {isSecondary ? (
         isPending ? (
-          "Restoring…"
+          t("restoring")
         ) : (
-          "Unarchive"
+          t("unarchive")
         )
       ) : isPending ? (
         <ActivityMotion motion="spin" icon="Spinner" iconClassName="size-3" />

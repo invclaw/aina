@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "sidebar-customize-panel-locales",
+  "type": "registry:ui",
+  "title": "sidebar-customize-panel-locales",
+  "description": "BB ui \"sidebar-customize-panel-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/sidebar-customize-panel-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": { done: \"完成\" },\n  \"zh-TW\": { done: \"完成\" },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/sidebar-customize-panel-locales.ts"
+    }
+  ]
+}

@@ -335,6 +335,11 @@
       "types": "./src/lib/utils.ts",
       "default": "./src/lib/utils.ts"
     },
+    "./lib/document-locale": {
+      "source": "./src/lib/document-locale.ts",
+      "types": "./src/lib/document-locale.ts",
+      "default": "./src/lib/document-locale.ts"
+    },
     "./lib/ime-keyboard": {
       "source": "./src/lib/ime-keyboard.ts",
       "types": "./src/lib/ime-keyboard.ts",

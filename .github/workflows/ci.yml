@@ -124,6 +124,9 @@ jobs:
           BASE_BRANCH: ${{ github.base_ref || github.event.repository.default_branch }}
         run: node scripts/ci-check-runner.mjs --check repo-rules --base "origin/$BASE_BRANCH"
 
+      - name: Check i18n guardrails
+        run: node scripts/ci-check-runner.mjs --check i18n-guardrails --force
+
       - name: Check tests observe processes by handle
         run: node scripts/ci-check-runner.mjs --check test-process-identity --force
 

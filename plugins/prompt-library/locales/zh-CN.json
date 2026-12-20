@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "提示词库",
+    "description": "搜索历史提示词、收藏常用模板并一键插入输入框。"
+  },
+  "commands": {
+    "search-prompts": {
+      "title": "搜索提示词"
+    }
+  }
+}

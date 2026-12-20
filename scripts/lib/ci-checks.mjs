@@ -476,6 +476,21 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       semantic: semanticCheck({ scripts: ["scripts/check-repo-rules.mjs"] }),
     }),
     definition({
+      id: "i18n-guardrails",
+      title: "Check i18n guardrails",
+      gate: "Required PR checks",
+      actions: {
+        workflow: ".github/workflows/ci.yml",
+        job: "plan",
+        step: "Check i18n guardrails",
+        mode: "check",
+      },
+      when: () => true,
+      reason: () => "required on every change",
+      resolve: () => node(["scripts/check-i18n.mjs"]),
+      semantic: semanticCheck({ scripts: ["scripts/check-i18n.mjs"] }),
+    }),
+    definition({
       id: "test-process-identity",
       title: "Check tests observe processes by handle",
       gate: "Required PR checks",
@@ -521,6 +536,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
           "scripts/ci-check-runner.test.mjs",
           "scripts/ci-docker.test.mjs",
           "scripts/resource-runtime.test.mjs",
+          "scripts/check-i18n.test.mjs",
         ]),
       semantic: semanticCheck({
         scripts: [
@@ -538,6 +554,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
           "scripts/ci-check-runner.test.mjs",
           "scripts/ci-docker.test.mjs",
           "scripts/resource-runtime.test.mjs",
+          "scripts/check-i18n.test.mjs",
         ],
       }),
     }),
@@ -633,7 +650,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
           [
             "node scripts/check-format.mjs",
             "bash -n scripts/daily-security",
-            "pnpm exec oxlint scripts/daily-security.test.mjs scripts/upstream-review{,.test}.mjs scripts/ci-status{,.test}.mjs scripts/local-ci{,.test}.mjs scripts/local-release{,.test}.mjs scripts/ci-checks{,.test}.mjs scripts/ci-parity{,.test}.mjs scripts/ci-queue{,.test}.mjs scripts/ci-receipts{,.test}.mjs scripts/ci-check-runner{,.test}.mjs scripts/ci-docker{,.test}.mjs scripts/ci-image.mjs",
+            "pnpm exec oxlint scripts/daily-security.test.mjs scripts/upstream-review{,.test}.mjs scripts/ci-status{,.test}.mjs scripts/local-ci{,.test}.mjs scripts/local-release{,.test}.mjs scripts/ci-checks{,.test}.mjs scripts/ci-parity{,.test}.mjs scripts/ci-queue{,.test}.mjs scripts/ci-receipts{,.test}.mjs scripts/ci-check-runner{,.test}.mjs scripts/ci-docker{,.test}.mjs scripts/ci-image.mjs scripts/check-i18n{,.test}.mjs",
           ].join(" && "),
         ),
       semantic: semanticCheck({ scripts: ["standalone scripts lint"] }),

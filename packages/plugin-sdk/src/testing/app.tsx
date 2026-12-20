@@ -1,4 +1,5 @@
 import { experimental_PluginRpcCallError } from "../rpc-contract.js";
+import { createPluginI18nWithRuntime } from "../app-i18n.js";
 import { invalidateTags, pluginTagScope } from "@bb/query-tags";
 import { QueryClient } from "@tanstack/react-query";
 import {
@@ -273,8 +274,12 @@ export interface SdkCall {
 }
 type System = PluginBrowserBbSdk["system"];
 type Config = Awaited<ReturnType<System["config"]>>;
-type FakeSettings = Omit<Config["generalSettings"], "hiddenProviders"> & {
+type FakeSettings = Omit<
+  Config["generalSettings"],
+  "hiddenProviders" | "locale"
+> & {
   hiddenProviders?: string[];
+  locale?: Config["generalSettings"]["locale"];
 };
 type FakeSystem = Omit<System, "config" | "updateGeneralSettings"> & {
   config(
@@ -431,6 +436,10 @@ interface SlotEnv {
   settingsState: PluginSettingsState;
   bbContext: BbContext;
   pluginId: string;
+  localeStore: {
+    getSnapshot(): string;
+    subscribe(listener: () => void): () => void;
+  };
   questionFormHost: ExperimentalQuestionFormHost;
   navigate: BbNavigate;
   navigateCalls: NavigateCall[];
@@ -599,13 +608,16 @@ function testComposerMentionText(mention: ComposerMention): string {
 }
 
 function withProviderDefaults(settings: unknown) {
-  if (
-    typeof settings !== "object" ||
-    settings === null ||
-    ("hiddenProviders" in settings && settings.hiddenProviders !== undefined)
-  )
-    return settings;
-  return { ...settings, hiddenProviders: [] };
+  if (typeof settings !== "object" || settings === null) return settings;
+  const hasHiddenProviders =
+    "hiddenProviders" in settings && settings.hiddenProviders !== undefined;
+  const hasLocale = "locale" in settings && settings.locale !== undefined;
+  if (hasHiddenProviders && hasLocale) return settings;
+  return {
+    ...settings,
+    ...(hasHiddenProviders ? {} : { hiddenProviders: [] }),
+    ...(hasLocale ? {} : { locale: "system" as const }),
+  };
 }
 
 function createSdkFakeNode(
@@ -741,6 +753,8 @@ interface TestRealtimeConnectionStore {
   subscribe(listener: () => void): () => void;
   setState(state: PluginRealtimeConnectionState): void;
 }
+
+let currentTestLocale = "en";
 
 const SlotEnvContext = createContext<SlotEnv | null>(null);
 
@@ -998,6 +1012,30 @@ const NOT_FOUND_ENVIRONMENT: ExperimentalEnvironmentState = Object.freeze({
 });
 const LOADING_THREAD_STORAGE_FILES: ExperimentalThreadStorageFilesState =
   Object.freeze({ status: "loading", files: null });
+
+const FALLBACK_TEST_LOCALE_STORE = {
+  subscribe: () => () => {},
+  getSnapshot: () => currentTestLocale,
+};
+
+function testUseLocale(): string {
+  const store =
+    useContext(SlotEnvContext)?.localeStore ?? FALLBACK_TEST_LOCALE_STORE;
+  return useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getSnapshot,
+  );
+}
+
+function testGetLocale(): string {
+  return currentTestLocale;
+}
+
+const testCreatePluginI18n = createPluginI18nWithRuntime(
+  testUseLocale,
+  testGetLocale,
+);
 
 function useSlotEnv(hook: string): SlotEnv {
   const env = useContext(SlotEnvContext);
@@ -2109,6 +2147,9 @@ const testPluginSdkApp = {
   experimental_usePluginId(): string {
     return useSlotEnv("experimental_usePluginId").pluginId;
   },
+  experimental_useLocale: testUseLocale,
+  experimental_getLocale: testGetLocale,
+  experimental_createPluginI18n: testCreatePluginI18n,
   experimental_useQuestionFormHost(): ExperimentalQuestionFormHost {
     return useSlotEnv("experimental_useQuestionFormHost").questionFormHost;
   },
@@ -2902,6 +2943,8 @@ export interface RenderSlotOptions<
   };
   /** `experimental_usePluginId()` value; defaults to `test-plugin`. */
   pluginId?: string;
+  /** Initial `experimental_useLocale()` / `experimental_getLocale()` BCP-47 tag; defaults to `"en"`. */
+  experimental_locale?: string;
   experimental_threadCreationContextHost?: experimental_ThreadCreationContextHost;
   /** Real collected registrations, run by the same app-wide host as production. */
   experimental_threadListPlugins?: readonly {
@@ -3147,6 +3190,8 @@ export interface RenderedSlotBehaviorDrivers {
   setComposerText(text: string): Promise<void>;
   /** Replace the scope snapshots returned by composer hooks, wrapped in act. */
   setComposerScope(scope: PluginComposerScope): Promise<void>;
+  /** Update the active BCP-47 locale exposed by `experimental_useLocale()` / `experimental_getLocale()`, wrapped in act. */
+  experimental_setLocale(locale: string): Promise<void>;
 }
 
 /** Read-only call/write logs produced while the slot is mounted. */
@@ -4024,6 +4069,18 @@ export function renderSlot<
     },
   };
 
+  let slotLocale = options.experimental_locale ?? "en";
+  currentTestLocale = slotLocale;
+  const localeListeners = new Set<() => void>();
+  const localeStore = {
+    getSnapshot: () => slotLocale,
+    subscribe(listener: () => void): () => void {
+      localeListeners.add(listener);
+      return () => {
+        localeListeners.delete(listener);
+      };
+    },
+  };
   const rpcQueryHost: RpcQueryHost = {
     pluginId: options.pluginId ?? "test-plugin",
     queryClient,
@@ -4045,6 +4102,7 @@ export function renderSlot<
         options.context?.experimental_pluginPanel ?? null,
     },
     pluginId: options.pluginId ?? "test-plugin",
+    localeStore,
     questionFormHost: {
       density: "default",
       promptShownAbove: null,
@@ -4237,8 +4295,16 @@ export function renderSlot<
       await invalidateTags(queryClient, pluginTagScope(pluginId), tags);
     });
   };
+  const experimental_setLocale = async (nextLocale: string): Promise<void> => {
+    await act(async () => {
+      slotLocale = nextLocale;
+      currentTestLocale = nextLocale;
+      for (const listener of localeListeners) listener();
+    });
+  };
   const unmountSlot = (): void => {
     if (!composerOwnership.active) return;
+    currentTestLocale = "en";
     result.unmount();
   };
 
@@ -4256,6 +4322,7 @@ export function renderSlot<
     setRealtimeConnectionState,
     setComposerText,
     setComposerScope,
+    experimental_setLocale,
     navigateCalls,
     experimental_panelCalls,
     ...retiredLogs,
@@ -4273,6 +4340,7 @@ export function renderSlot<
       setRealtimeConnectionState,
       setComposerText,
       setComposerScope,
+      experimental_setLocale,
     },
     inspection: {
       get experimental_pageTitle() {

@@ -649,7 +649,10 @@
     var(--canvas) 76%
   );
   --sidebar-ring: var(--primary);
-  --font-sans: "Inter Variable", Inter, sans-serif;
+  --font-sans:
+    "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Source Han Sans SC", sans-serif;
   --font-serif: Georgia, serif;
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
@@ -869,7 +872,10 @@
     var(--canvas) 80%
   );
   --sidebar-ring: var(--primary);
-  --font-sans: "Inter Variable", Inter, sans-serif;
+  --font-sans:
+    "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Source Han Sans SC", sans-serif;
   --font-serif: Georgia, serif;
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
@@ -940,6 +946,21 @@
   --diffs-dark: var(--foreground);
   --diffs-dark-addition-color: var(--diff-added);
   --diffs-dark-deletion-color: var(--diff-removed);
+}
+
+html:lang(zh) {
+  --tracking-tight: 0em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html:lang(zh-TW),
+html:lang(zh-HK),
+html:lang(zh-Hant) {
+  --font-sans:
+    "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "PingFang TC",
+    "Hiragino Sans CNS", "Microsoft JhengHei", "Noto Sans CJK TC",
+    "Source Han Sans TC", sans-serif;
 }
 
 @layer base {

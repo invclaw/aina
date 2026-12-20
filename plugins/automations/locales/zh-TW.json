@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "自動化",
+    "description": "排程執行週期性或單次代理程式與指令碼工作。"
+  },
+  "navPanels": {
+    "automations": {
+      "title": "自動化"
+    }
+  }
+}

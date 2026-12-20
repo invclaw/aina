@@ -41,6 +41,7 @@ import {
 import { SplitPaneMiniMap } from "@/components/ui/split-pane-mini-map";
 import { COARSE_POINTER_ROW_ACTION_SIZE_CLASS } from "@/components/ui/coarse-pointer-sizing";
 import { isNonImeKey } from "@/lib/ime-keyboard";
+import { threadListI18n } from "../i18n.js";
 
 function stopActionsClick(event: MouseEvent<HTMLSpanElement>) {
   event.stopPropagation();
@@ -94,6 +95,7 @@ export function TopLevelSidebarSection({
   consumeClickSuppression,
   isDropTargetActive = false,
 }: TopLevelSidebarSectionProps) {
+  const { t } = threadListI18n.useI18n();
   const threadDropState = useSectionDropTargetState(dropParentKey);
   const isCollapsed = collapseControl?.isCollapsed === true;
   const rollupThreads = collapsedThreads ?? NO_HIDDEN_THREADS;
@@ -121,7 +123,7 @@ export function TopLevelSidebarSection({
       {collapsedSplitIndicator.miniMap ? (
         <SplitPaneMiniMap
           slots={collapsedSplitIndicator.miniMap}
-          label={`${label} — contains a thread open in split`}
+          label={t("containsSplitThread", { label })}
           isWorking={rollup.isWorking}
         />
       ) : (
@@ -226,8 +228,8 @@ export function TopLevelSidebarSection({
               }
               aria-label={
                 collapseControl.isCollapsed
-                  ? `Expand ${label} section`
-                  : `Collapse ${label} section`
+                  ? t("expandSection", { label })
+                  : t("collapseSection", { label })
               }
               className={cn(
                 !collapseControl.isCollapsed && SIDEBAR_HOVER_ACTIONS_CLASS,

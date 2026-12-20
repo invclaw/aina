@@ -79,6 +79,7 @@ await test("lightweight maintenance changes select the shared scripts checks and
     "source-nul",
     "provider-ratchet",
     "repo-rules",
+    "i18n-guardrails",
     "test-process-identity",
     "maintenance-fixtures",
     "branch-ref-owner",

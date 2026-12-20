@@ -13,6 +13,7 @@
     "vite.profiling.config.ts",
     "vite-bundle-stats.ts",
     "vite-font-preload.ts",
+    "vite-locale-boot.ts",
     "vite-split-prefetch.ts",
     "vite-route-modulepreload.ts",
     "vite-journey-chunks.ts",

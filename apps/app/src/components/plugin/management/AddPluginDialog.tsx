@@ -25,6 +25,7 @@ import {
   startPluginInstall,
 } from "@/hooks/queries/plugin-install-job-queries";
 import { CatalogEntryIcon, FullTrustWarning } from "./plugin-ui";
+import { pluginsI18n } from "../plugins-i18n";
 
 export type AddPluginInitial = {
   entryId: string;
@@ -41,14 +42,15 @@ export type AddPluginInitial = {
 function catalogInstallDescription(
   source: string,
   publisherLabel: string,
+  t: ReturnType<typeof pluginsI18n.useTranslate>["t"],
 ): string {
   if (source.startsWith("builtin:")) {
-    return "Install this plugin, bundled with BB.";
+    return t("installBundledDesc");
   }
   if (source.startsWith("npm:")) {
-    return `Install this ${publisherLabel} plugin from its listed npm package.`;
+    return t("installNpmDesc", { publisher: publisherLabel });
   }
-  return `Install this ${publisherLabel} plugin from its listed source repository.`;
+  return t("installRepoDesc", { publisher: publisherLabel });
 }
 
 interface AddPluginDialogProps {
@@ -151,10 +153,11 @@ function MarketplaceSourceDisclosure({
   error: unknown;
   onRetry: () => void;
 }) {
+  const { t } = pluginsI18n.useTranslate();
   if (pending) {
     return (
       <p className="text-2xs text-subtle-foreground" role="status">
-        Resolving the listed source…
+        {t("resolvingSource")}
       </p>
     );
   }
@@ -169,12 +172,12 @@ function MarketplaceSourceDisclosure({
       status === null || status === 408 || status === 429 || status >= 500;
     const message =
       status === 401 || status === 403
-        ? "Source access denied. Check repository permissions."
+        ? t("sourceAccessDenied")
         : status === 404
-          ? "Source not found. Check the marketplace listing."
+          ? t("sourceNotFound")
           : retryable
-            ? "Source unavailable. Try again."
-            : "Invalid source. Check the marketplace listing.";
+            ? t("sourceUnavailable")
+            : t("sourceInvalid");
     return (
       <div
         className="flex items-center gap-3 rounded-md border border-warning/20 bg-warning/5 p-3"
@@ -196,7 +199,7 @@ function MarketplaceSourceDisclosure({
             className="h-7 shrink-0 px-2 text-xs"
             onClick={onRetry}
           >
-            Retry
+            {t("retry")}
           </Button>
         ) : null}
       </div>
@@ -267,6 +270,7 @@ function AddPluginDialogContent({
   onOpenChange: (open: boolean) => void;
   onInstallStarted?: (job: PluginInstallJob) => void;
 }) {
+  const { t } = pluginsI18n.useTranslate();
   const queryClient = useQueryClient();
   const [sourceText, setSourceText] = useState("");
   const request = buildRequest(initial, sourceText);
@@ -302,12 +306,18 @@ function AddPluginDialogContent({
     <>
       <DialogHeader>
         <DialogTitle>
-          {initial !== null ? `Install ${initial.displayName}?` : "Add plugin"}
+          {initial !== null
+            ? t("installDialogNamedTitle", { name: initial.displayName })
+            : t("addPluginTitle")}
         </DialogTitle>
         <DialogDescription>
           {initial === null
-            ? "Install from npm, a Git repository, or a local path."
-            : catalogInstallDescription(initial.source, initial.publisherLabel)}
+            ? t("addPluginDirectDesc")
+            : catalogInstallDescription(
+                initial.source,
+                initial.publisherLabel,
+                t,
+              )}
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-3">
@@ -332,7 +342,7 @@ function AddPluginDialogContent({
               value={sourceText}
               autoFocus
               placeholder="https://github.com/owner/bb-plugin-name"
-              aria-label="Plugin source"
+              aria-label={t("pluginSourceAria")}
               className="h-8 font-mono text-xs"
               onChange={(event) => setSourceText(event.target.value)}
             />
@@ -368,7 +378,7 @@ function AddPluginDialogContent({
           variant="outline"
           onClick={() => onOpenChange(false)}
         >
-          Cancel
+          {t("cancel")}
         </Button>
         <Button
           type="button"
@@ -386,7 +396,9 @@ function AddPluginDialogContent({
           {install.isPending ? (
             <ActivityMotion motion="spin" icon="Spinner" />
           ) : null}
-          {`Install ${initial?.displayName ?? "plugin"}`}
+          {t("installNamed", {
+            name: initial?.displayName ?? t("pluginSingular"),
+          })}
         </Button>
       </DialogFooter>
     </>

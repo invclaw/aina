@@ -58,14 +58,20 @@ interface CommandResultsProps {
   itemRefs: React.MutableRefObject<Array<HTMLButtonElement | null>>;
 }
 
+import { experimental_getLocale } from "@get-bb/plugin-sdk/app";
+import { composerPluginI18n } from "../i18n.js";
+
 type PathMentionSuggestion = Extract<MenuMentionSuggestion, { kind: "path" }>;
 type SecondaryContextKind = "path" | "project";
 
-function getPathSectionLabel(item: PathMentionSuggestion): string {
+function getPathSectionLabel(
+  item: PathMentionSuggestion,
+  locale = experimental_getLocale(),
+): string {
   if (item.mention.source === "thread-storage") {
-    return "Thread storage";
+    return composerPluginI18n.tFor(locale, "threadStorage");
   }
-  return "Folder";
+  return composerPluginI18n.tFor(locale, "folder");
 }
 
 function directoryFromPath(path: string): string {
@@ -73,30 +79,20 @@ function directoryFromPath(path: string): string {
   return lastSlash === -1 ? "" : path.slice(0, lastSlash);
 }
 
-const THREAD_MENTION_RELATION_LABEL: Record<
-  ExperimentalComposerThreadRelation,
-  string
-> = {
-  parent: "parent",
-  child: "child thread",
-  "same-parent": "same parent",
-  "same-environment": "same environment",
-};
-
-const THREAD_MENTION_RELATION_COMPACT_LABEL: Record<
-  ExperimentalComposerThreadRelation,
-  string
-> = {
-  parent: "parent",
-  child: "child thread",
-  "same-parent": "same parent",
-  "same-environment": "same env",
-};
-
 function threadMentionRelationLabel(
   relation: ExperimentalComposerThreadRelation | null,
+  locale = experimental_getLocale(),
 ): string | null {
-  return relation === null ? null : THREAD_MENTION_RELATION_LABEL[relation];
+  if (relation === null) return null;
+  const key =
+    relation === "parent"
+      ? "parent"
+      : relation === "child"
+        ? "childThread"
+        : relation === "same-parent"
+          ? "sameParent"
+          : "sameEnvironment";
+  return composerPluginI18n.tFor(locale, key);
 }
 
 function ThreadRelationPill({
@@ -104,8 +100,10 @@ function ThreadRelationPill({
 }: {
   relation: ExperimentalComposerThreadRelation;
 }) {
-  const label = THREAD_MENTION_RELATION_LABEL[relation];
-  const compactLabel = THREAD_MENTION_RELATION_COMPACT_LABEL[relation];
+  const { locale, t } = composerPluginI18n.useI18n();
+  const label = threadMentionRelationLabel(relation, locale)!;
+  const compactLabel =
+    relation === "same-environment" ? t("sameEnvCompact") : label;
   return (
     <Pill variant="secondary" size="sm">
       {label === compactLabel ? (
@@ -122,20 +120,27 @@ function ThreadRelationPill({
   );
 }
 
-function getMentionTitle(item: MenuMentionSuggestion): string {
+function getMentionTitle(
+  item: MenuMentionSuggestion,
+  locale = experimental_getLocale(),
+): string {
   if (item.kind === "thread") {
-    const relationLabel = threadMentionRelationLabel(item.relation);
+    const relationLabel = threadMentionRelationLabel(item.relation, locale);
     return [item.title || item.text, item.projectName, relationLabel]
       .filter((part): part is string => part !== null)
       .join(" · ");
   }
 
   if (item.kind === "project") {
-    return `Project: ${item.mention.label}`;
+    return composerPluginI18n.tFor(locale, "projectPrefix", {
+      label: item.mention.label,
+    });
   }
 
   if (item.kind === "section") {
-    return `Section: ${item.mention.label}`;
+    return composerPluginI18n.tFor(locale, "sectionPrefix", {
+      label: item.mention.label,
+    });
   }
 
   if (item.kind === "plugin") {
@@ -143,10 +148,12 @@ function getMentionTitle(item: MenuMentionSuggestion): string {
   }
 
   if (item.kind === "attachment") {
-    return `Attachment: ${item.mention.label}`;
+    return composerPluginI18n.tFor(locale, "attachmentPrefix", {
+      label: item.mention.label,
+    });
   }
 
-  return `${getPathSectionLabel(item)}: ${item.mention.path}`;
+  return `${getPathSectionLabel(item, locale)}: ${item.mention.path}`;
 }
 
 const ROW_ICON_CLASS = "size-3.5 shrink-0 text-muted-foreground";
@@ -255,22 +262,24 @@ function ThreadSuggestionRow({
 }: Omit<SuggestionRowProps, "primary" | "title"> & {
   item: ThreadMentionSuggestion;
 }) {
-  const threadTitle = item.title || "Untitled thread";
+  const { locale, t } = composerPluginI18n.useI18n();
+  const threadTitle = item.title || t("untitledThread");
   const displayTitle = useThreadTitleDisplayText(threadTitle);
   return (
     <SuggestionRow
       {...rowProps}
       primary={<ThreadTitle title={threadTitle} className="text-foreground" />}
-      title={getMentionTitle({ ...item, title: displayTitle })}
+      title={getMentionTitle({ ...item, title: displayTitle }, locale)}
     />
   );
 }
 
 function CloseSuggestionsButton({ onDismiss }: { onDismiss: () => void }) {
+  const { t } = composerPluginI18n.useI18n();
   return (
     <button
       type="button"
-      aria-label="Close suggestions"
+      aria-label={t("closeSuggestions")}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onDismiss}
       className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-state-hover hover:text-foreground"
@@ -314,6 +323,7 @@ function MenuSectionHeader({
   refreshing?: boolean;
   onDismiss?: () => void;
 }) {
+  const { t } = composerPluginI18n.useI18n();
   return (
     <div
       className={cn(
@@ -327,7 +337,7 @@ function MenuSectionHeader({
         <span>{label}</span>
         <span
           role="status"
-          aria-label={refreshing ? "Updating results" : undefined}
+          aria-label={refreshing ? t("updatingResults") : undefined}
           className={cn("flex", !refreshing && "invisible")}
         >
           <ActivityMotion
@@ -361,10 +371,11 @@ function MentionResults({
   onDismiss,
   itemRefs,
 }: MentionResultsProps) {
+  const { t } = composerPluginI18n.useI18n();
   if (groups.length === 0) {
     return (
       <MenuStatusRow onDismiss={onDismiss} className="text-muted-foreground">
-        No matching mentions
+        {t("noMatchingMentions")}
       </MenuStatusRow>
     );
   }
@@ -389,7 +400,7 @@ function MentionResults({
                 let secondaryContextKind: SecondaryContextKind | null = null;
 
                 if (item.kind === "thread") {
-                  primary = item.title || "Untitled thread";
+                  primary = item.title || t("untitledThread");
                   secondaryContext = item.projectName;
                   secondaryContextKind =
                     item.projectName === null ? null : "project";
@@ -691,7 +702,10 @@ export function MentionMenu({
             onDismiss={onDismiss}
             className="text-muted-foreground"
           >
-            Type to search mentions
+            {composerPluginI18n.tFor(
+              experimental_getLocale(),
+              "typeToSearchMentions",
+            )}
           </MenuStatusRow>
         ) : innerState.kind === "loading" ? (
           <MenuStatusRow
@@ -705,15 +719,27 @@ export function MentionMenu({
             />
             <span>
               {state.trigger === "command"
-                ? "Searching commands…"
-                : "Searching mentions…"}
+                ? composerPluginI18n.tFor(
+                    experimental_getLocale(),
+                    "searchingCommands",
+                  )
+                : composerPluginI18n.tFor(
+                    experimental_getLocale(),
+                    "searchingMentions",
+                  )}
             </span>
           </MenuStatusRow>
         ) : innerState.kind === "error" ? (
           <MenuStatusRow onDismiss={onDismiss} className="text-destructive">
             {state.trigger === "command"
-              ? "Failed to load commands"
-              : "Failed to load suggestions"}
+              ? composerPluginI18n.tFor(
+                  experimental_getLocale(),
+                  "failedLoadCommands",
+                )
+              : composerPluginI18n.tFor(
+                  experimental_getLocale(),
+                  "failedLoadSuggestions",
+                )}
           </MenuStatusRow>
         ) : state.trigger === "command" ? (
           state.state.kind === "results" ? (

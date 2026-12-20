@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "存储与保留策略 [Experimental]",
+    "description": "查看设备存储占用，并自动归档、转存冷存储或清理过期历史会话。"
+  },
+  "navPanels": {
+    "storage": {
+      "title": "存储与保留策略"
+    }
+  }
+}

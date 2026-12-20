@@ -5,9 +5,13 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useIsCompactViewport } from "@/components/ui/hooks/use-compact-viewport";
-import { ActionMenuItem, ActionMenuSeparator } from "@/components/ui/action-menu-items";
+import {
+  ActionMenuItem,
+  ActionMenuSeparator,
+} from "@/components/ui/action-menu-items";
 import { CompactLongPressMenu } from "@/components/ui/compact-long-press-menu";
 import type { SidebarProject } from "../model/use-sidebar-data.js";
+import { threadListI18n } from "../i18n.js";
 
 export type ProjectActionsMenuSurface = "context" | "dropdown";
 
@@ -40,13 +44,18 @@ export function ProjectActionsMenuItems({
   onRemove,
   extraActions,
 }: ProjectActionsMenuItemsProps) {
+  const { t } = threadListI18n.useI18n();
   return (
     <>
-      <ActionMenuItem surface={surface} icon="Settings" href={project.settingsHref}>
-        Project settings
+      <ActionMenuItem
+        surface={surface}
+        icon="Settings"
+        href={project.settingsHref}
+      >
+        {t("projectSettings")}
       </ActionMenuItem>
       <ActionMenuItem surface={surface} icon="Edit" onSelect={onRename}>
-        Rename
+        {t("rename")}
       </ActionMenuItem>
       {extraActions?.(surface)}
       <ActionMenuSeparator surface={surface} />
@@ -56,7 +65,7 @@ export function ProjectActionsMenuItems({
         variant="destructive"
         onSelect={onRemove}
       >
-        Remove
+        {t("remove")}
       </ActionMenuItem>
     </>
   );
@@ -81,9 +90,10 @@ function ProjectActionsCompactLongPressMenu({
   onRemove,
   extraActions,
 }: ProjectActionsContextMenuProps) {
+  const { t } = threadListI18n.useI18n();
   return (
     <CompactLongPressMenu
-      label={`${project.name} actions`}
+      label={t("itemActions", { label: project.name })}
       onOpenChange={onOpenChange}
       disabled={disabled}
       items={
@@ -111,13 +121,14 @@ function ProjectActionsDesktopContextMenu({
   onCloseAutoFocus,
   extraActions,
 }: ProjectActionsContextMenuProps) {
+  const { t } = threadListI18n.useI18n();
   return (
     <ContextMenu onOpenChange={onOpenChange}>
       <ContextMenuTrigger asChild disabled={disabled}>
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent
-        aria-label={`${project.name} actions`}
+        aria-label={t("itemActions", { label: project.name })}
         onCloseAutoFocus={onCloseAutoFocus}
         onClick={stopProjectActionsMenuClickPropagation}
       >

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "thread-list-empty-state-locales",
+  "type": "registry:ui",
+  "title": "thread-list-empty-state-locales",
+  "description": "BB ui \"thread-list-empty-state-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/thread-list-empty-state-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": { noThreads: \"暂无会话\" },\n  \"zh-TW\": { noThreads: \"尚無對話\" },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/thread-list-empty-state-locales.ts"
+    }
+  ]
+}

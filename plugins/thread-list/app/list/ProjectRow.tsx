@@ -9,6 +9,8 @@ import {
   ThreadCreationPlacementScope,
   useThreadCreationPlacement,
 } from "./ThreadCreationPlacement.js";
+import { experimental_getLocale } from "@get-bb/plugin-sdk/app";
+import { threadListI18n } from "../i18n.js";
 import {
   ThreadListVisibility,
   ThreadListMore,
@@ -671,11 +673,12 @@ function EnvironmentThreadGroupHeaderActions({
   onOpenChange,
   onCloseAutoFocus,
 }: EnvironmentThreadGroupHeaderActionsProps) {
+  const { t } = threadListI18n.useI18n();
   return (
     <SidebarRowControls
       primaryAction={
         <SidebarControlButton
-          label="New thread in environment"
+          label={t("newThreadInEnvironment")}
           icon="MessageSquarePlus"
           onClick={(event) => onCreateNewThread(event.metaKey || event.ctrlKey)}
         />
@@ -687,7 +690,7 @@ function EnvironmentThreadGroupHeaderActions({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Environment actions"
+            aria-label={t("environmentActions")}
             data-sidebar-rename-anchor=""
             className={SIDEBAR_CONTROL_BUTTON_CLASS}
           >
@@ -701,7 +704,7 @@ function EnvironmentThreadGroupHeaderActions({
           side="right"
           align="start"
           sideOffset={8}
-          mobileTitle="Environment actions"
+          mobileTitle={t("environmentActions")}
           onCloseAutoFocus={onCloseAutoFocus}
         >
           <DropdownMenuItem
@@ -710,7 +713,7 @@ function EnvironmentThreadGroupHeaderActions({
             }}
           >
             <Icon name="Edit" aria-hidden="true" />
-            Rename
+            {t("rename")}
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={archiveThreadsPending}
@@ -723,7 +726,7 @@ function EnvironmentThreadGroupHeaderActions({
             }}
           >
             <Icon name="Archive" aria-hidden="true" />
-            Archive
+            {t("archive")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -746,6 +749,7 @@ function EnvironmentThreadGroupHeader({
   onCreateNewThread,
   onToggleCollapsed,
 }: EnvironmentThreadGroupHeaderProps) {
+  const { locale, t } = threadListI18n.useI18n();
   const [isActionsOpen, setIsActionsOpen] = useState(false);
   const environmentProviders = useEnvironmentProviders();
   const providerLookup = findEnvironmentDisplayProvider(
@@ -754,6 +758,7 @@ function EnvironmentThreadGroupHeader({
       : undefined,
     environmentProviderId,
   );
+  const unnamedEnv = t("environmentFallback");
   const displayName =
     resolveEnvironmentDisplayName(
       {
@@ -763,7 +768,8 @@ function EnvironmentThreadGroupHeader({
         environmentProviderId,
       },
       providerLookup,
-    ) ?? UNNAMED_ENVIRONMENT_LABEL;
+      locale,
+    ) ?? unnamedEnv;
   const sdk = useSdk();
   const updateEnvironment = useCallback(
     (name: string | null) => sdk.environments.update({ environmentId, name }),
@@ -774,7 +780,7 @@ function EnvironmentThreadGroupHeader({
     id: environmentId,
     ownerKey: `environment:${environmentId}:${representativeThread.id}`,
     name: representativeThread.environment?.name ?? "",
-    label: "Environment name",
+    label: t("environmentName"),
     placeholder:
       resolveEnvironmentDisplayName(
         {
@@ -784,7 +790,8 @@ function EnvironmentThreadGroupHeader({
           environmentProviderId,
         },
         providerLookup,
-      ) ?? UNNAMED_ENVIRONMENT_LABEL,
+        locale,
+      ) ?? unnamedEnv,
     maxLength: 80,
     onSave: (name) => updateEnvironment(name),
     onClear:
@@ -851,8 +858,8 @@ function EnvironmentThreadGroupHeader({
           disabled={rename.isEditing}
           className={rename.isEditing ? "hidden" : undefined}
           isCollapsed={isCollapsed}
-          expandLabel={`Expand ${displayName} threads`}
-          collapseLabel={`Collapse ${displayName} threads`}
+          expandLabel={t("expandThreads", { label: displayName })}
+          collapseLabel={t("collapseThreads", { label: displayName })}
           onToggle={() => onToggleCollapsed(environmentId)}
           revealOnHover={!isCollapsed}
         />
@@ -1278,6 +1285,7 @@ const SectionTreeItemRow = memo(function SectionTreeItemRow({
   sortableRef,
   sortableStyle,
 }: SectionTreeItemRowProps) {
+  const { t } = threadListI18n.useI18n();
   const sdk = useSdk();
   const sectionName = section.name;
   const rename = useSidebarRename({
@@ -1285,7 +1293,7 @@ const SectionTreeItemRow = memo(function SectionTreeItemRow({
     id: section.id,
     ownerKey: `section:${section.id}:section:${depthOffset}`,
     name: sectionName,
-    label: "Section name",
+    label: t("sectionName"),
     onSave: (name) => sdk.threadSections.update({ id: section.id, name }),
   });
   const [isTopLevelActionsOpen, setIsTopLevelActionsOpen] = useState(false);
@@ -1370,7 +1378,7 @@ const SectionTreeItemRow = memo(function SectionTreeItemRow({
   if (depthOffset === 0) {
     const topLevelActions = (
       <SidebarHeaderControls
-        label={`${sectionName} section`}
+        label={t("sectionLabel", { label: sectionName })}
         sectionId={buildSidebarEntitySectionId("section", section.id)}
         onNewThread={
           onCreateThreadInSection
@@ -1891,7 +1899,10 @@ export const ProjectThreadTree = memo(function ProjectThreadTree({
       <ThreadListEmptyState
         message={
           threadListState.status === "unavailable"
-            ? "Threads unavailable"
+            ? threadListI18n.tFor(
+                experimental_getLocale(),
+                "threadsUnavailable",
+              )
             : undefined
         }
         className={PROJECT_THREAD_TREE_EMPTY_STATE_CLASS}
@@ -1940,6 +1951,7 @@ export const ChronologicalSectionThreadSections = memo(
     pinnedThreads,
     onReorderPinnedThread,
   }: ChronologicalSectionThreadSectionsProps) {
+    const { t } = threadListI18n.useI18n();
     const threads =
       threadListState.status === "ready"
         ? threadListState.threads
@@ -2018,7 +2030,7 @@ export const ChronologicalSectionThreadSections = memo(
       <ThreadListEmptyState
         message={
           threadListState.status === "unavailable"
-            ? "Threads unavailable"
+            ? t("threadsUnavailable")
             : undefined
         }
         className={PROJECT_THREAD_TREE_EMPTY_STATE_CLASS}
@@ -2067,7 +2079,7 @@ export const ChronologicalSectionThreadSections = memo(
     const visibilityGroups: ThreadListVisibilityGroup[] = [
       {
         id: "threads",
-        title: "Threads",
+        title: t("threads"),
         threads: looseThreads,
         onNewThread: onCreateThread,
         renderContent: (close: () => void) => (
@@ -2155,7 +2167,7 @@ export const ChronologicalSectionThreadSections = memo(
         groups={visibilityGroups}
         order={fullSectionOrder}
         onOrderChange={onTopLevelSectionOrderChange}
-        label="Sections"
+        kind="sections"
         selectedThreadId={selectedThreadId}
       >
         {sectionDnd ? (
@@ -2195,13 +2207,14 @@ function ProjectRowComponent({
   projectRowRef,
   projectRowStyle,
 }: ProjectRowProps) {
+  const { t } = threadListI18n.useI18n();
   const sdk = useSdk();
   const rename = useSidebarRename({
     kind: "project",
     id: project.id,
     ownerKey: `project:${project.id}`,
     name: project.name,
-    label: "Project name",
+    label: t("projectName"),
     onSave: (name) => sdk.projects.update({ projectId: project.id, name }),
   });
   const [isDropdownActionsOpen, setIsDropdownActionsOpen] = useState(false);
@@ -2235,7 +2248,10 @@ function ProjectRowComponent({
         toast.error(
           getMutationErrorMessage({
             error,
-            fallbackMessage: "Failed to remove project.",
+            fallbackMessage: threadListI18n.tFor(
+              experimental_getLocale(),
+              "failedRemoveProject",
+            ),
           }),
         );
       })
@@ -2317,9 +2333,9 @@ function ProjectRowComponent({
         onOpenChange={setIsRemoveDialogOpen}
       >
         <ConfirmDeleteDialogContent
-          title={`Remove ${project.name}?`}
-          description="The project and its threads are removed from bb. This cannot be undone."
-          confirmLabel="Remove project"
+          title={t("removeProjectTitle", { name: project.name })}
+          description={t("removeProjectDesc")}
+          confirmLabel={t("removeProjectConfirm")}
           pending={isRemovePending}
           onConfirm={confirmRemove}
           onCancel={() => setIsRemoveDialogOpen(false)}

@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "外掛開發指南",
+    "description": "以互動式產品結構圖的形式瀏覽 bb 外掛 API 文件。"
+  },
+  "navPanels": {
+    "plugin-api": {
+      "title": "外掛開發指南"
+    }
+  }
+}

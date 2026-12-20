@@ -1,0 +1,28 @@
+export const localeCatalogs = {
+  "zh-CN": {
+    renameThread: "重命名会话",
+    renameProject: "重命名项目",
+    renameSection: "重命名分组",
+    renameEnvironment: "重命名环境",
+    renameMachine: "重命名设备",
+    descThread: "为此会话设置新名称。",
+    descProject: "为此项目设置新名称。",
+    descSection: "为此分组设置新名称。",
+    descEnvironment: "为此环境设置新名称。",
+    descMachine: "为此设备设置新名称。",
+    clearCustomName: "清除自定义名称",
+  },
+  "zh-TW": {
+    renameThread: "重新命名對話",
+    renameProject: "重新命名專案",
+    renameSection: "重新命名分組",
+    renameEnvironment: "重新命名環境",
+    renameMachine: "重新命名裝置",
+    descThread: "為此對話設定新名稱。",
+    descProject: "為此專案設定新名稱。",
+    descSection: "為此分組設定新名稱。",
+    descEnvironment: "為此環境設定新名稱。",
+    descMachine: "為此裝置設定新名稱。",
+    clearCustomName: "清除自訂名稱",
+  },
+};

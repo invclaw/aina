@@ -1,5 +1,11 @@
 export { experimental_PluginRpcCallError } from "./rpc-contract.js";
-import type { PluginSdkApp } from "./app-contract.js";
+import type {
+  ExperimentalPluginI18n,
+  ExperimentalPluginI18nCatalogs,
+  ExperimentalPluginI18nMessages,
+  PluginSdkApp,
+} from "./app-contract.js";
+import { createPluginI18nWithRuntime } from "./app-i18n.js";
 
 export type * from "./app-contract.js";
 export type * from "./json-value.js";
@@ -200,6 +206,27 @@ export const useBbContext = runtimeFunction("useBbContext");
 export const experimental_usePluginId = runtimeFunction(
   "experimental_usePluginId",
 );
+export function experimental_useLocale(): string {
+  return installedApp()?.experimental_useLocale?.() ?? "en";
+}
+export function experimental_getLocale(): string {
+  return installedApp()?.experimental_getLocale?.() ?? "en";
+}
+const fallbackCreatePluginI18n = createPluginI18nWithRuntime(
+  () => installedApp()?.experimental_useLocale?.() ?? "en",
+  () => installedApp()?.experimental_getLocale?.() ?? "en",
+);
+export function experimental_createPluginI18n<
+  Messages extends ExperimentalPluginI18nMessages,
+>(
+  catalogs: ExperimentalPluginI18nCatalogs<Messages>,
+): ExperimentalPluginI18n<Messages> {
+  const app = installedApp();
+  if (app?.experimental_createPluginI18n !== undefined) {
+    return app.experimental_createPluginI18n(catalogs);
+  }
+  return fallbackCreatePluginI18n(catalogs);
+}
 export const experimental_useQuestionFormHost = runtimeFunction(
   "experimental_useQuestionFormHost",
 );

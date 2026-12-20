@@ -1,5 +1,6 @@
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
+import { providerUsageI18n } from "./i18n.js";
 import type {
   UsageMachine,
   UsageProvider,
@@ -7,13 +8,27 @@ import type {
 } from "./usage-schema.js";
 
 export const usageFeedbackMessages = {
-  loading: "Loading usage…",
-  noSources: "No usage sources available.",
-  loadFailed: "Couldn’t load usage.",
-  refreshFailed: "Couldn’t refresh. Showing last update.",
-  unavailable: "Usage unavailable.",
-  resetSinceUpdate: "Limits have reset since the last update.",
-  noLimits: "No usage limits reported for this plan.",
+  get loading() {
+    return providerUsageI18n.t("loading");
+  },
+  get noSources() {
+    return providerUsageI18n.t("noSources");
+  },
+  get loadFailed() {
+    return providerUsageI18n.t("loadFailed");
+  },
+  get refreshFailed() {
+    return providerUsageI18n.t("refreshFailed");
+  },
+  get unavailable() {
+    return providerUsageI18n.t("unavailable");
+  },
+  get resetSinceUpdate() {
+    return providerUsageI18n.t("resetSinceUpdate");
+  },
+  get noLimits() {
+    return providerUsageI18n.t("noLimits");
+  },
 } as const;
 
 export function currentUsageWindows(
@@ -28,15 +43,17 @@ export function currentUsageWindows(
 
 export function emptyWindowsMessage(reported: readonly UsageWindow[]): string {
   return reported.length === 0
-    ? usageFeedbackMessages.noLimits
-    : usageFeedbackMessages.resetSinceUpdate;
+    ? providerUsageI18n.t("noLimits")
+    : providerUsageI18n.t("resetSinceUpdate");
 }
 
 export function refreshErrorNotice(
   refreshError: string,
   showsWindows: boolean,
 ): string {
-  return showsWindows ? `${refreshError} Showing last update.` : refreshError;
+  return showsWindows
+    ? providerUsageI18n.t("refreshErrorShowingLast", { error: refreshError })
+    : refreshError;
 }
 
 export function hasReportedUsage(providers: readonly UsageProvider[]): boolean {
@@ -45,8 +62,8 @@ export function hasReportedUsage(providers: readonly UsageProvider[]): boolean {
 
 export function emptyUsageMessage(machine: UsageMachine): string {
   return machine.id.startsWith("source:")
-    ? "No accounts report usage yet. Configure accounts in the source plugin’s settings."
-    : "No providers report usage limits on this machine.";
+    ? providerUsageI18n.t("noAccountsReport")
+    : providerUsageI18n.t("noProvidersReport");
 }
 
 export function offlineUsageMessage(
@@ -54,8 +71,12 @@ export function offlineUsageMessage(
   hasUsage: boolean,
 ): string {
   return hasUsage
-    ? `${machine.displayName} is offline. Showing last update.`
-    : `${machine.displayName} is offline. Usage will refresh when it reconnects.`;
+    ? providerUsageI18n.t("offlineShowingLast", {
+        machine: machine.displayName,
+      })
+    : providerUsageI18n.t("offlineWillRefresh", {
+        machine: machine.displayName,
+      });
 }
 
 export function UsageFeedback({

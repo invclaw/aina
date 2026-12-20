@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "并发限制",
+    "description": "控制 bb 中同时运行的并发会话数量。"
+  }
+}

@@ -22,6 +22,7 @@ import type { RegistrySkill, RegistrySkillDetail } from "./skills-registry";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { SkillFile } from "./skill-file";
 import { SkillDetailView } from "./SkillDetailView";
+import { skillsI18n } from "./i18n";
 
 function RegistrySkillActions({
   skillName,
@@ -32,13 +33,14 @@ function RegistrySkillActions({
   onFork: () => void;
   presentation?: "label" | "icon";
 }) {
+  const { t } = skillsI18n.useI18n();
   return (
     <ResourceInstallControl
-      accessibleLabel={`Fork ${skillName} into a new bb skill`}
-      label="Fork"
+      accessibleLabel={t("forkAccessibleLabel", { name: skillName })}
+      label={t("fork")}
       icon="Fork"
       presentation={presentation}
-      tooltip={`Fork ${skillName}`}
+      tooltip={t("forkTooltip", { name: skillName })}
       onAction={onFork}
     />
   );
@@ -51,6 +53,7 @@ function RegistrySkillSocialProof({
   skill: RegistrySkill;
   installsKnown: boolean;
 }) {
+  const { t } = skillsI18n.useI18n();
   const installs = formatInstallCount(skill.installs);
   const stars = skill.stars !== null ? formatInstallCount(skill.stars) : null;
   return (
@@ -59,7 +62,7 @@ function RegistrySkillSocialProof({
         <ResourceCardStat
           icon="Download"
           iconClassName="text-success"
-          accessibleLabel={`${installs} installs`}
+          accessibleLabel={t("installsAria", { count: installs })}
         >
           {installs}
         </ResourceCardStat>
@@ -68,7 +71,7 @@ function RegistrySkillSocialProof({
         <ResourceCardStat
           icon="Star"
           iconClassName="fill-attention/20 text-attention"
-          accessibleLabel={`${stars} stars`}
+          accessibleLabel={t("starsAria", { count: stars })}
         >
           {stars}
         </ResourceCardStat>
@@ -88,12 +91,13 @@ function RegistrySkillSourceItem({
   onFork: (skill: RegistrySkill) => void;
   onSelect: (skill: RegistrySkill) => void;
 }) {
+  const { t } = skillsI18n.useI18n();
   return (
     <ResourceBrowseCard
       title={skill.name}
-      byline={`by ${formatRegistrySource(skill.source)}`}
+      byline={t("bySource", { source: formatRegistrySource(skill.source) })}
       description={skill.summary ?? undefined}
-      openLabel={`View details for ${skill.name}`}
+      openLabel={t("viewDetailsFor", { name: skill.name })}
       onOpen={() => onSelect(skill)}
       headerAction={
         <RegistrySkillActions
@@ -110,15 +114,20 @@ function RegistrySkillSourceItem({
 }
 
 function RegistrySkillCardSkeleton({ skillName }: { skillName?: string }) {
+  const { t } = skillsI18n.useI18n();
+  const loadingText =
+    skillName === undefined
+      ? undefined
+      : t("loadingNamed", { name: skillName });
   return (
     <div
-      {...(skillName === undefined
+      {...(loadingText === undefined
         ? { "aria-hidden": true }
-        : { role: "status", "aria-label": `Loading ${skillName}` })}
+        : { role: "status", "aria-label": loadingText })}
       className="grid min-h-28 w-full grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1fr_auto] gap-2 rounded-lg border border-border bg-card p-3"
     >
-      {skillName === undefined ? null : (
-        <span className="sr-only">Loading {skillName}</span>
+      {loadingText === undefined ? null : (
+        <span className="sr-only">{loadingText}</span>
       )}
       <Skeleton className="h-3.5 w-32 max-w-full self-center" />
       <Skeleton className="size-7 rounded-md" />
@@ -163,6 +172,7 @@ export function RegistrySkillsBrowsePage({
   onFork: (skill: RegistrySkill) => void;
   onSelect: (skill: RegistrySkill) => void;
 }) {
+  const { t } = skillsI18n.useI18n();
   return (
     <ResourceCollectionViewport
       scrollId="skills-browse-results"
@@ -170,7 +180,7 @@ export function RegistrySkillsBrowsePage({
       toolbar={
         <ResourceToolbar
           searchValue={query}
-          searchPlaceholder="Search skills"
+          searchPlaceholder={t("searchSkills")}
           onSearchChange={onQueryChange}
           action={action}
         />
@@ -180,13 +190,13 @@ export function RegistrySkillsBrowsePage({
         {hasError && skills.length === 0 ? (
           <ResourceListState
             state="error"
-            message="Couldn't load skills.sh."
+            message={t("couldntLoadSkillsSh")}
             onRetry={onRetry}
           />
         ) : isLoading ? (
           <ResourceBrowseGrid>
             <span role="status" className="sr-only">
-              Loading skills.sh skills
+              {t("loadingSkillsSh")}
             </span>
             {Array.from({ length: REGISTRY_PAGE_SIZE }, (_, index) => (
               <RegistrySkillCardSkeleton key={index} />
@@ -197,8 +207,8 @@ export function RegistrySkillsBrowsePage({
             state="empty"
             message={
               query.trim().length === 0
-                ? "No skills.sh resources available."
-                : `No skills.sh resources match "${query}"`
+                ? t("noSkillsShAvailable")
+                : t("noSkillsShMatchQuery", { query })
             }
           />
         ) : (
@@ -224,7 +234,7 @@ export function RegistrySkillsBrowsePage({
             {hasError ? (
               <ResourceListState
                 state="error"
-                message="Couldn't load more from skills.sh."
+                message={t("couldntLoadMoreSkillsSh")}
                 onRetry={onRetry}
               />
             ) : null}
@@ -260,6 +270,7 @@ export function RegistrySkillDetailView({
   onFork: (skill: RegistrySkill) => void;
   onEditLocalSkill: (skill: SkillSummary) => void;
 }) {
+  const { t } = skillsI18n.useI18n();
   const [selectedPath, setSelectedPath] = useState("SKILL.md");
   const [selectedPathSkillId, setSelectedPathSkillId] = useState(skill.id);
   if (selectedPathSkillId !== skill.id) {
@@ -286,20 +297,20 @@ export function RegistrySkillDetailView({
           <SkillFile path={localPath}>
             {({ canOpen, open }) => (
               <ResourceOverflowMenu
-                label={`${skill.name} actions`}
+                label={t("skillActionsAria", { name: skill.name })}
                 items={[
                   {
-                    label: "Edit",
+                    label: t("edit"),
                     icon: "Edit",
                     onSelect: () => onEditLocalSkill(localSkill),
                   },
                   {
-                    label: "Open source",
+                    label: t("openSource"),
                     icon: "ExternalLink",
                     disabled: !canOpen,
                     disabledReason: canOpen
                       ? undefined
-                      : "No editor configured",
+                      : t("noEditorConfigured"),
                     onSelect: open,
                   },
                 ]}
@@ -316,7 +327,7 @@ export function RegistrySkillDetailView({
           ? { kind: "ready", content: selectedFile.contents }
           : {
               kind: "error",
-              message: "The source does not include SKILL.md content.",
+              message: t("sourceMissingSkillMd"),
               onRetry,
             }
       }

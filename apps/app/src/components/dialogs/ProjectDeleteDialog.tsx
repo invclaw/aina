@@ -2,6 +2,7 @@ import {
   ConfirmDeleteDialog,
   ConfirmDeleteDialogContent,
 } from "@bb/shared-ui/confirm-delete-dialog";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 
 export interface ProjectDeleteDialogTarget {
   id: string;
@@ -14,6 +15,18 @@ export interface ProjectDeleteDialogProps {
   onOpenChange: (open: boolean) => void;
   onDelete: (projectId: string) => void;
 }
+
+const projectDeleteI18n = createAppI18n(
+  "components-dialogs-project-delete-dialog",
+  {
+    en: {
+      title: "Remove project?",
+      description:
+        'Remove "{name}" and all of its threads? This cannot be undone.',
+      confirm: "Remove project",
+    },
+  },
+);
 
 export function ProjectDeleteDialog({
   target,
@@ -45,11 +58,12 @@ export function ProjectDeleteDialogContent({
   pending,
   onDelete,
 }: ProjectDeleteDialogContentProps) {
+  const { t } = projectDeleteI18n.useTranslate();
   return (
     <ConfirmDeleteDialogContent
-      title="Remove project?"
-      description={`Remove "${target.name}" and all of its threads? This cannot be undone.`}
-      confirmLabel="Remove project"
+      title={t("title")}
+      description={t("description", { name: target.name })}
+      confirmLabel={t("confirm")}
       pending={pending}
       onConfirm={() => onDelete(target.id)}
     />

@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "name": "bb 遠端連線",
+    "description": "透過 getbb.app 遠端存取 — 目前 bb 可透過 https://<handle>.getbb.app 連線；停用即可切斷所有遠端存取。"
+  },
+  "settings": {
+    "remoteAccess": {
+      "label": "遠端存取",
+      "description": "登入 bb 帳號後保持透過 getbb.app 位址遠端存取本機 bb；關閉時不會登出帳號。"
+    },
+    "sendRemoteInstructions": {
+      "label": "告知 Agent 遠端存取方式",
+      "description": "遠端使用 BB 時提示 Agent 透過 Connect 分享服務位址，對新工作階段生效。"
+    }
+  }
+}

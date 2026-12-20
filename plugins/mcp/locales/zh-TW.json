@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "MCP 伺服器",
+    "description": "支援從 ChatGPT、Claude 及其他 MCP 用戶端控制 bb。"
+  }
+}

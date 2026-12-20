@@ -39,7 +39,9 @@ import {
   COARSE_POINTER_ROW_HEIGHT_CLASS,
 } from "@/components/ui/coarse-pointer-sizing";
 import { cn } from "@/lib/utils";
+import { experimental_getLocale } from "@get-bb/plugin-sdk/app";
 import { LIST_HOVER_TRANSITION } from "@/components/ui/motion";
+import { threadListI18n } from "../i18n.js";
 import {
   experimental_resolveThreadStatus,
   experimental_ThreadActionsContextMenu as ThreadActionsContextMenu,
@@ -360,7 +362,10 @@ function renderThreadActionsTrigger(props: PluginThreadActionsTriggerProps) {
         "data-[state=open]:bg-state-active data-[state=open]:text-foreground",
         SIDEBAR_CONTROL_BUTTON_CLASS,
       )}
-      aria-label="Thread actions"
+      aria-label={threadListI18n.tFor(
+        experimental_getLocale(),
+        "threadActions",
+      )}
       data-thread-actions-trigger=""
       onClick={(event) => {
         props.onClick?.(event);
@@ -379,6 +384,7 @@ function ThreadRowComponent({
   onProjectSelect,
   options,
 }: ThreadRowProps) {
+  const { t } = threadListI18n.useI18n();
   const [isDropdownActionsOpen, setIsDropdownActionsOpen] = useState(false);
   const [isContextActionsOpen, setIsContextActionsOpen] = useState(false);
   const sdk = useSdk();
@@ -425,8 +431,8 @@ function ThreadRowComponent({
     rowProjectId === null
       ? null
       : crossProjectName
-        ? `In project ${crossProjectName}`
-        : "In another project";
+        ? t("inProject", { name: crossProjectName })
+        : t("inAnotherProject");
   const handleRename = useCallback(
     async (nextTitle: string) => {
       await sdk.threads.update({ threadId: thread.id, title: nextTitle });
@@ -437,7 +443,7 @@ function ThreadRowComponent({
     kind: "thread",
     id: thread.id,
     name: labelTitle,
-    label: "Thread name",
+    label: t("threadName"),
     onSave: handleRename,
   });
   const { editor, isEditing, startEditing, startEditingFromDoubleClick } =
@@ -503,7 +509,7 @@ function ThreadRowComponent({
             key: CUSTOMIZE_ROW_ACTIONS_KEY,
             group: experimental_THREAD_ACTION_GROUPS.settings,
             action: {
-              label: "Customize actions",
+              label: t("customizeActions"),
               icon: "FilterHorizontal",
               run: () => {
                 const begin = () => customizeRowActions(thread.id);
@@ -569,11 +575,14 @@ function ThreadRowComponent({
         ? "Child threads working"
         : null;
   const splitIndicatorLabel = trailingStatus.label
-    ? `${labelTitle} — open in split; ${trailingStatus.label}`
-    : `${labelTitle} — open in split`;
+    ? t("openInSplitWithStatus", {
+        title: labelTitle,
+        status: trailingStatus.label,
+      })
+    : t("openInSplitSimple", { title: labelTitle });
   const linkLabel = hasComposerDraft
-    ? `Open ${labelTitle} (unsubmitted draft)`
-    : `Open ${labelTitle}`;
+    ? t("openThreadWithDraft", { title: labelTitle })
+    : t("openThread", { title: labelTitle });
   const rowDragBindings =
     isEditing || isCustomizingActions ? undefined : options.dragBindings;
   const nestTargetState = options.nestDrop?.state ?? null;
@@ -874,8 +883,8 @@ function ThreadRowComponent({
               disabled={isEditing}
               className={cn("-my-0.5", isEditing && "hidden")}
               isCollapsed={isParentCollapsed}
-              expandLabel={`Expand ${labelTitle} threads`}
-              collapseLabel={`Collapse ${labelTitle} threads`}
+              expandLabel={t("expandThreads", { label: labelTitle })}
+              collapseLabel={t("collapseThreads", { label: labelTitle })}
               onToggle={() => parentOptions.onToggleCollapsed(thread.id)}
               revealOnHover={!isParentCollapsed}
               collapseAtRest={!isParentCollapsed}

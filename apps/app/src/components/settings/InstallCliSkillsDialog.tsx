@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@bb/shared-ui/dialog";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { MachineStatusDot } from "@/components/machines/MachineStatusDot";
 
 interface InstallCliSkillsDialogContentProps {
@@ -21,12 +22,26 @@ interface InstallCliSkillsDialogContentProps {
   statusByHostId: ReadonlyMap<string, CliSkillMachineStatus>;
 }
 
-const MACHINE_STATUS_LABELS: Record<CliSkillMachineStatus, string | null> = {
-  installed: "Installed",
-  outdated: "Out of date",
-  missing: "Not installed",
-  unknown: null,
-};
+const installCliSkillsI18n = createAppI18n(
+  "components-settings-install-cli-skills-dialog",
+  {
+    en: {
+      installed: "Installed",
+      outdated: "Out of date",
+      missing: "Not installed",
+      disconnected: "Disconnected",
+      title: "Install bb CLI skills",
+      multiDesc:
+        "Choose the machines to install them onto. Each one gets the skills in ~/.agents/skills and ~/.claude/skills, replacing any copy already there.",
+      singleDesc:
+        "The skills go in ~/.agents/skills and ~/.claude/skills on {host}, replacing any copy already there.",
+      selectedMachineFallback: "the selected machine",
+      cancel: "Cancel",
+      installing: "Installing…",
+      install: "Install",
+    },
+  },
+);
 
 function isConnected(host: Host): boolean {
   return host.status === "connected";
@@ -35,9 +50,11 @@ function isConnected(host: Host): boolean {
 function machineStatusLabel(args: {
   connected: boolean;
   status: CliSkillMachineStatus | undefined;
+  t: ReturnType<typeof installCliSkillsI18n.useTranslate>["t"];
 }): string | null {
-  if (!args.connected) return "Disconnected";
-  return args.status === undefined ? null : MACHINE_STATUS_LABELS[args.status];
+  if (!args.connected) return args.t("disconnected");
+  if (args.status === undefined || args.status === "unknown") return null;
+  return args.t(args.status);
 }
 
 function InstallCliSkillsDialogContent({
@@ -47,6 +64,7 @@ function InstallCliSkillsDialogContent({
   pending,
   statusByHostId,
 }: InstallCliSkillsDialogContentProps) {
+  const { t } = installCliSkillsI18n.useTranslate();
   const connectedHostIds = useMemo(
     () => hosts.filter(isConnected).map((host) => host.id),
     [hosts],
@@ -61,11 +79,13 @@ function InstallCliSkillsDialogContent({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Install bb CLI skills</DialogTitle>
+        <DialogTitle>{t("title")}</DialogTitle>
         <DialogDescription>
           {choosable
-            ? "Choose the machines to install them onto. Each one gets the skills in ~/.agents/skills and ~/.claude/skills, replacing any copy already there."
-            : `The skills go in ~/.agents/skills and ~/.claude/skills on ${hosts[0]?.name ?? "the selected machine"}, replacing any copy already there.`}
+            ? t("multiDesc")
+            : t("singleDesc", {
+                host: hosts[0]?.name ?? t("selectedMachineFallback"),
+              })}
         </DialogDescription>
       </DialogHeader>
 
@@ -76,6 +96,7 @@ function InstallCliSkillsDialogContent({
             const statusLabel = machineStatusLabel({
               connected,
               status: statusByHostId.get(host.id),
+              t,
             });
             return (
               <label
@@ -114,14 +135,14 @@ function InstallCliSkillsDialogContent({
           disabled={pending}
           onClick={onCancel}
         >
-          Cancel
+          {t("cancel")}
         </Button>
         <Button
           type="button"
           disabled={pending || selected.length === 0}
           onClick={() => onInstall([...selected])}
         >
-          {pending ? "Installing…" : "Install"}
+          {pending ? t("installing") : t("install")}
         </Button>
       </DialogFooter>
     </>

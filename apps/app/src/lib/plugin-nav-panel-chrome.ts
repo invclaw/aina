@@ -6,6 +6,10 @@ import {
   usePluginFrontendsSettled,
 } from "@/lib/plugin-frontend-boot-state";
 import {
+  localizePluginNavPanelTitle,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
+import {
   useIsPluginFrontendSettled,
   usePluginSlotKind,
   type PluginNavPanelSlot,
@@ -104,13 +108,29 @@ export function usePluginNavPanelChrome(): PluginNavPanelChromeEntry[] {
   const settled = usePluginFrontendsSettled();
   const isPluginSettled = useIsPluginFrontendSettled();
   const navPanels = usePluginSlotKind("navPanels");
+  const pluginLocales = usePluginLocalesMap();
   const remembered = useMemo(
     () => readRememberedPluginNavPanelChrome(settled),
     [settled],
   );
   return useMemo(
-    () => mergePluginNavPanelChrome(remembered, navPanels, isPluginSettled),
-    [isPluginSettled, navPanels, remembered],
+    () =>
+      mergePluginNavPanelChrome(remembered, navPanels, isPluginSettled).map(
+        (entry) => {
+          const localizedTitle = localizePluginNavPanelTitle(
+            entry.chrome.pluginId,
+            entry.chrome.id,
+            entry.chrome.title,
+            pluginLocales,
+          );
+          if (localizedTitle === entry.chrome.title) return entry;
+          return {
+            ...entry,
+            chrome: { ...entry.chrome, title: localizedTitle },
+          };
+        },
+      ),
+    [isPluginSettled, navPanels, pluginLocales, remembered],
   );
 }
 

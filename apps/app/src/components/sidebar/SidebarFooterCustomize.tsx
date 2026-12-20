@@ -8,6 +8,7 @@ import {
 } from "@dnd-kit/sortable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@bb/shared-ui/tooltip";
 import { Icon } from "@bb/shared-ui/icon";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { FooterItemIcon } from "@/components/plugin/PluginSidebarFooterItems";
 import {
@@ -21,10 +22,25 @@ import { SidebarTouchSensor } from "./sidebarTouchSensor";
 import { useSidebarSortable } from "@bb/shared-ui/sortable-motion";
 import { isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
 
+const footerCustomizeI18n = createAppI18n(
+  "components-sidebar-sidebar-footer-customize",
+  {
+    en: {
+      footerIcons: "Footer icons",
+      moreMenu: "More menu",
+      moreMenuItems: "More menu items",
+      reorderItem: "Reorder {label}",
+      removeFromFooter: "Remove {label} from footer",
+      addToFooter: "Add {label} to footer",
+    },
+  },
+);
+
 const BADGE_CLASS =
   "flex size-4 cursor-pointer items-center justify-center rounded-full border border-sidebar-border bg-sidebar text-sidebar-foreground outline-none after:absolute after:-inset-1.5 after:content-[''] hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:cursor-default disabled:opacity-40";
 
 export function SidebarFooterCustomize({ onDone }: { onDone: () => void }) {
+  const { t } = footerCustomizeI18n.useTranslate();
   const preferences = useSidebarFooterPreferences();
   const containerRef = useRef<HTMLDivElement>(null);
   const footerRowRef = useRef<HTMLDivElement>(null);
@@ -72,7 +88,7 @@ export function SidebarFooterCustomize({ onDone }: { onDone: () => void }) {
         className="relative flex items-center gap-1 overflow-hidden bg-sidebar-accent px-3 py-2"
       >
         <ul
-          aria-label="Footer icons"
+          aria-label={t("footerIcons")}
           className="flex min-w-0 flex-1 items-center justify-between gap-1"
           onClickCapture={footerDnd.onClickCapture}
         >
@@ -113,9 +129,9 @@ export function SidebarFooterCustomize({ onDone }: { onDone: () => void }) {
       </div>
       {preferences.more.length > 0 && (
         <>
-          <ZoneLabel label="More menu" />
+          <ZoneLabel label={t("moreMenu")} />
           <ul
-            aria-label="More menu items"
+            aria-label={t("moreMenuItems")}
             className="space-y-0.5 px-2"
             onClickCapture={moreDnd.onClickCapture}
           >
@@ -157,6 +173,7 @@ function FooterIconTile({
   reorderDisabled: boolean;
   onRemove: () => void;
 }) {
+  const { t } = footerCustomizeI18n.useTranslate();
   const { dragBindings, setNodeRef, style } = useSidebarSortable({
     id: item.key,
     disabled: reorderDisabled,
@@ -171,7 +188,7 @@ function FooterIconTile({
             ref={setActivatorNodeRef}
             {...attributes}
             {...listeners}
-            aria-label={`Reorder ${item.label}`}
+            aria-label={t("reorderItem", { label: item.label })}
             data-footer-icon={item.key}
             className={cn(
               SIDEBAR_FOOTER_ACTION_CLASS,
@@ -186,7 +203,7 @@ function FooterIconTile({
       </Tooltip>
       <button
         type="button"
-        aria-label={`Remove ${item.label} from footer`}
+        aria-label={t("removeFromFooter", { label: item.label })}
         data-footer-placement-toggle={item.key}
         className={cn(BADGE_CLASS, "absolute -top-1.5 right-0")}
         onPointerDown={(event) => event.stopPropagation()}
@@ -209,6 +226,7 @@ function MoreMenuRow({
   addDisabled: boolean;
   onAdd: () => void;
 }) {
+  const { t } = footerCustomizeI18n.useTranslate();
   const { dragBindings, setNodeRef, style } = useSidebarSortable({
     id: item.key,
     disabled: reorderDisabled,
@@ -226,7 +244,7 @@ function MoreMenuRow({
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        aria-label={`Reorder ${item.label}`}
+        aria-label={t("reorderItem", { label: item.label })}
         className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-subtle-foreground/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring active:cursor-grabbing"
       >
         <Icon name="DragDropVertical" className="size-4" />
@@ -236,7 +254,7 @@ function MoreMenuRow({
       <span className="relative flex size-6 shrink-0 items-center justify-center">
         <button
           type="button"
-          aria-label={`Add ${item.label} to footer`}
+          aria-label={t("addToFooter", { label: item.label })}
           data-footer-placement-toggle={item.key}
           disabled={addDisabled}
           className={cn(BADGE_CLASS, "relative")}

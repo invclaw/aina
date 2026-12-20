@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "防止休眠",
+    "description": "在 bb 執行期間保持所選 macOS 與 Windows 主機處於喚醒狀態。"
+  }
+}

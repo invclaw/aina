@@ -40,8 +40,20 @@ export const SETTINGS_SEARCH_INDEX: Record<
   SettingsSearchSection
 > = {
   general: {
-    keywords: ["preferences"],
+    keywords: ["preferences", "language", "语言"],
     settings: [
+      {
+        title: "Display language",
+        keywords: [
+          "language",
+          "locale",
+          "i18n",
+          "chinese",
+          "english",
+          "语言",
+          "中文",
+        ],
+      },
       {
         title: "Navigate to threads on creation",
         keywords: ["new thread", "open", "background"],
@@ -379,6 +391,10 @@ export interface PluginSettingSearchEntry {
 
 interface BuildSettingsSearchItemsArgs {
   conditions: ReadonlySet<SettingsSearchCondition>;
+  localize?: {
+    pluginSettingsContext?: string;
+    sectionLabel?: (id: SettingsSectionId, fallback: string) => string;
+  };
   pluginEntries: readonly PluginSettingsEntry[];
   pluginSettings: readonly PluginSettingSearchEntry[];
   sections: readonly SettingsNavSection[];
@@ -387,19 +403,29 @@ interface BuildSettingsSearchItemsArgs {
 export function buildSettingsSearchItems(
   args: BuildSettingsSearchItemsArgs,
 ): SettingsSearchItem[] {
+  const resolveSectionLabel = args.localize?.sectionLabel;
+  const pluginSettingsContext =
+    args.localize?.pluginSettingsContext ?? "Plugin settings";
   return [
     ...args.sections.flatMap((section) => {
       const indexed = SETTINGS_SEARCH_INDEX[section.id];
       const icon = { kind: "section" as const, name: section.icon };
       const to = getSettingsTargetPath({ section: section.id });
+      const localizedSectionLabel = resolveSectionLabel
+        ? resolveSectionLabel(section.id, section.label)
+        : section.label;
+      const sectionKeywords =
+        localizedSectionLabel === section.label
+          ? indexed.keywords
+          : [section.label, ...indexed.keywords];
       return [
         {
           anchor: null,
           context: null,
           icon,
           id: `section:${section.id}`,
-          keywords: indexed.keywords,
-          title: section.label,
+          keywords: sectionKeywords,
+          title: localizedSectionLabel,
           to,
         },
         ...indexed.settings
@@ -409,10 +435,13 @@ export function buildSettingsSearchItems(
           )
           .map((setting) => ({
             anchor: setting.title,
-            context: section.label,
+            context: localizedSectionLabel,
             icon,
             id: `setting:${section.id}:${setting.title}`,
-            keywords: setting.keywords,
+            keywords:
+              localizedSectionLabel === section.label
+                ? setting.keywords
+                : [section.label, ...setting.keywords],
             title: setting.title,
             to,
           })),
@@ -428,7 +457,7 @@ export function buildSettingsSearchItems(
       return [
         {
           anchor: null,
-          context: "Plugin settings",
+          context: pluginSettingsContext,
           icon,
           id: `plugin:${plugin.id}`,
           keywords: [plugin.id],

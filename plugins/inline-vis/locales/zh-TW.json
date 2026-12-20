@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "內嵌視覺化",
+    "description": "在代理程式回覆訊息中內嵌算繪 HTML 視覺化圖表與檔案 Markdown 文件。"
+  }
+}

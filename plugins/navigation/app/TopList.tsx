@@ -42,6 +42,7 @@ import {
   sidebarNavigationItemMenuLabel,
   SidebarNavigationMoreMenu,
 } from "./ItemMenus.js";
+import { navigationPluginI18n } from "./i18n.js";
 import { clickTarget } from "./target.js";
 
 const MORE_MENU_SIDE_OFFSET = 4;
@@ -75,6 +76,7 @@ function NavigationListRow({
   item: ExperimentalSidebarNavigationItem;
   isCompactViewport: boolean;
 }) {
+  const { locale, t } = navigationPluginI18n.useI18n();
   const { activeItemId, actions, isShortcutModifierHeld } =
     experimental_useSidebarNavigation();
   const split = experimental_useSidebarNavigationSplit(item.id);
@@ -123,7 +125,7 @@ function NavigationListRow({
           {split.layout ? (
             <SplitPaneMiniMap
               slots={split.layout.panes}
-              label={`${item.label}, open in split`}
+              label={t("itemOpenInSplit", { label: item.label })}
             />
           ) : null}
         </span>
@@ -165,7 +167,7 @@ function NavigationListRow({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={sidebarNavigationItemMenuLabel(item)}
+                aria-label={sidebarNavigationItemMenuLabel(item, locale)}
                 className={cn(
                   "m-1 size-5 rounded-md p-0 max-md:pointer-coarse:m-0 max-md:pointer-coarse:size-9",
                   SIDEBAR_CONTROL_STATE_CLASS,
@@ -234,6 +236,7 @@ function useScrollOverflow(itemCount: number) {
 export function TopList({
   isCompactViewport,
 }: ExperimentalSidebarNavigationProps) {
+  const { t } = navigationPluginI18n.useI18n();
   const { items } = experimental_useSidebarNavigation();
   const visible = items.filter((item) => item.isVisible);
   const hidden = items.filter((item) => !item.isVisible);
@@ -280,12 +283,16 @@ export function TopList({
               <ListRowButton
                 aria-label={
                   hiddenBadgeLabels.length > 0
-                    ? `More, ${hiddenBadgeLabels.join(", ")}`
+                    ? t("moreWithBadges", {
+                        badges: hiddenBadgeLabels.join(", "),
+                      })
                     : undefined
                 }
               >
                 <Icon name="MoreHorizontal" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-left">More</span>
+                <span className="min-w-0 flex-1 truncate text-left">
+                  {t("more")}
+                </span>
                 {hiddenBadgeTone !== null ? (
                   <NavigationBadgeMark
                     badge={{ tone: hiddenBadgeTone }}

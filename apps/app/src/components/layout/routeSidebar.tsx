@@ -4,6 +4,10 @@ import { PluginSlotMount } from "@/components/plugin/PluginSlotMount";
 import { LazySettingsSidebar } from "@/components/settings/LazySettingsSidebar";
 import { SectionSidebar } from "@/components/sidebar/SectionSidebar";
 import { ResourceSidebar } from "@/components/tools/ResourceSidebar";
+import {
+  localizePluginNavPanelTitle,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
 import type { PluginNavPanelSlot } from "@/lib/plugin-slots";
 import { isPluginsRoutePath, SETTINGS_ROUTE_PATH } from "@/lib/route-paths";
 
@@ -33,26 +37,47 @@ const PLUGINS_ROUTE_SIDEBAR: RouteSidebar = {
   render: (props) => <ResourceSidebar {...props} />,
 };
 
+function PluginPanelRouteSidebarView({
+  panel,
+  subPath,
+  ...props
+}: RouteSidebarProps & {
+  panel: PluginNavPanelSlot;
+  subPath: string;
+}) {
+  const pluginLocales = usePluginLocalesMap();
+  const PanelSidebar = panel.experimental_sidebar;
+  if (PanelSidebar === undefined) return null;
+  const localizedTitle = localizePluginNavPanelTitle(
+    panel.pluginId,
+    panel.id,
+    panel.title,
+    pluginLocales,
+  );
+  return (
+    <SectionSidebar title={localizedTitle} testIdPrefix="plugin" {...props}>
+      <PluginSlotMount
+        key={`${panel.pluginId}/${panel.id}/${panel.generation}`}
+        pluginId={panel.pluginId}
+        slotKind="navPanelSidebar"
+        slotId={panel.id}
+        crashResetKey={`${panel.generation}/${subPath}`}
+      >
+        <PanelSidebar subPath={subPath} />
+      </PluginSlotMount>
+    </SectionSidebar>
+  );
+}
+
 function pluginPanelRouteSidebar({
   panel,
   subPath,
 }: RouteSidebarPluginPanel): RouteSidebar | null {
-  const PanelSidebar = panel.experimental_sidebar;
-  if (PanelSidebar === undefined) return null;
+  if (panel.experimental_sidebar === undefined) return null;
   return {
     id: `plugin/${panel.pluginId}/${panel.id}/${panel.generation}/${subPath}`,
     render: (props) => (
-      <SectionSidebar title={panel.title} testIdPrefix="plugin" {...props}>
-        <PluginSlotMount
-          key={`${panel.pluginId}/${panel.id}/${panel.generation}`}
-          pluginId={panel.pluginId}
-          slotKind="navPanelSidebar"
-          slotId={panel.id}
-          crashResetKey={`${panel.generation}/${subPath}`}
-        >
-          <PanelSidebar subPath={subPath} />
-        </PluginSlotMount>
-      </SectionSidebar>
+      <PluginPanelRouteSidebarView panel={panel} subPath={subPath} {...props} />
     ),
   };
 }

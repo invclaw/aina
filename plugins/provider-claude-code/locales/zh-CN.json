@@ -1,0 +1,24 @@
+{
+  "manifest": {
+    "name": "Claude Code 服务商",
+    "description": "使用 Claude Code 运行 bb 会话。"
+  },
+  "settings": {
+    "memoryEnabled": {
+      "label": "Claude Code 记忆",
+      "description": "允许 Claude Code 为 bb 会话读写其原生自动记忆。"
+    },
+    "subagentsDisabled": {
+      "label": "禁用服务商原生子 Agent",
+      "description": "隐藏 Claude Code 原生子 Agent 工具，改为统一由 bb 进行任务委派；更改会在下一轮前重启 Claude 并保留上下文。"
+    },
+    "workflowsDisabled": {
+      "label": "禁用 Workflow 工具",
+      "description": "在 bb 会话中隐藏 Claude Code 原生 Workflow 工具。"
+    },
+    "disable1MContext": {
+      "label": "禁用 1M 上下文",
+      "description": "在 Claude Code 会话中禁用 1M token 上下文窗口。"
+    }
+  }
+}

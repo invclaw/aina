@@ -6,6 +6,7 @@ import {
 import { Icon } from "@bb/shared-ui/icon";
 import { Button } from "@bb/shared-ui/button";
 import { Switch } from "@bb/shared-ui/switch";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { SettingsWithControl } from "@bb/shared-ui/settings-section";
 import { useReorderDnd } from "@bb/shared-ui/use-reorder-dnd";
 import { useSidebarSortable } from "@bb/shared-ui/sortable-motion";
@@ -15,7 +16,20 @@ import {
 } from "@/components/sidebar/sidebarFooterPreferences";
 import { FooterItemIcon } from "@/components/plugin/PluginSidebarFooterItems";
 
+const sidebarFooterSettingsI18n = createAppI18n(
+  "components-settings-sidebar-footer-settings",
+  {
+    en: {
+      label: "Sidebar footer",
+      description: "Drag to reorder.",
+      reorderAria: "Reorder {label}",
+      showInFooterAria: "Show {label} in footer",
+    },
+  },
+);
+
 export function SidebarFooterSettings() {
+  const { t } = sidebarFooterSettingsI18n.useTranslate();
   const preferences = useSidebarFooterPreferences();
   const { dndContextProps, onClickCapture } = useReorderDnd({
     onDragEnd(event) {
@@ -28,8 +42,9 @@ export function SidebarFooterSettings() {
   });
   return (
     <SettingsWithControl
-      label="Sidebar footer"
-      description="Drag to reorder."
+      anchor="Sidebar footer"
+      label={t("label")}
+      description={t("description")}
       controlPlacement="below"
     >
       <div
@@ -74,6 +89,7 @@ function FooterSettingsRow({
   disabled: boolean;
   onVisibleChange(visible: boolean): void;
 }) {
+  const { t } = sidebarFooterSettingsI18n.useTranslate();
   const { dragBindings, setNodeRef, style } = useSidebarSortable({
     id: item.key,
     disabled: false,
@@ -93,7 +109,7 @@ function FooterSettingsRow({
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        aria-label={`Reorder ${item.label}`}
+        aria-label={t("reorderAria", { label: item.label })}
       >
         <Icon name="DragDropVertical" className="size-4" />
       </Button>
@@ -103,7 +119,7 @@ function FooterSettingsRow({
         checked={visible}
         disabled={disabled}
         onCheckedChange={onVisibleChange}
-        aria-label={`Show ${item.label} in footer`}
+        aria-label={t("showInFooterAria", { label: item.label })}
       />
     </div>
   );

@@ -1,9 +1,11 @@
+import { localeCatalogs } from "./GitDiffTabContent-locales.js";
 import type { ExperimentalLiveFileTarget } from "@get-bb/plugin-sdk/app";
 import { type ReactNode, useEffect } from "react";
 import type { DiffPresentation } from "@bb/shared-ui/git-diff/renderers";
 import { Skeleton } from "@bb/shared-ui/skeleton";
 import { DiffLoadingSkeleton } from "@bb/shared-ui/diff-loading-skeleton";
 import { EmptyStatePanel } from "@bb/shared-ui/empty-state";
+import { experimental_createPluginI18n } from "@get-bb/plugin-sdk/app";
 import { cn } from "@bb/shared-ui/lib/utils";
 import type { GitFilesResult, WorkspaceDiffTarget } from "../../contract.js";
 import type { DiffFileFilters } from "./diff-file-filters.js";
@@ -14,6 +16,19 @@ import { useDiffFileContentsRequester } from "./useDiffFileContentsRequester.js"
 
 const GIT_DIFF_SKELETON_FILE_COUNT = 3;
 
+const gitDiffContentI18n = experimental_createPluginI18n({
+  en: {
+    loadingDiff: "Loading diff",
+    envUnavailable: "Environment unavailable",
+    noDiffToDisplay: "No diff to display.",
+    failedToLoadDiff: "Failed to load git diff",
+    couldNotReadRepo: "Couldn't read changes in {repo}: {error}",
+    truncatedNotice:
+      "Showing the first {count} changed files. Additional changes are omitted.",
+  },
+  ...localeCatalogs,
+});
+
 export function GitDiffMessageSlot({ children }: { children: ReactNode }) {
   return (
     <div className={cn(PANEL_SCROLL_SLOT_CLASS, "px-4 pb-3")}>{children}</div>
@@ -21,9 +36,14 @@ export function GitDiffMessageSlot({ children }: { children: ReactNode }) {
 }
 
 export function GitDiffLoadingSkeleton() {
+  const { t } = gitDiffContentI18n.useI18n();
   return (
     <GitDiffMessageSlot>
-      <div className="space-y-2 pt-2" role="status" aria-label="Loading diff">
+      <div
+        className="space-y-2 pt-2"
+        role="status"
+        aria-label={t("loadingDiff")}
+      >
         {Array.from({ length: GIT_DIFF_SKELETON_FILE_COUNT }).map(
           (_, index) => (
             <div
@@ -47,10 +67,11 @@ export function GitDiffLoadingSkeleton() {
 }
 
 function GitDiffUnavailableNotice({ message }: { message: string }) {
+  const { t } = gitDiffContentI18n.useI18n();
   return (
     <GitDiffMessageSlot>
       <div className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-xs text-muted-foreground">
-        <p className="font-medium text-foreground">Environment unavailable</p>
+        <p className="font-medium text-foreground">{t("envUnavailable")}</p>
         <p className="mt-1 leading-5">{message}</p>
       </div>
     </GitDiffMessageSlot>
@@ -68,10 +89,11 @@ function GitDiffNotApplicableNotice({ message }: { message: string }) {
 }
 
 export function GitDiffEmptyNotice() {
+  const { t } = gitDiffContentI18n.useI18n();
   return (
     <GitDiffMessageSlot>
       <EmptyStatePanel className="rounded-lg">
-        No diff to display.
+        {t("noDiffToDisplay")}
       </EmptyStatePanel>
     </GitDiffMessageSlot>
   );
@@ -117,6 +139,7 @@ export function GitDiffTabContent({
   workspaceRootPath,
   resolveFileTarget,
 }: GitDiffTabContentProps) {
+  const { t } = gitDiffContentI18n.useI18n();
   const { result, error, isLoading, isPlaceholder } = files;
   const mergeBaseRef =
     result?.outcome === "available" ? result.mergeBaseRef : null;
@@ -142,7 +165,7 @@ export function GitDiffTabContent({
     return (
       <GitDiffMessageSlot>
         <div className="rounded-lg border border-surface-destructive-border bg-surface-destructive px-3 py-2 text-xs text-destructive">
-          <p>{error.message || "Failed to load git diff"}</p>
+          <p>{error.message || t("failedToLoadDiff")}</p>
         </div>
       </GitDiffMessageSlot>
     );
@@ -174,7 +197,10 @@ export function GitDiffTabContent({
             role="status"
             className="mx-4 mb-2 rounded-lg border border-border bg-surface-raised px-3 py-2 text-xs text-muted-foreground"
           >
-            Couldn't read changes in {repo.label || repo.rootPath}: {repo.error}
+            {t("couldNotReadRepo", {
+              repo: repo.label || repo.rootPath,
+              error: repo.error ?? "",
+            })}
           </div>
         ))}
       {result.truncated ? (
@@ -182,8 +208,7 @@ export function GitDiffTabContent({
           role="status"
           className="mx-4 mb-2 rounded-lg border border-border bg-surface-raised px-3 py-2 text-xs text-muted-foreground"
         >
-          Showing the first {result.files.length} changed files. Additional
-          changes are omitted.
+          {t("truncatedNotice", { count: result.files.length })}
         </div>
       ) : null}
       <DiffFilesPanel

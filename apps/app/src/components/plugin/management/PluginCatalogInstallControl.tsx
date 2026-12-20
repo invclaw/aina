@@ -13,12 +13,7 @@ import {
   NEW_TEXT_STYLE,
   type PluginInstallCountPresentation,
 } from "./plugin-ui";
-
-const INSTALL_JOB_LABELS = {
-  queued: "Queued",
-  running: "Installing…",
-  cancelling: "Cancelling…",
-} as const;
+import { pluginsI18n } from "../plugins-i18n";
 
 function PluginInstallJobControl({
   displayName,
@@ -29,12 +24,19 @@ function PluginInstallJobControl({
   job: ActivePluginInstallJob;
   onCancel: () => void;
 }) {
+  const { t } = pluginsI18n.useTranslate();
   const cancelling = job.state === "cancelling";
+  const jobLabel =
+    job.state === "queued"
+      ? t("jobQueued")
+      : job.state === "running"
+        ? t("jobInstalling")
+        : t("jobCancelling");
   const tooltip = cancelling
-    ? `Cancelling the ${displayName} install`
+    ? t("cancellingInstallTooltip", { name: displayName })
     : job.state === "queued"
-      ? "Waiting for another install to finish. Click to cancel."
-      : `Installing ${displayName}. Click to cancel.`;
+      ? t("queuedInstallTooltip")
+      : t("installingClickCancelTooltip", { name: displayName });
   return (
     <TooltipProvider delayDuration={250}>
       <Tooltip>
@@ -46,8 +48,8 @@ function PluginInstallJobControl({
             aria-disabled={cancelling}
             aria-label={
               cancelling
-                ? `Cancelling ${displayName} install`
-                : `Cancel installing ${displayName}`
+                ? t("cancellingInstallAria", { name: displayName })
+                : t("cancelInstallingAria", { name: displayName })
             }
             className={cn(
               "group/install h-7 min-w-7 shrink-0 gap-1.5 px-2 text-xs font-normal text-subtle-foreground shadow-none",
@@ -77,7 +79,7 @@ function PluginInstallJobControl({
                 />
               )}
             </span>
-            {INSTALL_JOB_LABELS[job.state]}
+            {jobLabel}
           </Button>
         </TooltipTrigger>
         <TooltipContent>{tooltip}</TooltipContent>
@@ -106,6 +108,7 @@ type PluginCatalogInstallControlProps = {
 export function PluginCatalogInstallControl(
   props: PluginCatalogInstallControlProps,
 ) {
+  const { t } = pluginsI18n.useTranslate();
   const { displayName, installed, count } = props;
   if (!props.installed && props.installJob !== null) {
     const { installJob, onCancelInstall } = props;
@@ -122,12 +125,12 @@ export function PluginCatalogInstallControl(
     ? included || props.onUninstall === undefined
     : props.disabled;
   const tooltip = included
-    ? "Included with BB"
+    ? t("includedWithBb")
     : installed
-      ? "Installed"
+      ? t("installedLabel")
       : disabled
-        ? (props.unavailableReason ?? "Unavailable for this version of BB.")
-        : `Install ${displayName}`;
+        ? (props.unavailableReason ?? t("unavailableForVersion"))
+        : t("installNamed", { name: displayName });
   const stateIcon = installed
     ? "Check"
     : disabled
@@ -143,9 +146,11 @@ export function PluginCatalogInstallControl(
             variant={installed || props.subtle ? "ghost" : "outline"}
             size="sm"
             aria-disabled={disabled}
-            aria-label={`${installed ? `${displayName} installed` : `Install ${displayName}`}${
-              count === undefined ? "" : ` — ${count.accessibleLabel}`
-            }`}
+            aria-label={`${
+              installed
+                ? t("namedInstalled", { name: displayName })
+                : t("installNamed", { name: displayName })
+            }${count === undefined ? "" : ` — ${count.accessibleLabel}`}`}
             className={cn(
               "group/install h-7 min-w-7 shrink-0 gap-1.5 px-2 text-xs shadow-none",
               installed || props.subtle
@@ -187,7 +192,11 @@ export function PluginCatalogInstallControl(
                 />
               ) : null}
             </span>
-            {props.showLabel ? (installed ? "Installed" : "Install") : null}
+            {props.showLabel
+              ? installed
+                ? t("installedLabel")
+                : t("installLabel")
+              : null}
             {count === undefined ? null : (
               <span
                 aria-hidden

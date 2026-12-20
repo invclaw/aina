@@ -15,12 +15,14 @@ import {
   setPluginEnabled,
 } from "@/hooks/queries/plugin-settings-queries";
 import { pluginAdminErrorMessage } from "@/lib/plugin-admin-error";
+import { pluginsI18n } from "../plugins-i18n";
 import { AddPluginDialog, type AddPluginInitial } from "./AddPluginDialog";
 
 const PLUGIN_GUIDE_ID = "plugin-api-docs";
 const PLUGIN_GUIDE_PATH = `/plugins/${PLUGIN_GUIDE_ID}/plugin-api`;
 
 export function OpenPluginGuideButton() {
+  const { t } = pluginsI18n.useTranslate();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [installTarget, setInstallTarget] = useState<AddPluginInitial | null>(
@@ -67,7 +69,7 @@ export function OpenPluginGuideButton() {
       return null;
     },
     onError: (error) => {
-      appToast.error("Could not open Plugin Guide", {
+      appToast.error(t("couldNotOpenPluginGuide"), {
         description: pluginAdminErrorMessage(error),
       });
     },
@@ -98,7 +100,7 @@ export function OpenPluginGuideButton() {
           iconClassName="size-4"
           aria-hidden
         />
-        <span className="underline underline-offset-4">Plugin Guide</span>
+        <span className="underline underline-offset-4">{t("pluginGuide")}</span>
       </Button>
       <AddPluginDialog
         open={installTarget !== null}

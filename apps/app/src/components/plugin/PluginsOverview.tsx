@@ -44,7 +44,8 @@ import {
   pluginCategoryFilterOptions,
   sortPluginEntries,
 } from "./management/plugin-browse-discovery";
-import { PLUGINS_INSTALLED_DESCRIPTION } from "@/components/plugin/plugins-collection-copy";
+import { getPluginsInstalledDescription } from "@/components/plugin/plugins-collection-copy";
+import { pluginsI18n } from "@/components/plugin/plugins-i18n";
 import { usePluginList } from "@/hooks/queries/plugin-settings-queries";
 import { pluginDetailLocation } from "@/components/plugin/plugin-detail-key";
 import { getPluginDetailRoutePath } from "@/lib/route-paths";
@@ -56,6 +57,7 @@ export function PluginsOverview({
   mode?: "installed" | "browse";
   onOpenPlugin?: (pluginId: string, trigger: HTMLButtonElement) => void;
 } = {}) {
+  const { locale, t } = pluginsI18n.useTranslate();
   const navigate = useNavigate();
   const openNewThread = useOpenNewThread();
   const removal = usePluginRemoval();
@@ -94,12 +96,14 @@ export function PluginsOverview({
           categoryId: isLocal
             ? "local"
             : (entry?.categoryId ?? plugin.categoryId),
-          category: isLocal ? "Local" : (entry?.category ?? plugin.category),
+          category: isLocal
+            ? t("localSource")
+            : (entry?.category ?? plugin.category),
           publishedAt: entry?.publishedAt,
           installs: entry?.installs ?? null,
         };
       }),
-    [plugins, catalogQuery.data?.entries],
+    [plugins, catalogQuery.data?.entries, t],
   );
   const sourceFilterOptions = useMemo(
     () => pluginSourceFilterOptions(plugins),
@@ -110,8 +114,14 @@ export function PluginsOverview({
     sourceFilterOptions.some((option) => option.id === value),
   );
   const categoryOptions = useMemo(
-    () => pluginCategoryFilterOptions(installedEntries, selectedCategories),
-    [installedEntries, selectedCategories],
+    () =>
+      pluginCategoryFilterOptions(
+        installedEntries,
+        selectedCategories,
+        undefined,
+        locale,
+      ),
+    [installedEntries, locale, selectedCategories],
   );
   const installsKnown = installedEntries.some(
     (entry) => entry.installs !== null,
@@ -247,7 +257,7 @@ export function PluginsOverview({
         toolbar={
           <PluginCollectionToolbar
             query={installedQuery}
-            searchPlaceholder="Search installed plugins"
+            searchPlaceholder={t("searchInstalledPlugins")}
             selectedCategories={selectedCategories}
             categoryOptions={categoryOptions}
             sort={installedSort}
@@ -272,21 +282,23 @@ export function PluginsOverview({
           {listQuery.isError ? (
             <ResourceListState
               state="error"
-              message="Couldn't load plugins."
+              message={t("couldntLoadPlugins")}
               onRetry={() => void listQuery.refetch()}
             />
           ) : listQuery.isFetching && listQuery.data === undefined ? (
-            <ResourceListState state="loading" message="Loading plugins" />
+            <ResourceListState state="loading" message={t("loadingPlugins")} />
           ) : plugins.length > 0 && visiblePlugins.length === 0 ? (
             <ResourceListState
               state="empty"
               message={
                 normalizedInstalledQuery === ""
-                  ? "No plugins match these filters."
+                  ? t("noPluginsMatchFilters")
                   : selectedCategories.length > 0 ||
                       activeSourceFilters.length > 0
-                    ? `No plugins match "${installedQuery}" with these filters.`
-                    : `No plugins match "${installedQuery}"`
+                    ? t("noPluginsMatchQueryWithFilters", {
+                        query: installedQuery,
+                      })
+                    : t("noPluginsMatchQuery", { query: installedQuery })
               }
             />
           ) : (
@@ -314,7 +326,7 @@ export function PluginsOverview({
       ) : (
         <ResourceCollectionPage
           id="plugins-collection"
-          description={PLUGINS_INSTALLED_DESCRIPTION}
+          description={getPluginsInstalledDescription(locale)}
           bandClassName={TOOLS_PAGE_BAND_CLASSES}
         >
           {content}

@@ -17,6 +17,7 @@ import { COARSE_POINTER_PROMPT_ICON_ACTION_BUTTON_CLASS } from "@bb/shared-ui/co
 import { DropdownMenuItem } from "@bb/shared-ui/dropdown-menu";
 import { Icon } from "@bb/shared-ui/icon";
 import { cn } from "@bb/shared-ui/lib/utils";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { Popover, PopoverContent, PopoverTrigger } from "@bb/shared-ui/popover";
 import { appToast } from "@/components/ui/app-toast";
 import {
@@ -40,6 +41,20 @@ import {
 } from "./plugin-composer-host";
 
 const PLUGIN_COMPOSER_INLINE_PLUGIN_LIMIT = 3;
+
+const composerPluginActionsI18n = createAppI18n(
+  "components-plugin-plugin-composer-actions",
+  {
+    en: {
+      morePluginActions: "More plugin actions",
+      pluginActionFailed: "Plugin action failed",
+      promptsMenu: "Prompts…",
+      sendLaterMenu: "Send later…",
+      automationMenu: "Automation",
+      sendLaterDesc: "Schedule the current draft to send at a time you pick.",
+    },
+  },
+);
 
 type PluginComposerActionContribution = ResolvedComposerAction;
 
@@ -92,6 +107,7 @@ const PluginComposerActionList = memo(function PluginComposerActionList({
   actions: readonly PluginComposerActionContribution[];
   scopeKey: string;
 }) {
+  const { t } = composerPluginActionsI18n.useTranslate();
   const usageCounts = usePluginComposerActionUsage();
   const orderedGroups = useMemo(
     () => orderActionGroups(actions, usageCounts),
@@ -141,7 +157,7 @@ const PluginComposerActionList = memo(function PluginComposerActionList({
               type="button"
               size="icon"
               variant="ghost"
-              aria-label="More plugin actions"
+              aria-label={t("morePluginActions")}
               className={cn(
                 COARSE_POINTER_PROMPT_ICON_ACTION_BUTTON_CLASS,
                 "shrink-0 data-[state=open]:bg-state-active data-[state=open]:text-foreground",
@@ -152,11 +168,11 @@ const PluginComposerActionList = memo(function PluginComposerActionList({
           </PopoverTrigger>
           <PopoverContent
             data-plugin-composer-action-overflow=""
-            aria-label="More plugin actions"
+            aria-label={t("morePluginActions")}
             align="end"
             side="top"
             sideOffset={6}
-            mobileTitle="More plugin actions"
+            mobileTitle={t("morePluginActions")}
             className="max-h-[min(24rem,calc(100dvh-4rem))] w-max max-w-[min(28rem,calc(100vw-2rem))] overflow-y-auto p-1.5"
           >
             <div className="flex flex-col gap-1">
@@ -319,11 +335,26 @@ function PluginComposerPlusMenuEntryContent({
   item: ComposerPlusMenuItem;
   onSelected?(selection: PluginComposerPlusMenuSelection): void;
 }) {
+  const { t } = composerPluginActionsI18n.useTranslate();
   const composer = useComposer();
   const view = useComposerView();
   const disabled = useComposerMenuItemDisabled(item, composer);
   const bind = useBindPluginActionContext();
   const host = useAppNavigationHost();
+
+  const localizedLabel =
+    item.label === "Prompts…"
+      ? t("promptsMenu")
+      : item.label === "Send later…"
+        ? t("sendLaterMenu")
+        : item.label === "Automation"
+          ? t("automationMenu")
+          : item.label;
+  const localizedDescription =
+    item.description ===
+    "Schedule the current draft to send at a time you pick."
+      ? t("sendLaterDesc")
+      : item.description;
 
   const run = async () => {
     const context: ExperimentalComposerActionContext &
@@ -340,14 +371,14 @@ function PluginComposerPlusMenuEntryContent({
         `[plugin:${pluginId}] composer plus-menu item "${item.id}" failed: ${message}`,
         error,
       );
-      appToast.error(`Plugin action failed`, { description: message });
+      appToast.error(t("pluginActionFailed"), { description: message });
     }
   };
 
   return (
     <DropdownMenuItem
       disabled={disabled}
-      aria-description={item.description}
+      aria-description={localizedDescription}
       onSelect={() => {
         onSelected?.({
           restoreComposerFocus: () => {
@@ -364,7 +395,7 @@ function PluginComposerPlusMenuEntryContent({
       ) : (
         <PluginIcon pluginId={pluginId} icon={null} />
       )}
-      {item.label}
+      {localizedLabel}
     </DropdownMenuItem>
   );
 }

@@ -20,6 +20,10 @@ import type {
 } from "@get-bb/plugin-sdk";
 import { Icon, type IconName } from "@bb/shared-ui/icon";
 import {
+  getAppI18nLocale,
+  useAppI18nLocale,
+} from "@/lib/i18n/create-namespace";
+import {
   useAppCommandRunner,
   useAppCommandShortcut,
   useIsAppCommandAvailable,
@@ -53,6 +57,7 @@ import {
   NEW_THREAD_NAVIGATION_ITEM_ID,
   resolveActiveSidebarNavigationItemId,
   SIDEBAR_NAVIGATION_LEADING_KEYS,
+  sidebarNavigationHostI18n,
   toSidebarNavigationItem,
   type SidebarNavigationRow,
 } from "./sidebarNavigationItems";
@@ -150,13 +155,21 @@ async function disableNavigationPlugin({
   disable: () => Promise<unknown>;
   label: string;
 }): Promise<void> {
+  const locale = getAppI18nLocale();
   try {
     await disable();
-    appToast.success(`${label} disabled`);
+    appToast.success(
+      sidebarNavigationHostI18n.translate(locale, "pluginDisabled", { label }),
+    );
   } catch (error) {
-    appToast.error(`Failed to disable ${label}`, {
-      description: error instanceof Error ? error.message : String(error),
-    });
+    appToast.error(
+      sidebarNavigationHostI18n.translate(locale, "pluginDisableFailed", {
+        label,
+      }),
+      {
+        description: error instanceof Error ? error.message : String(error),
+      },
+    );
     throw error;
   } finally {
     await invalidatePluginList({ queryClient: appQueryClient });
@@ -172,10 +185,11 @@ export function SidebarNavigationModelProvider({
   ...host
 }: SidebarNavigationHostOptions & { children: ReactNode }) {
   const store = useStore();
+  const locale = useAppI18nLocale();
   const panelEntries = usePluginNavPanelChrome();
   const rows = useMemo(
-    () => createSidebarNavigationRows(panelEntries),
-    [panelEntries],
+    () => createSidebarNavigationRows(panelEntries, locale),
+    [locale, panelEntries],
   );
   const arrangement = useSidebarNavigationArrangement(
     rows,

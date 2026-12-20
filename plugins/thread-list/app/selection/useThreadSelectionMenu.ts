@@ -2,6 +2,7 @@ import { useMemo, useRef, useSyncExternalStore } from "react";
 import type { PluginThreadActionsInlineItem } from "@get-bb/plugin-sdk/app";
 import type { SidebarThread } from "../model/sidebar-thread.js";
 import { useThreadSelectionStore } from "./threadSelection.js";
+import { threadListI18n } from "../i18n.js";
 
 const SELECTION_GROUP = "5_selection";
 
@@ -15,11 +16,13 @@ export interface ThreadSelectionMenu {
 export function useThreadSelectionMenu(
   threadIds: readonly string[] | null,
 ): ThreadSelectionMenu | null {
+  const { t } = threadListI18n.useI18n();
   const store = useThreadSelectionStore();
   const dismissedWithEscape = useRef(false);
   const selection = useSyncExternalStore(store.subscribe, () =>
     threadIds === null ? null : store.getSelectionThreads(),
   );
+  const clearSelectionLabel = t("clearSelection");
   return useMemo(
     () =>
       selection === null
@@ -31,7 +34,7 @@ export function useThreadSelectionMenu(
                 key: "clear-selection",
                 group: SELECTION_GROUP,
                 action: {
-                  label: "Clear selection",
+                  label: clearSelectionLabel,
                   icon: "X",
                   run: () => store.clear(),
                 },
@@ -48,6 +51,6 @@ export function useThreadSelectionMenu(
               store.restoreActiveThreadFocus();
             },
           },
-    [selection, store],
+    [clearSelectionLabel, selection, store],
   );
 }

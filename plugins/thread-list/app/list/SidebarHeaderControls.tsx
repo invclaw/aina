@@ -18,6 +18,7 @@ import {
 import { SIDEBAR_CONTROL_BUTTON_CLASS } from "@/components/ui/sidebar-row-classes";
 import { ThreadListVisibilityMenuItems } from "./ThreadListVisibility.js";
 import { SidebarHeaderMenuContents } from "./SidebarViewItems.js";
+import { threadListI18n } from "../i18n.js";
 
 export interface HeaderCreationActions {
   onNewSection?: (anchorSectionId?: SidebarSectionId) => void;
@@ -46,6 +47,7 @@ export function SidebarHeaderControls({
   onOpenChange?: (open: boolean) => void;
   onCloseAutoFocus?: (event: Event) => void;
 }) {
+  const { t } = threadListI18n.useI18n();
   const creation = useContext(HeaderCreationContext);
   const compact = useIsCompactViewport();
   const [page, setPage] = useState<"organize" | "sort" | "filter" | null>(null);
@@ -53,12 +55,13 @@ export function SidebarHeaderControls({
     if (!next) setPage(null);
     onOpenChange?.(next);
   };
+  const actionsLabel = t("itemActions", { label });
   return (
     <SidebarRowControls
       primaryAction={
         showNewThread ? (
           <SidebarControlButton
-            label={`New thread in ${label}`}
+            label={t("newThreadIn", { label })}
             icon="MessageSquarePlus"
             onClick={(event) => onNewThread?.(event.metaKey || event.ctrlKey)}
             disabled={!onNewThread}
@@ -72,7 +75,7 @@ export function SidebarHeaderControls({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={`${label} actions`}
+            aria-label={actionsLabel}
             data-sidebar-rename-anchor=""
             className={SIDEBAR_CONTROL_BUTTON_CLASS}
           >
@@ -89,12 +92,12 @@ export function SidebarHeaderControls({
           onCloseAutoFocus={onCloseAutoFocus}
           mobileTitle={
             page === "organize"
-              ? "Organize"
+              ? t("organize")
               : page === "sort"
-                ? "Sort by"
+                ? t("sortBy")
                 : page === "filter"
-                  ? "Filter"
-                  : `${label} actions`
+                  ? t("filter")
+                  : actionsLabel
           }
         >
           <SidebarHeaderMenuContents
@@ -119,12 +122,13 @@ export function SidebarSectionMenuItems({
   onRename?: () => void;
   onRemove?: () => void;
 }) {
+  const { t } = threadListI18n.useI18n();
   return (
     <>
       {onRename && (
         <DropdownMenuItem onSelect={onRename}>
           <Icon name="Edit" />
-          Rename
+          {t("rename")}
         </DropdownMenuItem>
       )}
       <ThreadListVisibilityMenuItems />
@@ -133,7 +137,7 @@ export function SidebarSectionMenuItems({
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={onRemove}>
             <Icon name="Trash2" />
-            Remove
+            {t("remove")}
           </DropdownMenuItem>
         </>
       )}

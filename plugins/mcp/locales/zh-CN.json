@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "MCP 服务端",
+    "description": "支持从 ChatGPT、Claude 及其他 MCP 客户端控制 bb。"
+  }
+}

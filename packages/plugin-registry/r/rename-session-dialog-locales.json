@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "rename-session-dialog-locales",
+  "type": "registry:ui",
+  "title": "rename-session-dialog-locales",
+  "description": "BB ui \"rename-session-dialog-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/rename-session-dialog-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": {\n    renameThread: \"重命名会话\",\n    renameProject: \"重命名项目\",\n    renameSection: \"重命名分组\",\n    renameEnvironment: \"重命名环境\",\n    renameMachine: \"重命名设备\",\n    descThread: \"为此会话设置新名称。\",\n    descProject: \"为此项目设置新名称。\",\n    descSection: \"为此分组设置新名称。\",\n    descEnvironment: \"为此环境设置新名称。\",\n    descMachine: \"为此设备设置新名称。\",\n    clearCustomName: \"清除自定义名称\",\n  },\n  \"zh-TW\": {\n    renameThread: \"重新命名對話\",\n    renameProject: \"重新命名專案\",\n    renameSection: \"重新命名分組\",\n    renameEnvironment: \"重新命名環境\",\n    renameMachine: \"重新命名裝置\",\n    descThread: \"為此對話設定新名稱。\",\n    descProject: \"為此專案設定新名稱。\",\n    descSection: \"為此分組設定新名稱。\",\n    descEnvironment: \"為此環境設定新名稱。\",\n    descMachine: \"為此裝置設定新名稱。\",\n    clearCustomName: \"清除自訂名稱\",\n  },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/rename-session-dialog-locales.ts"
+    }
+  ]
+}

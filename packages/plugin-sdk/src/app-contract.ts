@@ -6977,6 +6977,44 @@ export type ExperimentalLazyComponent<P> = (props: P) => ReactNode;
  * the real implementation and `satisfies` this interface; `bb plugin build`
  * shims the specifier to that object on `globalThis.__bbPluginRuntime`.
  */
+export type ExperimentalPluginI18nParams = Readonly<
+  Record<string, string | number>
+>;
+
+export type ExperimentalPluginI18nMessages = Readonly<Record<string, string>>;
+
+export type ExperimentalPluginI18nCatalogs<
+  Messages extends ExperimentalPluginI18nMessages,
+> = Readonly<{
+  en: Messages;
+}> &
+  Readonly<Record<string, Partial<Messages> | undefined>>;
+
+export type ExperimentalPluginI18nTranslate<
+  Messages extends ExperimentalPluginI18nMessages,
+> = <Key extends keyof Messages & string>(
+  key: Key,
+  params?: ExperimentalPluginI18nParams,
+) => string;
+
+export interface ExperimentalPluginI18n<
+  Messages extends ExperimentalPluginI18nMessages,
+> {
+  useLocale(): string;
+  getLocale(): string;
+  useT(): ExperimentalPluginI18nTranslate<Messages>;
+  useI18n(): {
+    locale: string;
+    t: ExperimentalPluginI18nTranslate<Messages>;
+  };
+  t: ExperimentalPluginI18nTranslate<Messages>;
+  tFor<Key extends keyof Messages & string>(
+    locale: string,
+    key: Key,
+    params?: ExperimentalPluginI18nParams,
+  ): string;
+}
+
 export interface PluginSdkApp {
   /**
    * Load a component from a separate chunk instead of the plugin's startup
@@ -7083,6 +7121,30 @@ export interface PluginSdkApp {
    * docs/api_to_audit.md.
    */
   experimental_usePluginId(): string;
+  /**
+   * The host app's active resolved BCP-47 display locale (for example `"en"`,
+   * `"zh-CN"`, `"zh-TW"`, `"ja"`), re-rendering the calling component whenever
+   * the user switches language. Distribution extension: feature-detect when
+   * targeting hosts that may not provide it (`experimental_useLocale?.() ?? "en"`).
+   */
+  experimental_useLocale(): string;
+  /**
+   * Synchronously read the host app's active resolved BCP-47 display locale
+   * outside React render (for callbacks, handlers, or setup). Distribution
+   * extension: feature-detect when targeting older hosts.
+   */
+  experimental_getLocale(): string;
+  /**
+   * Create a typed plugin-scoped translator bound to the host app's active
+   * locale (`experimental_useLocale` / `experimental_getLocale`), with BCP-47
+   * fallback resolution and `{param}` interpolation. Distribution extension:
+   * experimental, see docs/api_to_audit.md.
+   */
+  experimental_createPluginI18n<
+    Messages extends ExperimentalPluginI18nMessages,
+  >(
+    catalogs: ExperimentalPluginI18nCatalogs<Messages>,
+  ): ExperimentalPluginI18n<Messages>;
   /**
    * The answer shortcuts bb binds while a pending interaction is open. Inside
    * a `pendingInteraction` component the form shows each option's shortcut and

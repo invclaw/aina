@@ -27,6 +27,10 @@ import { splitPluginDisplayName } from "@bb/domain/plugin-display-name";
 import { PluginNameTagSlot } from "@/components/plugin/management/PluginNameTag";
 import { PluginIcon } from "@/components/plugin/PluginIcon";
 import {
+  localizePluginDisplayName,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
+import {
   SectionSidebar,
   SectionSidebarIcon,
   SectionSidebarLabel,
@@ -53,6 +57,8 @@ import {
   type SettingsSearchItem,
 } from "./settings-search";
 import { getSettingsTargetPath } from "./settings-sections";
+import { useNamespaceI18n } from "@/lib/i18n/create-namespace";
+import { settingsI18n } from "@/lib/i18n/settings-messages";
 import { usePluginSettingSearch } from "./usePluginSettingSearch";
 import { useSettingsSearchConditions } from "./useSettingsSearchConditions";
 import { isImeComposing, isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
@@ -100,23 +106,29 @@ function useFocusSettingsSearchShortcut(
 
 interface SettingsSearchFieldProps {
   activeOptionId: string | undefined;
+  ariaLabel: string;
+  clearAriaLabel: string;
   inputRef: RefObject<HTMLInputElement | null>;
   listboxId: string | undefined;
   onClear: () => void;
   onFocus: () => void;
   onKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
   onQueryChange: (query: string) => void;
+  placeholder: string;
   query: string;
 }
 
 function SettingsSearchField({
   activeOptionId,
+  ariaLabel,
+  clearAriaLabel,
   inputRef,
   listboxId,
   onClear,
   onFocus,
   onKeyDown,
   onQueryChange,
+  placeholder,
   query,
 }: SettingsSearchFieldProps) {
   const axisClass = useSidebarHeaderControlAxisClass();
@@ -147,8 +159,8 @@ function SettingsSearchField({
         onChange={(event) => onQueryChange(event.target.value)}
         onFocus={onFocus}
         onKeyDown={onKeyDown}
-        placeholder="Search"
-        aria-label="Search settings"
+        placeholder={placeholder}
+        aria-label={ariaLabel}
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={listboxId !== undefined}
@@ -168,7 +180,7 @@ function SettingsSearchField({
             COARSE_POINTER_COMPACT_ICON_BUTTON_CLASS,
             "h-6 w-6 shrink-0 text-muted-foreground hover:text-sidebar-foreground",
           )}
-          aria-label="Clear settings search"
+          aria-label={clearAriaLabel}
           onClick={onClear}
         >
           <Icon name="X" aria-hidden />
@@ -197,11 +209,13 @@ function SettingsSearchResultIcon({ item }: { item: SettingsSearchItem }) {
 
 interface SettingsSearchResultsProps {
   activeIndex: number;
+  emptyLabel: string;
   isLoading: boolean;
   listboxId: string;
   onActiveIndexChange: (index: number) => void;
   onOpen: (item: SettingsSearchItem) => void;
   results: readonly SettingsSearchItem[];
+  resultsAriaLabel: string;
 }
 
 function settingsSearchOptionId(listboxId: string, index: number): string {
@@ -210,11 +224,13 @@ function settingsSearchOptionId(listboxId: string, index: number): string {
 
 function SettingsSearchResults({
   activeIndex,
+  emptyLabel,
   isLoading,
   listboxId,
   onActiveIndexChange,
   onOpen,
   results,
+  resultsAriaLabel,
 }: SettingsSearchResultsProps) {
   if (results.length === 0) {
     if (isLoading) return null;
@@ -223,7 +239,7 @@ function SettingsSearchResults({
         role="status"
         className="px-2 py-6 text-center text-xs text-subtle-foreground"
       >
-        No settings found
+        {emptyLabel}
       </p>
     );
   }
@@ -232,7 +248,7 @@ function SettingsSearchResults({
     <div
       id={listboxId}
       role="listbox"
-      aria-label="Settings search results"
+      aria-label={resultsAriaLabel}
       className="mt-1 space-y-0.5"
     >
       {results.map((item, index) => (
@@ -282,6 +298,8 @@ export function SettingsSidebarContent({
   searchConditions,
   testIdPrefix = "settings",
 }: SettingsSidebarContentProps) {
+  const { t } = useNamespaceI18n(settingsI18n);
+  const pluginLocales = usePluginLocalesMap();
   const { activePluginId, activeSection, pluginEntries, sections } = navigation;
   const hasPlugins = pluginEntries.length > 0;
   const navigate = useNavigate();
@@ -295,11 +313,15 @@ export function SettingsSidebarContent({
     () =>
       buildSettingsSearchItems({
         conditions: searchConditions,
+        localize: {
+          pluginSettingsContext: t("search.pluginSettingsContext"),
+          sectionLabel: (id) => t(`nav.${id}`),
+        },
         pluginEntries,
         pluginSettings: pluginSettingSearch.entries,
         sections,
       }),
-    [pluginEntries, pluginSettingSearch.entries, searchConditions, sections],
+    [pluginEntries, pluginSettingSearch.entries, searchConditions, sections, t],
   );
   const results = useMemo(
     () => searchSettings(query, searchItems),
@@ -360,13 +382,16 @@ export function SettingsSidebarContent({
   return (
     <SectionSidebar
       backTo={backTo}
-      title="Settings"
+      title={t("header.title")}
       isResizing={isResizing}
       onResizeMouseDown={onResizeMouseDown}
       testIdPrefix={testIdPrefix}
       headerSlot={
         <SettingsSearchField
+          ariaLabel={t("search.ariaLabel")}
+          clearAriaLabel={t("search.clearAriaLabel")}
           inputRef={searchInputRef}
+          placeholder={t("search.placeholder")}
           query={query}
           onQueryChange={changeQuery}
           onFocus={pluginSettingSearch.onActivate}
@@ -389,11 +414,13 @@ export function SettingsSidebarContent({
       {isSearching ? (
         <SettingsSearchResults
           activeIndex={activeIndex}
+          emptyLabel={t("search.empty")}
           isLoading={pluginSettingSearch.isLoading}
           listboxId={searchListboxId}
           onActiveIndexChange={setActiveResultIndex}
           onOpen={openResult}
           results={results}
+          resultsAriaLabel={t("search.resultsAriaLabel")}
         />
       ) : (
         <>
@@ -404,7 +431,7 @@ export function SettingsSidebarContent({
                 <SectionSidebarRow
                   key={section.id}
                   active={activeSection === section.id}
-                  label={section.label}
+                  label={t(`nav.${section.id}`)}
                   to={getSettingsTargetPath({ section: section.id })}
                 >
                   <SectionSidebarIcon name={section.icon} />
@@ -414,11 +441,19 @@ export function SettingsSidebarContent({
           {hasPlugins ? (
             <>
               <div className="mt-4">
-                <SectionSidebarLabel>Plugins</SectionSidebarLabel>
+                <SectionSidebarLabel>
+                  {t("sidebar.pluginsGroup")}
+                </SectionSidebarLabel>
               </div>
               <div className="mt-1 space-y-0.5">
                 {pluginEntries.map((entry) => {
-                  const { name, tag } = splitPluginDisplayName(entry.label);
+                  const localizedDisplay = localizePluginDisplayName(
+                    entry.id,
+                    entry.label,
+                    pluginLocales,
+                  );
+                  const { name, tag } =
+                    splitPluginDisplayName(localizedDisplay);
                   return (
                     <SectionSidebarRow
                       key={entry.id}
@@ -443,11 +478,13 @@ export function SettingsSidebarContent({
           {canOpenNativeScreen() ? (
             <>
               <div className="mt-4">
-                <SectionSidebarLabel>This phone</SectionSidebarLabel>
+                <SectionSidebarLabel>
+                  {t("sidebar.thisPhoneGroup")}
+                </SectionSidebarLabel>
               </div>
               <div className="mt-1 space-y-0.5">
                 <SectionSidebarActionRow
-                  label="This device"
+                  label={t("sidebar.thisDeviceRow")}
                   testId="settings-nav-native-device"
                   onClick={() => shellOpenNative("device-settings")}
                 >
@@ -459,7 +496,9 @@ export function SettingsSidebarContent({
           {sections.some((section) => section.id === "archived") ? (
             <>
               <div className="mt-4">
-                <SectionSidebarLabel>Archived</SectionSidebarLabel>
+                <SectionSidebarLabel>
+                  {t("sidebar.archivedGroup")}
+                </SectionSidebarLabel>
               </div>
               <div className="mt-1 space-y-0.5">
                 {sections
@@ -468,7 +507,7 @@ export function SettingsSidebarContent({
                     <SectionSidebarRow
                       key={section.id}
                       active={activeSection === section.id}
-                      label={section.label}
+                      label={t(`nav.${section.id}`)}
                       to={getSettingsTargetPath({ section: section.id })}
                     >
                       <SectionSidebarIcon name={section.icon} />

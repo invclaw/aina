@@ -111,6 +111,7 @@
   },
   "pluginFlavors": {
     "components/ui/icon.tsx": "flavors/components/ui/icon.tsx",
-    "components/ui/voice-input-textarea.tsx": "flavors/components/ui/voice-input-textarea.tsx"
+    "components/ui/voice-input-textarea.tsx": "flavors/components/ui/voice-input-textarea.tsx",
+    "lib/document-locale.ts": "flavors/lib/document-locale.ts"
   }
 }

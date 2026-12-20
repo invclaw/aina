@@ -19,6 +19,8 @@ import type {
   PluginSdkApp,
 } from "@get-bb/plugin-sdk";
 import { useSyncExternalStore } from "react";
+import { getResolvedLocale, useResolvedLocale } from "@/hooks/useAppLocale";
+import { hostCreatePluginI18n } from "@/lib/plugin-i18n-runtime";
 import {
   usePluginBranches,
   usePluginCheckoutState,
@@ -192,6 +194,9 @@ export const pluginSdkAppImplementation = {
   experimental_ProviderIcon: ProviderIcon,
   useBbContext,
   experimental_usePluginId: usePluginId,
+  experimental_useLocale: useResolvedLocale,
+  experimental_getLocale: getResolvedLocale,
+  experimental_createPluginI18n: hostCreatePluginI18n,
   experimental_useQuestionFormHost: useQuestionFormHost,
   useBbNavigate,
   experimental_useThreadRequests: useThreadRequests,

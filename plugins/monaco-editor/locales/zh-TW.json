@@ -1,0 +1,47 @@
+{
+  "manifest": {
+    "name": "檔案編輯器",
+    "description": "使用 Monaco 編輯器在 BB 內直接編輯檔案，取代唯讀預覽。"
+  },
+  "commands": {
+    "fold-level-1": {
+      "title": "編輯器：摺疊至第 1 層"
+    },
+    "fold-level-2": {
+      "title": "編輯器：摺疊至第 2 層"
+    },
+    "fold-level-3": {
+      "title": "編輯器：摺疊至第 3 層"
+    },
+    "fold-level-4": {
+      "title": "編輯器：摺疊至第 4 層"
+    },
+    "fold-level-5": {
+      "title": "編輯器：摺疊至第 5 層"
+    },
+    "fold-recursively": {
+      "title": "編輯器：遞迴摺疊程式碼"
+    },
+    "unfold-all": {
+      "title": "編輯器：展開全部程式碼"
+    },
+    "unfold-recursively": {
+      "title": "編輯器：遞迴展開程式碼"
+    },
+    "unfold": {
+      "title": "編輯器：在游標處展開"
+    },
+    "sort-lines-ascending": {
+      "title": "編輯器：將選取行依升冪排列"
+    },
+    "sort-lines-descending": {
+      "title": "編輯器：將選取行依降冪排列"
+    },
+    "copy-path": {
+      "title": "編輯器：複製目前檔案絕對路徑"
+    },
+    "copy-relative-path": {
+      "title": "編輯器：複製目前檔案相對路徑"
+    }
+  }
+}

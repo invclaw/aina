@@ -29,6 +29,7 @@ import { CreateSkillButton } from "./create-skill";
 import { ProvenancePill } from "./ProvenancePill";
 import { SkillDetailView } from "./SkillDetailView";
 import { skillScopeLabel } from "./skill-taxonomy";
+import { experimental_getLocale, skillsI18n } from "./i18n";
 import type { ProviderInfo } from "@bb/domain";
 import {
   experimental_ProviderIcon as ProviderIcon,
@@ -50,10 +51,12 @@ const RESOURCE_SKILL_SOURCE_FILTERS: readonly ResourceSkillSourceFilter[] = [
   "user",
 ];
 
-const SOURCE_FILTER_OPTIONS = RESOURCE_SKILL_SOURCE_FILTERS.map((source) => ({
-  id: source,
-  label: skillSourceFilterLabel(source),
-}));
+function getSourceFilterOptions(locale: string) {
+  return RESOURCE_SKILL_SOURCE_FILTERS.map((source) => ({
+    id: source,
+    label: skillSourceFilterLabel(source, locale),
+  }));
+}
 
 function providerLabel(
   provider: SkillProvider | null,
@@ -87,7 +90,7 @@ function skillOwnerLabel(
   providerRoster: ProviderRoster,
 ): string {
   return isSharedSkill(skill)
-    ? "Shared"
+    ? skillsI18n.tFor(experimental_getLocale(), "shared")
     : providerLabel(soleProvider(skill), providerRoster);
 }
 
@@ -118,9 +121,10 @@ function skillProviderFilterIds(skill: SkillSummary): ResourceProviderFilter[] {
 function providerFilterLabel(
   filter: ResourceProviderFilter,
   providerRoster: ProviderRoster,
+  locale: string = experimental_getLocale(),
 ): string {
   if (filter === "owner:bb") return "bb";
-  if (filter === "owner:shared") return "Shared";
+  if (filter === "owner:shared") return skillsI18n.tFor(locale, "shared");
   return providerLabel(filterProviderId(filter), providerRoster);
 }
 
@@ -130,14 +134,17 @@ function skillSourceFilterId(skill: SkillSummary): ResourceSkillSourceFilter {
   return "user";
 }
 
-function skillSourceFilterLabel(source: ResourceSkillSourceFilter): string {
+function skillSourceFilterLabel(
+  source: ResourceSkillSourceFilter,
+  locale: string = experimental_getLocale(),
+): string {
   switch (source) {
     case "bb-official":
-      return "BB Official";
+      return skillsI18n.tFor(locale, "bbOfficial");
     case "included":
-      return "Included in plugin";
+      return skillsI18n.tFor(locale, "includedInPlugin");
     case "user":
-      return "User";
+      return skillsI18n.tFor(locale, "user");
   }
 }
 
@@ -283,11 +290,12 @@ function IncludedPluginTooltip({
   skill: SkillSummary;
   providerRoster: ProviderRoster;
 }) {
+  const { t } = skillsI18n.useI18n();
   const shared = isSharedSkill(skill);
   const provider = soleProvider(skill);
   return (
     <SkillProvenanceTooltip
-      prefix="Included with"
+      prefix={t("includedWithPrefix")}
       providerId={provider}
       provider={provider === null ? undefined : providerRoster.get(provider)}
       name={
@@ -303,29 +311,35 @@ function IncludedPluginTooltip({
 function skillMutationDisabledReason(
   skill: SkillSummary,
   providerRoster: ProviderRoster,
+  locale: string = experimental_getLocale(),
 ): string {
-  if (skill.scope === "bb-builtin") return "Built-in skill";
-  if (skill.scope === "plugin") return "Bundled with plugin";
-  if (isSharedSkill(skill)) return "Read-only shared skill";
-  return `Bundled with ${providerLabel(soleProvider(skill), providerRoster)}`;
+  if (skill.scope === "bb-builtin")
+    return skillsI18n.tFor(locale, "builtInSkill");
+  if (skill.scope === "plugin")
+    return skillsI18n.tFor(locale, "bundledWithPlugin");
+  if (isSharedSkill(skill))
+    return skillsI18n.tFor(locale, "readOnlySharedSkill");
+  return skillsI18n.tFor(locale, "bundledWithProvider", {
+    provider: providerLabel(soleProvider(skill), providerRoster),
+  });
 }
 
-const SKILLS_BROWSE_DESCRIPTION = (
-  <>
-    Trending agent skills from{" "}
-    <a
-      href="https://skills.sh"
-      target="_blank"
-      rel="noreferrer"
-      className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-    >
-      skills.sh
-    </a>
-    . Install one and every agent you use in bb can run it.
-  </>
-);
-const SKILLS_LIBRARY_DESCRIPTION =
-  "The skills on this bb host — yours, your providers', and those bundled with plugins. They work with every agent you use in bb.";
+function renderSkillsBrowseDescription(t: ReturnType<typeof skillsI18n.useT>) {
+  return (
+    <>
+      {t("browseDescPrefix")}
+      <a
+        href="https://skills.sh"
+        target="_blank"
+        rel="noreferrer"
+        className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        skills.sh
+      </a>
+      {t("browseDescSuffix")}
+    </>
+  );
+}
 
 const PREFETCH_HOVER_INTENT_MS = 150;
 
@@ -340,6 +354,7 @@ function SkillRow({
   onSelect: () => void;
   onPrefetch?: (skill: SkillSummary) => void;
 }) {
+  const { t } = skillsI18n.useI18n();
   const description = skillDescription(skill, providerRoster);
   const prefetchTimer = useRef<number | null>(null);
   const cancelScheduledPrefetch = () => {
@@ -367,10 +382,10 @@ function SkillRow({
         title={skill.name}
         titleMeta={
           skill.scope === "bb-builtin" ? (
-            <ProvenancePill label="BB Official" />
+            <ProvenancePill label={t("bbOfficial")} />
           ) : skill.scope === "plugin" ? (
             <ProvenancePill
-              label="Included"
+              label={t("included")}
               tooltip={
                 <IncludedPluginTooltip
                   skill={skill}
@@ -420,6 +435,7 @@ export function SkillsOverview({
   onQueryChange = () => {},
   onRetry,
 }: SkillsOverviewProps) {
+  const { locale, t } = skillsI18n.useI18n();
   const [providerFilters, setProviderFilters] = useState<
     ResourceProviderFilter[]
   >([]);
@@ -465,15 +481,15 @@ export function SkillsOverview({
     const ordered = [...present].sort((left, right) =>
       left === "owner:bb" || right === "owner:bb"
         ? Number(left !== "owner:bb") - Number(right !== "owner:bb")
-        : providerFilterLabel(left, providerRoster).localeCompare(
-            providerFilterLabel(right, providerRoster),
+        : providerFilterLabel(left, providerRoster, locale).localeCompare(
+            providerFilterLabel(right, providerRoster, locale),
           ),
     );
     return ordered.map((filter) => {
       const providerId = filterProviderId(filter);
       return {
         id: filter,
-        label: providerFilterLabel(filter, providerRoster),
+        label: providerFilterLabel(filter, providerRoster, locale),
         leading:
           providerId !== null ? (
             <ProviderLogo
@@ -490,7 +506,11 @@ export function SkillsOverview({
           !providerCounts.has(filter) && !providerFilters.includes(filter),
       };
     });
-  }, [providerCounts, providerRoster, providerFilters]);
+  }, [locale, providerCounts, providerRoster, providerFilters]);
+  const sourceFilterOptions = useMemo(
+    () => getSourceFilterOptions(locale),
+    [locale],
+  );
   if (sortMode === "provider" && providerBucketCount <= 1) {
     setSortMode("alpha");
     setSortDirection("asc");
@@ -566,22 +586,22 @@ export function SkillsOverview({
   const libraryBody = hasError ? (
     <ResourceListState
       state="error"
-      message="Couldn't load skills."
+      message={t("couldntLoadSkills")}
       onRetry={onRetry}
     />
   ) : isLoading ? (
-    <ResourceListState state="loading" message="Loading skills" />
+    <ResourceListState state="loading" message={t("loadingSkills")} />
   ) : visibleSkills.length === 0 ? (
     <ResourceListState
       state="empty"
       message={
         normalizedQuery === ""
           ? skills.length === 0
-            ? "No skills in your library."
-            : "No skills match these filters."
+            ? t("noSkillsInLibrary")
+            : t("noSkillsMatchFilters")
           : sourceFilters.length > 0 || providerFilters.length > 0
-            ? `No skills match "${query}" with these filters.`
-            : `No skills match "${query}"`
+            ? t("noSkillsMatchQueryWithFilters", { query })
+            : t("noSkillsMatchQuery", { query })
       }
     />
   ) : (
@@ -610,8 +630,8 @@ export function SkillsOverview({
       id="skills-collection"
       description={
         activeMode === "browse"
-          ? SKILLS_BROWSE_DESCRIPTION
-          : SKILLS_LIBRARY_DESCRIPTION
+          ? renderSkillsBrowseDescription(t)
+          : t("libraryDescription")
       }
       bandClassName={TOOLS_PAGE_BAND_CLASSES}
     >
@@ -625,7 +645,7 @@ export function SkillsOverview({
           toolbar={
             <ResourceToolbar
               searchValue={query}
-              searchPlaceholder="Search skills"
+              searchPlaceholder={t("searchSkills")}
               onSearchChange={onQueryChange}
               action={<CreateSkillButton onCreate={onCreateSkill} />}
               controls={
@@ -635,8 +655,8 @@ export function SkillsOverview({
                     groups={[
                       {
                         id: "type",
-                        label: "Type",
-                        options: SOURCE_FILTER_OPTIONS,
+                        label: t("filterType"),
+                        options: sourceFilterOptions,
                         selectedValues: sourceFilters,
                         onChange: (values) =>
                           setSourceFilters(
@@ -645,7 +665,7 @@ export function SkillsOverview({
                       },
                       {
                         id: "provider",
-                        label: "Provider",
+                        label: t("filterProvider"),
                         options: providerOptions,
                         selectedValues: providerFilters,
                         onChange: (values) =>
@@ -662,10 +682,10 @@ export function SkillsOverview({
                     options={[
                       {
                         id: "provider",
-                        label: "Provider",
+                        label: t("filterProvider"),
                         disabled: providerBucketCount <= 1,
                       },
-                      { id: "alpha", label: "Skill name" },
+                      { id: "alpha", label: t("sortSkillName") },
                     ]}
                     onChange={handleSortChange}
                   />
@@ -720,6 +740,7 @@ export function SkillDetailDialogView({
   onDelete,
   onOpenInEditor,
 }: SkillDetailDialogViewProps) {
+  const { locale, t } = skillsI18n.useI18n();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const skillId = skill?.id;
   const [confirmingDeleteSkillId, setConfirmingDeleteSkillId] =
@@ -733,30 +754,34 @@ export function SkillDetailDialogView({
   const bundledPluginName =
     skill.scope === "plugin" ? providerPluginNameForSkill(skill) : null;
   const importedProvider = soleProvider(skill);
-  const disabledReason = skillMutationDisabledReason(skill, providerRoster);
+  const disabledReason = skillMutationDisabledReason(
+    skill,
+    providerRoster,
+    locale,
+  );
   const canEditSelectedPath = canEdit && selectedPath === "SKILL.md";
   const headerActions =
     skill.scope !== "plugin" &&
     (canEdit || canDelete || canOpenInEditor) &&
     !confirmingDelete ? (
       <ResourceOverflowMenu
-        label={`${skill.name} actions`}
+        label={t("skillActionsAria", { name: skill.name })}
         items={[
           {
-            label: "Edit",
+            label: t("edit"),
             icon: "Edit" as const,
             disabled: !canEditSelectedPath,
             disabledReason: !canEdit
               ? disabledReason
               : selectedPath !== "SKILL.md"
-                ? "Only SKILL.md can be edited"
+                ? t("onlySkillMdEditable")
                 : undefined,
             onSelect: onEdit,
           },
           ...(canOpenInEditor
             ? [
                 {
-                  label: "Open source",
+                  label: t("openSource"),
                   icon: "ExternalLink" as const,
                   onSelect: onOpenInEditor,
                 },
@@ -764,7 +789,7 @@ export function SkillDetailDialogView({
             : []),
           { kind: "separator" as const },
           {
-            label: "Delete",
+            label: t("delete"),
             icon: "Trash2" as const,
             tone: "destructive" as const,
             disabled: !canDelete,
@@ -782,13 +807,13 @@ export function SkillDetailDialogView({
       titleBadge={
         skill.scope === "bb-builtin"
           ? {
-              label: "BB Official",
-              tooltip: "Ships with bb",
+              label: t("bbOfficial"),
+              tooltip: t("shipsWithBb"),
               accessibleLabel: `${skill.name} is BB Official`,
             }
           : bundledPluginName !== null
             ? {
-                label: "Included",
+                label: t("included"),
                 tooltip: (
                   <IncludedPluginTooltip
                     skill={skill}
@@ -799,16 +824,18 @@ export function SkillDetailDialogView({
               }
             : isSharedSkill(skill)
               ? {
-                  label: "Shared",
-                  tooltip: `Read by ${sharedProvidersLabel(skill, providerRoster)}`,
+                  label: t("shared"),
+                  tooltip: t("readByProviders", {
+                    providers: sharedProvidersLabel(skill, providerRoster),
+                  }),
                   accessibleLabel: `${skill.name} is shared by ${sharedProvidersLabel(skill, providerRoster)}`,
                 }
               : importedProvider !== null
                 ? {
-                    label: "Imported",
+                    label: t("imported"),
                     tooltip: (
                       <SkillProvenanceTooltip
-                        prefix="Discovered from"
+                        prefix={t("discoveredFromPrefix")}
                         providerId={importedProvider}
                         provider={providerRoster.get(importedProvider)}
                         name={providerLabel(importedProvider, providerRoster)}
@@ -826,7 +853,7 @@ export function SkillDetailDialogView({
         isContentError
           ? {
               kind: "error",
-              message: `Failed to load ${selectedPath}.`,
+              message: t("failedToLoadFile", { path: selectedPath }),
               onRetry,
             }
           : isLoadingContent
@@ -842,9 +869,9 @@ export function SkillDetailDialogView({
           }}
         >
           <ConfirmDeleteDialogContent
-            title="Delete skill?"
-            description={`Delete "${skill.name}" from its current location? This cannot be undone.`}
-            confirmLabel="Delete skill"
+            title={t("deleteSkillTitle")}
+            description={t("deleteSkillDesc", { name: skill.name })}
+            confirmLabel={t("deleteSkillConfirm")}
             pending={isDeleting}
             onConfirm={onDelete}
             onCancel={() => setConfirmingDelete(false)}

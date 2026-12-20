@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "協作文件",
+    "description": "與代理程式協同內嵌編輯 Markdown 文件：支援在對話內直接編輯、核准修改建議以及復原/重做。"
+  },
+  "navPanels": {
+    "docs": {
+      "title": "文件"
+    }
+  }
+}

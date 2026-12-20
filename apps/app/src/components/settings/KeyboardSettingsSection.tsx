@@ -23,6 +23,16 @@ import { Switch } from "@bb/shared-ui/switch";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { APP_COMMAND_GROUPS } from "@/lib/app-command-metadata";
 import {
+  localizeAppCommandDescription,
+  localizeAppCommandLabel,
+} from "@/lib/command-palette/palette-i18n";
+import {
+  localizePluginCommandTitle,
+  localizePluginDisplayName,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
+import { splitPluginDisplayName } from "@bb/domain/plugin-display-name";
+import {
   areAppShortcutsEqual,
   appShortcutFromInput,
   allowsBareKeyShortcut,
@@ -52,6 +62,81 @@ import { ShortcutPill } from "@bb/shared-ui/shortcut-pill";
 import { PageHeaderActions } from "@/components/layout/page-header-actions";
 import { getBbDesktopInfo } from "@/lib/bb-desktop";
 import { isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
+
+const keyboardSettingsI18n = createAppI18n(
+  "components-settings-keyboard-settings-section",
+  {
+    en: {
+      unassignedLower: "unassigned",
+      pressNonModifier: "Press a non-modifier key.",
+      useModifierKey: "Use Command, Control, or Alt with a key.",
+      recordingAria:
+        "Recording shortcut for {label}. Press keys or Escape to cancel.",
+      recordAria: "Record shortcut for {label}, current shortcut {shortcut}",
+      pressKeys: "Press keys",
+      unassigned: "Unassigned",
+      web: "Web",
+      desktop: "Desktop",
+      custom: "Custom",
+      defaultShortcutAria: "Default shortcut for {label}",
+      defaultShortcutsAria: "Default shortcuts for {label}",
+      defaultSingle: "Default:",
+      defaultMultiple: "Defaults:",
+      defaultConflictWarning:
+        "Default shortcut left unbound: also used by {conflicts}.",
+      conflictWarning:
+        "Also used by {conflicts}. Context determines which command runs.",
+      clearShortcutAria: "Clear shortcut for {label}",
+      resetShortcutAria: "Reset shortcut for {label}",
+      pluginCommandsGroup: "Plugin commands",
+      pluginDescription: "Plugin: {pluginId}",
+      searchResultsGroup: "Search results",
+      resetAll: "Reset all",
+      showHintsLabel: "Show keyboard hints when holding CMD / Control",
+      showHintsDesc: "Show shortcut badges after holding Command or Control.",
+      searchAria: "Search keyboard shortcuts",
+      searchPlaceholder: "Search shortcuts",
+      replaceConflictPrompt:
+        "Shortcut already used by {conflicts}. Replace it with {command}?",
+      replaceBinding: "Replace binding",
+      cancel: "Cancel",
+      noMatches: "No shortcuts match “{search}”.",
+      groupThreads: "Threads",
+      groupWindow: "Window and layout",
+      groupFiles: "Files and terminal",
+      groupComposer: "Composer and models",
+      groupBrowser: "Browser",
+      groupQuestions: "Questions",
+    },
+  },
+);
+
+function localizeCommandGroupLabel(
+  label: string,
+  t: (key: keyof typeof keyboardSettingsI18n.catalog.en) => string,
+): string {
+  switch (label) {
+    case "Threads":
+      return t("groupThreads");
+    case "Window and layout":
+      return t("groupWindow");
+    case "Files and terminal":
+      return t("groupFiles");
+    case "Composer and models":
+      return t("groupComposer");
+    case "Browser":
+      return t("groupBrowser");
+    case "Questions":
+      return t("groupQuestions");
+    case "Plugin commands":
+      return t("pluginCommandsGroup");
+    case "Search results":
+      return t("searchResultsGroup");
+    default:
+      return label;
+  }
+}
 
 const EMPTY_OVERRIDES: AppKeybindingOverrides = [];
 const SETTINGS_SHORTCUT_PILL_CLASS =
@@ -93,11 +178,13 @@ const ShortcutRecorder = memo(
     recording,
     shortcut,
   }: ShortcutRecorderProps) {
+    const { t } = keyboardSettingsI18n.useTranslate();
     const platform = browserPlatform();
     const [error, setError] = useState<string | null>(null);
     const shortcutPresentation =
       shortcut === null ? null : presentAppShortcut(shortcut, platform);
-    const formattedShortcut = shortcutPresentation?.label ?? "unassigned";
+    const formattedShortcut =
+      shortcutPresentation?.label ?? t("unassignedLower");
 
     function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
       if (!recording) return;
@@ -110,11 +197,11 @@ const ShortcutRecorder = memo(
       }
       const next = appShortcutFromInput(event, platform);
       if (next === null) {
-        setError("Press a non-modifier key.");
+        setError(t("pressNonModifier"));
         return;
       }
       if (!canAssignAppShortcut(next, allowsBareKey)) {
-        setError("Use Command, Control, or Alt with a key.");
+        setError(t("useModifierKey"));
         return;
       }
       setError(null);
@@ -127,8 +214,8 @@ const ShortcutRecorder = memo(
         <Button
           aria-label={
             recording
-              ? `Recording shortcut for ${label}. Press keys or Escape to cancel.`
-              : `Record shortcut for ${label}, current shortcut ${formattedShortcut}`
+              ? t("recordingAria", { label })
+              : t("recordAria", { label, shortcut: formattedShortcut })
           }
           aria-pressed={recording}
           className={cn(
@@ -151,9 +238,9 @@ const ShortcutRecorder = memo(
           variant="outline"
         >
           {recording ? (
-            "Press keys"
+            t("pressKeys")
           ) : shortcutPresentation === null ? (
-            "Unassigned"
+            t("unassigned")
           ) : (
             <ShortcutPill
               className={SETTINGS_SHORTCUT_PILL_CLASS}
@@ -336,6 +423,7 @@ const KeyboardCommandRow = memo(
     platform,
     recording,
   }: KeyboardCommandRowProps) {
+    const { t } = keyboardSettingsI18n.useTranslate();
     const {
       availableOnClient,
       command,
@@ -352,8 +440,8 @@ const KeyboardCommandRow = memo(
       desktopDefaultShortcut !== null &&
       !areAppShortcutsEqual(webDefaultShortcut, desktopDefaultShortcut)
         ? [
-            { label: "Web", shortcut: webDefaultShortcut },
-            { label: "Desktop", shortcut: desktopDefaultShortcut },
+            { label: t("web"), shortcut: webDefaultShortcut },
+            { label: t("desktop"), shortcut: desktopDefaultShortcut },
           ]
         : null;
     const sharedDefaultShortcut =
@@ -372,19 +460,26 @@ const KeyboardCommandRow = memo(
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <p className="text-sm text-foreground">{metadata.label}</p>
-            {desktopOnly ? <SettingsBadge>Desktop</SettingsBadge> : null}
-            {customized ? <SettingsBadge>Custom</SettingsBadge> : null}
+            {desktopOnly ? <SettingsBadge>{t("desktop")}</SettingsBadge> : null}
+            {customized ? <SettingsBadge>{t("custom")}</SettingsBadge> : null}
           </div>
           <p className="mt-0.5 text-xs leading-snug text-subtle-foreground/75">
             {metadata.description}
           </p>
           {splitDefaults !== null || sharedDefaultShortcut !== null ? (
             <div
-              aria-label={`${splitDefaults === null ? "Default shortcut" : "Default shortcuts"} for ${metadata.label}`}
+              aria-label={t(
+                splitDefaults === null
+                  ? "defaultShortcutAria"
+                  : "defaultShortcutsAria",
+                { label: metadata.label },
+              )}
               className="mt-1.5 flex flex-wrap items-center gap-1.5"
             >
               <span className="text-xs text-subtle-foreground/75">
-                {splitDefaults === null ? "Default:" : "Defaults:"}
+                {splitDefaults === null
+                  ? t("defaultSingle")
+                  : t("defaultMultiple")}
               </span>
               {sharedDefaultShortcut !== null ? (
                 <ShortcutPill
@@ -413,14 +508,14 @@ const KeyboardCommandRow = memo(
           ) : null}
           {model.defaultConflicts.length > 0 ? (
             <p className="mt-1 text-xs text-warning-text">
-              Default shortcut left unbound: also used by{" "}
-              {model.defaultConflicts.join(", ")}.
+              {t("defaultConflictWarning", {
+                conflicts: model.defaultConflicts.join(", "),
+              })}
             </p>
           ) : null}
           {conflicts.length > 0 ? (
             <p className="mt-1 text-xs text-warning-text">
-              Also used by {conflicts.join(", ")}. Context determines which
-              command runs.
+              {t("conflictWarning", { conflicts: conflicts.join(", ") })}
             </p>
           ) : null}
         </div>
@@ -436,7 +531,7 @@ const KeyboardCommandRow = memo(
             shortcut={shortcut}
           />
           <Button
-            aria-label={`Clear shortcut for ${metadata.label}`}
+            aria-label={t("clearShortcutAria", { label: metadata.label })}
             className="size-7"
             disabled={!availableOnClient || shortcut === null}
             onClick={() => onChange(command, null)}
@@ -447,7 +542,7 @@ const KeyboardCommandRow = memo(
             <Icon name="X" className="size-3.5" />
           </Button>
           <Button
-            aria-label={`Reset shortcut for ${metadata.label}`}
+            aria-label={t("resetShortcutAria", { label: metadata.label })}
             className="size-7"
             disabled={!availableOnClient || !customized}
             onClick={() => onReset(command)}
@@ -475,6 +570,7 @@ const KeyboardCommandRow = memo(
 );
 
 export function KeyboardSettingsSection() {
+  const { locale, t } = keyboardSettingsI18n.useTranslate();
   const systemConfig = useSystemConfig();
   const updateGeneralSettings = useUpdateGeneralSettings();
   const {
@@ -485,6 +581,7 @@ export function KeyboardSettingsSection() {
   const platform = browserPlatform();
   const generalSettings =
     systemConfig.data?.generalSettings ?? defaultAppSettings;
+  const pluginLocales = usePluginLocalesMap();
   const {
     defaults,
     commands,
@@ -492,17 +589,52 @@ export function KeyboardSettingsSection() {
   } = usePluginCommandBindings();
   const commandGroups = useMemo(
     () => [
-      ...APP_COMMAND_GROUPS,
+      ...APP_COMMAND_GROUPS.map((group) => ({
+        label: group.label,
+        commands: group.commands.map((metadata) => ({
+          ...metadata,
+          rawLabel: metadata.label,
+          rawDescription: metadata.description,
+          label: localizeAppCommandLabel(
+            metadata.command,
+            metadata.label,
+            locale,
+          ),
+          description: localizeAppCommandDescription(
+            metadata.command,
+            metadata.description,
+            locale,
+          ),
+        })),
+      })),
       {
         label: "Plugin commands",
-        commands: commands.map((command) => ({
-          command: pluginCommandId(command.pluginId, command.id),
-          label: command.title,
-          description: `Plugin: ${command.pluginId}`,
-        })),
+        commands: commands.map((command) => {
+          const localizedPluginName = localizePluginDisplayName(
+            command.pluginId,
+            command.pluginId,
+            pluginLocales,
+          );
+          const pluginName =
+            localizedPluginName === command.pluginId
+              ? command.pluginId
+              : splitPluginDisplayName(localizedPluginName).name;
+          return {
+            command: pluginCommandId(command.pluginId, command.id),
+            rawLabel: command.title,
+            rawDescription: command.pluginId,
+            label: localizePluginCommandTitle(
+              command.pluginId,
+              command.id,
+              command.title,
+              pluginLocales,
+            ),
+            description: t("pluginDescription", { pluginId: pluginName }),
+          };
+        }),
       },
     ],
-    [commands],
+    [commands, locale, pluginLocales, t],
   );
   const labels = useMemo(
     () =>
@@ -591,13 +723,15 @@ export function KeyboardSettingsSection() {
       .flatMap((group) =>
         group.commands.map((metadata) => {
           const label = metadata.label.toLowerCase();
+          const rawLabel = metadata.rawLabel.toLowerCase();
           const rank = [
-            label === query,
-            label.startsWith(query),
-            label.includes(query),
+            label === query || rawLabel === query,
+            label.startsWith(query) || rawLabel.startsWith(query),
+            label.includes(query) || rawLabel.includes(query),
             shortcutMatches(metadata.command, query),
             metadata.command.toLowerCase().includes(query),
-            metadata.description.toLowerCase().includes(query),
+            metadata.description.toLowerCase().includes(query) ||
+              metadata.rawDescription.toLowerCase().includes(query),
           ].findIndex(Boolean);
           return { metadata, rank };
         }),
@@ -737,16 +871,17 @@ export function KeyboardSettingsSection() {
           type="button"
           variant="outline"
         >
-          Reset all
+          {t("resetAll")}
         </Button>
       </PageHeaderActions>
       <div className="space-y-5">
         <SettingsWithControl
-          description="Show shortcut badges after holding Command or Control."
-          label="Show keyboard hints when holding CMD / Control"
+          anchor="Show keyboard hints when holding CMD / Control"
+          description={t("showHintsDesc")}
+          label={t("showHintsLabel")}
         >
           <Switch
-            aria-label="Show keyboard hints when holding CMD / Control"
+            aria-label={t("showHintsLabel")}
             checked={generalSettings.showKeyboardHints}
             disabled={systemConfig.data === undefined}
             onCheckedChange={(showKeyboardHints) =>
@@ -755,9 +890,9 @@ export function KeyboardSettingsSection() {
           />
         </SettingsWithControl>
         <Input
-          aria-label="Search keyboard shortcuts"
+          aria-label={t("searchAria")}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search shortcuts"
+          placeholder={t("searchPlaceholder")}
           value={search}
         />
         {pendingAssignment !== null ? (
@@ -766,14 +901,14 @@ export function KeyboardSettingsSection() {
             className="space-y-2 rounded border border-border p-3"
           >
             <p className="text-sm">
-              Shortcut already used by{" "}
-              {pendingAssignment.conflicts
-                .map((id) => labels.get(id) ?? id)
-                .join(", ")}
-              . Replace it with{" "}
-              {labels.get(pendingAssignment.command) ??
-                pendingAssignment.command}
-              ?
+              {t("replaceConflictPrompt", {
+                conflicts: pendingAssignment.conflicts
+                  .map((id) => labels.get(id) ?? id)
+                  .join(", "),
+                command:
+                  labels.get(pendingAssignment.command) ??
+                  pendingAssignment.command,
+              })}
             </p>
             <div className="flex gap-2">
               <Button
@@ -787,14 +922,14 @@ export function KeyboardSettingsSection() {
                 }
                 size="sm"
               >
-                Replace binding
+                {t("replaceBinding")}
               </Button>
               <Button
                 onClick={() => setPendingAssignment(null)}
                 size="sm"
                 variant="outline"
               >
-                Cancel
+                {t("cancel")}
               </Button>
             </div>
           </div>
@@ -810,7 +945,7 @@ export function KeyboardSettingsSection() {
           {visibleGroups.map((group) => (
             <section key={group.label}>
               <h3 className="mb-2 text-xs font-medium text-subtle-foreground">
-                {group.label}
+                {localizeCommandGroupLabel(group.label, t)}
               </h3>
               <div className="divide-y divide-border">
                 {group.commands.map((metadata) => {
@@ -834,7 +969,7 @@ export function KeyboardSettingsSection() {
           ))}
           {visibleGroups.length === 0 ? (
             <p className="py-6 text-center text-sm text-subtle-foreground">
-              No shortcuts match “{search}”.
+              {t("noMatches", { search })}
             </p>
           ) : null}
         </fieldset>

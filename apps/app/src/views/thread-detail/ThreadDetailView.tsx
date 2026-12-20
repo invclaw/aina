@@ -18,6 +18,7 @@ import {
   getThreadFixedTabTargetKey,
   type ThreadFixedTabEntry,
 } from "@/components/plugin/PluginThreadFixedTabs";
+import { useAppI18nLocale } from "@/lib/i18n/create-namespace";
 import { queueSplitDownload } from "@/lib/split-prefetch";
 import {
   useCallback,
@@ -740,6 +741,7 @@ function ThreadDetailViewInternal(
   const toggleConversationCollapse = useCallback(() => {
     setStoredConversationCollapsed((collapsed) => !collapsed);
   }, [setStoredConversationCollapsed]);
+  const documentLocale = useAppI18nLocale();
   const secondaryPanelFixedTabs = useMemo<
     readonly SecondaryPanelFixedTab[]
   >(() => {
@@ -761,6 +763,7 @@ function ThreadDetailViewInternal(
           (reference) => {
             panel.openTab({ tab: reference, availability: "fixed" });
           },
+          documentLocale,
         ),
       );
   }, [
@@ -769,6 +772,7 @@ function ThreadDetailViewInternal(
     threadFixedTabs.entries,
     panel,
     thread,
+    documentLocale,
   ]);
   const openAttachment = useCallback(
     (attachment: OpenAttachmentRequest) => {

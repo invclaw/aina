@@ -17,6 +17,7 @@ import {
   PALETTE_COMMAND_IDS,
   paletteActionIdForCommand,
 } from "@/lib/command-palette/palette-app-commands";
+import { commandPaletteI18n } from "@/lib/command-palette/palette-i18n";
 import {
   readPaletteRecents,
   recordPaletteRecent,
@@ -26,6 +27,7 @@ import {
   buildFocusedSurfacePaletteActions,
 } from "@/lib/command-palette/palette-plugin-actions";
 import { usePluginSlotKind } from "@/lib/plugin-slots";
+import { usePluginLocalesMap } from "@/lib/plugin-locales";
 import { useAppNavigationHost } from "@/lib/app-navigation-host";
 import { isEditableKeyboardTarget } from "@/lib/app-keybindings";
 import { useBindPluginActionContext } from "@/lib/plugin-action-context-provider";
@@ -101,6 +103,8 @@ export function CommandPaletteDialog({
   const openTargetRef = useRef<EventTarget | null>(null);
   const pendingRunRef = useRef<(() => void) | null>(null);
 
+  const { locale, t } = commandPaletteI18n.useTranslate();
+  const pluginLocales = usePluginLocalesMap();
   const buildActions = useCallback(
     (target: EventTarget | null) => [
       ...buildAppCommandActions({
@@ -108,6 +112,7 @@ export function CommandPaletteDialog({
         isCommandAvailable: runner.isCommandAvailable,
         dispatch: runner.dispatch,
         shortcuts,
+        locale,
       }),
       ...[
         ...buildFocusedSurfacePaletteActions({
@@ -116,12 +121,14 @@ export function CommandPaletteDialog({
           projectId,
           bind: bindPluginActionContext,
           host: navigationHost,
+          pluginLocales,
         }),
         ...buildPluginComposerCommandActions({
           slots: composerPluginCommands,
           target,
           isCommandAvailable: runner.isCommandAvailable,
           dispatch: runner.dispatch,
+          pluginLocales,
         }),
       ].map((action) => ({
         ...action,
@@ -134,12 +141,14 @@ export function CommandPaletteDialog({
       bindPluginActionContext,
       composerPluginCommands,
       navigationHost,
+      pluginLocales,
       projectId,
       pluginShortcuts,
       runner.dispatch,
       runner.isCommandAvailable,
       shortcuts,
       threadId,
+      locale,
     ],
   );
 
@@ -269,7 +278,7 @@ export function CommandPaletteDialog({
         }}
         data-testid="command-palette"
       >
-        <DialogTitle className="sr-only">Quick palette</DialogTitle>
+        <DialogTitle className="sr-only">{t("quickPalette")}</DialogTitle>
         {!searchingThreads ? (
           <LazyCommandPaletteBody
             key={openCount}

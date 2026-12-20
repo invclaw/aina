@@ -303,6 +303,100 @@ describe("general settings mutation", () => {
     );
     expect(readCachedModelCatalog(catalogCacheKey)).toBeNull();
   });
+
+  it("keeps normal settings writable against an older server that omits and rejects locale", async () => {
+    const queryClient = createTestQueryClient();
+    const configKey = systemConfigQueryKey();
+    const { locale: _omitted, ...legacyGeneralSettings } = defaultAppSettings;
+    queryClient.setQueryData(configKey, {
+      ...systemConfig(),
+      generalSettings: legacyGeneralSettings as typeof defaultAppSettings,
+    });
+
+    const rejectLocaleOnLegacyServer = vi.fn(
+      (input: Record<string, unknown>) => {
+        if (Object.hasOwn(input, "locale")) {
+          return Promise.reject(
+            new Error("HTTP 400: Unrecognized key(s) in object: 'locale'"),
+          );
+        }
+        return Promise.resolve(input as typeof defaultAppSettings);
+      },
+    );
+    vi.mocked(sdk.system.updateGeneralSettings).mockImplementation((input) =>
+      rejectLocaleOnLegacyServer(input as Record<string, unknown>),
+    );
+
+    const save = generalSettingsSave(queryClient);
+
+    await save.mutate({ confirmThreadArchive: false });
+    expect(rejectLocaleOnLegacyServer).toHaveBeenCalledTimes(1);
+    const firstPayload = rejectLocaleOnLegacyServer.mock.calls[0]?.[0] ?? {};
+    expect(Object.hasOwn(firstPayload, "locale")).toBe(false);
+    expect(firstPayload.confirmThreadArchive).toBe(false);
+
+    const localeWrite = createDeferredPromise<typeof defaultAppSettings>();
+    vi.mocked(sdk.system.updateGeneralSettings)
+      .mockReturnValueOnce(localeWrite.promise)
+      .mockImplementation((input) =>
+        rejectLocaleOnLegacyServer(input as Record<string, unknown>),
+      );
+
+    const failedLocaleSave = save.mutate({ locale: "zh-CN" });
+    const queuedNormalSave = save.mutate({ summarizeShellCommands: false });
+    await vi.waitFor(() =>
+      expect(
+        queryClient.getQueryData<SystemConfigResponse>(configKey)
+          ?.generalSettings,
+      ).toMatchObject({
+        locale: "zh-CN",
+        summarizeShellCommands: false,
+      }),
+    );
+
+    localeWrite.reject(
+      new Error("HTTP 400: Unrecognized key(s) in object: 'locale'"),
+    );
+    await expect(failedLocaleSave).rejects.toThrow("Unrecognized key");
+    await queuedNormalSave;
+
+    const cachedAfterRollback =
+      queryClient.getQueryData<SystemConfigResponse>(
+        configKey,
+      )?.generalSettings;
+    expect(cachedAfterRollback).toBeDefined();
+    expect(Object.hasOwn(cachedAfterRollback ?? {}, "locale")).toBe(false);
+    expect(cachedAfterRollback?.summarizeShellCommands).toBe(false);
+
+    const queuedPayload = rejectLocaleOnLegacyServer.mock.calls[1]?.[0] ?? {};
+    expect(Object.hasOwn(queuedPayload, "locale")).toBe(false);
+    expect(queuedPayload.summarizeShellCommands).toBe(false);
+
+    await save.mutate({ showKeyboardHints: false });
+    const laterPayload = rejectLocaleOnLegacyServer.mock.calls[2]?.[0] ?? {};
+    expect(Object.hasOwn(laterPayload, "locale")).toBe(false);
+    expect(laterPayload.showKeyboardHints).toBe(false);
+  });
+
+  it("persists locale normally on a current server and keeps it across subsequent normal writes", async () => {
+    const queryClient = createTestQueryClient();
+    const configKey = systemConfigQueryKey();
+    queryClient.setQueryData(configKey, systemConfig());
+    vi.mocked(sdk.system.updateGeneralSettings).mockImplementation((input) =>
+      Promise.resolve({ ...defaultAppSettings, ...input }),
+    );
+    const save = generalSettingsSave(queryClient);
+
+    await save.mutate({ locale: "zh-CN" });
+    await save.mutate({ confirmThreadArchive: false });
+
+    expect(
+      vi.mocked(sdk.system.updateGeneralSettings).mock.calls[0]?.[0],
+    ).toMatchObject({ locale: "zh-CN" });
+    expect(
+      vi.mocked(sdk.system.updateGeneralSettings).mock.calls[1]?.[0],
+    ).toMatchObject({ locale: "zh-CN", confirmThreadArchive: false });
+  });
 });
 
 describe("keyboard settings mutation", () => {

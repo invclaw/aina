@@ -1,32 +1,30 @@
 import type { ReactNode } from "react";
 import { PageHeaderActions } from "@/components/layout/page-header-actions";
-import { PLUGINS_INSTALLED_DESCRIPTION } from "@/components/plugin/plugins-collection-copy";
+import { getPluginsInstalledDescription } from "@/components/plugin/plugins-collection-copy";
+import { useNamespaceI18n } from "@/lib/i18n/create-namespace";
+import {
+  settingsI18n,
+  type SettingsMessages,
+} from "@/lib/i18n/settings-messages";
+import type { TranslateFn } from "@/lib/i18n/create-namespace";
+import type { SupportedLocale } from "@bb/domain";
 import type { SettingsSectionId } from "./settings-sections";
 
-const SETTINGS_PAGE_DESCRIPTIONS: Record<SettingsSectionId, string | null> = {
-  general: null,
-  appearance: null,
-  keyboard: null,
-  browser: null,
-  files: null,
-  providers: null,
-  "ai-services":
-    "Choose services for thread titles, commit messages, and voice input. Automatic prefers bb cloud, then other available services. A service you choose stays selected.",
-  "environment-variables": null,
-  projects: null,
-  archived: null,
-  machines: null,
-  devices: "Sign in other browsers, phones and computers to this bb.",
-  mobile: null,
-  updates: null,
-  experiments: null,
-  community: null,
-  plugins: PLUGINS_INSTALLED_DESCRIPTION,
-  marketplaces: null,
-};
-
-function getSettingsPageDescription(id: SettingsSectionId): string | null {
-  return SETTINGS_PAGE_DESCRIPTIONS[id];
+function getSettingsPageDescription(
+  id: SettingsSectionId,
+  locale: SupportedLocale,
+  t: TranslateFn<SettingsMessages>,
+): string | null {
+  switch (id) {
+    case "ai-services":
+      return t("pageDesc.aiServices");
+    case "devices":
+      return t("pageDesc.devices");
+    case "plugins":
+      return getPluginsInstalledDescription(locale);
+    default:
+      return null;
+  }
 }
 
 interface SettingsPageProps {
@@ -36,7 +34,8 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({ action, children, section }: SettingsPageProps) {
-  const description = getSettingsPageDescription(section);
+  const { locale, t } = useNamespaceI18n(settingsI18n);
+  const description = getSettingsPageDescription(section, locale, t);
   return (
     <div className="space-y-6">
       {action === undefined ? null : (
