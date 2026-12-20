@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { useRpc, useSettings } from "@get-bb/plugin-sdk/app";
+import {
+  experimental_createPluginI18n,
+  useRpc,
+  useSettings,
+} from "@get-bb/plugin-sdk/app";
 import { antigravityRpcContract, type AgyDiagnostic } from "./src/rpc.js";
+
+const antigravityI18n = experimental_createPluginI18n({
+  en: {
+    adapter: "Adapter",
+    unavailable: "Unavailable",
+    adapterFix: "Adapter fix",
+  },
+});
 
 function capabilityLabel(
   diagnostic: AgyDiagnostic,
@@ -11,6 +23,7 @@ function capabilityLabel(
 }
 
 export function AntigravitySettings() {
+  const { t } = antigravityI18n.useI18n();
   const rpc = useRpc<typeof antigravityRpcContract>();
   const settings = useSettings();
   const [draftPath, setDraftPath] = useState<string | null>(null);
@@ -126,7 +139,7 @@ export function AntigravitySettings() {
               </dd>
             </div>
             <div>
-              <dt className="inline font-medium">Adapter </dt>
+              <dt className="inline font-medium">{t("adapter")} </dt>
               <dd className="inline break-all">
                 {diagnostic.adapter.available
                   ? [
@@ -147,12 +160,12 @@ export function AntigravitySettings() {
                     ]
                       .filter(Boolean)
                       .join(" · ")
-                  : (diagnostic.adapter.reason ?? "Unavailable")}
+                  : (diagnostic.adapter.reason ?? t("unavailable"))}
               </dd>
             </div>
             {!diagnostic.adapter.available && diagnostic.adapter.fix ? (
               <div>
-                <dt className="inline font-medium">Adapter fix </dt>
+                <dt className="inline font-medium">{t("adapterFix")} </dt>
                 <dd className="inline">{diagnostic.adapter.fix}</dd>
               </div>
             ) : null}
