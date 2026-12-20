@@ -276,20 +276,6 @@ describe("buildAcpSessionParams bb tool deferral", () => {
     });
   }
 
-  it("defers bb tools for Antigravity, by dialect id or by its command", () => {
-    for (const params of [
-      paramsFor("agy"),
-      paramsFor("custom-agy", "antigravity"),
-    ]) {
-      expect(params.deferBridgeTools).toBe(true);
-      expect(params.instructions).toContain("Base instructions.");
-      expect(params.instructions).toContain(
-        "bb tools available through bb_call_tool: probe_19",
-      );
-      expect(params.instructions).not.toContain("AskUserQuestion");
-    }
-  });
-
   it("lists every bb tool for other agents", () => {
     const params = paramsFor("opencode");
     expect(params.deferBridgeTools).toBe(false);

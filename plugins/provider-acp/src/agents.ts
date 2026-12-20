@@ -31,7 +31,7 @@ export interface AcpAgentDefinition {
   reasoningProbePriorityModelIds?: readonly string[];
   permissionModes?: readonly ("accept-edits" | "auto" | "full")[];
   supportsServiceTier?: boolean;
-  enhanced?: "agy" | "cursor";
+  enhanced?: "cursor";
   reasoningLevels?: readonly PluginProviderReasoningLevel[];
   providerUsage?: boolean;
   providerInstallation?: boolean;

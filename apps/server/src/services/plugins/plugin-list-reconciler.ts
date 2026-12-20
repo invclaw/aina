@@ -1,3 +1,8 @@
+import { runningLinuxFork } from "@bb/config/app-update";
+import {
+  ANTIGRAVITY_PLUGIN,
+  migrateAntigravity,
+} from "./antigravity-upgrade.js";
 import type { PluginReleaseSelection } from "./plugin-release-selection.js";
 import {
   builtinSourceId,
@@ -337,6 +342,8 @@ export function createPluginListReconciler(
         );
       }
     }
+    if (runningLinuxFork && getInstalledPlugin(deps.db, ANTIGRAVITY_PLUGIN))
+      migrateAntigravity(deps.db);
   }
 
   return { reconcileBeforeLoad, finishPendingSuccession };

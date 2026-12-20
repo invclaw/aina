@@ -94,6 +94,9 @@ const VALUE_CAPABILITY_CHANGES: {
   ) => Pick<Capabilities, K>;
 } = {
   fork: () => ({ fork: "tip" }),
+  experimental_strictHistoricalFork: () => ({
+    experimental_strictHistoricalFork: true,
+  }),
   permissionModes: () => ({
     permissionModes: ["accept-edits", "auto", "full"],
   }),

@@ -934,6 +934,7 @@
         "$TURBO_ROOT$/examples/plugins/*/icons/**",
         "$TURBO_ROOT$/plugins/keep-awake/**",
         "$TURBO_ROOT$/plugins/provider-acp/**",
+        "$TURBO_ROOT$/plugins/provider-antigravity/**",
         "$TURBO_ROOT$/plugins/provider-claude-code/**",
         "$TURBO_ROOT$/plugins/provider-codex/**",
         "$TURBO_ROOT$/plugins/provider-pi/**",
@@ -996,6 +997,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/plugins/provider-acp/**",
+        "$TURBO_ROOT$/plugins/provider-antigravity/**",
         "$TURBO_ROOT$/plugins/provider-claude-code/**",
         "$TURBO_ROOT$/plugins/provider-codex/**",
         "$TURBO_ROOT$/plugins/provider-pi/**",
@@ -1649,6 +1651,16 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/plugin-registry/flavors/**"
+      ]
+    },
+    "bb-plugin-bb--provider-antigravity#typecheck": {
+      "dependsOn": ["@get-bb/plugin-sdk#build:types", "topo"]
+    },
+    "bb-plugin-bb--provider-antigravity#test": {
+      "dependsOn": [
+        "//#ensure-native-modules",
+        "@get-bb/plugin-sdk#build",
+        "topo"
       ]
     },
     "bb-plugin-provider-claude-code#typecheck": {

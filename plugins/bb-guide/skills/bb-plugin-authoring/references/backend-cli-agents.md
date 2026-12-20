@@ -229,7 +229,7 @@ approval — rows use BB's standard `Running tool …` / `Ran tool …` wording 
 the plugin's branding glyph.
 
 `experimental_alwaysListed: true` keeps a tool in the agent's tool list on
-agents that keep only part of a long list (Antigravity). There bb lists marked
+agents that keep only part of a long list. There bb lists marked
 tools directly, while they fit a 16 KB budget, and serves every other tool
 through `bb_search_tools` and `bb_call_tool`, so unmarked tools still work but
 need a search first. Mark only tools the agent must reach without searching,

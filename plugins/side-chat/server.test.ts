@@ -169,9 +169,8 @@ describe("createSideChat rpc", () => {
   });
 
   it.each([
-    ["acp-agy", "provider-acp"],
+    ["acp-agy", "bb--provider-antigravity"],
     ["acp-cursor-sdk", "provider-acp"],
-    ["acp-agy", "acp-extensions"],
     ["acp-cursor-sdk", "acp-extensions"],
   ])(
     "never substitutes the tip for unavailable %s history via %s",
@@ -212,6 +211,85 @@ describe("createSideChat rpc", () => {
       expect(fork).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("never converts an Antigravity historical Side Chat into a tip fork on a tip-only CLI", async () => {
+    const providerId = "acp-agy";
+    const pluginId = "bb--provider-antigravity";
+    const permissionModes = ["full"];
+    const unavailable = new experimental_BbHttpError({
+      status: 400,
+      code: "fork_source_session_unavailable",
+      message: `Provider ${providerId} can only fork at the end of a session, not from an earlier point in it`,
+      body: null,
+    });
+    const fork = vi.fn().mockRejectedValue(unavailable);
+    const { harness } = await loadPlugin({
+      fork,
+      get: async () => makeThreadResponse({ id: "thr_src", providerId }),
+    });
+    harness.sdk.stub("providers.catalog", async () => [
+      {
+        id: providerId,
+        pluginId,
+        info: {
+          family: "acp",
+          capabilities: {
+            supportsSessionRewind: false,
+            strictHistoricalFork: true,
+            permissionModes,
+          },
+        },
+      },
+    ]);
+    await expect(
+      harness.callRpc("createSideChat", {
+        sourceThreadId: "thr_src",
+        sourceSeqEnd: 5,
+        anchorText: "earlier",
+      }),
+    ).rejects.toThrow("can only fork at the end of a session");
+    expect(fork).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the previous tip fallback for degraded acp-cursor-sdk when strictHistoricalFork is not declared", async () => {
+    const unavailable = new experimental_BbHttpError({
+      status: 400,
+      code: "fork_source_session_unavailable",
+      message:
+        "Provider acp-cursor-sdk can only fork at the end of a session, not from an earlier point in it",
+      body: null,
+    });
+    const fork = vi
+      .fn()
+      .mockRejectedValueOnce(unavailable)
+      .mockResolvedValueOnce(makeThreadResponse({ id: "thr_cursor_tip" }));
+    const { harness } = await loadPlugin({
+      fork,
+      get: async () =>
+        makeThreadResponse({ id: "thr_src", providerId: "acp-cursor-sdk" }),
+    });
+    harness.sdk.stub("providers.catalog", async () => [
+      {
+        id: "acp-cursor-sdk",
+        pluginId: "provider-acp",
+        info: {
+          family: "acp",
+          capabilities: {
+            supportsSessionRewind: false,
+            permissionModes: ["accept-edits"],
+          },
+        },
+      },
+    ]);
+    const result = await harness.callRpc("createSideChat", {
+      sourceThreadId: "thr_src",
+      sourceSeqEnd: 5,
+      anchorText: "earlier",
+    });
+    expect(result).toEqual({ threadId: "thr_cursor_tip" });
+    expect(fork).toHaveBeenCalledTimes(2);
+    expect(fork.mock.calls[1]?.[0]).not.toHaveProperty("sourceSeqEnd");
+  });
 
   it.each([
     { family: "acp", supportsSessionRewind: false, permissionModes: ["full"] },

@@ -280,7 +280,7 @@ export function getOrCreateServerId(db: DbConnection): string {
   return stored;
 }
 
-export function getDisabledProviderIds(db: DbConnection): string[] {
+export function getDisabledProviderIds(db: DbQueryConnection): string[] {
   const row = db
     .select({ value: appSettingsValues.value })
     .from(appSettingsValues)
@@ -293,7 +293,7 @@ export function getDisabledProviderIds(db: DbConnection): string[] {
 }
 
 export function setDisabledProviderIds(
-  db: DbConnection,
+  db: DbQueryConnection,
   providerIds: readonly string[],
 ): void {
   writeValue(db, DISABLED_PROVIDER_IDS_KEY, providerIds, Date.now());

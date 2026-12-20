@@ -173,7 +173,6 @@ describe("external plugin succession", () => {
     await external("acp-extensions");
     const settings = {
       customAgents: JSON.stringify('[{"id":"custom"}]'),
-      preferBundledAgy: "false",
     };
     setPluginSettingsValues(db, "acp-extensions", { ...settings, other: "1" });
     await writePathPlugin(join(workDir, "official"), "provider-acp");
@@ -190,11 +189,13 @@ describe("external plugin succession", () => {
     });
     await service.setEnabled("provider-acp", false);
     await service.setEnabled("acp-extensions", true);
-    setPluginSettingsValues(db, "provider-acp", { preferBundledAgy: "true" });
+    setPluginSettingsValues(db, "provider-acp", {
+      customAgents: JSON.stringify("[]"),
+    });
     await restart("provider-acp");
     expect(running()).toEqual(["acp-extensions"]);
-    expect(getPluginSettingsValues(db, "provider-acp").preferBundledAgy).toBe(
-      "true",
+    expect(getPluginSettingsValues(db, "provider-acp").customAgents).toBe(
+      JSON.stringify("[]"),
     );
   });
 

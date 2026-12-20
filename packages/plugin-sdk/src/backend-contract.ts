@@ -1341,8 +1341,7 @@ export interface PluginAgentToolRegistrationBase {
    */
   presentation?: PluginRowPresentation;
   /**
-   * Some agents keep only part of a long tool list (Antigravity caps the total
-   * size of its MCP tool definitions). For those, bb lists only a few tools
+   * Some agents keep only part of a long tool list. For those, bb lists only a few tools
    * directly and serves the rest through `bb_search_tools` and
    * `bb_call_tool`. Set this for a tool the agent must see without searching,
    * such as a question tool. Keep it small: bb lists marked tools only while
@@ -1548,6 +1547,13 @@ export interface PluginProviderCapabilities {
    * may narrow this declaration but never widen it.
    */
   fork: ProviderFork;
+  /**
+   * When true, historical fork requests (such as Side Chat anchored to an
+   * earlier completed turn) must fail rather than falling back to a tip fork,
+   * even when runtime capability probing downgrades `fork` from `"checkpoint"`
+   * to `"tip"`.
+   */
+  experimental_strictHistoricalFork?: boolean;
   /** The provider accepts an explicit context-compaction request — gates the
    * compact affordance. */
   supportsManualCompaction: boolean;

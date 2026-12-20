@@ -72,10 +72,10 @@ describe("computeProviderProfileHues", () => {
     const catalog = [
       {
         id: "acp-agy",
-        displayName: "Antigravity (AGY)",
-        pluginId: "provider-acp",
+        displayName: "Antigravity",
+        pluginId: "bb--provider-antigravity",
         logoUrl:
-          "/api/v1/plugins/provider-acp/assets/icons/registry-antigravity-acp.svg?h=same",
+          "/api/v1/plugins/bb--provider-antigravity/assets/icons/antigravity.svg?h=same",
       },
       {
         id: "acp-cursor-sdk",
@@ -145,13 +145,13 @@ describe("computeProviderProfileHues", () => {
       },
       {
         id: "acp-agy",
-        displayName: "Antigravity (AGY)",
-        pluginId: "provider-acp",
+        displayName: "Antigravity",
+        pluginId: "bb--provider-antigravity",
         logoUrl: null,
       },
       {
-        id: "acp-antigravity",
-        displayName: "Antigravity",
+        id: "acp-example",
+        displayName: "Example",
         pluginId: "provider-acp",
         logoUrl: null,
       },
@@ -174,7 +174,7 @@ describe("computeProviderProfileHues", () => {
       },
       {
         providerKind: "agent" as const,
-        providerId: "acp-antigravity",
+        providerId: "acp-example",
         icon: SharedAgyIcon,
       },
     ];
@@ -183,7 +183,7 @@ describe("computeProviderProfileHues", () => {
     expect(hues.has("acp-codebuddy")).toBe(false);
     expect(hues.has("acp-copilot")).toBe(false);
     expect(hues.has("acp-agy")).toBe(true);
-    expect(hues.has("acp-antigravity")).toBe(true);
+    expect(hues.has("acp-example")).toBe(true);
   });
 
   it("formats Safari 16-compatible theme tint variables without light-dark()", () => {

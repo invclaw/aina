@@ -57,7 +57,7 @@ export function registerUsageSource(bb: BbPluginApi) {
     if (
       !providers.some(
         (provider) =>
-          provider.id === providerId && provider.pluginId === "provider-acp",
+          provider.id === providerId && provider.pluginId === bb.pluginId,
       )
     )
       throw new Error("Usage resource no longer exists.");
@@ -136,7 +136,7 @@ export function registerUsageSource(bb: BbPluginApi) {
                 capability: "usage",
               });
               return providers
-                .filter((provider) => provider.pluginId === "provider-acp")
+                .filter((provider) => provider.pluginId === bb.pluginId)
                 .map((provider) => {
                   const id = JSON.stringify([host.id, provider.id]);
                   return {

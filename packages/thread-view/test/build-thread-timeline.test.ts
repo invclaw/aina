@@ -2007,6 +2007,45 @@ describe("buildThreadTimelineFromEvents", () => {
     });
   });
 
+  it.each([
+    ["steer_delivery_unknown", "unconfirmed"],
+    ["steer_unconfirmed", "rejected"],
+    ["steer_not_sent", "rejected"],
+  ] as const)(
+    "uses rejected context to map %s to %s across a page boundary",
+    (reason, status) => {
+      const event = createTimelineEventFactory({ threadId: "thread-1" });
+      const steerRequest = event.clientTurnRequested({
+        target: { kind: "steer", expectedTurnId: "turn-1" },
+        text: "Paged steer",
+      });
+      const rejectedContext = fromRows([
+        event.clientTurnRejected({
+          requestId: steerRequest.data.requestId,
+          reason,
+        }),
+      ]);
+
+      const rows = buildTimelineRows(
+        fromRows([event.turnStarted({ turnId: "turn-1" }), steerRequest]),
+        "idle",
+        null,
+        {
+          acceptedClientRequestEvents: [],
+          deliveryClientRequestEvents: [],
+          rejectedClientRequestEvents: rejectedContext,
+        },
+      );
+
+      expect(
+        rows.find((row) => row.kind === "conversation" && row.role === "user"),
+      ).toMatchObject({
+        text: "Paged steer",
+        turnRequest: { kind: "steer", status },
+      });
+    },
+  );
+
   it("uses accepted context to classify stale steers as messages when the accepted turn is visible", () => {
     const event = createTimelineEventFactory({ threadId: "thread-1" });
     const turnStarted = event.turnStarted({ turnId: "turn-1" });

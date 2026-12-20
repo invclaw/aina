@@ -545,7 +545,7 @@ jobs:
         uses: ./.github/actions/cache-native-prebuilds
 
       - name: Setup Bun
-        if: ${{ matrix.shard == 'plugins-1' }}
+        if: ${{ matrix.shard == 'plugins-1' || matrix.shard == 'packages-other' }}
         timeout-minutes: 4
         uses: ./.github/actions/setup-bun
         with:

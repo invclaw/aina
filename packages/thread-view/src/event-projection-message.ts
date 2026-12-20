@@ -90,6 +90,7 @@ const eventProjectionTurnRequestStatusValues = [
   "pending",
   "accepted",
   "rejected",
+  "unconfirmed",
 ] as const;
 type EventProjectionTurnRequestStatus =
   (typeof eventProjectionTurnRequestStatusValues)[number];

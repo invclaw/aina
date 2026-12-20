@@ -13,10 +13,61 @@ import {
 import { experimental_acpLaunchSpecSchema } from "@get-bb/plugin-sdk/provider-bridge/acp";
 import { z } from "zod";
 
+const capabilityStatusSchema = z.object({
+  available: z.boolean(),
+  reason: z.string().nullable(),
+});
+
 const statusSchema = z.object({
-  status: z.enum(["ready", "unauthenticated", "unknown", "not_installed"]),
+  status: z.enum([
+    "ready",
+    "unauthenticated",
+    "expired",
+    "unsupported_version",
+    "unknown",
+    "not_installed",
+  ]),
   statusMessage: z.string().nullable().default(null),
   installedVersion: z.string().nullable().default(null),
+  baselineVersion: z.string().nullable().optional(),
+  minimumSupportedVersion: z.string().nullable().optional(),
+  meetsBaseline: z.boolean().optional(),
+  outdated: z.boolean().optional(),
+  executablePath: z.string().nullable().optional(),
+  executableSource: z.enum(["explicit", "path"]).nullable().optional(),
+  configuredPath: z.string().nullable().optional(),
+  loginCommand: z.string().nullable().optional(),
+  resolution: z
+    .discriminatedUnion("ok", [
+      z.object({
+        ok: z.literal(true),
+        path: z.string(),
+        source: z.enum(["explicit", "path"]),
+        configuredPath: z.string().nullable(),
+      }),
+      z.object({
+        ok: z.literal(false),
+        kind: z.enum(["invalid_explicit", "not_installed"]),
+        reason: z.enum([
+          "not_found",
+          "not_file",
+          "not_executable",
+          "not_on_path",
+        ]),
+        configuredPath: z.string().nullable(),
+        message: z.string(),
+      }),
+    ])
+    .optional(),
+  capabilities: z
+    .object({
+      chat: capabilityStatusSchema,
+      tipFork: capabilityStatusSchema,
+      checkpointFork: capabilityStatusSchema,
+      steering: capabilityStatusSchema,
+      scheduling: capabilityStatusSchema,
+    })
+    .optional(),
 });
 
 export function withEnhancedMaintenance(
@@ -86,6 +137,11 @@ export function withEnhancedMaintenance(
             return;
           }
           const health = statusSchema.parse(value);
+          const loginCommand = cursor
+            ? "'" + command.replaceAll("'", "'\\''") + "' login"
+            : health.loginCommand !== undefined
+              ? health.loginCommand
+              : "agy login";
           io.sendResult(
             id,
             providerHealthResultSchema.parse({
@@ -94,12 +150,13 @@ export function withEnhancedMaintenance(
                 ...health,
                 accountEmail: null,
                 planLabel: null,
-                minimumSupportedVersion: null,
+                minimumSupportedVersion:
+                  health.minimumSupportedVersion ??
+                  health.baselineVersion ??
+                  null,
                 canInstall: false,
                 canUpdate: false,
-                loginCommand: cursor
-                  ? "'" + command.replaceAll("'", "'\\''") + "' login"
-                  : "agy login",
+                loginCommand,
               },
             }),
           );

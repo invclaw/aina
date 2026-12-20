@@ -2,16 +2,19 @@ import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
-  cpSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { bundleOptions, stageAgyUsage } from "./stage-usage.mjs";
+import { pathToFileURL } from "node:url";
+import {
+  bundleOptions,
+  stageAgyLauncher,
+  stageAgyUsage,
+} from "./stage-usage.mjs";
 import versions from "./versions.json" with { type: "json" };
 
 const [repoArg, runtimeArg] = process.argv.slice(2);
@@ -44,7 +47,6 @@ try {
   mkdirSync(root);
   for (const file of [
     "versions.json",
-    "agy.mjs",
     "cursor.mjs",
     "package.json",
     "package-lock.json",
@@ -63,31 +65,24 @@ try {
   chmodSync(join(root, "bun"), 0o755);
   rmSync(join(bun, "bin"), { recursive: true });
   const cursor = checkout("hxy91819", "cursor-acp", versions.cursor);
-  const plugins = checkout("invclaw", "bb-plugins", versions.plugins);
-  const agy = join(root, "agy-launch");
-  cpSync(join(plugins, "tools/agy-launch"), agy, { recursive: true });
-  const dependency = JSON.parse(readFileSync(join(agy, "package.json")))
-    .dependencies["antigravity-acp"];
-  if (!dependency.endsWith("/" + versions.agy))
-    throw new Error("AGY launcher pin mismatch");
-  install(agy);
-  const plugin = join(agy, "node_modules/antigravity-acp/plugin");
-  const hooks = JSON.parse(readFileSync(join(plugin, "hooks.json")));
-  for (const group of Object.values(hooks["agy-acp-steer"])) {
-    for (const rule of group) {
-      for (const hook of rule.hooks ?? [rule]) {
-        if (!hook.command.startsWith("bun ./"))
-          throw new Error("Unexpected AGY hook");
-        hook.command =
-          'if [ -n "$BB_AGY_BUN" ]; then exec "$BB_AGY_BUN" ' +
-          hook.command.slice(4) +
-          "; else echo '{}'; fi";
-      }
-    }
-  }
-  writeFileSync(join(plugin, "hooks.json"), JSON.stringify(hooks));
-  writeFileSync(join(plugin, "bb-version"), versions.agy);
   const { build } = await import(join(modules, "esbuild/lib/main.js"));
+  const { buildAntigravityAcp } = await import(
+    pathToFileURL(resolve(repo, "packages/antigravity-acp/scripts/build.mjs"))
+      .href
+  );
+  const agySource = resolve(repo, "packages/antigravity-acp");
+  const agyOut = join(root, "antigravity-acp");
+  await buildAntigravityAcp({
+    outDir: agyOut,
+    sourceDir: agySource,
+    esbuildBuild: build,
+  });
+  copyFileSync(join(agyOut, "LICENSE"), join(root, "ANTIGRAVITY-ACP-LICENSE"));
+  copyFileSync(join(agyOut, "NOTICE"), join(root, "ANTIGRAVITY-ACP-NOTICE"));
+  copyFileSync(
+    join(agyOut, "BB-PLUGINS-LICENSE"),
+    join(root, "BB-PLUGINS-LICENSE"),
+  );
   const bundle = (entry, name, opts = {}) =>
     build({
       entryPoints: [entry],
@@ -101,13 +96,13 @@ try {
   await bundle(join(cursor, "src/auth.ts"), "auth", { packages: "external" });
   for (const file of ["LICENSE", "NOTICE"])
     copyFileSync(join(cursor, file), join(root, "CURSOR-ACP-" + file));
-  copyFileSync(join(plugins, "LICENSE"), join(root, "BB-PLUGINS-LICENSE"));
   copyFileSync(
     join(cursor, "scripts/patch-cursor-sdk-attribution.mjs"),
     join(root, "patch.mjs"),
   );
   run(process.execPath, ["patch.mjs"], root);
   rmSync(join(root, "patch.mjs"));
+  await stageAgyLauncher(repo, root, build);
   await stageAgyUsage(repo, root, build);
   for (const name of ["agy", "cursor"]) {
     const path = join(runtime, "bin", "bb-" + name);
