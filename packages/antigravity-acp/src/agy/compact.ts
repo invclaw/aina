@@ -1,8 +1,7 @@
-import { spawn } from "node:child_process";
-import { Readable, Writable } from "node:stream";
-import { client, methods, ndJsonStream } from "@agentclientprotocol/sdk";
+import { client, methods } from "@agentclientprotocol/sdk";
 import type { PromptResponse, SessionUpdate } from "@agentclientprotocol/sdk";
 import { buildAgyExecutionEnv } from "./cli";
+import { spawnAgyAcp } from "./process";
 
 export interface CompactConversationOptions {
   binary: string;
@@ -74,51 +73,28 @@ export async function compactConversation(
     return { stopReason: "cancelled" };
   }
 
-  const child = spawn(options.binary, ["acp"], {
-    cwd: options.cwd,
-    env: buildAgyExecutionEnv(options.env ?? process.env, options.binary),
-    stdio: ["pipe", "pipe", "pipe"],
-    windowsHide: true,
-  });
-
-  let spawnError: Error | null = null;
-  let rejectSpawn!: (err: Error) => void;
-  const spawnFailed = new Promise<never>((_, reject) => {
-    rejectSpawn = reject;
-  });
-  spawnFailed.catch(() => {});
-  child.stdin.on("error", () => {});
-  child.stdout.on("error", () => {});
-  child.stderr.resume();
-  child.stderr.on("error", () => {});
-  child.once("error", (err) => {
-    spawnError = err;
-    child.stdin.destroy();
-    child.stdout.destroy();
-    rejectSpawn(err);
-  });
+  const proc = spawnAgyAcp(
+    options.binary,
+    options.cwd,
+    buildAgyExecutionEnv(options.env ?? process.env, options.binary),
+  );
 
   let aborted = false;
   const onAbort = () => {
     aborted = true;
     try {
-      child.kill();
+      proc.child.kill();
     } catch {}
   };
   options.signal?.addEventListener("abort", onAbort, { once: true });
 
   const timeout = setTimeout(() => {
     try {
-      child.kill();
+      proc.child.kill();
     } catch {}
   }, options.timeoutMs ?? DEFAULT_COMPACT_TIMEOUT_MS);
 
   try {
-    const stream = ndJsonStream(
-      Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
-      Readable.toWeb(child.stdout) as unknown as ReadableStream<Uint8Array>,
-    );
-
     const builder = client({ name: "agy-acp" }).onNotification(
       methods.client.session.update,
       async (ctx) => {
@@ -130,8 +106,8 @@ export async function compactConversation(
     );
 
     return await Promise.race([
-      spawnFailed,
-      builder.connectWith(stream, async (ctx) => {
+      proc.spawnFailed,
+      builder.connectWith(proc.stream, async (ctx) => {
         const info = await ctx.request("initialize", {
           protocolVersion: 1,
           clientCapabilities: {},
@@ -163,6 +139,7 @@ export async function compactConversation(
     if (aborted) {
       return { stopReason: "cancelled" };
     }
+    const spawnError = proc.getSpawnError();
     if (spawnError) {
       throw spawnError;
     }
@@ -170,11 +147,6 @@ export async function compactConversation(
   } finally {
     clearTimeout(timeout);
     options.signal?.removeEventListener("abort", onAbort);
-    try {
-      if (!child.stdin.destroyed) child.stdin.end();
-    } catch {}
-    try {
-      child.kill();
-    } catch {}
+    proc.cleanup();
   }
 }

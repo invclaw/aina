@@ -1,9 +1,10 @@
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { Readable, Writable } from "node:stream";
-import { client, ndJsonStream, RequestError } from "@agentclientprotocol/sdk";
-import { conversationDbPath } from "../conversation/database";
+import { client, RequestError } from "@agentclientprotocol/sdk";
+import {
+  conversationDbPath,
+  READ_ONLY_DB_OPTIONS,
+} from "../conversation/database";
 import {
   AGY_CHECKPOINT_KEY,
   AGY_FULL_SUPPORT_BASELINE,
@@ -11,10 +12,10 @@ import {
   evaluateAgyForkInitializeResult,
   meetsAgyBaseline,
 } from "./cli";
+import { spawnAgyAcp } from "./process";
 
 export const checkpointKey = AGY_CHECKPOINT_KEY;
 
-const READ_ONLY_DB_OPTIONS = { readOnly: true, timeout: 5000 } as const;
 const STEP_TYPE_USER_PROMPT = 14;
 const STEP_TYPE_AGENT_TEXT = 15;
 
@@ -170,39 +171,20 @@ export async function forkConversation(
   env?: NodeJS.ProcessEnv,
 ) {
   const checkpoint = parseAgyCheckpoint(messageId);
-  const child = spawn(binary, ["acp"], {
+  const proc = spawnAgyAcp(
+    binary,
     cwd,
-    env: buildAgyExecutionEnv(env ?? process.env, binary),
-    stdio: ["pipe", "pipe", "ignore"],
-    windowsHide: true,
-  });
-  let spawnError: Error | null = null;
-  let rejectSpawn!: (err: Error) => void;
-  const spawnFailed = new Promise<never>((_, reject) => {
-    rejectSpawn = reject;
-  });
-  spawnFailed.catch(() => {});
-  child.stdin.on("error", () => {});
-  child.stdout.on("error", () => {});
-  child.once("error", (err) => {
-    spawnError = err;
-    child.stdin.destroy();
-    child.stdout.destroy();
-    rejectSpawn(err);
-  });
+    buildAgyExecutionEnv(env ?? process.env, binary),
+  );
   const timeout = setTimeout(() => {
     try {
-      child.kill();
+      proc.child.kill();
     } catch {}
   }, 30000);
   try {
-    const stream = ndJsonStream(
-      Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
-      Readable.toWeb(child.stdout) as unknown as ReadableStream<Uint8Array>,
-    );
     return await Promise.race([
-      spawnFailed,
-      client({ name: "agy-acp" }).connectWith(stream, async (ctx) => {
+      proc.spawnFailed,
+      client({ name: "agy-acp" }).connectWith(proc.stream, async (ctx) => {
         const info = await ctx.request("initialize", {
           protocolVersion: 1,
           clientCapabilities: {},
@@ -239,15 +221,11 @@ export async function forkConversation(
       }),
     ]);
   } catch (err) {
+    const spawnError = proc.getSpawnError();
     if (spawnError) throw spawnError;
     throw err;
   } finally {
     clearTimeout(timeout);
-    try {
-      if (!child.stdin.destroyed) child.stdin.end();
-    } catch {}
-    try {
-      child.kill();
-    } catch {}
+    proc.cleanup();
   }
 }

@@ -11,7 +11,7 @@ import {
   decodeToolOutput,
 } from "./columns";
 
-const READ_ONLY_DB_OPTIONS = { readOnly: true, timeout: 5000 } as const;
+export const READ_ONLY_DB_OPTIONS = { readOnly: true, timeout: 5000 } as const;
 
 const SELECT_ROWS =
   "SELECT idx, step_type, status, step_payload, error_details, permissions, task_details " +

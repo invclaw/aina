@@ -940,5 +940,58 @@ describe.skipIf(process.platform === "win32")(
       calls[0]!.child.finish();
       await first;
     });
+
+    test("cancelling while SteerIpc.create is pending closes the socket and does not spawn agy", async () => {
+      const dir = tempSetup();
+      createConversation(dir, "c1");
+      const calls = fakeAgy();
+      let releaseIpc!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        releaseIpc = resolve;
+      });
+      const realCreate = SteerIpc.create.bind(SteerIpc);
+      let createdIpc: SteerIpc | null = null;
+      vi.spyOn(SteerIpc, "create").mockImplementation(
+        async (owner, queue, onConversation, nextStepIndex) => {
+          const ipc = await realCreate(
+            owner,
+            queue,
+            onConversation,
+            nextStepIndex,
+          );
+          createdIpc = ipc;
+          await gate;
+          return ipc;
+        },
+      );
+
+      const adapter = new Adapter({
+        workingDir: dir,
+        binary: "agy",
+        conversationsDir: dir,
+        skipNarration: false,
+      });
+      adapter.setSteerAvailable(true);
+      const session = newSession(dir);
+      session.conversationId = "c1";
+
+      const runPromise = adapter.runPrompt(
+        "s1",
+        session,
+        "FIRST",
+        clientFor([]),
+      );
+      await waitFor(() => createdIpc !== null);
+
+      const closeSpy = vi.spyOn(createdIpc!, "close");
+      adapter.cancel("s1");
+      releaseIpc();
+
+      const outcome = await runPromise;
+      expect(outcome.stopReason).toBe("cancelled");
+      expect(calls).toHaveLength(0);
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+      expect(fs.existsSync(createdIpc!.socketPath)).toBe(false);
+    });
   },
 );

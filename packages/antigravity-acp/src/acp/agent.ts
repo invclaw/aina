@@ -54,6 +54,10 @@ import {
   STATE_DIR,
   THOUGHT_LEVEL_CONFIG_ID,
 } from "../constants";
+import {
+  conversationDbPath,
+  READ_ONLY_DB_OPTIONS,
+} from "../conversation/database";
 import { ReplayCache } from "../conversation/replay";
 import { SessionStore } from "../store/sessionStore";
 import { newSession, type Session } from "../types/session";
@@ -1253,11 +1257,11 @@ function readObservedModelFromConversationDb(
   conversationsDir: string,
   conversationId: string,
 ): string | null {
-  const dbPath = path.join(conversationsDir, `${conversationId}.db`);
+  const dbPath = conversationDbPath(conversationsDir, conversationId);
   if (!fs.existsSync(dbPath)) return null;
   let db: DatabaseSync | undefined;
   try {
-    db = new DatabaseSync(dbPath, { readOnly: true, timeout: 5000 });
+    db = new DatabaseSync(dbPath, READ_ONLY_DB_OPTIONS);
     const row = db
       .prepare(
         "SELECT metadata FROM steps WHERE step_type = 15 AND metadata IS NOT NULL ORDER BY idx DESC LIMIT 1",

@@ -2,7 +2,8 @@ import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { Readable } from "node:stream";
+import { Readable, Writable } from "node:stream";
+import { ndJsonStream } from "@agentclientprotocol/sdk";
 import { parseAgyModelsOutput, toStringEnv } from "./cli";
 
 export const MAX_PROMPT_ARG_LENGTH = 64 * 1024;
@@ -162,6 +163,59 @@ export function spawnAgy(
     stderr: child.stderr,
     exited,
     kill: (signal) => child.kill(signal),
+  };
+}
+
+export interface AgyAcpSubprocess {
+  readonly child: ChildProcess;
+  readonly stream: ReturnType<typeof ndJsonStream>;
+  readonly spawnFailed: Promise<never>;
+  getSpawnError(): Error | null;
+  cleanup(): void;
+}
+
+export function spawnAgyAcp(
+  binary: string,
+  cwd: string,
+  env: Record<string, string>,
+): AgyAcpSubprocess {
+  const child = spawn(binary, ["acp"], {
+    cwd,
+    env,
+    stdio: ["pipe", "pipe", "ignore"],
+    windowsHide: true,
+  });
+  let spawnError: Error | null = null;
+  let rejectSpawn!: (err: Error) => void;
+  const spawnFailed = new Promise<never>((_, reject) => {
+    rejectSpawn = reject;
+  });
+  spawnFailed.catch(() => {});
+  child.stdin.on("error", () => {});
+  child.stdout.on("error", () => {});
+  child.once("error", (err) => {
+    spawnError = err;
+    child.stdin.destroy();
+    child.stdout.destroy();
+    rejectSpawn(err);
+  });
+  const stream = ndJsonStream(
+    Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
+    Readable.toWeb(child.stdout) as unknown as ReadableStream<Uint8Array>,
+  );
+  return {
+    child,
+    stream,
+    spawnFailed,
+    getSpawnError: () => spawnError,
+    cleanup: () => {
+      try {
+        if (!child.stdin.destroyed) child.stdin.end();
+      } catch {}
+      try {
+        child.kill();
+      } catch {}
+    },
   };
 }
 

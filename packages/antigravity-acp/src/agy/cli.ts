@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 import {
   adaptHookManifestForWindows,
+  type HookRuntimeTarget,
   hookVersion,
   pluginFiles,
   requiredHookRepair,
@@ -35,8 +36,7 @@ interface AgyProbeOptions {
   timeoutMs?: number;
   repairHooks?: boolean;
   platform?: NodeJS.Platform;
-  execPath?: string;
-  isElectron?: boolean;
+  hookRuntime?: HookRuntimeTarget;
 }
 
 export function parseAgyVersion(raw: string): ParsedAgyVersion | null {
@@ -340,6 +340,7 @@ export function buildAgyExecutionEnv(
   extra?: Record<string, string | undefined>,
 ): Record<string, string> {
   const result = toStringEnv(baseEnv);
+  delete result.ELECTRON_RUN_AS_NODE;
   result.AGY_BIN = resolvedPath;
   if (extra) {
     for (const [key, value] of Object.entries(extra)) {
@@ -732,9 +733,9 @@ export async function probeAgyHook(
       }
       const adaptedHooks = adaptHookManifestForWindows(
         JSON.parse(fs.readFileSync(path.join(bundle, "hooks.json"), "utf8")),
-        {
-          execPath: options.execPath ?? process.execPath,
-          isElectron: options.isElectron ?? Boolean(process.versions.electron),
+        options.hookRuntime ?? {
+          execPath: process.execPath,
+          isElectron: Boolean(process.versions.electron),
         },
       );
       fs.writeFileSync(
@@ -1045,8 +1046,7 @@ export async function probeAgyCli(
     timeoutMs?: number;
     hookBundleDir?: string;
     repairHooks?: boolean;
-    execPath?: string;
-    isElectron?: boolean;
+    hookRuntime?: HookRuntimeTarget;
   } = {},
 ): Promise<AgyCliDiagnostic> {
   const platform = options.platform ?? process.platform;
@@ -1112,8 +1112,7 @@ export async function probeAgyCli(
     hookBundleDir: options.hookBundleDir,
     repairHooks: options.repairHooks,
     platform,
-    execPath: options.execPath,
-    isElectron: options.isElectron,
+    hookRuntime: options.hookRuntime,
   });
   const [forkProbe, modelsProbe] = await Promise.all([
     probeAgyFork(resolution.path, {

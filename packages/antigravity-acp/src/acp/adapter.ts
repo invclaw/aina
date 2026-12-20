@@ -252,9 +252,9 @@ export class Adapter {
     };
 
     const owner = randomUUID();
-    if (this.steerAvailable) {
+    if (this.steerAvailable && !run.cancelled) {
       try {
-        run.ipc = await SteerIpc.create(
+        const createdIpc = await SteerIpc.create(
           owner,
           run.queue,
           bindHookConversation,
@@ -263,12 +263,34 @@ export class Adapter {
             return poller.nextStepIndex();
           },
         );
+        if (run.cancelled) {
+          createdIpc.close();
+        } else {
+          run.ipc = createdIpc;
+        }
       } catch (error) {
         run.accepting = false;
         console.error(
           `[agy-acp] steering IPC unavailable: ${(error as Error).message}`,
         );
       }
+    }
+
+    if (run.cancelled) {
+      run.ipc?.close();
+      run.ipc = null;
+      if (tempFilePath) {
+        try {
+          if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
+        } catch {}
+      }
+      return {
+        stopReason: "cancelled",
+        conversationId: session.conversationId,
+        lastStepIdx: session.lastStepIdx,
+        hadUpdates: false,
+        canContinue: false,
+      };
     }
 
     const ipc = run.ipc;

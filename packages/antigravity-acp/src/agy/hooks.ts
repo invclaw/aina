@@ -54,41 +54,37 @@ function extractHookScriptArgs(command: string): string | null {
   return match?.[1] ?? null;
 }
 
-export function adaptHookManifestForWindows(
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function rewriteHookManifest(
   rawHooks: unknown,
-  runtime: HookRuntimeTarget,
+  formatCommand: (command: unknown) => string,
 ): Record<string, unknown> {
-  if (!rawHooks || typeof rawHooks !== "object" || Array.isArray(rawHooks)) {
+  if (!isRecord(rawHooks)) {
     throw new Error("Invalid AGY hook manifest");
   }
-  const hooks = structuredClone(rawHooks) as Record<string, unknown>;
+  const hooks = structuredClone(rawHooks);
   const steerHooks = hooks["agy-acp-steer"];
-  if (
-    !steerHooks ||
-    typeof steerHooks !== "object" ||
-    Array.isArray(steerHooks)
-  ) {
+  if (!isRecord(steerHooks)) {
     throw new Error('Missing "agy-acp-steer" section in AGY hook manifest');
   }
   let adaptedCount = 0;
-  for (const group of Object.values(steerHooks as Record<string, unknown>)) {
+  for (const group of Object.values(steerHooks)) {
     if (!Array.isArray(group)) {
       throw new Error("Invalid AGY hook group");
     }
     for (const rule of group) {
-      const entries =
-        rule && typeof rule === "object" && Array.isArray(rule.hooks)
-          ? (rule.hooks as Array<Record<string, unknown>>)
-          : [rule as Record<string, unknown>];
+      if (!isRecord(rule)) {
+        throw new Error("Invalid AGY hook rule");
+      }
+      const entries = Array.isArray(rule.hooks) ? rule.hooks : [rule];
       for (const hook of entries) {
-        const scriptArgs =
-          typeof hook?.command === "string"
-            ? extractHookScriptArgs(hook.command)
-            : null;
-        if (!scriptArgs) {
-          throw new Error(`Unexpected AGY hook command: ${hook?.command}`);
+        if (!isRecord(hook)) {
+          throw new Error("Invalid AGY hook entry");
         }
-        hook.command = formatWindowsHookCommand(scriptArgs, runtime);
+        hook.command = formatCommand(hook.command);
         adaptedCount += 1;
       }
     }
@@ -97,6 +93,20 @@ export function adaptHookManifestForWindows(
     throw new Error('No hook commands found under "agy-acp-steer"');
   }
   return hooks;
+}
+
+export function adaptHookManifestForWindows(
+  rawHooks: unknown,
+  runtime: HookRuntimeTarget,
+): Record<string, unknown> {
+  return rewriteHookManifest(rawHooks, (command) => {
+    const scriptArgs =
+      typeof command === "string" ? extractHookScriptArgs(command) : null;
+    if (!scriptArgs) {
+      throw new Error(`Unexpected AGY hook command: ${String(command)}`);
+    }
+    return formatWindowsHookCommand(scriptArgs, runtime);
+  });
 }
 
 const manualVersions = new Set([

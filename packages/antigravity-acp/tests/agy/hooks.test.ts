@@ -58,8 +58,7 @@ esac`,
     hookBundleDir = pluginDir,
     extra?: {
       platform?: NodeJS.Platform;
-      execPath?: string;
-      isElectron?: boolean;
+      hookRuntime?: { execPath: string; isElectron?: boolean };
     },
   ) =>
     probeAgyCli({
@@ -286,8 +285,7 @@ unixTest(
 
     const first = await probe(pluginDir, {
       platform: "win32",
-      execPath: firstExec,
-      isElectron: false,
+      hookRuntime: { execPath: firstExec, isElectron: false },
     });
     expect(first.hookProbe?.repair).toBe("installed");
     expect(first.capabilities.steering.available).toBe(true);
@@ -301,8 +299,7 @@ unixTest(
 
     const repeated = await probe(pluginDir, {
       platform: "win32",
-      execPath: firstExec,
-      isElectron: false,
+      hookRuntime: { execPath: firstExec, isElectron: false },
     });
     expect(repeated.hookProbe?.repair).toBeUndefined();
     expect(
@@ -311,8 +308,7 @@ unixTest(
 
     const relocated = await probe(pluginDir, {
       platform: "win32",
-      execPath: secondExec,
-      isElectron: true,
+      hookRuntime: { execPath: secondExec, isElectron: true },
     });
     expect(relocated.hookProbe?.repair).toBe("repaired");
     const secondHooks = JSON.parse(

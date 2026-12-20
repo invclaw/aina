@@ -108,6 +108,21 @@ describe("AGY version parsing and baseline comparison", () => {
     expect(meetsAgyBaseline("9.99.0")).toBe(true);
     expect(meetsAgyBaseline("unknown")).toBe(false);
   });
+
+  test("buildAgyExecutionEnv strips ELECTRON_RUN_AS_NODE so it stays scoped to hooks", () => {
+    const env = buildAgyExecutionEnv(
+      {
+        HOME: "/tmp/home",
+        PATH: "/usr/bin:/bin",
+        ELECTRON_RUN_AS_NODE: "1",
+      },
+      "/usr/local/bin/agy",
+      { BB_AGY_NODE: "/Applications/BB.app/Contents/MacOS/BB" },
+    );
+    expect(env.ELECTRON_RUN_AS_NODE).toBeUndefined();
+    expect(env.AGY_BIN).toBe("/usr/local/bin/agy");
+    expect(env.BB_AGY_NODE).toBe("/Applications/BB.app/Contents/MacOS/BB");
+  });
 });
 
 describe.skipIf(process.platform === "win32")("AGY CLI resolution", () => {
