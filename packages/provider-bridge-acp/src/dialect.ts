@@ -1,4 +1,10 @@
-import type { AvailableModel } from "@bb/domain";
+import { AcpAgentResponseError } from "./bridge/agent-connection.js";
+import {
+  type AvailableModel,
+  type BackgroundTaskStatus,
+  type UserQuestionPendingInteractionPayload,
+  type UserQuestionPendingInteractionResolution,
+} from "@bb/domain";
 import type { DeltaItemShape } from "@bb/provider-bridge-protocol";
 import { basename } from "node:path";
 import {
@@ -16,7 +22,7 @@ import {
 } from "./bridge/provider-maintenance.js";
 import type { AcpElicitationResponse } from "./elicitation.js";
 import type { AcpAgentCapabilities } from "./client/capabilities.js";
-import { AcpAgentResponseError } from "./bridge/agent-connection.js";
+import type { AcpSessionFork } from "./fork.js";
 import type { AcpSessionSteering } from "./steering.js";
 import { delegationPresentation } from "./presentation.js";
 import {
@@ -28,6 +34,7 @@ import {
 import {
   acpToolKindSchema,
   type AcpContentBlock,
+  type AcpSessionUpdate,
   type AcpToolCallUpdateEvent,
   type AcpToolKind,
 } from "./wire.js";
@@ -44,7 +51,7 @@ export interface AcpDelegationReport {
   detail?: string;
 }
 
-type AcpCompactionOutcome =
+export type AcpCompactionOutcome =
   | { status: "completed" }
   | { status: "skipped"; detail: string }
   | { status: "failed"; error: string };
@@ -53,6 +60,86 @@ export interface AcpDialectSteering {
   midTurnPrompts: boolean;
   textOnly?: boolean;
 }
+
+export interface AcpDialectAgent {
+  readonly sessionId: string;
+  request<TResult>(
+    method: string,
+    params: Record<string, unknown>,
+    resultSchema: z.ZodType<TResult>,
+  ): Promise<TResult>;
+}
+
+export interface AcpClientCapabilitiesMetaContext {
+  readonly hasInjectedUserQuestion: boolean;
+}
+
+export type AcpDialectQuestionResolution =
+  | { kind: "answered"; answers: Record<string, string> }
+  | { kind: "cancelled" };
+
+export type AcpDialectQuestionOutcome =
+  | { kind: "resolved"; allowPermission: boolean }
+  | { kind: "unresolved"; detail: string };
+
+export interface AcpDialectQuestionPlan {
+  readonly toolCallId: string;
+  readonly payload: UserQuestionPendingInteractionPayload;
+  mapResolution(
+    resolution: UserQuestionPendingInteractionResolution,
+  ):
+    | { kind: "answered"; answers: Record<string, string> }
+    | { kind: "unmappable"; detail: string };
+  resolve(
+    agent: AcpDialectAgent,
+    outcome: AcpDialectQuestionResolution,
+  ): Promise<AcpDialectQuestionOutcome>;
+}
+
+export type AcpDialectQuestionMatch =
+  | { kind: "question"; plan: AcpDialectQuestionPlan }
+  | {
+      kind: "invalid";
+      toolCallId?: string;
+      detail: string;
+      cancel?(agent: AcpDialectAgent): Promise<void>;
+    };
+
+export interface AcpDialectInterruptionQuestion {
+  fromPermission?(args: {
+    toolCall: AcpToolCallUpdateEvent | undefined;
+    startedToolCall: AcpToolCallUpdateEvent | undefined;
+  }): AcpDialectQuestionMatch | undefined;
+  fromSessionUpdate?(
+    update: AcpSessionUpdate,
+  ): AcpDialectQuestionMatch | undefined;
+}
+
+export type AcpBackgroundTaskEvent =
+  | {
+      kind: "started";
+      familyId: string;
+      taskType: string;
+      description: string;
+      stoppable: boolean;
+      parentToolCallId?: string;
+    }
+  | {
+      kind: "completed";
+      familyId: string;
+      taskStatus: Extract<
+        BackgroundTaskStatus,
+        "completed" | "failed" | "killed" | "stopped"
+      >;
+      summary?: string;
+      error?: string;
+    };
+
+export type AcpStopBackgroundTaskResult =
+  | { outcome: "stopped" }
+  | { outcome: "already_exited" }
+  | { outcome: "not_found" }
+  | { outcome: "failed"; error: string };
 
 export interface AcpDialect {
   readonly id: string;
@@ -84,12 +171,32 @@ export interface AcpDialect {
   readonly sessionModelDiscoveryTtlMs?: number;
   readonly elicitationDescriptionIsHeading?: boolean;
   readonly nativeQuestion?: AcpNativeQuestion;
+  readonly interruptionQuestion?: AcpDialectInterruptionQuestion;
+  clientCapabilitiesMeta?(
+    context: AcpClientCapabilitiesMetaContext,
+  ): Record<string, unknown> | undefined;
+  backgroundTaskEvent?(
+    update: AcpSessionUpdate,
+  ): AcpBackgroundTaskEvent | undefined;
+  backgroundTaskFromToolCall?(
+    event: AcpToolCallUpdateEvent,
+  ): AcpBackgroundTaskEvent | undefined;
+  stopBackgroundTask?(
+    agent: AcpDialectAgent,
+    familyId: string,
+  ): Promise<AcpStopBackgroundTaskResult>;
   systemPromptParams?(
     instructions: string,
     capabilities: AcpAgentCapabilities,
   ): Record<string, unknown> | undefined;
   readonly deferBridgeTools?: boolean;
   steering?(capabilities: AcpAgentCapabilities): AcpSessionSteering | undefined;
+  fork?(capabilities: AcpAgentCapabilities): AcpSessionFork | undefined;
+  promptResultError?(result: unknown): string | undefined;
+  compactionOutcome?(
+    result: unknown,
+    agentMessage: string,
+  ): AcpCompactionOutcome | undefined;
 }
 
 export interface AcpNativeQuestion {
@@ -635,7 +742,12 @@ const OMP_COMPACTION_NOOP_PATTERN =
 export function compactionOutcomeForEndTurn(
   dialect: AcpDialect,
   agentMessage: string,
+  result?: unknown,
 ): AcpCompactionOutcome {
+  const dialectOutcome = dialect.compactionOutcome?.(result, agentMessage);
+  if (dialectOutcome !== undefined) {
+    return dialectOutcome;
+  }
   if (dialect.id !== "omp") {
     return { status: "completed" };
   }

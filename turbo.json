@@ -1172,7 +1172,11 @@
         "!$TURBO_ROOT$/plugins/*/.bundled-runtime/**",
         "$TURBO_ROOT$/vitest*.ts"
       ],
-      "passThroughEnv": ["CLAUDE_CODE_OAUTH_TOKEN", "BB_CLAUDE_CODE_EXECUTABLE"]
+      "passThroughEnv": [
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "BB_CLAUDE_CODE_EXECUTABLE",
+        "BB_TEST_WORKBUDDY"
+      ]
     },
     // bundled-types/*.d.ts: the package's published `types` surface and the
     // in-repo plugins' typecheck surface. ~20s (rollup-plugin-dts), so only

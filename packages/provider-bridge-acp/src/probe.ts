@@ -5,6 +5,8 @@ import {
   createAcpAgentConnection,
   requestAcpInitialize,
 } from "./bridge/agent-connection.js";
+import { resolveAcpDialect } from "./dialect.js";
+import type { AcpForkAgent } from "./fork.js";
 
 const PROBE_TIMEOUT_MS = 10_000;
 
@@ -13,6 +15,7 @@ export interface AcpAgentProbeRequest {
   args: readonly string[];
   env?: Record<string, string>;
   cwd: string;
+  dialectId?: string;
   timeoutMs?: number;
 }
 
@@ -54,8 +57,16 @@ export async function probeAcpAgent(
   }
 
   const connected = connection;
+  const dialect = resolveAcpDialect({
+    ...(request.dialectId === undefined
+      ? {}
+      : { dialectId: request.dialectId }),
+    command: request.command,
+  });
+  const deadline = Date.now() + timeoutMs;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    setTimeout(
+    timer = setTimeout(
       () =>
         reject(
           new Error(
@@ -63,7 +74,8 @@ export async function probeAcpAgent(
           ),
         ),
       timeoutMs,
-    ).unref?.();
+    );
+    timer.unref?.();
   });
 
   try {
@@ -73,14 +85,52 @@ export async function probeAcpAgent(
       }),
       timeout,
     ]);
+    if (result.session.fork) {
+      return {
+        reachable: true,
+        fork: true,
+        checkpointFork: result.session.checkpointFork,
+      };
+    }
+    const dialectFork = dialect.fork?.(result);
+    if (dialectFork === undefined) {
+      return {
+        reachable: true,
+        fork: false,
+        checkpointFork: false,
+      };
+    }
+    if (dialectFork.probe === undefined) {
+      return {
+        reachable: true,
+        fork: true,
+        checkpointFork: dialectFork.supportsCheckpoint,
+      };
+    }
+    const forkAgent: AcpForkAgent = {
+      request: (method, params, resultSchema, requestTimeoutMs) =>
+        connected.request({
+          method,
+          params,
+          resultSchema,
+          timeoutMs: requestTimeoutMs ?? Math.max(1, deadline - Date.now()),
+        }),
+    };
+    const probed = await Promise.race([
+      dialectFork.probe(forkAgent, result),
+      timeout,
+    ]);
     return {
       reachable: true,
-      fork: result.session.fork,
-      checkpointFork: result.session.checkpointFork,
+      fork: probed.fork,
+      checkpointFork: probed.checkpointFork,
     };
   } catch (error) {
     return { reachable: false, reason: describe(error) };
   } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
     void connected.kill().catch((error: unknown) => {
       process.stderr.write(
         `acp probe: stopping "${request.command}" failed: ${describe(error)}\n`,

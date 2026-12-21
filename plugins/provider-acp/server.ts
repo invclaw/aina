@@ -62,7 +62,15 @@ async function externalProviderIds(bb: BbPluginApi) {
 
 function probeKey(agent: AcpAgentDefinition) {
   const { command, args, env, cwd } = agent.launch;
-  return JSON.stringify([agent.id, command, args, env, cwd, agent.fork]);
+  return JSON.stringify([
+    agent.id,
+    command,
+    args,
+    env,
+    cwd,
+    agent.dialect,
+    agent.fork,
+  ]);
 }
 
 export default async function acpProvidersPlugin(
@@ -252,6 +260,7 @@ export default async function acpProvidersPlugin(
           args: agent.launch.args,
           env: agent.launch.env,
           ...(agent.launch.cwd ? { cwd: agent.launch.cwd } : {}),
+          ...(agent.dialect === undefined ? {} : { dialectId: agent.dialect }),
         },
         { hostId, signal },
       );

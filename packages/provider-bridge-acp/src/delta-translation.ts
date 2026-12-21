@@ -1,6 +1,16 @@
 import { isDeepStrictEqual } from "node:util";
-import { providerRawEventSchema, threadUsageCostSchema } from "@bb/domain";
-import type { ProviderRawEvent, ThreadUsageCost } from "@bb/domain";
+import {
+  backgroundTaskItemStatus,
+  isSettledBackgroundTaskStatus,
+  providerRawEventSchema,
+  threadUsageCostSchema,
+  type BackgroundTaskStatus,
+  type ProviderRawEvent,
+  type ThreadEventItemStatus,
+  type ThreadEventPlanStep,
+  type ThreadEventTurnStatus,
+  type ThreadUsageCost,
+} from "@bb/domain";
 import {
   COMPACTION_PRESENTATION,
   errorEnvelopeSchema,
@@ -13,11 +23,7 @@ import type {
   ProviderRuntimeEvent,
 } from "@bb/provider-bridge-protocol/bridge-kit";
 import type {
-  ThreadEventItemStatus,
-  ThreadEventPlanStep,
-  ThreadEventTurnStatus,
-} from "@bb/domain";
-import type {
+  DeltaBackgroundTaskShape,
   DeltaItemKey,
   DeltaItemShape,
   DeltaNoTurnFallback,
@@ -41,10 +47,12 @@ import {
 } from "./bridge-protocol.js";
 import {
   GENERIC_ACP_DIALECT,
+  type AcpBackgroundTaskEvent,
   type AcpDelegationReport,
   type AcpDialect,
 } from "./dialect.js";
 import {
+  backgroundCommandPresentation,
   delegationPresentation,
   fileChangePresentation,
 } from "./presentation.js";
@@ -263,6 +271,181 @@ export function createAcpDeltaTranslator(
 
   const openAgentCompactions = new Set<string>();
   const finishedAgentCompactions = new Set<string>();
+
+  interface AcpTrackedBackgroundTask {
+    familyId: string;
+    taskType: string;
+    description: string;
+    stoppable: boolean;
+    parentToolCallId?: string;
+    stopRequested: boolean;
+  }
+
+  const openBackgroundTasks = new Map<string, AcpTrackedBackgroundTask>();
+  const settledBackgroundTasks = new Set<string>();
+
+  function backgroundTaskKey(
+    familyId: string,
+    parentToolCallId?: string,
+  ): DeltaItemKey {
+    return {
+      providerItemId: `background:${familyId}`,
+      ...(parentToolCallId !== undefined
+        ? { parentRef: parentToolCallId }
+        : {}),
+    };
+  }
+
+  function buildBackgroundTaskShape(
+    task: AcpTrackedBackgroundTask,
+    taskStatus: BackgroundTaskStatus,
+    summary?: string,
+    error?: string,
+  ): DeltaBackgroundTaskShape {
+    return {
+      type: "backgroundTask",
+      familyId: task.familyId,
+      taskType: task.taskType,
+      description: task.description,
+      status: backgroundTaskItemStatus(taskStatus),
+      taskStatus,
+      skipTranscript: false,
+      ...(summary === undefined ? {} : { summary }),
+      ...(error === undefined ? {} : { error }),
+      ...(task.stoppable && !isSettledBackgroundTaskStatus(taskStatus)
+        ? { stoppable: true as const }
+        : {}),
+    };
+  }
+
+  function applyBackgroundTaskEvent(
+    context: AcpDeltaTranslationContext | undefined,
+    event: AcpBackgroundTaskEvent,
+    rawEvent?: JsonRpcMessage,
+  ): ThreadDelta[] {
+    const bgKey = callKey(context, event.familyId);
+    if (event.kind === "started") {
+      if (openBackgroundTasks.has(bgKey) || settledBackgroundTasks.has(bgKey)) {
+        return [];
+      }
+      const task: AcpTrackedBackgroundTask = {
+        familyId: event.familyId,
+        taskType: event.taskType,
+        description: event.description,
+        stoppable: event.stoppable,
+        ...(event.parentToolCallId === undefined
+          ? {}
+          : { parentToolCallId: event.parentToolCallId }),
+        stopRequested: false,
+      };
+      openBackgroundTasks.set(bgKey, task);
+      return [
+        {
+          kind: "item.open",
+          key: backgroundTaskKey(task.familyId, task.parentToolCallId),
+          item: buildBackgroundTaskShape(task, "running"),
+          presentation: backgroundCommandPresentation(task.description),
+          ...(rawEvent === undefined
+            ? {}
+            : { noTurnFallback: noTurnFallbackFor(rawEvent) }),
+        },
+      ];
+    }
+
+    if (settledBackgroundTasks.has(bgKey)) {
+      return [];
+    }
+    const existing = openBackgroundTasks.get(bgKey);
+    openBackgroundTasks.delete(bgKey);
+    settledBackgroundTasks.add(bgKey);
+    if (existing === undefined) {
+      return [];
+    }
+    const taskStatus =
+      existing.stopRequested &&
+      (event.taskStatus === "failed" || event.taskStatus === "killed")
+        ? "stopped"
+        : event.taskStatus;
+    const shape = buildBackgroundTaskShape(
+      existing,
+      taskStatus,
+      event.summary,
+      taskStatus === "stopped" ? undefined : event.error,
+    );
+    return [
+      {
+        kind: "item.close",
+        key: backgroundTaskKey(existing.familyId, existing.parentToolCallId),
+        status: shape.status,
+        item: shape,
+        presentation: backgroundCommandPresentation(existing.description),
+      },
+    ];
+  }
+
+  function beginBackgroundTaskStop(
+    threadId: string,
+    familyId: string,
+  ): boolean {
+    const task = openBackgroundTasks.get(callKey({ threadId }, familyId));
+    if (task === undefined) {
+      return false;
+    }
+    task.stopRequested = true;
+    return true;
+  }
+
+  function cancelBackgroundTaskStop(threadId: string, familyId: string): void {
+    const task = openBackgroundTasks.get(callKey({ threadId }, familyId));
+    if (task !== undefined) {
+      task.stopRequested = false;
+    }
+  }
+
+  function settleBackgroundTask(
+    threadId: string,
+    familyId: string,
+    taskStatus: "stopped" | "completed" = "stopped",
+  ): ThreadDelta[] {
+    const bgKey = callKey({ threadId }, familyId);
+    const task = openBackgroundTasks.get(bgKey);
+    if (task === undefined) {
+      return [];
+    }
+    openBackgroundTasks.delete(bgKey);
+    settledBackgroundTasks.add(bgKey);
+    const shape = buildBackgroundTaskShape(task, taskStatus);
+    return [
+      {
+        kind: "item.close",
+        key: backgroundTaskKey(task.familyId, task.parentToolCallId),
+        status: shape.status,
+        item: shape,
+        presentation: backgroundCommandPresentation(task.description),
+      },
+    ];
+  }
+
+  function settleBackgroundTasks(threadId: string): ThreadDelta[] {
+    const prefix = `${threadId} `;
+    const deltas: ThreadDelta[] = [];
+    for (const [bgKey, task] of [...openBackgroundTasks.entries()]) {
+      if (!bgKey.startsWith(prefix)) {
+        continue;
+      }
+      openBackgroundTasks.delete(bgKey);
+      settledBackgroundTasks.add(bgKey);
+      const shape = buildBackgroundTaskShape(task, "stopped");
+      deltas.push({
+        kind: "item.close",
+        key: backgroundTaskKey(task.familyId, task.parentToolCallId),
+        status: shape.status,
+        item: shape,
+        presentation: backgroundCommandPresentation(task.description),
+      });
+    }
+    return deltas;
+  }
 
   let injectedToolsByName = new Map<string, AcpInjectedTool>();
   const injectedToolBindings = new Map<string, AcpInjectedToolBinding>();
@@ -947,7 +1130,7 @@ export function createAcpDeltaTranslator(
         }
         if (isTerminalAcpStatus(merged.status)) {
           mergedToolCalls.delete(key);
-          return toolCallClose({
+          const closed = toolCallClose({
             context,
             event: merged,
             status: mapAcpToolCallStatus(merged.status),
@@ -956,6 +1139,13 @@ export function createAcpDeltaTranslator(
             openedType: open?.openedType,
             noTurnFallback: noTurnFallbackFor(rawEvent),
           });
+          const bgEvent = dialect.backgroundTaskFromToolCall?.(merged);
+          return bgEvent === undefined
+            ? closed
+            : [
+                ...closed,
+                ...applyBackgroundTaskEvent(context, bgEvent, rawEvent),
+              ];
         }
         const classified = classifyCall(context, merged);
         const mergedType = classified.item.type;
@@ -989,6 +1179,12 @@ export function createAcpDeltaTranslator(
             ? {}
             : { clientFileWrites: open.clientFileWrites }),
         });
+        const inProgressBgEvent = dialect.backgroundTaskFromToolCall?.(merged);
+        if (inProgressBgEvent !== undefined) {
+          refreshed.push(
+            ...applyBackgroundTaskEvent(context, inProgressBgEvent, rawEvent),
+          );
+        }
         if (
           event.status === "in_progress" &&
           mergedType === "command" &&
@@ -1100,8 +1296,13 @@ export function createAcpDeltaTranslator(
         return [{ kind: "thread.name", name: title, source: "agent" }];
       }
 
-      default:
+      default: {
+        const bgEvent = dialect.backgroundTaskEvent?.(update);
+        if (bgEvent !== undefined) {
+          return applyBackgroundTaskEvent(context, bgEvent, rawEvent);
+        }
         return unhandledDeltas(rawEvent);
+      }
     }
   }
 
@@ -1480,12 +1681,16 @@ export function createAcpDeltaTranslator(
   }
 
   return {
+    beginBackgroundTaskStop,
+    cancelBackgroundTaskStop,
     configureInjectedTools,
     getInjectedToolBinding,
     hasOpenToolCalls,
     noteDelegationReport,
     noteInjectedToolCall,
     notePermissionToolCall,
+    settleBackgroundTask,
+    settleBackgroundTasks,
     translateAcpEvent,
   };
 }
