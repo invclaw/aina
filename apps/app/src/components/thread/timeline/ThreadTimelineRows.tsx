@@ -52,9 +52,14 @@ import {
   deferredTimelineContentItemId,
   isNonExpandableSummary,
   isRowExpandable,
+  isRunningThreadRuntimeDisplayStatus,
   resolveDeferredTimelineContent,
 } from "@bb/client-core";
-import { isRunningThreadRuntimeDisplayStatus } from "@bb/client-core";
+import {
+  MIN_UNMEASURED_TIMELINE_ROW_HEIGHT_PX,
+  pinnedReleaseKeepHeightPx,
+  type ReleaseRowsAboveLatestWindowOptions,
+} from "./timeline-scroll-watermarks.js";
 import type {
   ThreadTimelineEditMessageHandler,
   ThreadTimelineInlineMessageEditor,
@@ -184,7 +189,9 @@ export interface ThreadTimelineRowsProps {
   isCatchingUpTimeline?: boolean;
   isLoadingOlderTimelineRows?: boolean;
   onLoadOlderRows?: () => Promise<void> | void;
-  onPinnedToLatestRows?: () => void;
+  onPinnedToLatestRows?: (
+    options?: ReleaseRowsAboveLatestWindowOptions,
+  ) => void;
   rollUpIdleLabel?: string;
   timelineRows: TimelineRow[];
   threadId?: string;
@@ -227,7 +234,9 @@ interface TimelineRowsListProps {
   isCatchingUpTimeline?: boolean;
   isLoadingOlderTimelineRows?: boolean;
   onLoadOlderRows?: () => Promise<void> | void;
-  onPinnedToLatestRows?: () => void;
+  onPinnedToLatestRows?: (
+    options?: ReleaseRowsAboveLatestWindowOptions,
+  ) => void;
   rows: readonly ThreadTimelineViewRow[];
   scopeActive: boolean;
   showAssistantMessageActions: boolean;
@@ -2183,6 +2192,80 @@ function estimateTimelineWindowedRowHeight(
   return 20 + lineCount * 23;
 }
 
+export function firstRawRowIdOfViewRow(row: ThreadTimelineViewRow): string {
+  if (row.kind === "step-summary" || row.kind === "bundle-summary") {
+    return row.children[0]?.id ?? row.id;
+  }
+  return row.id;
+}
+
+function isSyntheticTimelineRowId(
+  rawId: string,
+  threadId: string | undefined,
+): boolean {
+  return (
+    isOptimisticTimelineRowId(rawId) ||
+    (threadId === undefined
+      ? rawId.endsWith(":pending-stop")
+      : rawId === `${threadId}:pending-stop`)
+  );
+}
+
+function firstNonSyntheticRawRowId(
+  rows: readonly ThreadTimelineViewRow[],
+  threadId: string | undefined,
+): string | null {
+  for (const row of rows) {
+    const rawId = firstRawRowIdOfViewRow(row);
+    if (!isSyntheticTimelineRowId(rawId, threadId)) {
+      return rawId;
+    }
+  }
+  return null;
+}
+
+export interface ResolvePinnedReleasePreserveRowIdArgs {
+  gap: number;
+  measurements: ReadonlyMap<string, number>;
+  rowKeyAliases?: ReadonlyMap<string, string>;
+  rows: readonly ThreadTimelineViewRow[];
+  threadId?: string;
+  viewportHeight: number;
+}
+
+export function resolvePinnedReleasePreserveRowId({
+  gap,
+  measurements,
+  rowKeyAliases,
+  rows,
+  threadId,
+  viewportHeight,
+}: ResolvePinnedReleasePreserveRowIdArgs): string | null {
+  if (viewportHeight <= 0 || rows.length === 0) {
+    return null;
+  }
+  const targetKeepHeight = pinnedReleaseKeepHeightPx(viewportHeight);
+  let accumulatedHeight = 0;
+  let preserveRawId: string | null = null;
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index]!;
+    const measurementKey = rowKeyAliases?.get(row.id) ?? row.id;
+    const rowHeight =
+      measurements.get(measurementKey) ??
+      measurements.get(row.id) ??
+      MIN_UNMEASURED_TIMELINE_ROW_HEIGHT_PX;
+    accumulatedHeight += rowHeight + (index < rows.length - 1 ? gap : 0);
+    const rawId = firstRawRowIdOfViewRow(row);
+    if (!isSyntheticTimelineRowId(rawId, threadId)) {
+      preserveRawId = rawId;
+    }
+    if (accumulatedHeight >= targetKeepHeight && preserveRawId !== null) {
+      return preserveRawId;
+    }
+  }
+  return preserveRawId;
+}
+
 function TimelineRowsList({
   compactActivityIntents,
   hasOlderTimelineRows,
@@ -2276,21 +2359,66 @@ function TimelineRowsList({
     !isInitialRevealPending &&
     isLoadingOlderTimelineRows !== true;
   const isAtBottom = bottomAnchor?.isAtBottom === true;
+  const positionKeeper = bottomAnchor?.positionKeeper ?? null;
+  const releaseRowsIfPinned = useCallback(() => {
+    if (
+      !canReleaseRowsAboveLatest ||
+      !isAtBottom ||
+      positionKeeper?.isAttached() !== true ||
+      onPinnedToLatestRows === undefined
+    ) {
+      return;
+    }
+    const expectedFirstRowId = firstNonSyntheticRawRowId(rows, threadId);
+    const preserveFromRowId = resolvePinnedReleasePreserveRowId({
+      gap: 8,
+      measurements,
+      rowKeyAliases,
+      rows,
+      threadId,
+      viewportHeight: positionKeeper.getViewportHeight(),
+    });
+    onPinnedToLatestRows({ expectedFirstRowId, preserveFromRowId });
+  }, [
+    canReleaseRowsAboveLatest,
+    isAtBottom,
+    measurements,
+    onPinnedToLatestRows,
+    positionKeeper,
+    rowKeyAliases,
+    rows,
+    threadId,
+  ]);
+  useEffect(() => {
+    releaseRowsIfPinned();
+  }, [releaseRowsIfPinned]);
   useEffect(() => {
     if (
       !canReleaseRowsAboveLatest ||
       !isAtBottom ||
-      bottomAnchor?.positionKeeper.isAttached() !== true
+      positionKeeper === null ||
+      onPinnedToLatestRows === undefined
     ) {
       return;
     }
-    onPinnedToLatestRows?.();
+    const scheduled: { timeout: number | null } = { timeout: null };
+    const unsubscribe = positionKeeper.subscribePosition(() => {
+      if (scheduled.timeout !== null) return;
+      scheduled.timeout = window.setTimeout(() => {
+        scheduled.timeout = null;
+        releaseRowsIfPinned();
+      }, 0);
+    });
+    return () => {
+      unsubscribe();
+      if (scheduled.timeout !== null) window.clearTimeout(scheduled.timeout);
+    };
   }, [
-    bottomAnchor,
     canReleaseRowsAboveLatest,
     isAtBottom,
     onPinnedToLatestRows,
-    rows,
+    positionKeeper,
+    releaseRowsIfPinned,
   ]);
   return (
     <TimelineSearchExpansionContext.Provider value={stableSearchExpandedRowIds}>

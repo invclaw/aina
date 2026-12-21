@@ -82,6 +82,7 @@ const TIMELINE: UseThreadTimelineControllerResult = {
   hasOlderTimelineRows: false,
   isCatchingUpTimeline: false,
   isLoadingOlderTimelineRows: false,
+  loadedRowsAboveLatestCount: 0,
   loadOlderTimelineRows: async () => {},
   releaseRowsAboveLatestWindow: () => {},
   modelFallback: null,

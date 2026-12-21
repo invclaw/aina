@@ -10,7 +10,11 @@ import type {
   TimelineUserConversationRow,
 } from "@bb/server-contract";
 import {
+  buildLoadedTimelineState,
+  HARD_MAX_LOADED_ROWS_ABOVE_LATEST_WINDOW,
   mergeLoadedTimelineWithLatest,
+  PINNED_AUTO_LOAD_MAX_ROWS_ABOVE_LATEST,
+  prependLoadedTimelineOlderPage,
   prependOlderTimelineRows,
   MAX_LOADED_ROWS_ABOVE_LATEST_WINDOW,
   recoverLoadedTimelineAfterStaleCursor,
@@ -1316,5 +1320,253 @@ describe("releasing rows above the latest window", () => {
         surfaceKey: behind.surfaceKey,
       }),
     ).toBe(behind);
+  });
+
+  it("tracks cursor-preserving page boundaries across prepends and skips boundaries when children join into the first row", () => {
+    const latestFirst = commandRow({ id: "row-20", sequence: 20 });
+    const latestSecond = commandRow({ id: "row-21", sequence: 21 });
+    const latestCursor = timelineCursor({ id: "cursor-20", sequence: 20 });
+    const initial = buildLoadedTimelineState({
+      historySnapshot: "snap-1",
+      latestWindowEndSequence: 21,
+      latestRows: [latestFirst, latestSecond],
+      olderCursor: latestCursor,
+      surfaceKey: "thread-1:default",
+    });
+
+    const page2Cursor = timelineCursor({ id: "cursor-10", sequence: 10 });
+    const afterPage2 = prependLoadedTimelineOlderPage({
+      current: initial,
+      olderRows: [commandRow({ id: "row-10", sequence: 10 })],
+      olderCursor: page2Cursor,
+      requestedOlderCursor: latestCursor,
+    });
+    expect(afterPage2.olderCursor).toEqual(page2Cursor);
+    expect(afterPage2.olderPageBoundaries).toEqual([
+      { firstRowId: "row-20", olderCursor: latestCursor },
+    ]);
+
+    const afterPage1 = prependLoadedTimelineOlderPage({
+      current: afterPage2,
+      olderRows: [commandRow({ id: "row-1", sequence: 1 })],
+      olderCursor: null,
+      requestedOlderCursor: page2Cursor,
+    });
+    expect(afterPage1.olderPageBoundaries).toEqual([
+      { firstRowId: "row-10", olderCursor: page2Cursor },
+      { firstRowId: "row-20", olderCursor: latestCursor },
+    ]);
+
+    const joinedTurn = turnSummaryRow({
+      id: "turn-joined",
+      sequence: 50,
+      endSequence: 55,
+      children: [commandRow({ id: "child-2", sequence: 52 })],
+    });
+    const turnCursor = timelineCursor({ id: "turn-cursor", sequence: 50 });
+    const joinInitial = buildLoadedTimelineState({
+      historySnapshot: "snap-join",
+      latestWindowEndSequence: 55,
+      latestRows: [joinedTurn],
+      olderCursor: turnCursor,
+      surfaceKey: "thread-1:default",
+    });
+    const afterJoinedOlder = prependLoadedTimelineOlderPage({
+      current: joinInitial,
+      olderRows: [
+        turnSummaryRow({
+          id: "turn-joined",
+          sequence: 50,
+          endSequence: 55,
+          children: [commandRow({ id: "child-1", sequence: 51 })],
+        }),
+      ],
+      olderCursor: null,
+      requestedOlderCursor: turnCursor,
+    });
+    expect(afterJoinedOlder.rows).toHaveLength(1);
+    expect(afterJoinedOlder.olderPageBoundaries).toEqual([]);
+  });
+
+  it("records sliding window boundaries on live updates and clears boundaries on snapshot reset or stale cursor recovery", () => {
+    const allRows = Array.from({ length: 12 }, (_, index) =>
+      commandRow({ id: `row-${index}`, sequence: index + 1 }),
+    );
+    const cursor0 = timelineCursor({ id: "c-0", sequence: 1 });
+    let current = buildLoadedTimelineState({
+      historySnapshot: "snap-live",
+      latestWindowEndSequence: 4,
+      latestRows: allRows.slice(0, 4),
+      olderCursor: cursor0,
+      surfaceKey: "thread-1:default",
+    });
+
+    const cursor4 = timelineCursor({ id: "c-4", sequence: 5 });
+    const latest4To8 = makeTimelineResponse(allRows.slice(4, 8), cursor4);
+    latest4To8.timelinePage.historySnapshot = "snap-live";
+    current = mergeLoadedTimelineWithLatest({
+      current,
+      latestTimeline: latest4To8,
+      surfaceKey: current.surfaceKey,
+    });
+    expect(current.olderPageBoundaries).toEqual([
+      { firstRowId: "row-4", olderCursor: cursor4 },
+    ]);
+
+    const cursor4Updated = timelineCursor({ id: "c-4-v2", sequence: 5 });
+    const latest4To9 = makeTimelineResponse(
+      allRows.slice(4, 9),
+      cursor4Updated,
+    );
+    latest4To9.timelinePage.historySnapshot = "snap-live";
+    current = mergeLoadedTimelineWithLatest({
+      current,
+      latestTimeline: latest4To9,
+      surfaceKey: current.surfaceKey,
+    });
+    expect(current.olderPageBoundaries).toEqual([
+      { firstRowId: "row-4", olderCursor: cursor4Updated },
+    ]);
+
+    const staleCursor = timelineCursor({ id: "stale", sequence: 1 });
+    const freshCursor = timelineCursor({ id: "fresh", sequence: 5 });
+    const recovered = recoverLoadedTimelineAfterStaleCursor({
+      current: { ...current, olderCursor: staleCursor },
+      latestTimeline: makeTimelineResponse(allRows.slice(4, 9), freshCursor),
+      surfaceKey: current.surfaceKey,
+    });
+    expect(recovered.olderPageBoundaries).toEqual([]);
+    expect(recovered.olderCursor).toEqual(freshCursor);
+  });
+
+  it("evicts oldest pages up to preserveFromRowId while restoring the retained boundary cursor", () => {
+    const total = 450;
+    const allRows = Array.from({ length: total }, (_, index) =>
+      commandRow({ id: `row-${index}`, sequence: index + 1 }),
+    );
+    const latestRows = allRows.slice(420);
+    const latestCursor = timelineCursor({ id: "cursor-420", sequence: 421 });
+    const latestTimeline = makeTimelineResponse(latestRows, latestCursor);
+    const cursor300 = timelineCursor({ id: "cursor-300", sequence: 301 });
+    const cursor150 = timelineCursor({ id: "cursor-150", sequence: 151 });
+    const cursor0 = timelineCursor({ id: "cursor-0", sequence: 1 });
+
+    let state = buildLoadedTimelineState({
+      historySnapshot: "snapshot-1",
+      latestWindowEndSequence: total,
+      latestRows,
+      olderCursor: latestCursor,
+      surfaceKey: "thread-1:default",
+    });
+    state = prependLoadedTimelineOlderPage({
+      current: state,
+      olderRows: allRows.slice(300, 420),
+      olderCursor: cursor300,
+      requestedOlderCursor: latestCursor,
+    });
+    state = prependLoadedTimelineOlderPage({
+      current: state,
+      olderRows: allRows.slice(150, 300),
+      olderCursor: cursor150,
+      requestedOlderCursor: cursor300,
+    });
+    state = prependLoadedTimelineOlderPage({
+      current: state,
+      olderRows: allRows.slice(0, 150),
+      olderCursor: cursor0,
+      requestedOlderCursor: cursor150,
+    });
+
+    const partial = releaseLoadedRowsAboveLatestWindow({
+      current: state,
+      latestTimeline,
+      preserveFromRowId: "row-320",
+      surfaceKey: state.surfaceKey,
+    });
+    expect(partial.rows[0]?.id).toBe("row-300");
+    expect(partial.rows).toHaveLength(150);
+    expect(partial.olderCursor).toEqual(cursor300);
+    expect(partial.olderPageBoundaries).toEqual([
+      { firstRowId: "row-420", olderCursor: latestCursor },
+    ]);
+
+    const keepOldest = releaseLoadedRowsAboveLatestWindow({
+      current: state,
+      latestTimeline,
+      preserveFromRowId: "row-20",
+      surfaceKey: state.surfaceKey,
+    });
+    expect(keepOldest).toBe(state);
+
+    const dropToLatest = releaseLoadedRowsAboveLatestWindow({
+      current: state,
+      latestTimeline,
+      preserveFromRowId: "row-430",
+      surfaceKey: state.surfaceKey,
+    });
+    expect(dropToLatest.rows.map((row) => row.id)).toEqual(
+      latestRows.map((row) => row.id),
+    );
+    expect(dropToLatest.olderCursor).toEqual(latestCursor);
+    expect(dropToLatest.olderPageBoundaries).toEqual([]);
+
+    const staleFirstRowRelease = releaseLoadedRowsAboveLatestWindow({
+      current: state,
+      expectedFirstRowId: "row-420",
+      latestTimeline,
+      preserveFromRowId: "row-430",
+      surfaceKey: state.surfaceKey,
+    });
+    expect(staleFirstRowRelease).toBe(state);
+  });
+
+  it("caps unbounded single-page growth at HARD_MAX_LOADED_ROWS_ABOVE_LATEST_WINDOW", () => {
+    const total = HARD_MAX_LOADED_ROWS_ABOVE_LATEST_WINDOW + 150;
+    const allRows = Array.from({ length: total }, (_, index) =>
+      commandRow({ id: `row-${index}`, sequence: index + 1 }),
+    );
+    const latestRows = allRows.slice(total - 20);
+    const latestCursor = timelineCursor({
+      id: "cursor-latest",
+      sequence: total - 19,
+    });
+    const latestTimeline = makeTimelineResponse(latestRows, latestCursor);
+    const midIndex = total - 20 - PINNED_AUTO_LOAD_MAX_ROWS_ABOVE_LATEST - 10;
+    const midCursor = timelineCursor({
+      id: "cursor-mid",
+      sequence: midIndex + 1,
+    });
+
+    let state = buildLoadedTimelineState({
+      historySnapshot: "snapshot-1",
+      latestWindowEndSequence: total,
+      latestRows,
+      olderCursor: latestCursor,
+      surfaceKey: "thread-1:default",
+    });
+    state = prependLoadedTimelineOlderPage({
+      current: state,
+      olderRows: allRows.slice(midIndex, total - 20),
+      olderCursor: midCursor,
+      requestedOlderCursor: latestCursor,
+    });
+    state = prependLoadedTimelineOlderPage({
+      current: state,
+      olderRows: allRows.slice(0, midIndex),
+      olderCursor: null,
+      requestedOlderCursor: midCursor,
+    });
+
+    const capped = releaseLoadedRowsAboveLatestWindow({
+      current: state,
+      latestTimeline,
+      preserveFromRowId: "row-0",
+      surfaceKey: state.surfaceKey,
+    });
+    expect(capped.rows[0]?.id).toBe(`row-${midIndex}`);
+    expect(capped.olderCursor).toEqual(midCursor);
+    expect(capped.rows.length - latestRows.length).toBeGreaterThanOrEqual(
+      PINNED_AUTO_LOAD_MAX_ROWS_ABOVE_LATEST,
+    );
   });
 });

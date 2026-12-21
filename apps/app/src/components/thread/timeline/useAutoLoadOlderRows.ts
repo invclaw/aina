@@ -6,14 +6,21 @@ import {
   useState,
   type RefObject,
 } from "react";
-import { useBottomAnchoredScroll } from "@/components/ui/bottom-anchored-scroll-body.js";
-
-const AUTO_LOAD_OLDER_ROWS_PREFETCH_MARGIN_PX = 600;
-const AUTO_LOAD_OLDER_ROWS_PREFETCH_SCREENS = 3;
+import { PINNED_AUTO_LOAD_MAX_ROWS_ABOVE_LATEST } from "@bb/client-core";
+import {
+  useBottomAnchoredScroll,
+  type BottomAnchorContextValue,
+} from "@/components/ui/bottom-anchored-scroll-body.js";
+import {
+  detachedOlderRowsPrefetchMarginPx,
+  pinnedOlderRowsLowWaterRunwayPx,
+  SCROLLABLE_OVERFLOW_THRESHOLD_PX,
+} from "./timeline-scroll-watermarks.js";
 
 interface UseAutoLoadOlderRowsArgs {
   hasOlderTimelineRows: boolean;
   isLoadingOlderTimelineRows: boolean;
+  loadedRowsAboveLatestCount?: number;
   onLoadOlderRows: (() => Promise<void> | void) | undefined;
 }
 
@@ -23,19 +30,42 @@ interface AutoLoadOlderRows {
   loadOlderRows: () => void;
 }
 
+function isScrollContainerOverflowing(scrollElement: HTMLElement): boolean {
+  return (
+    scrollElement.clientHeight <= 0 ||
+    scrollElement.scrollHeight - scrollElement.clientHeight >
+      SCROLLABLE_OVERFLOW_THRESHOLD_PX
+  );
+}
+
+function isPinnedToBottom(
+  bottomAnchor: BottomAnchorContextValue | null,
+  isAtBottom: boolean,
+): bottomAnchor is BottomAnchorContextValue {
+  return (
+    bottomAnchor !== null &&
+    isAtBottom &&
+    bottomAnchor.positionKeeper.isAttached()
+  );
+}
+
 function isSentinelWithinPrefetchRange({
+  pinnedToBottom,
   scrollElement,
   sentinel,
 }: {
+  pinnedToBottom: boolean;
   scrollElement: HTMLElement;
   sentinel: HTMLElement;
 }): boolean {
   const scrollRect = scrollElement.getBoundingClientRect();
+  if (scrollRect.height <= 0) {
+    return false;
+  }
   const sentinelRect = sentinel.getBoundingClientRect();
-  const margin = Math.max(
-    AUTO_LOAD_OLDER_ROWS_PREFETCH_MARGIN_PX,
-    scrollRect.height * AUTO_LOAD_OLDER_ROWS_PREFETCH_SCREENS,
-  );
+  const margin = pinnedToBottom
+    ? pinnedOlderRowsLowWaterRunwayPx(scrollRect.height)
+    : detachedOlderRowsPrefetchMarginPx(scrollRect.height);
   return (
     sentinelRect.bottom >= scrollRect.top - margin &&
     sentinelRect.top <= scrollRect.bottom
@@ -63,23 +93,27 @@ async function runOlderRowsLoad(
 export function useAutoLoadOlderRows({
   hasOlderTimelineRows,
   isLoadingOlderTimelineRows,
+  loadedRowsAboveLatestCount = 0,
   onLoadOlderRows,
 }: UseAutoLoadOlderRowsArgs): AutoLoadOlderRows {
   const bottomAnchor = useBottomAnchoredScroll();
   const sentinelNodeRef = useRef<HTMLElement | null>(null);
   const loadPhaseRef = useRef<OlderRowsLoadPhase>("idle");
   const [autoLoadFailed, setAutoLoadFailed] = useState(false);
+  const [requiresManualLoad, setRequiresManualLoad] = useState(false);
   const [, setSettledLoads] = useState(0);
 
   const sentinelRef = useCallback((node: HTMLElement | null) => {
     sentinelNodeRef.current = node;
   }, []);
 
+  const isAtBottom = bottomAnchor?.isAtBottom ?? false;
   const isAutoLoadEnabled =
     bottomAnchor !== null &&
     hasOlderTimelineRows &&
     onLoadOlderRows !== undefined &&
-    !autoLoadFailed;
+    !autoLoadFailed &&
+    !requiresManualLoad;
 
   const startLoad = useCallback(() => {
     if (!onLoadOlderRows) {
@@ -100,14 +134,22 @@ export function useAutoLoadOlderRows({
   }, [startLoad]);
 
   const liveRef = useRef({
-    isAutoLoadEnabled,
+    autoLoadFailed,
+    hasOlderTimelineRows,
+    isAtBottom,
     isLoadingOlderTimelineRows,
+    loadedRowsAboveLatestCount,
+    onLoadOlderRows,
     startLoad,
   });
   useLayoutEffect(() => {
     liveRef.current = {
-      isAutoLoadEnabled,
+      autoLoadFailed,
+      hasOlderTimelineRows,
+      isAtBottom,
       isLoadingOlderTimelineRows,
+      loadedRowsAboveLatestCount,
+      onLoadOlderRows,
       startLoad,
     };
     if (loadPhaseRef.current === "settled") loadPhaseRef.current = "idle";
@@ -115,19 +157,42 @@ export function useAutoLoadOlderRows({
 
   const loadIfSentinelInRange = useCallback(() => {
     const live = liveRef.current;
+    const scrollElement = bottomAnchor?.getScrollElement() ?? null;
+    const pinnedToBottom = isPinnedToBottom(bottomAnchor, live.isAtBottom);
+    const pinnedAutoLoadCapped =
+      pinnedToBottom &&
+      live.loadedRowsAboveLatestCount >= PINNED_AUTO_LOAD_MAX_ROWS_ABOVE_LATEST;
+    const needsManualLoad =
+      pinnedAutoLoadCapped &&
+      live.hasOlderTimelineRows &&
+      live.onLoadOlderRows !== undefined &&
+      scrollElement !== null &&
+      !isScrollContainerOverflowing(scrollElement);
+    setRequiresManualLoad(needsManualLoad);
+    const canAutoLoad =
+      bottomAnchor !== null &&
+      live.hasOlderTimelineRows &&
+      live.onLoadOlderRows !== undefined &&
+      !live.autoLoadFailed &&
+      !pinnedAutoLoadCapped;
     if (
-      !live.isAutoLoadEnabled ||
+      !canAutoLoad ||
       live.isLoadingOlderTimelineRows ||
       loadPhaseRef.current !== "idle"
     ) {
       return;
     }
     const sentinel = sentinelNodeRef.current;
-    const scrollElement = bottomAnchor?.getScrollElement();
     if (!sentinel?.isConnected || !scrollElement) {
       return;
     }
-    if (isSentinelWithinPrefetchRange({ scrollElement, sentinel })) {
+    if (
+      isSentinelWithinPrefetchRange({
+        pinnedToBottom,
+        scrollElement,
+        sentinel,
+      })
+    ) {
       live.startLoad();
     }
   }, [bottomAnchor]);
@@ -159,8 +224,11 @@ export function useAutoLoadOlderRows({
       if (timeout !== null) window.clearTimeout(timeout);
     };
   }, [
+    hasOlderTimelineRows,
+    isAtBottom,
     isAutoLoadEnabled,
     isLoadingOlderTimelineRows,
+    loadedRowsAboveLatestCount,
     loadIfSentinelInRange,
     startLoad,
   ]);

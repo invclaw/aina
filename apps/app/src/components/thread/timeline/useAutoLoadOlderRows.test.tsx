@@ -2,15 +2,18 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { BottomAnchorContext } from "@/components/ui/bottom-anchored-scroll-body.js";
 import type { BottomAnchorContextValue } from "@/components/ui/bottom-anchored-scroll-body.js";
+import { PINNED_AUTO_LOAD_MAX_ROWS_ABOVE_LATEST } from "@bb/client-core";
 import { useAutoLoadOlderRows } from "./useAutoLoadOlderRows.js";
 import { ScrollPositionKeeper } from "@/components/ui/scroll-position-keeper";
 
 function createBottomAnchor(
   scrollElement: HTMLElement = document.createElement("div"),
+  options: { initiallyAttached?: boolean; isAtBottom?: boolean } = {},
 ): BottomAnchorContextValue {
+  const { initiallyAttached = false, isAtBottom = false } = options;
   const positionKeeper = new ScrollPositionKeeper({
     bottomThresholdPx: 4,
     deferWritesWhileScrolling: false,
@@ -19,11 +22,11 @@ function createBottomAnchor(
     getFooterElement: () => null,
     getScrollElement: () => scrollElement,
     getTopLevelRows: () => [],
-    initiallyAttached: false,
+    initiallyAttached,
   });
   return {
     getScrollElement: () => scrollElement,
-    isAtBottom: false,
+    isAtBottom,
     scrollToBottom: vi.fn(),
     scrollElementIntoView: vi.fn(),
     positionKeeper,
@@ -64,24 +67,44 @@ function mockElementRect(
 
 function renderAutoLoad(args: {
   anchor: BottomAnchorContextValue | null;
+  loadedRowsAboveLatestCount?: number;
   onLoadOlderRows: () => Promise<void> | void;
 }) {
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    args.anchor === null ? (
+  const anchor = args.anchor;
+  function AnchorWrapper({ children }: { children: ReactNode }) {
+    const [isAtBottom, setIsAtBottom] = useState(
+      () => anchor?.isAtBottom ?? false,
+    );
+    useLayoutEffect(() => {
+      if (anchor === null) return;
+      return anchor.positionKeeper.subscribe(() => {
+        setIsAtBottom(anchor.positionKeeper.isAttached());
+      });
+    }, []);
+    const value = useMemo(
+      () => (anchor === null ? null : { ...anchor, isAtBottom }),
+      [isAtBottom],
+    );
+    return value === null ? (
       <>{children}</>
     ) : (
-      <BottomAnchorContext.Provider value={args.anchor}>
+      <BottomAnchorContext.Provider value={value}>
         {children}
       </BottomAnchorContext.Provider>
     );
+  }
   const result = renderHook(
     ({ isLoading }: { isLoading: boolean }) =>
       useAutoLoadOlderRows({
         hasOlderTimelineRows: true,
         isLoadingOlderTimelineRows: isLoading,
+        loadedRowsAboveLatestCount: args.loadedRowsAboveLatestCount ?? 0,
         onLoadOlderRows: args.onLoadOlderRows,
       }),
-    { initialProps: { isLoading: false }, wrapper },
+    {
+      initialProps: { isLoading: false },
+      wrapper: AnchorWrapper,
+    },
   );
   const sentinel = document.createElement("div");
   document.body.append(sentinel);
@@ -285,6 +308,127 @@ describe("useAutoLoadOlderRows", () => {
       await act(async () => {});
       paint();
     }
+    expect(onLoadOlderRows).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not auto-load while pinned with at least half a viewport of runway until the reader scrolls up", () => {
+    const onLoadOlderRows = vi.fn(() => Promise.resolve());
+    const scrollElement = scrollElementAt(0, 500);
+    let scrollTopValue = 700;
+    Object.defineProperty(scrollElement, "clientHeight", {
+      configurable: true,
+      value: 500,
+    });
+    Object.defineProperty(scrollElement, "scrollHeight", {
+      configurable: true,
+      value: 1_200,
+    });
+    Object.defineProperty(scrollElement, "scrollTop", {
+      configurable: true,
+      get: () => scrollTopValue,
+      set: (value: number) => {
+        scrollTopValue = value;
+      },
+    });
+    const anchor = createBottomAnchor(scrollElement, {
+      initiallyAttached: true,
+      isAtBottom: true,
+    });
+    const disconnect = anchor.positionKeeper.connect(scrollElement);
+    try {
+      const { result, sentinel } = renderAutoLoad({ anchor, onLoadOlderRows });
+      mockElementRect(sentinel, { top: -400, bottom: -380 });
+      paint();
+
+      expect(result.current.isAutoLoadEnabled).toBe(true);
+      expect(onLoadOlderRows).not.toHaveBeenCalled();
+
+      act(() => {
+        scrollElement.dispatchEvent(new WheelEvent("wheel", { deltaY: -400 }));
+        scrollTopValue = 300;
+        scrollElement.dispatchEvent(new Event("scroll"));
+        vi.runOnlyPendingTimers();
+      });
+      paint();
+
+      expect(anchor.positionKeeper.isAttached()).toBe(false);
+      expect(onLoadOlderRows).toHaveBeenCalledTimes(1);
+    } finally {
+      disconnect();
+    }
+  });
+
+  it("seamlessly auto-loads when pinned without runway and stops once runway exceeds half a viewport", async () => {
+    const onLoadOlderRows = vi.fn(() => Promise.resolve());
+    const scrollElement = scrollElementAt(0, 900);
+    Object.defineProperty(scrollElement, "clientHeight", {
+      configurable: true,
+      value: 900,
+    });
+    Object.defineProperty(scrollElement, "scrollHeight", {
+      configurable: true,
+      value: 900,
+    });
+    const anchor = createBottomAnchor(scrollElement, {
+      initiallyAttached: true,
+      isAtBottom: true,
+    });
+    const { rerender, result, sentinel } = renderAutoLoad({
+      anchor,
+      onLoadOlderRows,
+    });
+    mockElementRect(sentinel, { top: 10, bottom: 30 });
+    paint();
+
+    expect(result.current.isAutoLoadEnabled).toBe(true);
+    expect(onLoadOlderRows).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      rerender({ isLoading: true });
+    });
+    Object.defineProperty(scrollElement, "scrollHeight", {
+      configurable: true,
+      value: 1_500,
+    });
+    mockElementRect(sentinel, { top: -480, bottom: -460 });
+    await act(async () => {
+      rerender({ isLoading: false });
+    });
+    paint();
+
+    expect(result.current.isAutoLoadEnabled).toBe(true);
+    expect(onLoadOlderRows).toHaveBeenCalledTimes(1);
+  });
+
+  it("pauses pinned auto-load and offers manual fallback only after reaching the pinned row cap without overflow", () => {
+    const onLoadOlderRows = vi.fn(() => Promise.resolve());
+    const scrollElement = scrollElementAt(0, 900);
+    Object.defineProperty(scrollElement, "clientHeight", {
+      configurable: true,
+      value: 900,
+    });
+    Object.defineProperty(scrollElement, "scrollHeight", {
+      configurable: true,
+      value: 900,
+    });
+    const anchor = createBottomAnchor(scrollElement, {
+      initiallyAttached: true,
+      isAtBottom: true,
+    });
+    const { result, sentinel } = renderAutoLoad({
+      anchor,
+      loadedRowsAboveLatestCount: PINNED_AUTO_LOAD_MAX_ROWS_ABOVE_LATEST,
+      onLoadOlderRows,
+    });
+    mockElementRect(sentinel, { top: 10, bottom: 30 });
+    paint();
+
+    expect(result.current.isAutoLoadEnabled).toBe(false);
+    expect(onLoadOlderRows).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.loadOlderRows();
+    });
     expect(onLoadOlderRows).toHaveBeenCalledTimes(1);
   });
 });

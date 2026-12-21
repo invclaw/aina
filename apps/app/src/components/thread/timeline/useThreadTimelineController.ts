@@ -10,16 +10,18 @@ import {
   areTimelinePaginationCursorsEqual,
   buildLoadedTimelineState,
   mergeLoadedTimelineWithLatest,
-  prependOlderTimelineRows,
+  prependLoadedTimelineOlderPage,
   recoverLoadedTimelineAfterStaleCursor,
   releaseLoadedRowsAboveLatestWindow,
   resolveLoadedTimelineSurfaceKey,
   type LoadedTimelineState,
 } from "@bb/client-core";
+import type { ReleaseRowsAboveLatestWindowOptions } from "./timeline-scroll-watermarks.js";
 import {
   hasThreadTimelineUnseenEvents,
   subscribeThreadTimelineUnseenEvents,
 } from "@/hooks/cache-owners/thread-timeline-unseen-events";
+import { resolveThreadTimelineSegmentLimit } from "@/hooks/cache-owners/thread-timeline-push-owner";
 import { useConnectionAwareQueryState } from "@/hooks/queries/connection-aware-query-state";
 import { threadTimelineQueryKey } from "@/hooks/queries/query-keys";
 import { isTransientReadError } from "@/hooks/queries/query-helpers";
@@ -58,8 +60,11 @@ export interface UseThreadTimelineControllerResult {
   hasOlderTimelineRows: boolean;
   isCatchingUpTimeline: boolean;
   isLoadingOlderTimelineRows: boolean;
+  loadedRowsAboveLatestCount: number;
   loadOlderTimelineRows: () => Promise<void>;
-  releaseRowsAboveLatestWindow: () => void;
+  releaseRowsAboveLatestWindow: (
+    options?: ReleaseRowsAboveLatestWindowOptions,
+  ) => void;
   pendingTodos: ThreadTimelineResponse["pendingTodos"];
   timelineError: Error | null;
   timelineLoading: boolean;
@@ -169,10 +174,14 @@ async function loadOlderTimelinePage({
 }): Promise<void> {
   setIsLoadingOlderTimelineRows(true);
   try {
+    const segmentLimit = resolveThreadTimelineSegmentLimit();
     const response = await sdk.threads.timeline({
       beforeAnchorId: nextOlderCursor.anchorId,
       beforeAnchorSeq: String(nextOlderCursor.anchorSeq),
       deferContent: "true",
+      ...(segmentLimit === undefined
+        ? {}
+        : { segmentLimit: String(segmentLimit) }),
       threadId,
     });
     const olderRows = [...response.rows];
@@ -186,14 +195,12 @@ async function loadOlderTimelinePage({
       ) {
         return current;
       }
-      return {
-        ...current,
+      return prependLoadedTimelineOlderPage({
+        current,
         olderCursor: response.timelinePage.olderCursor,
-        rows: prependOlderTimelineRows({
-          loadedRows: current.rows,
-          olderRows,
-        }),
-      };
+        olderRows,
+        requestedOlderCursor: nextOlderCursor,
+      });
     });
   } catch (error) {
     if (
@@ -329,20 +336,29 @@ export function useThreadTimelineController({
     threadId,
     updateLoadedTimeline,
   ]);
-  const releaseRowsAboveLatestWindow = useCallback(() => {
-    if (latestTimeline === undefined) return;
-    updateLoadedTimeline((current) =>
-      releaseLoadedRowsAboveLatestWindow({
-        current,
-        latestTimeline,
-        surfaceKey,
-      }),
-    );
-  }, [latestTimeline, surfaceKey, updateLoadedTimeline]);
+  const releaseRowsAboveLatestWindow = useCallback(
+    (options?: ReleaseRowsAboveLatestWindowOptions) => {
+      if (latestTimeline === undefined) return;
+      updateLoadedTimeline((current) =>
+        releaseLoadedRowsAboveLatestWindow({
+          current,
+          expectedFirstRowId: options?.expectedFirstRowId,
+          latestTimeline,
+          preserveFromRowId: options?.preserveFromRowId,
+          surfaceKey,
+        }),
+      );
+    },
+    [latestTimeline, surfaceKey, updateLoadedTimeline],
+  );
   const loadedRows =
     loadedTimeline.surfaceKey === surfaceKey && loadedTimeline.rows.length > 0
       ? loadedTimeline.rows
       : (latestTimeline?.rows ?? []);
+  const loadedRowsAboveLatestCount =
+    latestTimeline === undefined
+      ? 0
+      : Math.max(0, loadedRows.length - latestTimeline.rows.length);
   const timelineRows = appendPendingSteerRows(
     loadedRows,
     latestTimeline?.pendingSteers ?? [],
@@ -388,6 +404,7 @@ export function useThreadTimelineController({
     hasOlderTimelineRows,
     isCatchingUpTimeline,
     isLoadingOlderTimelineRows,
+    loadedRowsAboveLatestCount,
     loadOlderTimelineRows,
     releaseRowsAboveLatestWindow,
     pendingTodos: latestTimeline?.pendingTodos ?? null,

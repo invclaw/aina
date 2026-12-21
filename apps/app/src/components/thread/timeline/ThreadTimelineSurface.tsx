@@ -28,6 +28,7 @@ import {
 } from "@/hooks/useSustainedFlag";
 import { ThreadTimelineLoadingSkeleton } from "./ThreadTimelineLoadingSkeleton.js";
 import { ThreadTimelineRows } from "./ThreadTimelineRows.js";
+import type { ReleaseRowsAboveLatestWindowOptions } from "./timeline-scroll-watermarks.js";
 import { useAutoLoadOlderRows } from "./useAutoLoadOlderRows.js";
 import type { PluginMessageActionSlot } from "@/lib/plugin-slots";
 import { TimelineStatusIndicator } from "./TimelineStatusIndicator.js";
@@ -56,6 +57,7 @@ export interface ThreadTimelineSurfaceProps {
   hostConnectionNotice?: HostConnectionNotice | null;
   isCatchingUpTimeline?: boolean;
   isLoadingOlderTimelineRows?: boolean;
+  loadedRowsAboveLatestCount?: number;
   isThreadTimelinePending: boolean;
   timelineError: boolean;
   loadingContent?: ReactNode;
@@ -64,7 +66,9 @@ export interface ThreadTimelineSurfaceProps {
   inlineMessageEditor?: ThreadTimelineInlineMessageEditor;
   instanceMessageActions?: readonly PluginMessageActionSlot[];
   onLoadOlderRows?: () => Promise<void> | void;
-  onPinnedToLatestRows?: () => void;
+  onPinnedToLatestRows?: (
+    options?: ReleaseRowsAboveLatestWindowOptions,
+  ) => void;
   onTitleAction?: TimelineTitleActionResolver;
   projectId?: string;
   resolveMentionLink?: PromptMentionLinkResolver;
@@ -149,6 +153,7 @@ export function ThreadTimelineSurface({
   hostConnectionNotice,
   isCatchingUpTimeline = false,
   isLoadingOlderTimelineRows = false,
+  loadedRowsAboveLatestCount = 0,
   isThreadTimelinePending,
   timelineError,
   loadingContent,
@@ -262,6 +267,7 @@ export function ThreadTimelineSurface({
             key={`context-boundary:${contextBoundarySeq}`}
             hasOlderTimelineRows={hasOlderTimelineRows}
             isLoadingOlderTimelineRows={isLoadingOlderTimelineRows}
+            loadedRowsAboveLatestCount={loadedRowsAboveLatestCount}
             onLoadOlderRows={onLoadOlderRows}
           />
         ) : null}
@@ -327,16 +333,19 @@ export function ThreadTimelineSurface({
 function LoadOlderMessages({
   hasOlderTimelineRows,
   isLoadingOlderTimelineRows,
+  loadedRowsAboveLatestCount,
   onLoadOlderRows,
 }: {
   hasOlderTimelineRows: boolean;
   isLoadingOlderTimelineRows: boolean;
+  loadedRowsAboveLatestCount: number;
   onLoadOlderRows: () => Promise<void> | void;
 }) {
   const { sentinelRef, isAutoLoadEnabled, loadOlderRows } =
     useAutoLoadOlderRows({
       hasOlderTimelineRows,
       isLoadingOlderTimelineRows,
+      loadedRowsAboveLatestCount,
       onLoadOlderRows,
     });
 

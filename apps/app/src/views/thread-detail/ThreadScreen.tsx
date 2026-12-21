@@ -657,6 +657,7 @@ export function ThreadScreen({
           )}
           isCatchingUpTimeline={timeline.isCatchingUpTimeline}
           isLoadingOlderTimelineRows={timeline.isLoadingOlderTimelineRows}
+          loadedRowsAboveLatestCount={timeline.loadedRowsAboveLatestCount}
           isThreadTimelinePending={isThreadTimelinePending}
           timelineError={Boolean(timeline.timelineError)}
           loadingContent={

@@ -29,6 +29,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
+import { COMPACT_VIEWPORT_QUERY } from "@bb/shared-ui/hooks/use-compact-viewport";
 import {
   BottomAnchorContext,
   type BottomAnchorContextValue,
@@ -1691,5 +1692,163 @@ describe("useThreadTimelineController commits", () => {
       markThreadTimelineUnseenEvents(queryClient, "thread-1", 2);
     });
     expect(view.latest().isCatchingUpTimeline).toBe(true);
+  });
+
+  it("forwards compact segmentLimit when loading older timeline rows", async () => {
+    const matchMediaSpy = vi
+      .spyOn(window, "matchMedia")
+      .mockImplementation((query: string) => ({
+        matches: query === COMPACT_VIEWPORT_QUERY,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }));
+    onTestFinished(() => matchMediaSpy.mockRestore());
+
+    vi.mocked(sdk.threads.timeline)
+      .mockResolvedValueOnce(
+        makeTimelineResponse({
+          rows: [newestLoadedRow],
+          maxSeq: 1,
+          timelinePage: {
+            historySnapshot: "snapshot-1",
+            olderCursor: { anchorId: newestLoadedRow.id, anchorSeq: 1 },
+            olderRowsSourceSeqEnd: null,
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeTimelineResponse({
+          rows: [olderPageRow],
+          maxSeq: 1,
+          timelinePage: {
+            historySnapshot: "snapshot-1",
+            olderCursor: null,
+            olderRowsSourceSeqEnd: null,
+          },
+        }),
+      );
+
+    const { wrapper } = createQueryClientTestHarness();
+    const { result } = renderHook(
+      () => useThreadTimelineController({ threadId: "thread-1" }),
+      { wrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.hasOlderTimelineRows).toBe(true);
+    });
+
+    await act(async () => {
+      await result.current.loadOlderTimelineRows();
+    });
+
+    expect(vi.mocked(sdk.threads.timeline).mock.calls[0]?.[0]).toMatchObject({
+      segmentLimit: "8",
+    });
+    expect(vi.mocked(sdk.threads.timeline).mock.calls[1]?.[0]).toMatchObject({
+      beforeAnchorId: newestLoadedRow.id,
+      beforeAnchorSeq: "1",
+      segmentLimit: "8",
+    });
+  });
+
+  it("tracks loadedRowsAboveLatestCount and resumes paging from a partially evicted boundary cursor", async () => {
+    const olderPage2Row = makeUserRow("thread-1:user-seed:-1", 0);
+    const extraOlderRows = Array.from({ length: 205 }, (_, index) =>
+      makeUserRow(`thread-1:user-extra:${index}`, index + 1),
+    );
+    const latestRow = makeUserRow("thread-1:user-seed:500", 500);
+    const page2Cursor = { anchorId: "cursor-page-2", anchorSeq: 210 };
+    const latestCursor = { anchorId: "cursor-latest", anchorSeq: 500 };
+
+    vi.mocked(sdk.threads.timeline)
+      .mockResolvedValueOnce(
+        makeTimelineResponse({
+          rows: [latestRow],
+          maxSeq: 500,
+          timelinePage: {
+            historySnapshot: "snapshot-1",
+            olderCursor: latestCursor,
+            olderRowsSourceSeqEnd: 499,
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeTimelineResponse({
+          rows: extraOlderRows,
+          maxSeq: 500,
+          timelinePage: {
+            historySnapshot: "snapshot-1",
+            olderCursor: page2Cursor,
+            olderRowsSourceSeqEnd: 209,
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeTimelineResponse({
+          rows: [olderPage2Row],
+          maxSeq: 500,
+          timelinePage: {
+            historySnapshot: "snapshot-1",
+            olderCursor: null,
+            olderRowsSourceSeqEnd: null,
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeTimelineResponse({
+          rows: [olderPage2Row],
+          maxSeq: 500,
+          timelinePage: {
+            historySnapshot: "snapshot-1",
+            olderCursor: null,
+            olderRowsSourceSeqEnd: null,
+          },
+        }),
+      );
+
+    const { wrapper } = createQueryClientTestHarness();
+    const { result } = renderHook(
+      () => useThreadTimelineController({ threadId: "thread-1" }),
+      { wrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.hasOlderTimelineRows).toBe(true);
+    });
+    expect(result.current.loadedRowsAboveLatestCount).toBe(0);
+
+    await act(async () => {
+      await result.current.loadOlderTimelineRows();
+    });
+    expect(result.current.loadedRowsAboveLatestCount).toBe(205);
+
+    await act(async () => {
+      await result.current.loadOlderTimelineRows();
+    });
+    expect(result.current.loadedRowsAboveLatestCount).toBe(206);
+    expect(result.current.hasOlderTimelineRows).toBe(false);
+
+    act(() => {
+      result.current.releaseRowsAboveLatestWindow({
+        preserveFromRowId: extraOlderRows[5]!.id,
+      });
+    });
+
+    expect(result.current.loadedRowsAboveLatestCount).toBe(205);
+    expect(result.current.hasOlderTimelineRows).toBe(true);
+    expect(rowIds(result.current)).not.toContain(olderPage2Row.id);
+    expect(rowIds(result.current)).toContain(extraOlderRows[0]!.id);
+
+    await act(async () => {
+      await result.current.loadOlderTimelineRows();
+    });
+    expect(vi.mocked(sdk.threads.timeline).mock.calls[3]?.[0]).toMatchObject({
+      beforeAnchorId: page2Cursor.anchorId,
+      beforeAnchorSeq: String(page2Cursor.anchorSeq),
+    });
   });
 });
