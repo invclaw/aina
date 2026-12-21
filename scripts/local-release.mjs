@@ -92,7 +92,7 @@ export function parseCliArgs(argv, hostTarget = detectHostTarget()) {
       config: { type: "string" },
       publish: { type: "boolean", default: false },
       draft: { type: "boolean", default: false },
-      repo: { type: "string", default: "invclaw/bb" },
+      repo: { type: "string", default: "invclaw/aina" },
       "allow-non-main": { type: "boolean", default: false },
       "skip-maintenance-tests": { type: "boolean", default: false },
       "keep-worktree": { type: "boolean", default: false },

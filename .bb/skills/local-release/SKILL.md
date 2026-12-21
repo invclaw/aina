@@ -33,6 +33,7 @@ Each machine builds only its own native platform artifact (`linux-x64`, `linux-a
      ```
    - After BB restarts and resumes this thread, inspect the cutover result JSON, `/health`, `/api/v1/system/version`, clean-env `bb --version`, `bb status`, and `bb plugin list`, then remove the completed transient systemd unit and cutover script (see the `local-aggregate-deploy` skill for post-cutover checks).
 4. **Publish to GitHub Releases (when requested/authorized)**:
+   - The tag goes to `origin`. The release defaults to `invclaw/aina`. For a different fork, pass `--repo <owner/repo>` matching that checkout's origin.
    - Run with `--publish` (optionally `--draft` while assembling assets across Linux, macOS, and Windows machines):
      ```sh
      node scripts/local-release.mjs --tag <fork-tag> --publish

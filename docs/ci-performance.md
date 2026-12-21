@@ -1,15 +1,60 @@
 # CI selection and timing
 
-Open **CI → Select CI checks → Summary** to see the comparison base, selection reason, filters and shards. The PR merge commit is compared with its first parent when its second parent matches the PR head. Superseded PR runs are canceled. The eight protected checks still report on every PR, including drafts and automated changes.
+## Aina PR verification
+
+Keep GitHub-hosted usage small and predictable. For PRs into `invclaw/aina:main`,
+use the following split until a self-managed verification server takes over
+individual checks.
+
+- **GitHub Actions** runs [PR quick checks](../.github/workflows/ci-script-tests.yml)
+  on the proposed merge. Use one Linux job with a two-minute timeout, queue
+  PRs serially and cancel superseded runs of the same PR. Keep the repository
+  checks and CI script tests dependency-free. Reuse the runner's Node tool
+  cache and the job's temporary compile cache. Keep workspace installs, remote
+  cache uploads, build matrices and scheduled full runs off GitHub-hosted runners.
+- **Local verification** owns the selected builds, type checks, test suites,
+  rendering and packaging. Finish pre-push before starting [local CI](../CONTRIBUTING.md#run-local-ci)
+  so the two runs do not compete for the host. Docker can run alongside Actions.
+  Reuse local pnpm and Turbo caches within the existing resource budget. Keep
+  the quick checks available locally for offline verification.
+- **PR evidence** pairs the hosted result with the local report for the same
+  PR head. Record the comparison base, skipped checks and platform gaps.
+  A green quick check covers only its listed tasks. Reuse a matching report
+  when publishing it. Refresh evidence when the head changes.
+
+### Moving checks to a self-managed server
+
+Move one group of heavy checks at a time using the existing check definitions
+and Docker runner. Start with a representative workload that spends substantial
+time in the local queue. Compare the same head, base and selection locally and
+remotely. Check coverage and outcomes, then compare queue time, cold and warm
+run times, cache hits and peak memory.
+
+Once the server provides equivalent coverage within its resource budget, use
+its report for that group and stop routine duplicate local runs. Keep the
+remaining checks local. If the server is unavailable or results disagree, run
+the affected group locally and record the gap. Keep the GitHub job small
+throughout the migration.
+
+## Full hosted workflow (disabled in Aina)
+
+GitHub stores the disabled state separately from the workflow files. Keep the
+definitions for parity checks and future migration. Re-enabling `ci.yml` would
+restore PR, push and schedule triggers as well as manual dispatch.
+
+The following describes the disabled full workflows. In a run of that workflow, open **CI → Select CI checks → Summary** to see the comparison base, selection reason, filters and shards. The PR merge commit is compared with its first parent when its second parent matches the PR head. Superseded PR runs are canceled. The configuration defines checks for drafts and automated PRs as well.
 
 - Known prose and the daily security and upstream review scripts get formatting, maintenance fixtures and repository checks. Documentation used by executable contracts stays outside the prose list. Mixed changes retain the code checks.
 - Turbo supplies affected workspace tasks. UI changes retain rendering checks where applicable. Safari and both version checks run independently. Public plugin SDK changes also exercise plugin builds and packaging. Global or unrecognized paths retain the full test matrix. Failed comparisons or unreadable task data fall back to full checks.
-- The four bb box jobs skip setup only when a verified PR merge diff shows no change to `bb-box/` or its workflow. Missing comparison evidence keeps the work enabled.
+- The four jobs in the separate `bb-box.yml` workflow skip setup only when a verified PR merge diff shows no change to `bb-box/` or its workflow. Missing comparison evidence keeps the work enabled.
 - Main pushes run integration checks, including repository rules and maintenance fixtures. At 19:17 UTC daily, CI checks the main SHA against successful scheduled and manual CI history. A previously covered SHA gets integration checks only. Failure or unavailable history leaves full regression enabled. PR and push successes never count. Release validation remains separate.
 
 ## Request full coverage
 
-Choose **Actions → CI → Run workflow** on the branch to verify, or run `gh workflow run ci.yml --ref main`. Manual dispatch always requests the full cross-platform matrix. It does not replace required PR results. For a failed daily regression, fix the failure and dispatch CI or let the next schedule retry. To diagnose a selection locally, run `pnpm exec turbo query affected --base BASE_SHA --head HEAD > affected.json` and `node scripts/plan-ci.mjs --base BASE_SHA --affected affected.json` from the checkout. Compare with `node scripts/plan-ci.mjs --full`.
+In Aina, run `node scripts/local-ci.mjs --base origin/main --stage full`
+from a clean checkout and report any platform gaps. Keep `ci.yml` disabled.
+
+To diagnose a selection locally, run `pnpm exec turbo query affected --base BASE_SHA --head HEAD > affected.json` and `node scripts/plan-ci.mjs --base BASE_SHA --affected affected.json` from the checkout. Compare with `node scripts/plan-ci.mjs --full`.
 
 ## Measure feedback time
 
@@ -19,12 +64,10 @@ The primary CI run for [#78](https://github.com/invclaw/bb/actions/runs/49962631
 
 ## Staged verification and rollout
 
-Local CI and Actions use fast selection by default for PRs. The Linux scheduler
+Local CI defaults to fast selection. The [hosted checks](#aina-pr-verification) run a fixed subset. When enabled, the Linux scheduler
 uses incremental checks from the last green main SHA and full checks nightly.
-Keep Required PR checks, safari, both version checks, bb box, domain review and
-stable plugin compatibility evidence. Skipping a hook never exempts a PR.
-Use `--stage incremental` to compare broader coverage locally. To roll back the
-PR policy, restore the incremental default in `scripts/lib/ci-stage.mjs`.
+Keep maintainer review separate from contributor verification.
+Use `--stage incremental` for broader coverage without changing the default.
 Compare plans from a clean, installed checkout with a pinned ancestor in BASE.
 
 ```sh
@@ -59,8 +102,6 @@ VITEST_MAX_WORKERS=1 scripts/run-resource-isolated --profile package -- \
 
 This includes the agent runtime provider tests. Record the revision, provider and
 outcome separately. A green nightly report makes no claim about live providers.
-The optional `live_provider_probe` input on a manual GitHub CI run only checks
-Claude Code model listing when credentials are available.
 
 ### Designated Linux host
 
@@ -99,11 +140,9 @@ failure. Incomplete results cannot advance green. To rebuild coverage after
 state loss, run incremental again.
 
 Only a matching Linux SHA and completed scope count locally. A successful
-nightly also covers incremental through that SHA. GitHub's scheduled workflow
-retains Windows, macOS, Linux and Node compatibility checks. It can reuse its
-own successful full run on the same SHA. Local evidence cannot replace those
-jobs, so Linux overlap remains during rollout. Release verification must still
-run for the exact release SHA on every required platform.
+nightly also covers incremental through that SHA. Aina has no hosted nightly platform coverage.
+For releases, verify the exact release SHA on each required platform and
+report any platform that could not be exercised.
 
 ### Measurement fixtures
 
@@ -128,13 +167,12 @@ cache summaries, selections, actual checks and failures. Record the shared queue
 
 ## Local CI parity and adaptive scheduling
 
-Local CI and GitHub Actions share one logical check definition in
-`scripts/lib/ci-checks.mjs`. Local execution resolves it directly; workflows run
-it through `scripts/ci-check-runner.mjs` after their own checkout, setup, cache,
-artifact and matrix steps. `scripts/ci-parity.mjs --verify` runs in CI and fails
-when a workflow omits a check, invokes an unknown one, or removes a job from the
-required aggregation. Platform-only and host-only definitions stay explicit and
-are reported as unverified locally instead of silently skipped.
+Local CI resolves checks from `scripts/lib/ci-checks.mjs`. The active
+[PR workflow](../.github/workflows/ci-script-tests.yml) selects a subset via
+`scripts/ci-check-runner.mjs`. The parity check compares the checked-in
+definitions, including the disabled full workflow and its job dependencies.
+Use the Actions log to establish what actually ran. Keep platform-only and
+host-only gaps visible in the local report.
 
 Preview scope and scheduling before a long run:
 
@@ -197,6 +235,32 @@ cgroup exposes them, and reused stages. A local
 Docker pass does not establish that GitHub-hosted execution passed; record real
 Actions runs separately when they are available. Tune concurrency from measured
 queue wait and peak usage, not from a fixed assumption about the host.
+
+### App test worker scaling
+
+On a 32-CPU, 62 GiB Linux host with app sources from `32bf978876`, the grouped `@bb/app` check ran
+cold (`TURBO_FORCE=true`) under the verification budget (1600% CPU,
+19.8–22.1 GiB). The four-worker trial used `78a4055170`. The six- and
+eight-worker trials used `7341c812ad`, which also changed the pre-push hook
+and its tests. The app source and test command stayed the same.
+
+| Workers | Check duration | Peak memory | Average cores | Result |
+| ------- | -------------- | ----------- | ------------- | ------ |
+| 4       | 7m48s          | 2.92 GiB    | 4.68          | passed |
+| 6       | 6m10s          | 3.07 GiB    | 6.16          | passed |
+| 8       | 5m32s          | 4.08 GiB    | 7.32          | passed |
+
+The two-worker reference from #155 (a different branch) was 12m37s. Eight
+workers cut the check to 5m32s; peak memory stayed below 4.1 GiB and sampled CPU
+use stayed below the 1600% quota. A warm follow-up hit the Turbo cache in 4.0s
+at eight workers and 4.2s at four workers because `VITEST_MAX_WORKERS` is a pass-through variable
+and does not change the task hash, so cold comparisons use `TURBO_FORCE=true`.
+
+The verification budget now allocates one Vitest worker per two CPU cores,
+still bounded by the 2 GiB-per-worker memory floor. Local app tests use the
+allocated budget up to eight workers. The disabled Actions app matrix uses
+two workers per shard. Server and integration tests cap workers at two below
+16 GiB and four otherwise, subject to the available worker budget.
 
 ### Docker build measurements
 

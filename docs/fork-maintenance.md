@@ -1,5 +1,10 @@
 # Release bb from main
 
+This runbook describes the `invclaw/bb` release workflow. In `invclaw/aina`,
+the hosted release workflow is disabled. For pull requests follow
+[Aina PR verification](ci-performance.md#aina-pr-verification). For an
+explicitly requested local build use [local release](../.bb/skills/local-release/SKILL.md).
+
 Every change goes through a PR, including lockfile proposals from the externally scheduled
 `scripts/daily-security`. Run that job from the maintenance checkout with Git and GitHub CLI
 access to invclaw/bb. Merging a PR does not request a release.

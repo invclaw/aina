@@ -1,0 +1,46 @@
+name: PR quick checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-quick-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    concurrency:
+      group: pr-quick-checks-linux
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Compare the PR merge tree with its base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
+          git update-ref "refs/remotes/origin/$GITHUB_BASE_REF" "$BASE_SHA"
+          echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile" >> "$GITHUB_ENV"
+      - name: Check versions, CI parity and repository rules
+        run: >-
+          node scripts/ci-check-runner.mjs --force
+          --check version-lockstep,plugin-sdk-version,ci-parity,source-nul,provider-ratchet,repo-rules,test-process-identity,branch-ref-owner
+      - name: Check CI selection, push checks and resource budgets
+        run: >-
+          node --test --test-concurrency=1
+          scripts/ci-checks.test.mjs
+          scripts/ci-stage.test.mjs
+          scripts/resource-profile.test.mjs

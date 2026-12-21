@@ -1,6 +1,10 @@
 # Plugin compatibility trial
 
-The maintainer approved [option 2](plugin-compatibility-proposal.md) for [#71](https://github.com/invclaw/bb/issues/71). The **Plugin compatibility** job runs on every pull request, outside **Required PR checks**. During the trial the workflow tolerates a failed job. Use the verdict in its summary and artifact. A successful workflow alone says nothing about compatibility. The SDK version bump check remains independent.
+This is the original fork's trial plan. Aina keeps the hosted trial disabled.
+Follow [Aina PR verification](ci-performance.md#aina-pr-verification) and
+report any unverified compatibility checks explicitly.
+
+The maintainer approved [option 2](plugin-compatibility-proposal.md) for [#71](https://github.com/invclaw/bb/issues/71). In that trial the **Plugin compatibility** job runs on every pull request, outside **Required PR checks**. During the trial the workflow tolerates a failed job. Use the verdict in its summary and artifact. A successful workflow alone says nothing about compatibility. The SDK version bump check remains independent.
 
 ## Reading a run
 

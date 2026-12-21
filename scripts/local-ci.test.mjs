@@ -78,6 +78,8 @@ await test("parseCliArgs keeps the existing contract and validates new isolation
     "60000",
   ]);
   assert.equal(parsed.postPr, 103);
+  assert.equal(parsed.repo, "invclaw/aina");
+  assert.equal(parseCliArgs(["--repo", "example/fork"]).repo, "example/fork");
   assert.equal(parsed.stage, "fast");
   assert.equal(parseCliArgs(["--full"]).stage, "full");
   assert.throws(

@@ -1,9 +1,8 @@
 # Windows CI
 
-Windows jobs in `.github/workflows/ci.yml` use Windows Server 2025 x64.
-[CI selection](ci-performance.md) runs the full matrix on changed main
-revisions daily and on manual dispatch. Frontend-only PRs defer Windows checks
-to those runs. Every selected Windows check blocks merging on failure.
+Aina keeps the Windows matrix disabled. Follow [Aina PR verification](ci-performance.md#aina-pr-verification)
+and record native coverage separately. The sections below document the
+Windows Server 2025 x64 jobs retained in `.github/workflows/ci.yml`.
 
 ## Host packages
 

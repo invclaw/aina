@@ -1,6 +1,6 @@
 # Contributing
 
-Open issues and PRs against [invclaw/bb](https://github.com/invclaw/bb).
+Open issues and PRs against [invclaw/aina](https://github.com/invclaw/aina).
 Start a short-lived branch from current `main`. See the [development setup](README.md#development)
 and [development principles](docs/DEVELOPMENT.md).
 
@@ -42,9 +42,13 @@ evidence for each applicable row. Omit unrelated rows.
 
 ## Run local CI
 
+Follow the [Aina PR verification policy](docs/ci-performance.md#aina-pr-verification).
+Finish the push before starting Docker verification. GitHub quick checks can
+run alongside Docker.
+
 Use the target repository's `main` as your base. If `origin` points to your
-fork, add `invclaw/bb` as a remote once (for example,
-`git remote add bb-target https://github.com/invclaw/bb.git`) and use
+fork, add `invclaw/aina` as a remote once (for example,
+`git remote add bb-target https://github.com/invclaw/aina.git`) and use
 `bb-target` in place of `origin` below. If you already have that remote, use
 its name. Install dependencies and commit your changes first. The runner
 checks the committed diff from the merge base and expects a clean checkout.
@@ -56,13 +60,11 @@ node scripts/local-ci.mjs --base origin/main --dry-run
 node scripts/local-ci.mjs --base origin/main
 ```
 
-Local CI uses the same fast selection as PR CI. Use `--stage incremental` or
-`--stage full` for broader coverage. The preview shows the selected checks. The second command runs them. Paste
-the resulting Markdown under **How you verified** or link the report. Use
-`--report-file <path.md>` to save it outside the checkout. After pushing,
-you can instead run the last command with `--post-pr <number>` to rerun and
-post a passing report through GitHub CLI. The remote PR head must match
-your local commit. Refresh the evidence when the head changes.
+Local CI defaults to fast selection. Use `--stage incremental` or `--stage full`
+for broader coverage. Save the report outside the checkout with
+`--report-file <path.md>` and paste or link it under **How you verified**.
+For an existing PR, add `--post-pr <number>` to the first run to publish the
+report directly. The remote PR head must match your local commit.
 
 Report failed or skipped checks and any unverified platforms. If you lack
 a required environment, identify the gap so a maintainer can arrange coverage.
@@ -97,11 +99,12 @@ results, and note any gaps in coverage.
 ## Before merge
 
 Maintainers check the evidence against the PR head and follow up on gaps.
-The same required checks apply to everyone, including owners and automation.
-Missing or failed required checks block merging.
+Maintainers apply the same verification policy to owners and automation.
+Check the hosted result and the matching local evidence before merging.
+Aina currently has no branch rule that enforces these checks automatically.
 
 Maintainers handle the separate [plugin compatibility trial](docs/plugin-compatibility-trial.md).
-It is advisory and runs separately from local CI. A confirmed break of the
+Its hosted job is disabled in Aina. A confirmed break of the
 [stable plugin contract](docs/plugin-compatibility.md) blocks merging even
 if the SDK version check passed.
 

@@ -197,25 +197,17 @@ rebuild the native dependency, for example `npm rebuild better-sqlite3`.
 
 ## CI And Validation
 
-- GitHub Actions uses Ubuntu as the required support gate for build,
-  typecheck, lint, test, and Linux smoke coverage.
-- Full build, typecheck, lint, and test checks run on Ubuntu with Node.js 22
-  only.
-- Pull requests run the `bb-app` tarball smoke on Ubuntu and macOS with Node.js
-  22, validating the packed npm artifact through `npx --package`.
-- Pushes to `main` and manually dispatched CI runs also run the `bb-app` tarball
-  smoke on Ubuntu and macOS with Node.js 24 and 26.
-- Branch protection should require `Checks (ubuntu-latest, Node 22.x)`,
-  `Package Smoke (ubuntu-latest, Node 22.x)`, and
-  `Package Smoke (macos-latest, Node 22.x)`. The Node.js 24 and 26 compatibility
-  smoke jobs do not run on pull requests and should not be configured as
-  required PR checks.
-- Native Windows CI runs on every pull request, described in
-  [windows-ci.md](windows-ci.md): the host package tests with lint and
-  typecheck, the remaining test suites in seven shards, and an app smoke that
-  boots `bb-app`, runs the `bb-app` tarball smoke, packages the desktop app, and
-  smoke tests the packaged app.
-- `apps/mobile` typecheck, lint, and unit tests run inside the Ubuntu
+Follow [Aina PR verification](ci-performance.md#aina-pr-verification).
+The hosted Linux job covers quick checks. Run selected builds, suites and
+packaging locally. Record actual native coverage for each platform.
+
+### Disabled hosted platform checks
+
+The retained full workflows define Ubuntu build and package checks,
+macOS tarball smoke tests, Node compatibility tests and the
+[Windows matrix](windows-ci.md). These jobs do not currently run on Aina PRs.
+
+- In the disabled workflows, `apps/mobile` typecheck, lint, and unit tests run inside the Ubuntu
   `Checks` and the `Tests (packages-*)` jobs like every other workspace package. The
   iOS simulator Maestro flows run in `Mobile E2E`
   (`.github/workflows/mobile-e2e.yml`) on the macOS runner only when a pull

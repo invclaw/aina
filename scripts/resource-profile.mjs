@@ -42,7 +42,7 @@ export function selectResources(input, env = {}) {
     "BB_RESOURCE_VITEST_WORKERS",
     Math.max(
       1,
-      Math.floor(Math.min(cpuQuotaPercent / 400, memoryHighBytes / (2 * GiB))),
+      Math.floor(Math.min(cpuQuotaPercent / 200, memoryHighBytes / (2 * GiB))),
     ),
   );
   if (

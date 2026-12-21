@@ -187,6 +187,55 @@ await test("test shards are shared, locally grouped, and keep the Actions shard 
   assert.equal(actions.checks[0].commands[0].env.VITEST_MAX_WORKERS, "4");
 });
 
+await test("local app tests use the allocated workers while Actions shards and the server keep their caps", () => {
+  const budget = { turboConcurrency: 4, vitestWorkers: 8 };
+  const appPlan = selection({
+    tests: {
+      include: [
+        {
+          shard: "app-1",
+          filter: "--filter=@bb/app",
+          vitestShard: "1/8",
+        },
+      ],
+    },
+  });
+  const localApp = select({
+    plan: appPlan,
+    changedFiles: ["apps/app/src/index.ts"],
+    budget,
+  }).checks.find((check) => check.id === "test:app-1");
+  assert.equal(localApp.commands[0].env.VITEST_MAX_WORKERS, "8");
+
+  const actionsApp = select({
+    plan: appPlan,
+    changedFiles: ["apps/app/src/index.ts"],
+    mode: "actions",
+    actionJob: "tests",
+    shard: "app-1",
+    budget,
+  }).checks[0];
+  assert.equal(actionsApp.commands[0].env.VITEST_MAX_WORKERS, "2");
+
+  const serverPlan = selection({
+    tests: {
+      include: [
+        {
+          shard: "server-1",
+          filter: "--filter=@bb/server",
+          vitestShard: "1/2",
+        },
+      ],
+    },
+  });
+  const localServer = select({
+    plan: serverPlan,
+    changedFiles: ["packages/server/src/index.ts"],
+    budget,
+  }).checks.find((check) => check.id === "test:server-1");
+  assert.equal(localServer.commands[0].env.VITEST_MAX_WORKERS, "4");
+});
+
 await test("dedupeTestShards merges multiple shards and keeps desktop coverage visible", () => {
   const deduped = dedupeTestShards([
     { shard: "server-1", filter: "--filter=@bb/server", mobile: false },
