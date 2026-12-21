@@ -269,7 +269,7 @@ Check `bin/bb-agy status` and use `bin/bb-agy repair` to reinstall the hook.
 
 - Required: `id` (lowercase letters, digits, and dashes; permanent),
   `displayName`, and `command`. The provider id is `acp-<id>`. An
-  entry with id `cursor`, `grok`, `dsh`, `opencode`, `omp`, `hermes-agent`,
+  entry with id `grok`, `dsh`, `opencode`, `omp`, `hermes-agent`,
   or `fx` replaces the shipped agent.
 - Launch: `args`, `env`, and `cwd`.
 - `modelCli` for CLI model listing and selection, `reasoningCli` for

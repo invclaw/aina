@@ -1,4 +1,3 @@
-import { resolveCursorNativeRoots } from "./native-roots/cursor.js";
 import type { AcpAgentDefinition } from "./agents.js";
 import { resolveFxNativeRoots } from "./native-roots/fx.js";
 import { resolveGrokNativeRoots } from "./native-roots/grok.js";
@@ -34,51 +33,7 @@ function ancestorRoots(entries: readonly RootEntry[]) {
   return entries.map((entry) => ({ ...entryOf(entry), ancestors: true }));
 }
 
-const CURSOR_ROOTS = [
-  ".cursor/skills",
-  ".agents/skills",
-  CLAUDE_SKILLS_ROOT,
-  ".codex/skills",
-];
-
-const CURSOR_PRIMARY_MODELS = [
-  "default",
-  "grok-4.6",
-  "gpt-5.6-sol",
-  "claude-opus-5",
-  "claude-fable-5",
-  "composer-2.5",
-];
-
 export const KNOWN_ACP_AGENTS: readonly AcpAgentDefinition[] = [
-  {
-    id: "acp-cursor",
-    displayName: "Cursor",
-    icon: declaredIcon("registry-cursor"),
-    iconTint: { light: "#111827", dark: "#F5F5F5" },
-    signInCommand: "cursor-agent login",
-    installUrl: "https://cursor.com/docs/cli/installation",
-    dialect: "cursor",
-    parameterizedModelPicker: true,
-    primaryModels: CURSOR_PRIMARY_MODELS,
-    reasoningProbePriorityModelIds: ["grok-4.6", "grok-4.5"],
-    fork: "none",
-    launch: {
-      displayName: "Cursor",
-      command: "cursor-agent",
-      args: ["acp"],
-      env: {},
-      modelCli: {
-        listArgs: ["--list-models"],
-        primaryModels: [...CURSOR_PRIMARY_MODELS],
-      },
-      nativeSkillRoots: {
-        user: recursiveRoots(CURSOR_ROOTS),
-        project: ancestorRoots(recursiveRoots(CURSOR_ROOTS)),
-      },
-    },
-    nativeRootsResolver: resolveCursorNativeRoots,
-  },
   {
     id: "acp-dsh",
     displayName: "DeepSeek Harness",
@@ -268,8 +223,6 @@ export const KNOWN_ACP_AGENTS: readonly AcpAgentDefinition[] = [
 export const RESERVED_ACP_PROVIDER_IDS: ReadonlySet<string> = new Set(
   KNOWN_ACP_AGENTS.filter(
     (agent) =>
-      (agent.visibility ?? "always") === "always" &&
-      agent.id !== "acp-grok" &&
-      agent.id !== "acp-cursor",
+      (agent.visibility ?? "always") === "always" && agent.id !== "acp-grok",
   ).map((agent) => agent.id),
 );

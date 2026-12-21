@@ -427,7 +427,7 @@ export async function verifyPackagedConversation({ runtime, env, invoke }) {
       if (!generic) await sdk.plugins.disable({ pluginId: "provider-acp" });
       const catalog = await sdk.providers.catalog();
       assert.equal(
-        catalog.find((p) => p.id === "acp-cursor")?.pluginEnabled,
+        catalog.find((p) => p.id === "acp-grok")?.pluginEnabled,
         generic,
       );
       verifyAntigravity(catalog);

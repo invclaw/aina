@@ -48,19 +48,6 @@ const FIRST_PARTY_PROVIDER_DECLARATIONS = [
   {
     builtinName: "provider-acp",
     pluginId: "provider-acp",
-    providerId: "acp-cursor",
-    displayName: "Cursor",
-    supportsThreadArchive: false,
-    supportsThreadRename: false,
-    fork: "none",
-    supportsManualCompaction: false,
-    supportsUsage: false,
-    visibility: "always",
-    hasLogo: true,
-  },
-  {
-    builtinName: "provider-acp",
-    pluginId: "provider-acp",
     providerId: "acp-dsh",
     displayName: "DeepSeek Harness",
     supportsThreadArchive: false,
@@ -384,7 +371,6 @@ describe("first-party provider plugins", () => {
         expect(registry.list().map((entry) => entry.info.id)).toEqual([
           "codex",
           "claude-code",
-          "acp-cursor",
           "acp-dsh",
           "acp-opencode",
           "acp-omp",

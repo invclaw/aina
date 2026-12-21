@@ -748,8 +748,9 @@ it("keeps prepared external launches and advertised controls alongside shipped a
     }),
   });
   expect(registeredIds(host)).toEqual(
-    expect.arrayContaining(["acp-work", "acp-cursor", "acp-dsh", "acp-fx"]),
+    expect.arrayContaining(["acp-work", "acp-dsh", "acp-fx"]),
   );
+  expect(registeredIds(host)).not.toContain("acp-cursor");
   expect(
     host.harness.registrations.providerRegistrations.find(
       (p) => p.id === "acp-work",
@@ -844,24 +845,13 @@ it("keeps bundled Cursor alongside a saved AGY launch", async () => {
   ).toBe("provider-acp/registry-cursor");
 });
 
-it("passes the Cursor shortlist to model discovery and keeps Grok probe preferences", async () => {
+it("omits legacy built-in Cursor while keeping Grok probe preferences", async () => {
   const host = await loadPlugin({});
   const options = (id: string) =>
     host.harness.registrations.providerRegistrations.find(
       (agent) => agent.id === id,
     )?.experimental_bridgeOptions;
-  expect(options("acp-cursor")).toMatchObject({
-    parameterizedModelPicker: true,
-    acpLaunchSpec: {
-      modelCli: {
-        primaryModels: expect.arrayContaining([
-          "default",
-          "grok-4.6",
-          "composer-2.5",
-        ]),
-      },
-    },
-  });
+  expect(registeredIds(host)).not.toContain("acp-cursor");
   expect(options("acp-grok")).toMatchObject({
     reasoningProbePriorityModelIds: ["grok-4.6", "grok-4.5"],
   });
