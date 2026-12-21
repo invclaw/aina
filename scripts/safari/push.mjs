@@ -78,15 +78,33 @@ for (const [dir, { manifest, paths, allTests }] of owners) {
 }
 if (types.length) commands.unshift(["typecheck", ...types]);
 console.log(JSON.stringify({ files: [...files], commands }));
+function shellJoin(argv) {
+  return argv
+    .map((arg) =>
+      /^[A-Za-z0-9_./:=@%+-]+$/u.test(arg)
+        ? arg
+        : `'${arg.replaceAll("'", "'\\''")}'`,
+    )
+    .join(" ");
+}
 if (commands.length && !process.argv.includes("--dry-run")) {
   if (git("status", "--porcelain"))
     throw new Error("Push checks require a clean checkout");
-  for (const args of commands) {
-    const cmd = ["pnpm", "exec", "turbo", "run", ...args];
-    if (process.platform === "linux")
-      execFileSync("scripts/run-resource-isolated", ["--", ...cmd], {
+  if (process.platform === "linux") {
+    const script = commands
+      .map((args) => shellJoin(["pnpm", "exec", "turbo", "run", ...args]))
+      .join(" && ");
+    execFileSync(
+      "scripts/run-resource-isolated",
+      ["--", "bash", "-c", script],
+      {
+        stdio: "inherit",
+      },
+    );
+  } else {
+    for (const args of commands)
+      execFileSync("pnpm", ["exec", "turbo", "run", ...args], {
         stdio: "inherit",
       });
-    else execFileSync(cmd[0], cmd.slice(1), { stdio: "inherit" });
   }
 }

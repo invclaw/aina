@@ -254,6 +254,12 @@ await test(
       encoding: "utf8",
     });
     assert.notEqual(result.status, 0);
+    assert.equal(
+      result.stdout.split("\n").filter((line) => line.startsWith("-- bash -c "))
+        .length,
+      1,
+      "all owner checks share one resource scope",
+    );
     assert.match(result.stdout, /run typecheck --filter=@bb\/value/u);
     assert.match(
       result.stdout,
