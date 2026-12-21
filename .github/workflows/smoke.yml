@@ -1,0 +1,10 @@
+name: Actions smoke test
+on: workflow_dispatch
+permissions: {}
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify runner
+        run: echo "aina Actions OK"
