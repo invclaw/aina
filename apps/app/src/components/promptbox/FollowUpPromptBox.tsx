@@ -66,6 +66,7 @@ import { useBottomAnchoredScroll } from "@/components/ui/bottom-anchored-scroll-
 import { useIsCompactViewport } from "@bb/shared-ui/hooks/use-compact-viewport";
 import { usePointerCoarse } from "@bb/shared-ui/hooks/use-pointer-coarse";
 import { COARSE_POINTER_INLINE_ICON_ACTION_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { ThreadTimelineScrollToBottomButton } from "@/views/thread-detail/ThreadTimelineScrollToBottomButton";
 import { ThreadContextWindowIndicator } from "@/components/thread/timeline";
@@ -78,6 +79,27 @@ import {
   PROMPT_CONTEXT_BANNER_COLLAPSED_HEIGHT,
   PROMPT_STACK_TRACK_CLASS,
 } from "@/components/promptbox/banner/PromptStackCard";
+
+const followUpBoxI18n = createAppI18n(
+  "components-promptbox-follow-up-prompt-box",
+  {
+    en: {
+      modifierQueue: ", {shortcut} to queue",
+      modifierSteer: ", {shortcut} to steer",
+      submitting: "Submitting...",
+      loadingModels: "Loading models...",
+      unavailable: "Unavailable",
+      compactThenSend: "Compact {tokens} tokens, then send (Enter)",
+      queueAfterStop: "Queue for after the stop (Enter)",
+      steerWhenReady: "Steer when ready (Enter){hint}",
+      steerCurrentRun: "Steer current run (Enter){hint}",
+      queueFollowUp: "Queue follow-up (Enter){hint}",
+      submitEnter: "Submit (Enter)",
+      handoffToNewThread: "Handoff to new thread",
+      exitHandoff: "Exit handoff",
+    },
+  },
+);
 
 type PromptBoxWithScrollAnchorProps = ComponentProps<typeof ComposerBox> & {
   scrollToBottomOnSubmit?: boolean;
@@ -265,6 +287,7 @@ function FollowUpPromptBoxWithComposer({
   showScrollToBottomButton = true,
   pendingInteraction = null,
 }: FollowUpPromptBoxWithComposerProps) {
+  const { t } = followUpBoxI18n.useTranslate();
   const submitMode = composer.submitMode;
   const hasPendingInteraction =
     pendingInteraction !== null && pendingInteraction !== undefined;
@@ -638,7 +661,11 @@ function FollowUpPromptBoxWithComposer({
     (composer.threadRuntimeDisplayStatus === "provisioning" ||
       composer.threadRuntimeDisplayStatus === "starting");
   const modifierSubmitHint = (action: "queue" | "steer"): string =>
-    onModifierSubmit ? `, ${modifierSubmitShortcutLabel()} to ${action}` : "";
+    onModifierSubmit
+      ? t(action === "queue" ? "modifierQueue" : "modifierSteer", {
+          shortcut: modifierSubmitShortcutLabel(),
+        })
+      : "";
   const executionControlsDisabled =
     (executionReadOnly ?? false) || hasPendingInteraction;
   const executionControls = useMemo(
@@ -761,35 +788,43 @@ function FollowUpPromptBoxWithComposer({
             composer.isFollowUpSubmitting ||
             (steerOnPrimarySubmit && !composer.canModifierSubmit),
           disabledReason: composer.isFollowUpSubmitting
-            ? "Submitting..."
+            ? t("submitting")
             : isLoadingExecutionOptions
-              ? "Loading models..."
+              ? t("loadingModels")
               : isUnavailable
-                ? "Unavailable"
+                ? t("unavailable")
                 : undefined,
           onModifierSubmit,
           queuesDraft: submitMode.kind === "queue",
           swapSubmitActions: steerOnPrimarySubmit,
           showModifierSubmitAction: submitMode.kind === "queue",
           title: composer.isFollowUpSubmitting
-            ? "Submitting..."
+            ? t("submitting")
             : canSubmit && compactBeforeSend?.compactFirst
-              ? `Compact ${formatCompactTokenCount(compactBeforeSend.tokens)} tokens, then send (Enter)`
+              ? t("compactThenSend", {
+                  tokens: formatCompactTokenCount(compactBeforeSend.tokens),
+                })
               : canSubmit && composer.submitTitle !== undefined
                 ? composer.submitTitle
                 : isStopping
-                  ? "Queue for after the stop (Enter)"
+                  ? t("queueAfterStop")
                   : canQueueFollowUp
                     ? steerOnPrimarySubmit
                       ? isSteeringWhenReady
-                        ? `Steer when ready (Enter)${modifierSubmitHint("queue")}`
-                        : `Steer current run (Enter)${modifierSubmitHint("queue")}`
-                      : `Queue follow-up (Enter)${modifierSubmitHint("steer")}`
+                        ? t("steerWhenReady", {
+                            hint: modifierSubmitHint("queue"),
+                          })
+                        : t("steerCurrentRun", {
+                            hint: modifierSubmitHint("queue"),
+                          })
+                      : t("queueFollowUp", {
+                          hint: modifierSubmitHint("steer"),
+                        })
                     : isLoadingExecutionOptions
-                      ? "Loading models..."
+                      ? t("loadingModels")
                       : isUnavailable
-                        ? "Unavailable"
-                        : "Submit (Enter)",
+                        ? t("unavailable")
+                        : t("submitEnter"),
           isRunning: canStopRuntime || isStopping,
         }}
         typeahead={typeahead}
@@ -814,7 +849,7 @@ function FollowUpPromptBoxWithComposer({
                 className="size-3.5 shrink-0"
                 aria-hidden
               />
-              <span>Handoff to new thread</span>
+              <span>{t("handoffToNewThread")}</span>
               <Button
                 type="button"
                 size="icon"
@@ -825,7 +860,7 @@ function FollowUpPromptBoxWithComposer({
                 )}
                 onClick={execution.handoff.onExit}
                 disabled={executionControlsDisabled}
-                aria-label="Exit handoff"
+                aria-label={t("exitHandoff")}
               >
                 <Icon name="X" className="size-3" aria-hidden />
               </Button>

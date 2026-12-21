@@ -18,6 +18,8 @@ function run(args = [], env = {}) {
     return {
       code: 0,
       out: execFileSync("node", [SCRIPT, ...args], {
+        timeout: 30_000,
+        killSignal: "SIGKILL",
         cwd: ROOT,
         encoding: "utf8",
         env: { ...process.env, ...env },
@@ -25,7 +27,8 @@ function run(args = [], env = {}) {
       }),
     };
   } catch (e) {
-    return { code: e.status ?? 1, out: (e.stdout ?? "") + (e.stderr ?? "") };
+    if (e.status == null) throw e;
+    return { code: e.status, out: (e.stdout ?? "") + (e.stderr ?? "") };
   }
 }
 
@@ -86,7 +89,7 @@ describe("scanTree (pure)", () => {
       'const m = { codexHint: "codex", claudeHint: "claude-code" };\n',
     );
     const { total, files } = scanTree(dir);
-    expect(files["packages/core/a.ts"]).toBe(2); // both ids on one line
+    expect(files["packages/core/a.ts"]).toBe(2);
     expect(total).toBe(2);
   });
 
@@ -123,19 +126,16 @@ describe("scanTree (pure)", () => {
   });
 
   it("excludes provider plugins, tests, and fixtures", () => {
-    write("plugins/provider-codex/server.ts", 'register("codex");\n'); // provider plugin
+    write("plugins/provider-codex/server.ts", 'register("codex");\n');
     write(
       "plugins/environment-modal-sandbox/server.ts",
       'const providerId = "codex";\n',
     );
-    write("packages/core/a.test.ts", 'expect("codex").toBe("codex");\n'); // test
-    write("packages/core/__fixtures__/f.ts", 'const id = "codex";\n'); // fixture
+    write("packages/core/a.test.ts", 'expect("codex").toBe("codex");\n');
+    write("packages/core/__fixtures__/f.ts", 'const id = "codex";\n');
     expect(scanTree(dir).total).toBe(0);
   });
 
-  // The published ACP bridge kit is a provider implementation that lives
-  // under packages/ so the plugin SDK can re-export it; it gets the same
-  // carve-out a provider plugin does. Its neighbours do not.
   it("excludes the published provider bridge kit but not its neighbours", () => {
     write(
       "packages/provider-bridge-acp/src/dialect.ts",
@@ -248,7 +248,6 @@ describe("ratchet CLI refusal paths (fixture root)", () => {
     const r = run(["--write"], { BB_RATCHET_ROOT: dir });
     expect(r.code, r.out).toBe(1);
     expect(r.out).toMatch(/Refusing to raise the baseline \(0 → 1\)/);
-    // The override is the documented escape hatch.
     expect(
       run(["--write"], { BB_RATCHET_ROOT: dir, BB_RATCHET_ALLOW_INCREASE: "1" })
         .code,
@@ -278,13 +277,12 @@ describe("ratchet CLI refusal paths (fixture root)", () => {
     );
     git("add", "-A");
     git("commit", "-q", "-m", "base");
-    // A second reference, and a baseline regenerated to match it.
     write("packages/core/a.ts", 'const id = "codex"; const again = "codex";\n');
     write(
       "scripts/provider-literal-baseline.json",
       baseline({ "packages/core/a.ts": 2 }, { "packages/core/a.ts": entry(2) }),
     );
-    expect(run([], { BB_RATCHET_ROOT: dir }).code).toBe(0); // exact match alone passes
+    expect(run([], { BB_RATCHET_ROOT: dir }).code).toBe(0);
     const r = run(["--base", "HEAD"], { BB_RATCHET_ROOT: dir });
     expect(r.code, r.out).toBe(1);
     expect(r.out).toMatch(/FAILED vs HEAD/);
@@ -304,8 +302,6 @@ describe("ratchet CLI refusal paths (fixture root)", () => {
 });
 
 describe("ratchet CLI (against the real repo baseline)", () => {
-  // These two scan the whole repo tree: ~0.3s locally, ~6s on a slow CI
-  // runner, so vitest's 5s default is not enough headroom.
   it("passes against the committed baseline", () => {
     const r = run();
     expect(r.code, r.out).toBe(0);

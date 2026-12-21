@@ -33,6 +33,7 @@ import {
   getLastProviderThreadId,
   requireDispatchableProviderThreadId,
 } from "./thread-events.js";
+import { checkAntigravityAccess } from "./antigravity-access.js";
 import { resolvePendingThreadSessionOptions } from "./thread-session-options.js";
 import type { ThreadForkDescriptor } from "./thread-startup-store.js";
 import {
@@ -334,6 +335,15 @@ export async function buildThreadStartCommand(
   args: ThreadStartCommandArgs,
 ): Promise<Extract<HostDaemonCommand, { type: "thread.start" }>> {
   await deps.providerRegistry.whenRegistrationsSettled();
+  if (
+    checkAntigravityAccess(deps.db, args.thread.id, args.environment.hostId) &&
+    args.fork === null
+  )
+    throw new ApiError(
+      409,
+      "provider_session_unavailable",
+      "Migrated Antigravity history requires a verified resume.",
+    );
   const runtimeContext = await resolveThreadRuntimeCommandConfig(deps, {
     thread: args.thread,
     environment: args.environment,
@@ -454,6 +464,7 @@ export async function prepareTurnSubmitCommandPayload(
   args: PrepareTurnSubmitCommandPayloadArgs,
 ): Promise<PreparedTurnSubmitCommandPayload> {
   await deps.providerRegistry.whenRegistrationsSettled();
+  checkAntigravityAccess(deps.db, args.thread.id, args.environment.hostId);
   const providerThreadId = requireProviderThreadId(
     args.providerThreadId ??
       requireDispatchableProviderThreadId(deps, args.thread.id),

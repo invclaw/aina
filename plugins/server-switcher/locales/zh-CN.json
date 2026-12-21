@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "服务器切换器",
+    "description": "在桌面端与移动端的侧边栏底部快速切换服务器、添加服务器或登录 bb 远程连接。"
+  },
+  "sidebarFooter": {
+    "servers": {
+      "label": "切换服务器"
+    }
+  }
+}

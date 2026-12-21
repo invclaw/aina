@@ -24,6 +24,12 @@ import {
 } from "@/hooks/queries/plugin-catalog-queries";
 import { UpdatePluginDialog } from "./UpdatePluginDialog";
 import { PluginLogo } from "./plugin-ui";
+import { pluginsI18n } from "../plugins-i18n";
+import {
+  localizePluginDescription,
+  localizePluginDisplayName,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
 
 export function InstalledPluginsTab({
   plugins,
@@ -32,6 +38,7 @@ export function InstalledPluginsTab({
   plugins: readonly PluginListItem[];
   onOpenPlugin: (pluginId: string, trigger: HTMLButtonElement) => void;
 }) {
+  const { t } = pluginsI18n.useTranslate();
   const catalogQuery = usePluginCatalogSearch("", { enabled: true });
   const [updateTargetId, setUpdateTargetId] = useState<string | null>(null);
   const updateTarget =
@@ -40,9 +47,7 @@ export function InstalledPluginsTab({
       : (plugins.find((plugin) => plugin.id === updateTargetId) ?? null);
 
   if (plugins.length === 0) {
-    return (
-      <EmptyState message="No plugins installed. Browse the catalog, create a plugin, or run bb plugin install <source>." />
-    );
+    return <EmptyState message={t("noPluginsInstalled")} />;
   }
 
   return (
@@ -85,6 +90,18 @@ export function InstalledPluginRow({
   onUpdateClick: () => void;
   onOpenPlugin: (pluginId: string, trigger: HTMLButtonElement) => void;
 }) {
+  const { t } = pluginsI18n.useTranslate();
+  const pluginLocales = usePluginLocalesMap();
+  const displayTitle = localizePluginDisplayName(
+    plugin.id,
+    plugin.name ?? plugin.id,
+    pluginLocales,
+  );
+  const displayDescription = localizePluginDescription(
+    plugin.id,
+    plugin.description,
+    pluginLocales,
+  );
   const { toggle, enabled } = usePluginEnabledMutation(plugin);
   const isLocal = plugin.source.startsWith("path:");
   const { status: statusSignal, update: updateSignal } =
@@ -113,31 +130,31 @@ export function InstalledPluginRow({
             </ResourceIconFrame>
           </PluginSignalLogo>
         }
-        title={plugin.name ?? plugin.id}
+        title={displayTitle}
         byline={
           isLocal ? (
-            "Local"
+            t("localSource")
           ) : catalogEntry !== undefined ? (
             <PluginCardAuthor entry={catalogEntry} />
           ) : plugin.publisherLabel !== null ? (
             <PluginAuthorByline
               name={
                 plugin.provenance === "builtin"
-                  ? "BB Official"
+                  ? t("bbOfficial")
                   : plugin.publisherLabel
               }
               github={null}
               official={plugin.provenance === "builtin"}
             >
               {plugin.provenance === "builtin"
-                ? "BB Official"
+                ? t("bbOfficial")
                 : plugin.publisherLabel}
             </PluginAuthorByline>
           ) : null
         }
         description={
           runtimeStatus === null ? (
-            plugin.description
+            displayDescription
           ) : (
             <span>
               <span
@@ -151,7 +168,9 @@ export function InstalledPluginRow({
             </span>
           )
         }
-        openLabel={`${plugin.name ?? plugin.id} plugin details`}
+        openLabel={t("openPluginDetailsAria", {
+          name: displayTitle,
+        })}
         onOpen={openDetail}
         footerAction={
           <span className="flex items-center gap-2">
@@ -169,16 +188,18 @@ export function InstalledPluginRow({
                 data-testid={`plugin-not-running-${plugin.id}`}
                 className={cn("sr-only", runtimeStatusToneClass)}
               >
-                not running
+                {t("notRunning")}
               </span>
             ) : null}
             <Switch
               checked={enabled}
               disabled={toggle.isPending}
               onCheckedChange={(next) => toggle.mutate(next)}
-              aria-label={`${enabled ? "Disable" : "Enable"} ${plugin.id}${
-                notRunning ? ` (${plugin.status}, not running)` : ""
-              }`}
+              aria-label={`${
+                enabled
+                  ? t("disablePluginAria", { name: plugin.id })
+                  : t("enablePluginAria", { name: plugin.id })
+              }${notRunning ? ` (${plugin.status}, ${t("notRunning")})` : ""}`}
             />
           </span>
         }

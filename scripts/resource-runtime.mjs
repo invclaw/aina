@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { detectResources, selectResources } from "./resource-profile.mjs";
 
-const policy = createHash("sha256")
+export const policy = createHash("sha256")
   .update(readFileSync(new URL(import.meta.url)))
   .update(readFileSync(new URL("./resource-profile.mjs", import.meta.url)))
   .digest("hex");
@@ -18,7 +18,7 @@ function requestedWorkers(limit) {
   return Math.min(Number(requested), limit);
 }
 
-function workerCapacity(selected) {
+export function workerCapacity(selected) {
   return Math.max(
     1,
     Math.min(
@@ -26,6 +26,43 @@ function workerCapacity(selected) {
       Math.floor(selected.memoryHighBytes / (2 * 1024 ** 3)),
     ),
   );
+}
+
+export function buildResourceBudget(profile, selected, vitestWorkers) {
+  if (!["verification", "package"].includes(profile)) {
+    throw new Error("Unknown resource profile");
+  }
+  for (const key of [
+    "cpuQuotaPercent",
+    "memoryHighBytes",
+    "memoryMaxBytes",
+    "workers",
+    "tasksMax",
+    "reserveBytes",
+  ]) {
+    if (!Number.isSafeInteger(selected?.[key]) || selected[key] <= 0) {
+      throw new Error(`Invalid resource limit ${key}`);
+    }
+  }
+  if (
+    selected.memoryHighBytes > selected.memoryMaxBytes ||
+    selected.memorySwapMaxBytes !== 0 ||
+    selected.tasksMax !== 1024
+  ) {
+    throw new Error("Invalid resource limits");
+  }
+  const capacity = workerCapacity(selected);
+  const workers = vitestWorkers ?? selected.workers;
+  if (!Number.isSafeInteger(workers) || workers <= 0 || workers > capacity) {
+    throw new Error("Invalid resource worker budget");
+  }
+  return {
+    policy,
+    profile,
+    selected: { ...selected },
+    workerCapacity: capacity,
+    vitestWorkers: workers,
+  };
 }
 
 export function resourceBudget(

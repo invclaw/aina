@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "防休眠",
+    "description": "在 bb 运行期间保持所选 macOS 与 Windows 主机处于唤醒状态。"
+  }
+}

@@ -1636,7 +1636,7 @@ Successful probe replies include optional `checkpointFork` for the `cursor-acp/c
 `experimental_registerAcpDialect` adds a dialect. A plugin calls it at module
 load in its `bb.host` artifact with an `AcpDialect` and names the id as
 `acpDialect` in its registration. Empty and built-in ids (`acp`, `grok`,
-`omp`, `opencode`, `fx`, `antigravity`) throw, re-registering an id replaces it, and an
+`omp`, `opencode`, `fx`, `agy`) throw, re-registering an id replaces it, and an
 unregistered id resolves to the generic dialect. bb's own dialects resolve
 through the same registry (`resolveAcpDialect`).
 
@@ -3634,6 +3634,33 @@ Docs: `frontend-hooks-and-ui.md`.
 3. **Consumer count.** Settled. Five in-repo plugins call it (Agent
    Annotations, GitHub Star, Prompt Library, Provider usage, Thread list), and
    the 2026-11-06 marketplace audit found it in 37 repositories.
+
+## `app.experimental_useLocale`, `app.experimental_getLocale`, and `app.experimental_createPluginI18n` (`@get-bb/plugin-sdk/app`)
+
+Returns the host app's active resolved BCP-47 display locale (for example
+`"en"`, `"zh-CN"`, `"zh-TW"`, `"ja"`). `experimental_useLocale()` is a React
+hook that re-renders the calling plugin component whenever the user changes
+language in Onboarding or Settings; `experimental_getLocale()` reads the same
+value synchronously outside React render (for callbacks, handlers, or
+`definePluginApp` setup); `experimental_createPluginI18n(catalogs)` builds a
+typed plugin-scoped translator (`useI18n`, `useT`, `useLocale`, `t`, `tFor`,
+`getLocale`) with BCP-47 fallback resolution and `{param}` interpolation bound
+to the host locale. Core uses the same `useResolvedLocale` /
+`getResolvedLocale` store in `apps/app/src/hooks/useAppLocale.ts`. Paired with
+optional sidecar `locales/<bcp47>.json` files for host-rendered manifest,
+theme, command, and declarative settings strings.
+
+**Audit before stabilizing.**
+
+1. **Distribution compatibility.** Both exports are distribution extensions
+   introduced in SDK 0.6.259. Confirm plugin authors feature-detect them
+   (`experimental_useLocale?.() ?? "en"`) when targeting older upstream hosts.
+2. **BCP-47 normalization.** Confirm whether the host should guarantee canonical
+   BCP-47 casing and whether a subscription API is needed for non-React content
+   scripts.
+3. **Sidecar schema.** Audit `locales/<bcp47>.json` coverage (manifest, themes,
+   commands, declarative settings) and whether slot labels (nav panels, tabs,
+   sidebar footer) should join the same sidecar contract before stabilizing.
 
 ## `app.experimental_useQuestionFormHost` (`@get-bb/plugin-sdk/app`)
 

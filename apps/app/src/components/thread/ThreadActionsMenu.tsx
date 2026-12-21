@@ -31,6 +31,7 @@ import {
 import { ActionMenuSeparator } from "@bb/shared-ui/action-menu-items";
 import { useIsCompactViewport } from "@bb/shared-ui/hooks/use-compact-viewport";
 import { CompactLongPressMenu } from "@bb/shared-ui/compact-long-press-menu";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import {
   ThreadActionMenuRows,
   useThreadActionMenuGroups,
@@ -38,7 +39,18 @@ import {
   type ThreadActionMenuSurface,
 } from "./ThreadActionMenuItems";
 
-const MENU_LABEL = "Thread actions";
+const threadActionsMenuI18n = createAppI18n(
+  "components-thread-thread-actions-menu",
+  {
+    en: {
+      menuLabel: "Thread actions",
+      oneThread: "1 thread",
+      manyThreads: "{count} threads",
+      actionsForThreads: "Actions for {threads}",
+      threadsSelected: "{threads} selected",
+    },
+  },
+);
 
 function ThreadActionsMenuItems({
   thread,
@@ -131,6 +143,7 @@ export function ThreadActionsMenu({
   align = "end",
   sideOffset,
 }: PluginThreadActionsMenuProps) {
+  const { t } = threadActionsMenuI18n.useTranslate();
   const isCompactViewport = useIsCompactViewport();
   const { drawerStep, setDrawerStep, handleOpenChange } =
     useDrawerStep(onOpenChange);
@@ -143,7 +156,7 @@ export function ThreadActionsMenu({
         side={side}
         align={align}
         sideOffset={sideOffset}
-        mobileTitle={MENU_LABEL}
+        mobileTitle={t("menuLabel")}
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <ThreadActionsMenuItems
@@ -187,6 +200,7 @@ export function ThreadActionsContextMenu({
   dragging = false,
   ...props
 }: PluginThreadActionsContextMenuProps) {
+  const { locale, t } = threadActionsMenuI18n.useTranslate();
   const selection =
     experimental_bulkThreads !== undefined &&
     experimental_bulkThreads.length > 1
@@ -197,8 +211,10 @@ export function ThreadActionsContextMenu({
       {...props}
       label={
         selection === null
-          ? MENU_LABEL
-          : `Actions for ${describeThreadCount(selection.length)}`
+          ? t("menuLabel")
+          : t("actionsForThreads", {
+              threads: describeThreadCount(selection.length, locale),
+            })
       }
       disabled={disabled}
       dragging={dragging}
@@ -222,8 +238,13 @@ export function ThreadActionsContextMenu({
   );
 }
 
-function describeThreadCount(count: number): string {
-  return count === 1 ? "1 thread" : `${count} threads`;
+function describeThreadCount(
+  count: number,
+  locale: Parameters<typeof threadActionsMenuI18n.translate>[0] = "en",
+): string {
+  return count === 1
+    ? threadActionsMenuI18n.translate(locale, "oneThread")
+    : threadActionsMenuI18n.translate(locale, "manyThreads", { count });
 }
 
 function ThreadBulkMenuItems({
@@ -237,6 +258,7 @@ function ThreadBulkMenuItems({
   threads: readonly { id: string }[];
   inline?: readonly PluginThreadActionsInlineItem[];
 } & MenuItemsRenderProps) {
+  const { locale, t } = threadActionsMenuI18n.useTranslate();
   const groups = useThreadBulkActionMenuGroups({ threads, inline });
   const Label = surface === "context" ? ContextMenuLabel : DropdownMenuLabel;
   return (
@@ -244,7 +266,9 @@ function ThreadBulkMenuItems({
       {drawerStep === null ? (
         <>
           <Label className="text-muted-foreground">
-            {describeThreadCount(threads.length)} selected
+            {t("threadsSelected", {
+              threads: describeThreadCount(threads.length, locale),
+            })}
           </Label>
           {groups.length > 0 ? <ActionMenuSeparator surface={surface} /> : null}
         </>

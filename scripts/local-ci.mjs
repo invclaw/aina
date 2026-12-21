@@ -1,36 +1,65 @@
+#!/usr/bin/env node
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  appendFileSync,
+  chmodSync,
+  closeSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { resolveCiStage } from "./lib/ci-stage.mjs";
+import {
+  dedupeTestShards,
+  detectUnverifiedPlatforms,
+  selectCiChecks,
+  splitFilterArgs,
+  touchesBbBox,
+  touchesForkMaintenance,
+} from "./lib/ci-checks.mjs";
+import { executeChecks } from "./lib/ci-execute.mjs";
+import { QueueStore, defaultQueueDir, evaluateWaiters } from "./ci-queue.mjs";
+import { ReceiptStore, computeReceiptInputs } from "./ci-receipts.mjs";
+import {
+  buildKey,
+  imageTag,
+  readImageLock,
+  resolveImage,
+} from "./ci-image.mjs";
+import {
+  bootstrapDocker,
+  prepareDockerRun,
+  runDockerCommand,
+  shellJoin,
+} from "./ci-docker.mjs";
+import { detectResources, selectResources } from "./resource-profile.mjs";
+import { buildResourceBudget } from "./resource-runtime.mjs";
 
-const FORK_MAINTENANCE_PATTERNS = [
-  /^scripts\//u,
-  /^\.github\/workflows\/fork-.*\.yml$/u,
-  /^\.github\/actions\//u,
-  /^\.bb\/skills\/local-aggregate-deploy\//u,
-  /^apps\/desktop\//u,
-  /^packages\/bb-app\//u,
-  /^packages\/plugin-sdk\//u,
-  /(?:^|\/)package\.json$/u,
-  /^pnpm-.*\.yaml$/u,
-  /^turbo\.json$/u,
-];
+export {
+  dedupeTestShards,
+  detectUnverifiedPlatforms,
+  splitFilterArgs,
+  touchesBbBox,
+  touchesForkMaintenance,
+};
 
-const BB_BOX_PATTERN = /^(?:bb-box\/|\.github\/workflows\/bb-box\.yml$)/u;
+const GiB = 1024 ** 3;
 
 export function parseCliArgs(argv) {
   const { values } = parseArgs({
     args: argv,
     options: {
       base: { type: "string", default: "origin/main" },
+      stage: { type: "string" },
+      "retry-failed": { type: "boolean", default: false },
       full: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
       json: { type: "boolean", default: false },
@@ -39,10 +68,22 @@ export function parseCliArgs(argv) {
       repo: { type: "string", default: "invclaw/bb" },
       "skip-dirty-check": { type: "boolean", default: false },
       "continue-on-error": { type: "boolean", default: false },
+      docker: { type: "boolean", default: false },
+      native: { type: "boolean", default: false },
+      "native-diagnostics": { type: "boolean", default: false },
+      only: { type: "string" },
+      "list-checks": { type: "boolean", default: false },
+      "no-resume": { type: "boolean", default: false },
+      "keep-workspace": { type: "boolean", default: false },
+      "queue-timeout": { type: "string" },
+      "queue-dir": { type: "string" },
+      "no-queue": { type: "boolean", default: false },
+      "no-build-image": { type: "boolean", default: false },
     },
     strict: true,
     allowPositionals: false,
   });
+  const stage = resolveCiStage(values);
   let postPr = null;
   if (values["post-pr"] !== undefined) {
     if (!/^[1-9]\d*$/u.test(values["post-pr"])) {
@@ -50,9 +91,29 @@ export function parseCliArgs(argv) {
     }
     postPr = Number(values["post-pr"]);
   }
+  if (values.docker && (values.native || values["native-diagnostics"])) {
+    throw new Error("--docker and native diagnostics are mutually exclusive");
+  }
+  let queueTimeoutMs = 2 * 60 * 60_000;
+  if (values["queue-timeout"] !== undefined) {
+    if (!/^[1-9]\d*$/u.test(values["queue-timeout"])) {
+      throw new Error(
+        "--queue-timeout must be a positive integer (milliseconds)",
+      );
+    }
+    queueTimeoutMs = Number(values["queue-timeout"]);
+  }
+  const only = values.only
+    ? values.only
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+    : null;
   return {
     base: values.base,
-    full: values.full,
+    full: stage === "full",
+    stage,
+    retryFailed: values["retry-failed"],
     dryRun: values["dry-run"],
     json: values.json,
     reportFile: values["report-file"],
@@ -60,422 +121,27 @@ export function parseCliArgs(argv) {
     repo: values.repo,
     skipDirtyCheck: values["skip-dirty-check"],
     continueOnError: values["continue-on-error"],
+    executionMode:
+      values.native || values["native-diagnostics"]
+        ? "native"
+        : values.docker
+          ? "docker"
+          : "auto",
+    nativeDiagnostics: values["native-diagnostics"],
+    only,
+    listChecks: values["list-checks"],
+    resume: !values["no-resume"] && process.env.TURBO_FORCE !== "true",
+    keepWorkspace: values["keep-workspace"],
+    queueTimeoutMs,
+    queueDir: values["queue-dir"],
+    queueEnabled: !values["no-queue"],
+    buildImage: !values["no-build-image"],
   };
-}
-
-export function splitFilterArgs(raw) {
-  if (!raw || !raw.trim()) return [];
-  const args = [];
-  const pattern = /'([^']*)'|"([^"]*)"|(\S+)/gu;
-  for (const match of raw.matchAll(pattern)) {
-    const token = match[1] ?? match[2] ?? match[3] ?? "";
-    if (!token) continue;
-    const eqQuote = /^(--filter=)'([^']*)'$/u.exec(token);
-    if (eqQuote) {
-      args.push(`${eqQuote[1]}${eqQuote[2]}`);
-    } else {
-      args.push(token);
-    }
-  }
-  return args;
-}
-
-export function dedupeTestShards(entries) {
-  const grouped = new Map();
-  for (const entry of entries) {
-    const key = entry.filter.trim();
-    const existing = grouped.get(key);
-    if (existing) {
-      existing.shards.push(entry.shard);
-      existing.mobile = existing.mobile || Boolean(entry.mobile);
-      continue;
-    }
-    grouped.set(key, {
-      filter: key,
-      shards: [entry.shard],
-      mobile: Boolean(entry.mobile),
-    });
-  }
-  return [...grouped.values()].map((item) => {
-    const label =
-      item.shards.length === 1
-        ? item.shards[0]
-        : `${item.shards[0].replace(/-\d+$/u, "")} (${item.shards.length} shards)`;
-    return {
-      label,
-      filterArgs: splitFilterArgs(item.filter),
-      mobile: item.mobile,
-      includesDesktop: item.filter.includes("@bb/desktop"),
-    };
-  });
-}
-
-export function touchesBbBox(changedFiles) {
-  return changedFiles.some((file) => BB_BOX_PATTERN.test(file));
-}
-
-export function touchesForkMaintenance(changedFiles) {
-  return changedFiles.some((file) =>
-    FORK_MAINTENANCE_PATTERNS.some((pattern) => pattern.test(file)),
-  );
-}
-
-export function detectUnverifiedPlatforms({ plan, changedFiles, hasXvfb }) {
-  const gaps = [];
-  if (
-    (plan["windows-tests"]?.include?.length ?? 0) > 0 ||
-    plan.windowsPackaging
-  ) {
-    gaps.push(
-      "Windows native tests / desktop packaging cannot run on a Linux host",
-    );
-  }
-  if (
-    plan.packagingMacos ||
-    changedFiles.some((file) =>
-      /^(?:apps\/desktop\/|scripts\/fork-release\/macos-|\.github\/workflows\/macos-desktop\.yml$)/u.test(
-        file,
-      ),
-    )
-  ) {
-    gaps.push(
-      "macOS DMG / package smoke cannot run on a Linux host (deferred to release/full macOS runner)",
-    );
-  }
-  if (
-    plan.packaging &&
-    changedFiles.some((file) => file.startsWith("apps/desktop/")) &&
-    !hasXvfb
-  ) {
-    gaps.push("Linux desktop AppImage lifecycle smoke skipped (no xvfb-run)");
-  }
-  return gaps;
-}
-
-export function buildCheckSteps({
-  plan,
-  baseRef,
-  baseSha,
-  changedFiles,
-  depsChanged,
-  hasXvfb,
-  queryArtifactsDir,
-}) {
-  const steps = [];
-  const baseBranch = baseRef.replace(/^origin\//u, "");
-
-  steps.push({
-    id: "version-lockstep",
-    gate: "Check bb-app and desktop versions",
-    command: process.execPath,
-    args: [".github/workflows/check-version-lockstep.mjs"],
-    isolated: false,
-  });
-
-  steps.push({
-    id: "plugin-sdk-version",
-    gate: "Check plugin SDK version bump",
-    command: process.execPath,
-    args: [".github/workflows/check-plugin-sdk-version.mjs"],
-    env: { GITHUB_BASE_REF: baseBranch },
-    isolated: false,
-  });
-
-  steps.push({
-    id: "safari",
-    gate: "safari",
-    command: "pnpm",
-    args: [
-      "exec",
-      "turbo",
-      "run",
-      "lint:safari",
-      "--filter=//",
-      "--output-logs=errors-only",
-    ],
-    isolated: false,
-  });
-
-  if (touchesBbBox(changedFiles)) {
-    steps.push({
-      id: "bb-box-static",
-      gate: "bb box",
-      cwd: "bb-box",
-      command: "bash",
-      args: ["-lc", "pnpm format:check && pnpm lint && pnpm typecheck"],
-      isolated: true,
-    });
-    steps.push({
-      id: "bb-box-tests",
-      gate: "bb box",
-      cwd: "bb-box",
-      command: "bash",
-      args: [
-        "-lc",
-        "pnpm build && pnpm --filter @bb-box/platform --filter @bb-box/app-kit --filter @bb-box/starter --filter @bb-box/ui test && pnpm --filter @bb-box/machine-link --filter @bb-box/machine-daemon --filter @bb-box/machines test && node package/check.ts",
-      ],
-      isolated: true,
-    });
-  } else {
-    steps.push({
-      id: "bb-box",
-      gate: "bb box",
-      skipReason: "no bb-box inputs changed",
-    });
-  }
-
-  steps.push({
-    id: "plan-guards",
-    gate: "Required PR checks",
-    command: "bash",
-    args: [
-      "-euo",
-      "pipefail",
-      "-c",
-      [
-        "node scripts/check-source-nul.mjs",
-        `node scripts/check-provider-literal-ratchet.mjs --base ${shellQuote(baseRef)}`,
-        `node scripts/check-repo-rules.mjs --base ${shellQuote(baseRef)}`,
-        "node scripts/check-test-process-identity.mjs",
-        "node scripts/check-branch-ref-owner.mjs",
-        "node --test scripts/upstream-review.test.mjs .bb/skills/local-aggregate-deploy/scripts/verify-package-source.test.mjs scripts/daily-security.test.mjs scripts/ci-status.test.mjs scripts/local-ci.test.mjs scripts/local-release.test.mjs",
-      ].join(" && "),
-    ],
-    isolated: false,
-  });
-
-  if (depsChanged) {
-    steps.push({
-      id: "dependencies-audit",
-      gate: "Required PR checks",
-      command: "pnpm",
-      args: ["audit", "--audit-level", "moderate"],
-      isolated: false,
-    });
-  }
-
-  if (plan.lightweight) {
-    steps.push({
-      id: "lightweight-checks",
-      gate: "Required PR checks",
-      command: "bash",
-      args: [
-        "-euo",
-        "pipefail",
-        "-c",
-        [
-          "node scripts/check-format.mjs",
-          "bash -n scripts/daily-security",
-          "pnpm exec oxlint scripts/daily-security.test.mjs scripts/upstream-review.mjs scripts/upstream-review.test.mjs scripts/ci-status.mjs scripts/ci-status.test.mjs scripts/local-ci.mjs scripts/local-ci.test.mjs scripts/local-release.mjs scripts/local-release.test.mjs",
-        ].join(" && "),
-      ],
-      isolated: false,
-    });
-  }
-
-  if (plan.staticNeeded) {
-    steps.push({
-      id: "format",
-      gate: "Required PR checks",
-      command: process.execPath,
-      args: ["scripts/check-format.mjs"],
-      isolated: false,
-    });
-    steps.push({
-      id: "static-checks",
-      gate: "Required PR checks",
-      command: "pnpm",
-      args: [
-        "exec",
-        "turbo",
-        "run",
-        "lint",
-        "lint:type-aware",
-        "typecheck",
-        ...splitFilterArgs(plan.staticFilters),
-        "--output-logs=errors-only",
-        "--concurrency=4",
-      ],
-      isolated: true,
-    });
-  }
-
-  if (plan.sdkBuild) {
-    steps.push({
-      id: "sdk-build",
-      gate: "Required PR checks",
-      command: "pnpm",
-      args: [
-        "exec",
-        "turbo",
-        "run",
-        "build",
-        "--filter=@get-bb/plugin-sdk",
-        "--output-logs=errors-only",
-        "--concurrency=4",
-      ],
-      isolated: true,
-    });
-  }
-
-  if (plan.buildNeeded) {
-    steps.push({
-      id: "build",
-      gate: "Required PR checks",
-      command: "pnpm",
-      args: [
-        "exec",
-        "turbo",
-        "run",
-        "build",
-        ...splitFilterArgs(plan.buildFilters),
-        "--output-logs=errors-only",
-        "--concurrency=4",
-      ],
-      isolated: true,
-    });
-  }
-
-  if (plan.appBuild) {
-    steps.push({
-      id: "bundle-budget",
-      gate: "Required PR checks",
-      command: process.execPath,
-      args: ["apps/app/scripts/check-bundle-budget.mjs"],
-      isolated: false,
-    });
-  }
-
-  for (const group of dedupeTestShards(plan.tests?.include ?? [])) {
-    const turboArgs = [
-      "exec",
-      "turbo",
-      "run",
-      "test",
-      ...group.filterArgs,
-      "--output-logs=errors-only",
-      "--concurrency=4",
-    ];
-    if (group.includesDesktop && hasXvfb) {
-      steps.push({
-        id: `test:${group.label}`,
-        gate: "Required PR checks",
-        command: "xvfb-run",
-        args: ["-a", "pnpm", ...turboArgs],
-        isolated: true,
-      });
-    } else {
-      steps.push({
-        id: `test:${group.label}`,
-        gate: "Required PR checks",
-        command: "pnpm",
-        args: turboArgs,
-        isolated: true,
-      });
-    }
-  }
-
-  if (plan.queryFunctions) {
-    steps.push({
-      id: "query-functions",
-      gate: "Required PR checks",
-      command: process.execPath,
-      args: [
-        "scripts/check-pr-query-functions.mjs",
-        "--base",
-        baseSha,
-        "--artifacts",
-        queryArtifactsDir,
-      ],
-      isolated: true,
-    });
-  }
-
-  if (plan.forks) {
-    steps.push({
-      id: "plugin-forks",
-      gate: "Required PR checks",
-      command: process.execPath,
-      args: [
-        "scripts/check-plugin-forks.mjs",
-        `--changed-from=${baseSha}`,
-        "--concurrency=4",
-      ],
-      isolated: true,
-    });
-  }
-
-  if (plan.mcpGateway) {
-    steps.push({
-      id: "mcp-gateway",
-      gate: "Required PR checks",
-      command: "pnpm",
-      args: ["--filter", "bb-plugin-bb--mcp-gateway", "conformance"],
-      isolated: true,
-    });
-  }
-
-  if (plan.renderInvariants) {
-    steps.push({
-      id: "render-invariants",
-      gate: "Required PR checks",
-      command: "pnpm",
-      args: [
-        "exec",
-        "turbo",
-        "run",
-        "test:render-invariants",
-        "--filter=@bb/render-invariants",
-        "--output-logs=errors-only",
-        "--concurrency=4",
-      ],
-      isolated: true,
-    });
-  }
-
-  if (plan.packaging) {
-    steps.push({
-      id: "package-smoke",
-      gate: "Required PR checks",
-      command: "pnpm",
-      args: [
-        "exec",
-        "turbo",
-        "run",
-        "bb-app#smoke:tarball",
-        "--output-logs=errors-only",
-        "--concurrency=1",
-      ],
-      isolated: true,
-      profile: "package",
-    });
-  }
-
-  if (touchesForkMaintenance(changedFiles)) {
-    steps.push({
-      id: "fork-maintenance",
-      gate: "Check fork maintenance",
-      command: process.execPath,
-      args: [
-        "--test",
-        "scripts/resource-profile.test.mjs",
-        "scripts/fork-maintenance.test.mjs",
-        "scripts/fork-flow.test.mjs",
-        "scripts/daily-security.test.mjs",
-        "scripts/fork-release/enhanced/launch.test.mjs",
-        "scripts/fork-release/windows-desktop.test.mjs",
-      ],
-      isolated: true,
-      profile: "package",
-    });
-  }
-
-  return steps;
 }
 
 export function buildStepEnv(baseEnv = process.env, extra = {}) {
   const merged = { ...baseEnv, ...extra };
-  const localBin = join(merged.HOME || homedir(), ".local", "bin");
+  const localBin = join(merged.HOME || tmpdir(), ".local", "bin");
   const nodeBin = dirname(process.execPath);
   const currentEntries = (merged.PATH || "")
     .split(delimiter)
@@ -493,47 +159,121 @@ export function buildStepEnv(baseEnv = process.env, extra = {}) {
 export function formatDuration(ms) {
   if (ms < 1000) return `${ms}ms`;
   const seconds = ms / 1000;
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  const mins = Math.floor(seconds / 60);
-  const rem = (seconds % 60).toFixed(0).padStart(2, "0");
-  return `${mins}m${rem}s`;
+  if (seconds < 60) {
+    const rounded = seconds.toFixed(1);
+    if (Number(rounded) < 60) return `${rounded}s`;
+  }
+  const totalSeconds = Math.round(seconds);
+  const hours = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const rem = String(totalSeconds % 60).padStart(2, "0");
+  return hours > 0
+    ? `${hours}h${String(mins).padStart(2, "0")}m${rem}s`
+    : `${mins}m${rem}s`;
+}
+
+function formatGiB(bytes) {
+  return `${(bytes / GiB).toFixed(1)} GiB`;
+}
+
+function statusBadge(report) {
+  if (!report.ok) {
+    return report.outcome === "incomplete" ? "INCOMPLETE" : "FAIL";
+  }
+  if (
+    report.outcome === "incomplete" ||
+    (report.coverage?.unverified ?? []).length > 0
+  )
+    return "INCOMPLETE";
+  return "PASS";
 }
 
 export function formatMarkdownReport(report) {
-  const statusBadge = report.ok ? "PASS" : "FAIL";
+  const badge = statusBadge(report);
+  const environment = report.environment ?? {};
+  const image = environment.image;
   const lines = [
-    `## Local Equivalent CI (${statusBadge})`,
+    `## Local Equivalent CI (${badge})`,
     "",
     `- **Head SHA**: \`${report.headSha}\`${report.dirty ? " (dirty working tree)" : ""}`,
-    `- **Base**: \`${report.baseRef}\` (\`${report.baseSha.slice(0, 10)}\`)`,
-    `- **Selection**: ${report.planReason}`,
+    `- **Base**: \`${report.baseRef}\` (\`${String(report.baseSha).slice(0, 10)}\`)`,
+    `- **Selection**: ${report.stage} / ${report.planReason}`,
     `- **Total duration**: ${formatDuration(report.durationMs)}`,
+    `- **Execution mode**: ${environment.mode ?? "native"}${environment.diagnostics ? " (native diagnostics; not Docker-equivalent coverage)" : ""}`,
     `- **Node / Host**: ${report.nodeVersion} (${report.platform}/${report.arch})`,
-    "",
-    "| Check | Gate | Status | Duration |",
-    "|---|---|---|---:|",
   ];
-  for (const entry of report.results) {
-    const statusText =
-      entry.status === "skipped"
-        ? `skipped (${entry.skipReason})`
-        : entry.status;
+  if (image) {
     lines.push(
-      `| \`${entry.id}\` | ${entry.gate} | ${statusText} | ${formatDuration(entry.durationMs)} |`,
+      `- **Image**: \`${image.id ?? image.tag ?? "unresolved"}\`${image.source ? ` (${image.source})` : ""}${image.baseDigest ? `, base \`${image.baseDigest}\`` : ""}`,
     );
   }
-  if (report.unverifiedPlatforms.length > 0) {
-    lines.push("", "### Unverified Platform Coverage");
-    for (const gap of report.unverifiedPlatforms) {
-      lines.push(`- ${gap}`);
+  if (report.budget) {
+    lines.push(
+      `- **Budget**: ${report.budget.cpuQuotaPercent}% CPU, ${formatGiB(report.budget.memoryMaxBytes)} memory, ${report.budget.turboConcurrency} Turbo tasks, ${report.budget.vitestWorkers} Vitest workers`,
+    );
+  }
+  if (report.queue) {
+    lines.push(
+      `- **Queue**: ${report.queue.profile} profile, waited ${formatDuration(report.queue.waitedMs ?? 0)}, ${report.queue.allocationReason ?? report.queue.reason ?? "admitted"}`,
+    );
+  }
+  if (report.resources?.measured) {
+    lines.push(
+      `- **Peak usage**: ${(report.resources.peakMemoryBytes / 1024 ** 3).toFixed(2)} GiB memory, ${(report.resources.cpuUsageUsec / 1_000_000).toFixed(1)} CPU-seconds`,
+    );
+  }
+  lines.push(
+    "",
+    "| Check | Gate | Status | Mode | Duration | Evidence |",
+    "|---|---|---|---|---|---|",
+  );
+  for (const entry of report.results ?? []) {
+    let statusText = entry.status + (entry.firstAttempt ? " (retried)" : "");
+    if (entry.status === "skipped")
+      statusText = `skipped (${entry.reason ?? entry.skipReason})`;
+    if (entry.status === "unverified")
+      statusText = `unverified (${entry.reason})`;
+    const mode = entry.reused ? "reused" : (environment.mode ?? "native");
+    const evidence = entry.reused
+      ? `receipt ${entry.provenance?.createdAt ? new Date(entry.provenance.createdAt).toISOString() : "verified"}`
+      : entry.logPath
+        ? `[log](file://${entry.logPath})`
+        : "";
+    lines.push(
+      `| \`${entry.id}\` | ${entry.gate ?? ""} | ${statusText} | ${mode} | ${formatDuration(entry.durationMs ?? 0)} | ${evidence} |`,
+    );
+  }
+  const reused = (report.results ?? []).filter((entry) => entry.reused);
+  if (reused.length > 0) {
+    lines.push("", "### Reused stages");
+    for (const entry of reused) {
+      lines.push(
+        `- \`${entry.id}\`: ${entry.reuseReason}; receipt ${entry.provenance?.receipt ?? "unknown"} (original ${formatDuration(entry.provenance?.originalDurationMs ?? 0)})`,
+      );
     }
+  }
+  if (report.coverage) {
+    lines.push(
+      "",
+      "### Coverage",
+      `- Passed: ${report.coverage.passed.length}`,
+      `- Skipped: ${report.coverage.skipped.length}`,
+      `- Unverified: ${report.coverage.unverified.length}`,
+    );
+    for (const gap of report.coverage.unverified) {
+      lines.push(`  - \`${gap.id}\`: ${gap.reason}`);
+    }
+  }
+  if ((report.unverifiedPlatforms ?? []).length > 0) {
+    lines.push("", "### Unverified Platform Coverage");
+    for (const gap of report.unverifiedPlatforms) lines.push(`- ${gap}`);
+  }
+  if ((report.gaps ?? []).length > 0) {
+    lines.push("", "### Gaps");
+    for (const gap of report.gaps) lines.push(`- ${gap}`);
   }
   lines.push("", "> AGENT GENERATED");
   return `${lines.join("\n")}\n`;
-}
-
-function shellQuote(value) {
-  return `'${String(value).replaceAll("'", "'\\''")}'`;
 }
 
 function git(args, cwd) {
@@ -545,11 +285,18 @@ function git(args, cwd) {
 }
 
 function commandExists(name) {
-  const probe = spawnSync("which", [name], { stdio: "ignore" });
-  return probe.status === 0;
+  return spawnSync("which", [name], { stdio: "ignore" }).status === 0;
 }
 
-function computeCiPlan({ repoRoot, baseSha, full, tempDir, env }) {
+function dockerAvailable() {
+  return (
+    spawnSync("docker", ["version", "--format", "{{.Server.Version}}"], {
+      stdio: "ignore",
+    }).status === 0
+  );
+}
+
+function computeCiPlan({ repoRoot, baseSha, full, stage, tempDir, env }) {
   if (full) {
     const raw = execFileSync(
       process.execPath,
@@ -560,9 +307,8 @@ function computeCiPlan({ repoRoot, baseSha, full, tempDir, env }) {
         encoding: "utf8",
       },
     );
-    const parsed = JSON.parse(raw);
     return {
-      ...parsed,
+      ...JSON.parse(raw),
       "windows-tests": { include: [] },
       foundation: false,
       windowsPackaging: false,
@@ -589,63 +335,970 @@ function computeCiPlan({ repoRoot, baseSha, full, tempDir, env }) {
   writeFileSync(affectedPath, query.stdout);
   const raw = execFileSync(
     process.execPath,
-    ["scripts/plan-ci.mjs", "--base", baseSha, "--affected", affectedPath],
-    {
-      cwd: repoRoot,
-      env,
-      encoding: "utf8",
-    },
+    [
+      "scripts/plan-ci.mjs",
+      "--stage",
+      stage,
+      "--base",
+      baseSha,
+      "--affected",
+      affectedPath,
+    ],
+    { cwd: repoRoot, env, encoding: "utf8" },
   );
   return JSON.parse(raw);
 }
 
-function runStep({ step, repoRoot, baseEnv, logDir, useIsolated }) {
-  if (step.skipReason) {
+function provisionalBudget() {
+  const selected = selectResources(detectResources(), process.env);
+  return {
+    selected,
+    turboConcurrency: Math.max(
+      1,
+      Math.min(4, Math.floor(selected.cpuQuotaPercent / 100)),
+    ),
+    vitestWorkers: selected.workers,
+    cpuQuotaPercent: selected.cpuQuotaPercent,
+    memoryMaxBytes: selected.memoryMaxBytes,
+    memoryHighBytes: selected.memoryHighBytes,
+    workers: selected.workers,
+  };
+}
+
+export function budgetFromAllocation(allocation, profile) {
+  const memoryHighBytes =
+    allocation.memoryHighBytes ??
+    Math.floor((allocation.memoryMaxBytes * 0.9) / (64 * 1024 ** 2)) *
+      (64 * 1024 ** 2);
+  const workers = Math.max(
+    1,
+    Math.min(
+      allocation.workers ?? 1,
+      Math.floor(allocation.cpuQuotaPercent / 100),
+      Math.floor(memoryHighBytes / (2 * GiB)),
+    ),
+  );
+  const budget = {
+    selected: allocation,
+    turboConcurrency: Math.max(
+      1,
+      Math.min(4, Math.floor(allocation.cpuQuotaPercent / 100)),
+    ),
+    vitestWorkers: workers,
+    ...allocation,
+    memoryHighBytes,
+    workers,
+  };
+  budget.resourceBudget = buildResourceBudget(
+    profile === "package" ? "package" : "verification",
+    {
+      ...allocation,
+      memoryHighBytes,
+      workers,
+    },
+    workers,
+  );
+  return budget;
+}
+
+export function frozenEnv(budget) {
+  return {
+    BB_RESOURCE_CPU_QUOTA_PERCENT: String(budget.cpuQuotaPercent),
+    BB_RESOURCE_MEMORY_MAX_BYTES: String(budget.memoryMaxBytes),
+    BB_RESOURCE_MEMORY_HIGH_BYTES: String(budget.memoryHighBytes),
+    BB_RESOURCE_VITEST_WORKERS: String(budget.workers),
+    VITEST_MAX_WORKERS: String(budget.vitestWorkers),
+    ...(budget.resourceBudget
+      ? { BB_RESOURCE_BUDGET: JSON.stringify(budget.resourceBudget) }
+      : {}),
+  };
+}
+
+function resolveChecks({
+  repoRoot,
+  selection,
+  changedFiles,
+  baseRef,
+  baseSha,
+  depsChanged,
+  hasXvfb,
+  budget,
+  only,
+  executionMode,
+  fullRun,
+  queryArtifactsDir,
+}) {
+  const result = selectCiChecks({
+    repoRoot,
+    selection,
+    changedFiles,
+    baseRef,
+    baseSha,
+    depsChanged,
+    hasXvfb,
+    queryArtifactsDir,
+    budget,
+    mode: "local",
+    executionMode,
+    fullRun,
+  });
+  if (!only) return result;
+  const matches = (id) =>
+    only.some(
+      (prefix) =>
+        id === prefix ||
+        id.startsWith(`${prefix}:`) ||
+        id.startsWith(`${prefix} `),
+    );
+  return {
+    ...result,
+    checks: result.checks.filter((check) => matches(check.id)),
+    skipped: result.skipped.filter((check) => matches(check.id)),
+    unverified: result.unverified.filter((check) => matches(check.id)),
+  };
+}
+
+export function queueProfile(checks, executionMode, selection) {
+  if (checks.some((check) => check.profile === "package")) return "package";
+  if (
+    executionMode === "docker" &&
+    selection.lightweight &&
+    checks.every((check) => ["none", "root"].includes(check.dependencyScope))
+  )
+    return "light";
+  if (checks.some((check) => check.nativeIsolation)) return "heavy";
+  return "light";
+}
+
+function describeImage(repoRoot) {
+  try {
+    return { ...resolveImage({ repoRoot, build: false }), status: "ready" };
+  } catch (error) {
+    const image = readImageLock(repoRoot);
+    const key = buildKey({
+      dockerfile: readFileSync(
+        join(repoRoot, "docker/local-ci/Dockerfile"),
+        "utf8",
+      ),
+      image,
+    });
     return {
-      id: step.id,
-      gate: step.gate,
-      status: "skipped",
-      skipReason: step.skipReason,
-      durationMs: 0,
-      logPath: null,
+      status: "not-built",
+      tag: imageTag(image, key),
+      buildKey: key,
+      baseDigest: image.baseDigest,
+      nodeVersion: image.nodeVersion,
+      pnpmVersion: image.pnpmVersion,
+      reason: error instanceof Error ? error.message : String(error),
     };
   }
-  const startedAt = Date.now();
-  const safeId = step.id.replace(/[^a-zA-Z0-9._-]+/gu, "_");
-  const logPath = join(logDir, `${safeId}.log`);
-  const stepCwd = step.cwd ? resolve(repoRoot, step.cwd) : repoRoot;
-  const stepEnv = buildStepEnv(baseEnv, step.env);
-  let command = step.command;
-  let args = step.args;
-  if (step.isolated && useIsolated) {
-    const isolatedBin = resolve(repoRoot, "scripts/run-resource-isolated");
-    command = isolatedBin;
-    args = [
-      ...(step.profile ? ["--profile", step.profile] : []),
-      "--",
-      step.command,
-      ...step.args,
-    ];
-  }
-  const child = spawnSync(command, args, {
-    cwd: stepCwd,
-    env: stepEnv,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
+}
+
+function previewQueue({ opts, profile, exclusive }) {
+  if (!opts.queueEnabled)
+    return { enabled: false, reason: "queue disabled by --no-queue" };
+  const store = new QueueStore({
+    dir: opts.queueDir ?? defaultQueueDir(),
   });
-  const durationMs = Date.now() - startedAt;
-  const output = [child.stdout || "", child.stderr || ""].join("");
-  writeFileSync(logPath, output);
-  const ok = child.status === 0;
-  return {
-    id: step.id,
-    gate: step.gate,
-    status: ok ? "passed" : "failed",
-    exitCode: child.status ?? 1,
-    durationMs,
-    logPath,
-    tail: ok ? null : output.split("\n").slice(-40).join("\n").trim(),
+  const status = store.status({ writeRecovered: false });
+  const waiter = {
+    token: "preview",
+    profile,
+    exclusive,
+    createdAt: Date.now(),
   };
+  const allocation = evaluateWaiters({
+    profile,
+    token: waiter.token,
+    capacity: status.capacity,
+    state: {
+      reservations: status.active,
+      waiters: [...status.waiters, waiter],
+    },
+  });
+  return {
+    enabled: true,
+    dir: status.dir,
+    profile,
+    active: status.active.map((entry) => ({
+      profile: entry.profile,
+      label: entry.label,
+      cpuQuotaPercent: entry.cpuQuotaPercent,
+      memoryMaxBytes: entry.memoryMaxBytes,
+    })),
+    waiters: status.waiters.length,
+    position: allocation.position ?? status.waiters.length + 1,
+    admittedNow: allocation.admitted,
+    reason: allocation.admitted
+      ? "capacity is available; a run would acquire a slot"
+      : allocation.reason,
+    allocation: allocation.allocation ?? null,
+    capacity: {
+      effectiveCpus: status.capacity.effectiveCpus,
+      heavySlots: status.capacity.heavySlots,
+      memoryBudgetBytes: status.capacity.memoryBudgetBytes,
+    },
+  };
+}
+
+function receiptEvaluation({ receipts, check, ctx, imageId }) {
+  if (!receipts) return { valid: false, reason: "receipts disabled" };
+  return receipts.evaluate(
+    check,
+    computeReceiptInputs({ check, ctx, imageId }),
+  );
+}
+
+function receiptPreview({ receipts, checks, ctx, imageId }) {
+  return checks
+    .filter((check) => check.resumable)
+    .map((check) => ({
+      id: check.id,
+      resumable: true,
+      ...receiptEvaluation({ receipts, check, ctx, imageId }),
+    }));
+}
+
+async function main() {
+  const opts = parseCliArgs(process.argv.slice(2));
+  const repoRoot = git(["rev-parse", "--show-toplevel"], process.cwd());
+  if (
+    opts.executionMode === "native" &&
+    !opts.dryRun &&
+    !existsSync(join(repoRoot, "node_modules"))
+  ) {
+    throw new Error(
+      `Missing node_modules in ${repoRoot}. Run pnpm install --frozen-lockfile --prefer-offline first.`,
+    );
+  }
+  const dirtyStatus = git(["status", "--short"], repoRoot);
+  const dirty = dirtyStatus.length > 0;
+  if (dirty && !opts.skipDirtyCheck) {
+    throw new Error(
+      "Working tree has uncommitted changes. Commit first or pass --skip-dirty-check.",
+    );
+  }
+  if (dirty && opts.postPr !== null) {
+    throw new Error("Refusing --post-pr on a dirty working tree.");
+  }
+  const dockerUsable = dockerAvailable();
+  let executionMode = opts.executionMode;
+  if (executionMode === "auto") {
+    if (!dockerUsable) {
+      if (!opts.dryRun) {
+        throw new Error(
+          "Docker is not available. Install/start Docker or pass --native-diagnostics for explicit native diagnostics (not Docker-equivalent coverage).",
+        );
+      }
+      executionMode = "native";
+    } else {
+      executionMode = "docker";
+    }
+  }
+  if (executionMode === "docker" && !dockerUsable && !opts.dryRun) {
+    throw new Error(
+      "Docker is not available. Install/start Docker or pass --native-diagnostics for explicit native diagnostics (not Docker-equivalent coverage).",
+    );
+  }
+  if (executionMode === "docker" && dirty && !opts.dryRun) {
+    throw new Error(
+      "Docker mode cannot produce clean evidence from a dirty checkout. Commit first or use --native-diagnostics for diagnostics.",
+    );
+  }
+
+  const headSha = git(["rev-parse", "HEAD"], repoRoot);
+  const treeSha = git(["rev-parse", "HEAD^{tree}"], repoRoot);
+  const baseSha = git(["merge-base", opts.base, "HEAD"], repoRoot);
+  const changedFiles = git(
+    ["diff", "--name-only", "--no-renames", baseSha, "HEAD", "--"],
+    repoRoot,
+  )
+    .split("\n")
+    .filter(Boolean);
+
+  const env = buildStepEnv(process.env);
+  const logDir = mkdtempSync(
+    join(tmpdir(), `bb-local-ci-${headSha.slice(0, 8)}-`),
+  );
+  const queryArtifactsDir =
+    executionMode === "docker"
+      ? "/outputs/query-functions"
+      : join(logDir, "query-functions");
+  let plan;
+  let selectionFallback = null;
+  try {
+    plan = computeCiPlan({
+      repoRoot,
+      baseSha,
+      full: opts.full,
+      stage: opts.stage,
+      tempDir: logDir,
+      env,
+    });
+  } catch (error) {
+    if (opts.full) throw error;
+    const reason = error instanceof Error ? error.message : String(error);
+    selectionFallback = `Affected selection failed (${reason}); fell back to forced full Linux coverage.`;
+    plan = computeCiPlan({
+      repoRoot,
+      baseSha,
+      full: true,
+      tempDir: logDir,
+      env,
+    });
+    plan.reason = selectionFallback;
+  }
+  const depsChanged =
+    execFileSync(
+      process.execPath,
+      ["scripts/ci-dependencies-changed.mjs", baseSha],
+      {
+        cwd: repoRoot,
+        env,
+        encoding: "utf8",
+      },
+    ).trim() === "true";
+  const hasXvfb = executionMode === "docker" ? true : commandExists("xvfb-run");
+  const provisional = provisionalBudget();
+  let selected = resolveChecks({
+    repoRoot,
+    selection: plan,
+    changedFiles,
+    baseRef: opts.base,
+    baseSha,
+    depsChanged,
+    hasXvfb,
+    budget: provisional,
+    only: opts.only,
+    executionMode,
+    fullRun: opts.full,
+    queryArtifactsDir,
+  });
+  if (opts.only && selected.checks.length === 0) {
+    throw new Error(
+      `--only matched no selected CI check: ${opts.only.join(", ")}`,
+    );
+  }
+  const unverifiedPlatforms = detectUnverifiedPlatforms({
+    plan,
+    changedFiles,
+    hasXvfb,
+  });
+  if (opts.full) {
+    unverifiedPlatforms.push(
+      "Forced full Linux coverage does not include the Windows or macOS native jobs",
+    );
+  }
+  const receiptStore = new ReceiptStore({ cwd: repoRoot });
+  let image = executionMode === "docker" ? describeImage(repoRoot) : null;
+  let imageId = image?.id ?? null;
+  const ctx = {
+    repoRoot,
+    headSha,
+    treeSha,
+    baseSha,
+    dirty,
+    executionMode,
+    budget: provisional,
+    imageId,
+  };
+  const profile = queueProfile(selected.checks, executionMode, plan);
+  const exclusive = executionMode === "native";
+  const queuePreview = previewQueue({ opts, profile, exclusive });
+  if (opts.listChecks) {
+    for (const check of selected.checks) {
+      process.stdout.write(`${check.id}\t${check.reason}\n`);
+    }
+    rmSync(logDir, { recursive: true, force: true });
+    return;
+  }
+  if (opts.dryRun) {
+    const previewPayload = {
+      dryRun: true,
+      headSha,
+      treeSha,
+      baseRef: opts.base,
+      baseSha,
+      dirty,
+      changedFiles,
+      depsChanged,
+      stage: opts.stage,
+      forced: env.TURBO_FORCE === "true",
+      planReason: plan.reason,
+      selectionFallback,
+      executionMode,
+      diagnostics: executionMode === "native",
+      image,
+      budget: provisional,
+      queue: queuePreview,
+      receipts: receiptPreview({
+        receipts: receiptStore,
+        checks: selected.checks,
+        ctx,
+        imageId,
+      }),
+      steps: [
+        ...selected.checks.map((check) => ({
+          id: check.id,
+          gate: check.gate,
+          status: "run",
+          reason: check.reason,
+          isolated: check.nativeIsolation,
+          command: check.commands
+            .map((command) => shellJoin([command.command, ...command.args]))
+            .join(" && "),
+          resumable: check.resumable,
+        })),
+        ...selected.skipped.map((check) => ({
+          id: check.id,
+          gate: check.gate,
+          status: "skip",
+          reason: check.reason,
+          skipReason: check.reason,
+          isolated: false,
+          command: null,
+        })),
+      ],
+      unverified: selected.unverified,
+      unverifiedPlatforms,
+    };
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(previewPayload, null, 2)}\n`);
+    } else {
+      process.stdout.write(
+        `Local CI dry-run for ${headSha.slice(0, 10)} (base ${opts.base} @ ${baseSha.slice(0, 10)})\n`,
+      );
+      process.stdout.write(`Selection: ${opts.stage} / ${plan.reason}\n`);
+      process.stdout.write(
+        `Execution: ${executionMode}${executionMode === "docker" ? ` (${image?.id ?? image?.tag ?? "image unresolved"})` : " (native diagnostics; not Docker-equivalent coverage)"}\n`,
+      );
+      process.stdout.write(
+        `Queue: ${queuePreview.enabled === false ? queuePreview.reason : `${queuePreview.profile}, ${queuePreview.admittedNow ? "slot available now" : queuePreview.reason}`}\n`,
+      );
+      for (const check of selected.checks) {
+        process.stdout.write(
+          `  [run${check.nativeIsolation ? " isolated" : ""}] ${check.id} (${check.reason})\n`,
+        );
+      }
+      for (const check of selected.skipped) {
+        process.stdout.write(`  [skip] ${check.id} (${check.reason})\n`);
+      }
+      for (const gap of selected.unverified) {
+        process.stdout.write(`  [unverified] ${gap.id} (${gap.reason})\n`);
+      }
+      for (const gap of unverifiedPlatforms) {
+        process.stdout.write(`  [platform gap] ${gap}\n`);
+      }
+    }
+    rmSync(logDir, { recursive: true, force: true });
+    return;
+  }
+
+  let queueStore = null;
+  let reservation = null;
+  let queueInfo = null;
+  let workspaceRun = null;
+  let cleaned = false;
+  const activeContainers = new Set();
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    for (const name of activeContainers) {
+      spawnSync("docker", ["rm", "--force", name], { stdio: "ignore" });
+    }
+    activeContainers.clear();
+    if (reservation && queueStore) queueStore.release(reservation.token);
+    if (workspaceRun) workspaceRun.cleanup();
+  };
+  const onSignal = (signal) => {
+    process.stderr.write(
+      `local-ci interrupted (${signal}); releasing resources\n`,
+    );
+    cleanup();
+    process.exit(signal === "SIGINT" ? 130 : 143);
+  };
+  let budget = provisional;
+  try {
+    const needsQueue =
+      opts.queueEnabled &&
+      process.env.BB_CI_QUEUE !== "0" &&
+      selected.checks.length > 0 &&
+      (opts.resume
+        ? !selected.checks.every(
+            (check) =>
+              check.resumable &&
+              receiptEvaluation({
+                receipts: receiptStore,
+                check,
+                ctx,
+                imageId,
+              }).valid,
+          )
+        : true);
+    if (needsQueue) {
+      queueStore = new QueueStore({ dir: opts.queueDir ?? defaultQueueDir() });
+      const startedWaiting = Date.now();
+      let lastWait = "";
+      const acquisition = queueStore.acquire({
+        profile,
+        label: `${repoRoot.split("/").at(-1)}@${headSha.slice(0, 8)}`,
+        cwd: repoRoot,
+        timeoutMs: opts.queueTimeoutMs,
+        exclusive,
+        onWait: (decision) => {
+          const text = `queue position ${decision.position}: ${decision.reason}`;
+          if (text !== lastWait) {
+            lastWait = text;
+            process.stderr.write(`[queue] ${text}\n`);
+          }
+        },
+      });
+      reservation = acquisition.reservation;
+      budget = budgetFromAllocation(reservation, profile);
+      queueInfo = {
+        profile,
+        waitedMs: Date.now() - startedWaiting,
+        positionAtStart: acquisition.position ?? 1,
+        capacity: {
+          effectiveCpus: acquisition.capacity.effectiveCpus,
+          heavySlots: acquisition.capacity.heavySlots,
+        },
+        allocationReason: `admitted ${reservation.cpuQuotaPercent}% CPU, ${formatGiB(reservation.memoryMaxBytes)}`,
+      };
+      Object.assign(env, frozenEnv(budget));
+      selected = resolveChecks({
+        repoRoot,
+        selection: plan,
+        changedFiles,
+        baseRef: opts.base,
+        baseSha,
+        depsChanged,
+        hasXvfb,
+        budget,
+        only: opts.only,
+        executionMode,
+        fullRun: opts.full,
+        queryArtifactsDir,
+      });
+    } else {
+      Object.assign(env, frozenEnv(budget));
+    }
+    process.once("SIGINT", onSignal);
+    process.once("SIGTERM", onSignal);
+    ctx.budget = budget;
+    ctx.imageId = imageId;
+
+    const runResults = [];
+    const progress = (entry) => {
+      if (opts.json) return;
+      if (entry.status === "running") {
+        process.stderr.write(`[START] ${entry.id} (${entry.reuseReason})\n`);
+        return;
+      }
+      const tag =
+        entry.status === "passed"
+          ? entry.reused
+            ? "REUSE"
+            : "PASS"
+          : entry.status === "skipped"
+            ? "SKIP"
+            : "FAIL";
+      const extra = entry.reused
+        ? " (receipt)"
+        : entry.status === "failed" && entry.logPath
+          ? ` -> ${entry.logPath}`
+          : "";
+      process.stderr.write(
+        `[${tag} ${formatDuration(entry.durationMs ?? 0)}] ${entry.id}${extra}\n`,
+      );
+    };
+
+    const executeCheck = async (check, retry = false) => {
+      const safeId = check.id.replace(/[^a-zA-Z0-9._-]+/gu, "_");
+      const logPath = join(logDir, `${safeId}${retry ? ".retry" : ""}.log`);
+      if (executionMode === "docker") {
+        if (!workspaceRun) {
+          image ??= resolveImage({ repoRoot, build: opts.buildImage });
+          imageId = image.id;
+          ctx.imageId = imageId;
+          const selectedBudget = budget;
+          workspaceRun = prepareDockerRun({
+            repoRoot,
+            headSha,
+            imageId: image.id,
+            selected: selectedBudget,
+            env,
+            keepWorkspace: opts.keepWorkspace,
+          });
+          workspaceRun.image = image;
+          if (queueStore && reservation) {
+            queueStore.attachContainer(reservation.token, workspaceRun.name);
+          }
+          mkdirSync(join(workspaceRun.paths.outputsDir, "query-functions"), {
+            recursive: true,
+          });
+          chmodSync(
+            join(workspaceRun.paths.outputsDir, "query-functions"),
+            0o777,
+          );
+          if (
+            selected.checks.some((entry) => entry.dependencyScope !== "none")
+          ) {
+            process.stderr.write(
+              "[docker] bootstrapping workspace dependencies\n",
+            );
+            const boot = bootstrapDocker(workspaceRun, {
+              rootOnly: profile === "light",
+              logPath: join(logDir, "docker-bootstrap.log"),
+            });
+            if (boot.exitCode !== 0) {
+              throw new Error(
+                `Docker workspace dependency install failed; see ${join(logDir, "docker-bootstrap.log")}`,
+              );
+            }
+          }
+        }
+        const startedAt = Date.now();
+        let lastPeaks = null;
+        for (const command of check.commands) {
+          const commandName =
+            command.command === process.execPath ? "node" : command.command;
+          const hostCwd = command.cwd ?? repoRoot;
+          const relativeCwd = relative(repoRoot, hostCwd);
+          if (relativeCwd.startsWith("..")) {
+            throw new Error(
+              `Check ${check.id} runs outside the repository (${hostCwd})`,
+            );
+          }
+          const result = runDockerCommand({
+            run: workspaceRun,
+            command: commandName,
+            args: command.args,
+            cwd: relativeCwd || ".",
+            env:
+              check.id === "maintenance-fixtures"
+                ? command.env
+                : {
+                    ...frozenEnv(budget),
+                    ...(env.TURBO_FORCE === "true"
+                      ? { TURBO_FORCE: "true" }
+                      : {}),
+                    ...command.env,
+                  },
+            timeoutMs: 45 * 60_000,
+            logPath,
+            append: check.commands.indexOf(command) > 0,
+            onCreate: (containerName) => {
+              activeContainers.add(containerName);
+              if (queueStore && reservation) {
+                queueStore.attachContainer(reservation.token, containerName);
+              }
+            },
+          });
+          activeContainers.delete(result.container);
+          lastPeaks = {
+            memoryPeakBytes:
+              Math.max(
+                result.peaks?.memoryPeakBytes ?? 0,
+                lastPeaks?.memoryPeakBytes ?? 0,
+              ) || null,
+            cpuUsageUsec:
+              (lastPeaks?.cpuUsageUsec ?? 0) +
+              (result.peaks?.cpuUsageUsec ?? 0),
+          };
+          appendFileSync(
+            logPath,
+            `\n[docker] exit ${result.exitCode}: ${commandName} ${command.args.join(" ")}\n`,
+          );
+          if (result.exitCode !== 0) {
+            const tail = existsSync(logPath)
+              ? readFileSync(logPath, "utf8")
+                  .split("\n")
+                  .slice(-40)
+                  .join("\n")
+                  .trim()
+              : null;
+            return {
+              status: "failed",
+              exitCode: result.exitCode,
+              durationMs: Date.now() - startedAt,
+              logPath,
+              tail,
+              peaks: lastPeaks,
+            };
+          }
+        }
+        return {
+          status: "passed",
+          durationMs: Date.now() - startedAt,
+          logPath,
+          peaks: lastPeaks,
+        };
+      }
+
+      const startedAt = Date.now();
+      for (const command of check.commands) {
+        const commandEnv = buildStepEnv(env, {
+          ...frozenEnv(budget),
+          ...command.env,
+          ...(reservation
+            ? { BB_CI_RESERVATION: reservation.token }
+            : opts.queueEnabled
+              ? {}
+              : { BB_CI_QUEUE: "0" }),
+        });
+        if (check.id === "maintenance-fixtures") {
+          for (const key of Object.keys(commandEnv))
+            if (key.startsWith("BB_RESOURCE_") || key === "BB_CI_RESERVATION")
+              delete commandEnv[key];
+        }
+        let commandName = command.command;
+        let args = command.args;
+        if (
+          check.nativeIsolation &&
+          process.platform === "linux" &&
+          existsSync(join(repoRoot, "scripts/run-resource-isolated"))
+        ) {
+          commandName = join(repoRoot, "scripts/run-resource-isolated");
+          args = [
+            "--profile",
+            check.profile,
+            "--",
+            "bash",
+            "-c",
+            'echo BB_CHECK_STARTED >&2; exec "$@"',
+            "bb-check",
+            command.command,
+            ...command.args,
+          ];
+        }
+        const fd = openSync(logPath, "a");
+        let child;
+        try {
+          child = spawnSync(commandName, args, {
+            cwd: command.cwd ?? repoRoot,
+            env: commandEnv,
+            stdio: ["ignore", fd, fd],
+            timeout: 45 * 60_000,
+          });
+        } finally {
+          closeSync(fd);
+        }
+        const exitCode = child.status ?? 1;
+        appendFileSync(
+          logPath,
+          `\n[local] exit ${exitCode}: ${commandName} ${args.join(" ")}\n`,
+        );
+        if (exitCode !== 0) {
+          const tail = readFileSync(logPath, "utf8")
+            .split("\n")
+            .slice(-40)
+            .join("\n")
+            .trim();
+          return {
+            status: "failed",
+            scopeRefused:
+              commandName !== command.command &&
+              (readFileSync(logPath, "utf8").match(/^BB_CHECK_STARTED$/gmu)
+                ?.length ?? 0) <= check.commands.indexOf(command),
+            signal: child.signal,
+            exitCode,
+            durationMs: Date.now() - startedAt,
+            logPath,
+            tail,
+          };
+        }
+      }
+      return { status: "passed", durationMs: Date.now() - startedAt, logPath };
+    };
+
+    if (
+      executionMode === "docker" &&
+      selected.checks.some(
+        (check) =>
+          !opts.resume ||
+          !check.resumable ||
+          !receiptEvaluation({
+            receipts: receiptStore,
+            check,
+            ctx,
+            imageId,
+          }).valid,
+      )
+    ) {
+      image = resolveImage({ repoRoot, build: opts.buildImage });
+      imageId = image.id;
+      ctx.imageId = imageId;
+    }
+    mkdirSync(join(logDir, "query-functions"), { recursive: true });
+    const startedAt = Date.now();
+    const execution = await executeChecks({
+      checks: selected.checks,
+      ctx,
+      imageId,
+      receipts: receiptStore,
+      reuse: opts.resume,
+      retryFailed: opts.retryFailed,
+      execute: async (check, retry) => {
+        const result = await executeCheck(check, retry);
+        const output = readFileSync(result.logPath, "utf8");
+        return {
+          ...result,
+          cacheSummary:
+            output.match(/Cached:\s+\d+ cached,\s+\d+ total/gu) ?? [],
+        };
+      },
+      onProgress: progress,
+      continueOnError: opts.continueOnError,
+    });
+    runResults.push(...execution.results);
+    const skippedResults = selected.skipped.map((check) => ({
+      id: check.id,
+      title: check.title,
+      gate: check.gate,
+      status: "skipped",
+      reason: check.reason,
+      durationMs: 0,
+      reused: false,
+    }));
+    const allResults = [...runResults, ...skippedResults];
+    const failed = execution.failed;
+    const passed = allResults.filter((entry) => entry.status === "passed");
+    const skipped = allResults.filter((entry) => entry.status === "skipped");
+    const unverified = [
+      ...selected.unverified.map((entry) => ({
+        id: entry.id,
+        reason: entry.reason,
+      })),
+      ...allResults
+        .filter((entry) => entry.status === "unverified")
+        .map((entry) => ({
+          id: entry.id,
+          reason: entry.reason,
+        })),
+    ];
+    const report = {
+      schemaVersion: 2,
+      ok: !failed,
+      outcome: failed
+        ? "failed"
+        : opts.only ||
+            executionMode === "native" ||
+            unverified.length ||
+            unverifiedPlatforms.length
+          ? "incomplete"
+          : "passed",
+      headSha,
+      treeSha,
+      baseRef: opts.base,
+      baseSha,
+      dirty,
+      stage: opts.stage,
+      forced: env.TURBO_FORCE === "true",
+      planReason: plan.reason,
+      durationMs: Date.now() - startedAt,
+      nodeVersion: process.version,
+      platform: process.platform,
+      arch: process.arch,
+      environment: {
+        mode: executionMode,
+        diagnostics: executionMode === "native",
+        image,
+        uid: process.getuid?.() ?? null,
+        cleanEnv: executionMode === "docker",
+      },
+      budget: {
+        cpuQuotaPercent: budget.cpuQuotaPercent,
+        memoryMaxBytes: budget.memoryMaxBytes,
+        memoryHighBytes: budget.memoryHighBytes,
+        turboConcurrency: budget.turboConcurrency,
+        vitestWorkers: budget.vitestWorkers,
+      },
+      queue: queueInfo,
+      resources: {
+        peakMemoryBytes: Math.max(
+          0,
+          ...allResults.map((entry) => entry.peaks?.memoryPeakBytes ?? 0),
+        ),
+        cpuUsageUsec: allResults.reduce(
+          (total, entry) => total + (entry.peaks?.cpuUsageUsec ?? 0),
+          0,
+        ),
+        measured: allResults.some(
+          (entry) => entry.peaks?.memoryPeakBytes != null,
+        ),
+      },
+      results: allResults,
+      coverage: {
+        passed: passed.map((entry) => entry.id),
+        skipped: skipped.map((entry) => entry.id),
+        unverified,
+      },
+      unverifiedPlatforms,
+      gaps: [
+        ...(opts.only
+          ? [`Diagnostic selection limited to ${opts.only.join(", ")}`]
+          : []),
+        ...(selectionFallback ? [selectionFallback] : []),
+        ...unverifiedPlatforms,
+        ...(executionMode === "native"
+          ? [
+              "Native diagnostics do not provide Docker-equivalent environment coverage.",
+            ]
+          : []),
+      ],
+      logDir: failed ? logDir : null,
+      commentUrl: null,
+    };
+    if (!failed && !opts.keepWorkspace) {
+      workspaceRun?.cleanup();
+      workspaceRun = null;
+      rmSync(logDir, { recursive: true, force: true });
+      for (const entry of report.results) {
+        entry.logPath = null;
+        if (entry.firstAttempt) entry.firstAttempt.logPath = null;
+      }
+      report.logDir = null;
+    }
+    const markdown = formatMarkdownReport(report);
+    if (opts.reportFile) {
+      writeFileSync(
+        opts.reportFile,
+        opts.reportFile.endsWith(".json")
+          ? `${JSON.stringify(report, null, 2)}\n`
+          : markdown,
+      );
+    }
+    if (!failed && opts.postPr !== null) {
+      report.commentUrl = postPrComment({
+        repo: opts.repo,
+        prNumber: opts.postPr,
+        headSha,
+        markdown,
+      });
+    }
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    } else {
+      process.stdout.write(markdown);
+      if (report.commentUrl) {
+        process.stdout.write(`Posted PR comment: ${report.commentUrl}\n`);
+      }
+      if (failed) {
+        const firstFail = allResults.find((entry) => entry.status === "failed");
+        if (firstFail?.tail) {
+          process.stderr.write(
+            `\n--- tail of ${firstFail.id} (${firstFail.logPath}) ---\n${firstFail.tail}\n`,
+          );
+        }
+      }
+    }
+    if (failed) process.exitCode = 1;
+  } finally {
+    cleanup();
+    process.removeListener("SIGINT", onSignal);
+    process.removeListener("SIGTERM", onSignal);
+  }
 }
 
 function postPrComment({ repo, prNumber, headSha, markdown }) {
@@ -668,221 +1321,11 @@ function postPrComment({ repo, prNumber, headSha, markdown }) {
       `Refusing to post to PR #${prNumber}: remote head (${pr.headRefOid}) does not match local HEAD (${headSha}). Push first.`,
     );
   }
-  const url = execFileSync(
+  return execFileSync(
     "gh",
     ["pr", "comment", String(prNumber), "-R", repo, "--body-file", "-"],
-    {
-      input: markdown,
-      encoding: "utf8",
-    },
+    { input: markdown, encoding: "utf8" },
   ).trim();
-  return url;
-}
-
-function main() {
-  const opts = parseCliArgs(process.argv.slice(2));
-  const repoRoot = git(["rev-parse", "--show-toplevel"], process.cwd());
-  if (!existsSync(join(repoRoot, "node_modules"))) {
-    throw new Error(
-      `Missing node_modules in ${repoRoot}. Run pnpm install --frozen-lockfile --prefer-offline first.`,
-    );
-  }
-  const dirtyStatus = git(["status", "--short"], repoRoot);
-  const dirty = dirtyStatus.length > 0;
-  if (dirty && !opts.skipDirtyCheck) {
-    throw new Error(
-      "Working tree has uncommitted changes. Commit first or pass --skip-dirty-check.",
-    );
-  }
-  if (dirty && opts.postPr !== null) {
-    throw new Error("Refusing --post-pr on a dirty working tree.");
-  }
-
-  const headSha = git(["rev-parse", "HEAD"], repoRoot);
-  const baseSha = git(["merge-base", opts.base, "HEAD"], repoRoot);
-  const changedFiles = git(
-    ["diff", "--name-only", "--no-renames", baseSha, "HEAD", "--"],
-    repoRoot,
-  )
-    .split("\n")
-    .filter(Boolean);
-
-  const env = buildStepEnv(process.env);
-  const logDir = mkdtempSync(
-    join(tmpdir(), `bb-local-ci-${headSha.slice(0, 8)}-`),
-  );
-  const queryArtifactsDir = join(logDir, "query-functions");
-  const plan = computeCiPlan({
-    repoRoot,
-    baseSha,
-    full: opts.full,
-    tempDir: logDir,
-    env,
-  });
-  const depsChanged =
-    execFileSync(
-      process.execPath,
-      ["scripts/ci-dependencies-changed.mjs", baseSha],
-      { cwd: repoRoot, env, encoding: "utf8" },
-    ).trim() === "true";
-  const hasXvfb = commandExists("xvfb-run");
-  const useIsolated =
-    process.platform === "linux" &&
-    existsSync(join(repoRoot, "scripts/run-resource-isolated"));
-
-  const steps = buildCheckSteps({
-    plan,
-    baseRef: opts.base,
-    baseSha,
-    changedFiles,
-    depsChanged,
-    hasXvfb,
-    queryArtifactsDir,
-  });
-  const unverifiedPlatforms = detectUnverifiedPlatforms({
-    plan,
-    changedFiles,
-    hasXvfb,
-  });
-
-  if (opts.dryRun) {
-    rmSync(logDir, { recursive: true, force: true });
-    const dryPayload = {
-      dryRun: true,
-      headSha,
-      baseRef: opts.base,
-      baseSha,
-      dirty,
-      changedFiles,
-      depsChanged,
-      planReason: plan.reason,
-      steps: steps.map((step) => ({
-        id: step.id,
-        gate: step.gate,
-        skipReason: step.skipReason ?? null,
-        isolated: Boolean(step.isolated),
-        command: step.command
-          ? [step.command, ...(step.args ?? [])].join(" ")
-          : null,
-      })),
-      unverifiedPlatforms,
-    };
-    if (opts.json) {
-      process.stdout.write(`${JSON.stringify(dryPayload, null, 2)}\n`);
-    } else {
-      process.stdout.write(
-        `Local CI dry-run for ${headSha.slice(0, 10)} (base ${opts.base} @ ${baseSha.slice(0, 10)})\n`,
-      );
-      process.stdout.write(`Selection: ${plan.reason}\n`);
-      for (const step of dryPayload.steps) {
-        process.stdout.write(
-          step.skipReason
-            ? `  [skip] ${step.id} (${step.skipReason})\n`
-            : `  [run${step.isolated ? " isolated" : ""}] ${step.id} (${step.gate})\n`,
-        );
-      }
-      if (unverifiedPlatforms.length > 0) {
-        process.stdout.write("Unverified platforms:\n");
-        for (const gap of unverifiedPlatforms) {
-          process.stdout.write(`  - ${gap}\n`);
-        }
-      }
-    }
-    return;
-  }
-
-  const startedAt = Date.now();
-  const results = [];
-  let failed = false;
-  for (const step of steps) {
-    const result = runStep({
-      step,
-      repoRoot,
-      baseEnv: env,
-      logDir,
-      useIsolated,
-    });
-    results.push(result);
-    if (!opts.json) {
-      const tag =
-        result.status === "passed"
-          ? "PASS"
-          : result.status === "skipped"
-            ? "SKIP"
-            : "FAIL";
-      const extra =
-        result.status === "skipped"
-          ? ` (${result.skipReason})`
-          : result.status === "failed"
-            ? ` -> ${result.logPath}`
-            : "";
-      process.stderr.write(
-        `[${tag} ${formatDuration(result.durationMs)}] ${result.id}${extra}\n`,
-      );
-    }
-    if (result.status === "failed") {
-      failed = true;
-      if (!opts.continueOnError) break;
-    }
-  }
-
-  const report = {
-    ok: !failed,
-    headSha,
-    baseRef: opts.base,
-    baseSha,
-    dirty,
-    planReason: plan.reason,
-    durationMs: Date.now() - startedAt,
-    nodeVersion: process.version,
-    platform: process.platform,
-    arch: process.arch,
-    results,
-    unverifiedPlatforms,
-    logDir: failed ? logDir : null,
-    commentUrl: null,
-  };
-
-  const markdown = formatMarkdownReport(report);
-  if (opts.reportFile) {
-    writeFileSync(
-      opts.reportFile,
-      opts.reportFile.endsWith(".json")
-        ? `${JSON.stringify(report, null, 2)}\n`
-        : markdown,
-    );
-  }
-  if (!failed) {
-    rmSync(logDir, { recursive: true, force: true });
-    if (opts.postPr !== null) {
-      report.commentUrl = postPrComment({
-        repo: opts.repo,
-        prNumber: opts.postPr,
-        headSha,
-        markdown,
-      });
-    }
-  }
-
-  if (opts.json) {
-    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-  } else {
-    process.stdout.write(markdown);
-    if (report.commentUrl) {
-      process.stdout.write(`Posted PR comment: ${report.commentUrl}\n`);
-    }
-    if (failed) {
-      const firstFail = results.find((entry) => entry.status === "failed");
-      if (firstFail?.tail) {
-        process.stderr.write(
-          `\n--- tail of ${firstFail.id} (${firstFail.logPath}) ---\n${firstFail.tail}\n`,
-        );
-      }
-    }
-  }
-  if (failed) {
-    process.exitCode = 1;
-  }
 }
 
 if (
@@ -890,7 +1333,7 @@ if (
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
   try {
-    main();
+    await main();
   } catch (error) {
     process.stderr.write(
       `local-ci error: ${error instanceof Error ? error.message : String(error)}\n`,

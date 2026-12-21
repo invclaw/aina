@@ -1,16 +1,22 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { resolveCiStage } from "./lib/ci-stage.mjs";
+import { relatedTests } from "./safari/related.mjs";
 import { changedQueryFiles } from "./lib/pr-query-functions.mjs";
 
 const { values } = parseArgs({
   options: {
+    stage: { type: "string" },
     full: { type: "boolean", default: false },
     integration: { type: "boolean", default: false },
     base: { type: "string" },
     affected: { type: "string" },
   },
 });
+const stage = resolveCiStage(values);
+values.full = stage === "full";
+const fast = stage === "fast";
 const shards = JSON.parse(readFileSync("scripts/ci-test-shards.json", "utf8"));
 const full = {
   tests: {
@@ -105,6 +111,7 @@ function isStandaloneMaintenancePath(path) {
       "scripts/local-release.test.mjs",
       "scripts/fork-cutover.mjs",
       "scripts/run-resource-isolated",
+      ".github/PULL_REQUEST_TEMPLATE.md",
       ".github/workflows/fork-release.yml",
       ".github/workflows/fork-maintenance.yml",
       ".github/workflows/safari-compat.yml",
@@ -112,6 +119,7 @@ function isStandaloneMaintenancePath(path) {
       ".github/workflows/deploy-telemetry.yml",
       ".github/workflows/deploy-telemetry-db.yml",
     ].includes(path) ||
+    /^\.github\/ISSUE_TEMPLATE\/[^/]+\.(?:ya?ml|md)$/u.test(path) ||
     /^(?:scripts\/(?:safari|fork-release)\/|\.bb\/skills\/)/u.test(path)
   );
 }
@@ -168,7 +176,7 @@ function select() {
   const items = result?.data?.affectedTasks?.items;
   if (!Array.isArray(items) || result.errors?.length)
     throw new Error("Invalid Turbo change query");
-  const tasks = items.map((item) => {
+  let tasks = items.map((item) => {
     if (
       typeof item?.name !== "string" ||
       typeof item?.package?.name !== "string" ||
@@ -178,6 +186,49 @@ function select() {
       throw new Error("Invalid affected task");
     return { name: item.name, package: item.package.name };
   });
+  const standalone =
+    paths.length > 0 &&
+    paths.every(
+      (path) =>
+        /^(?:apps|packages|plugins)\/[^/]+\/.+\.test\.[cm]?[jt]sx?$/u.test(
+          path,
+        ) &&
+        !/(?:^|\/)(?:helpers|fixtures|__fixtures__|test-helpers|drizzle|plugin-sdk|desktop|db)(?:\/|$)/u.test(
+          path,
+        ),
+    );
+  const leaf =
+    paths.length > 0 &&
+    paths.every(
+      (path) =>
+        /^(?:apps\/(?:app|web)\/src|plugins\/(?!provider-|mcp-gateway\/)[^/]+\/src)\/.+\.[jt]sx?$/u.test(
+          path,
+        ) && !/(?:test|helper|fixture|shared)/iu.test(path),
+    );
+  const narrow = fast && (standalone || leaf);
+  let files = [];
+  if (narrow) {
+    const dirs = new Set(
+      paths.map((path) => path.split("/").slice(0, 2).join("/")),
+    );
+    const owners = new Set();
+    for (const dir of dirs) {
+      const manifest = JSON.parse(readFileSync(dir + "/package.json", "utf8"));
+      owners.add(manifest.name);
+      if (dirs.size === 1 && manifest.scripts?.test?.includes("vitest run"))
+        files = relatedTests(
+          dir,
+          paths.map((path) => path.slice(dir.length + 1)),
+        );
+    }
+    for (const name of owners) {
+      if (!tasks.some((task) => task.package === name && task.name === "test"))
+        throw new Error("Missing owner test");
+    }
+    tasks = tasks.filter(
+      (task) => owners.has(task.package) && task.name !== "build",
+    );
+  }
   const tests = new Set(
     tasks.filter((task) => task.name === "test").map((task) => task.package),
   );
@@ -202,6 +253,20 @@ function select() {
         ),
     );
   const windowsAffected = paths.some(touchesWindows);
+  if (
+    !values.full &&
+    paths.some((path) =>
+      /^packages\/db\/(?:drizzle|migrations)\//u.test(path),
+    ) &&
+    !tests.has("@bb/db")
+  )
+    throw new Error("Migration without database tests");
+  if (
+    !values.full &&
+    paths.some((path) => path.startsWith("packages/plugin-sdk/")) &&
+    !tests.has("@get-bb/plugin-sdk")
+  )
+    throw new Error("Missing SDK checks");
   if (values.full) return { ...full, mcpGateway };
   const unmapped = paths.filter((path) => !known.test(path));
   if (unmapped.length > 0) {
@@ -252,11 +317,18 @@ function select() {
       const selected = [...tests].filter((name) =>
         matchesFilter(name, entry.filter),
       );
+      if (
+        files.length &&
+        entry.vitestShard &&
+        !entry.vitestShard.startsWith("1/")
+      )
+        return [];
       return selected.length === 0
         ? []
         : [
             {
               ...entry,
+              ...(files.length ? { vitestShard: "", testFiles: files } : {}),
               mobile: selected.includes("@bb/mobile"),
               filter: selected
                 .sort()
@@ -278,7 +350,7 @@ function select() {
       shards.foundation.some((name) =>
         tasks.some((task) => task.package === name),
       ),
-    packaging,
+    packaging: !narrow && packaging,
     windowsPackaging: packaging && windowsAffected,
     packagingMacos: false,
     mcpGateway,
@@ -288,8 +360,10 @@ function select() {
       ),
     ),
     forks:
-      paths.some((path) => path.startsWith("packages/plugin-sdk/")) ||
-      (!appOnly && tasks.some((task) => task.package.startsWith("bb-plugin-"))),
+      !narrow &&
+      (paths.some((path) => path.startsWith("packages/plugin-sdk/")) ||
+        (!appOnly &&
+          tasks.some((task) => task.package.startsWith("bb-plugin-")))),
     buildNeeded: buildPackages.length > 0,
     staticNeeded: staticPackages.length > 0,
     appBuild: tasks.some(
@@ -298,10 +372,12 @@ function select() {
     sdkBuild: tasks.some(
       (task) => task.package === "@get-bb/plugin-sdk" && task.name === "build",
     ),
-    renderInvariants: paths.some(touchesRenderedClient),
+    renderInvariants: !narrow && paths.some(touchesRenderedClient),
     buildFilters: filtersFor(buildPackages),
     staticFilters: filtersFor(staticPackages),
-    reason: `Affected checks for ${paths.length} changed paths`,
+    reason: narrow
+      ? "Fast owner checks"
+      : `Affected checks for ${paths.length} changed paths`,
   };
 }
 

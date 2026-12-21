@@ -1,8 +1,15 @@
+import { localeCatalogs } from "./sidebar-customize-panel-locales.js";
 import { useEffect, useRef, type ReactNode } from "react";
+import { createSharedTranslator } from "../../lib/document-locale";
 import { Button } from "./button";
 import { CHROME_SECTION_LABEL_CLASS } from "./chrome-style-tokens";
 import { cn } from "../../lib/utils";
 import { isNonImeKey } from "../../lib/ime-keyboard";
+
+const messages = createSharedTranslator("shared-ui-sidebar-customize-panel", {
+  en: { done: "Done" },
+  ...localeCatalogs,
+});
 
 export function SidebarCustomizePanel({
   autoFocusDone = false,
@@ -19,6 +26,8 @@ export function SidebarCustomizePanel({
   title: string;
   variant: "compact" | "card";
 }) {
+  const { t } = messages.useTranslate();
+  const doneLabel = t("done");
   const testId =
     testIdPrefix === undefined ? undefined : `${testIdPrefix}-customize-inline`;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -56,7 +65,7 @@ export function SidebarCustomizePanel({
             className="h-7 shrink-0 px-2 text-xs text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent focus-visible:ring-2 max-md:pointer-coarse:h-9 max-md:pointer-coarse:text-sm"
             onClick={onDone}
           >
-            Done
+            {doneLabel}
           </Button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pt-1">{children}</div>
@@ -95,7 +104,7 @@ export function SidebarCustomizePanel({
           className="h-6 shrink-0 px-2 text-xs text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent focus-visible:ring-2"
           onClick={onDone}
         >
-          Done
+          {doneLabel}
         </Button>
       </div>
       {children}

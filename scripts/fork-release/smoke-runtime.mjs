@@ -1,4 +1,8 @@
-import { verifyEdition } from "./enhanced/smoke.mjs";
+import {
+  verifyEdition,
+  verifyAntigravity,
+  verifySavedProfiles,
+} from "./enhanced/smoke.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -192,6 +196,14 @@ try {
         `Runtime health or builtin plugin check timed out\n${output}`,
       );
   }
+  const baseline = process.argv.includes("--agy-baseline")
+    ? await import("./enhanced/agy-baseline.mjs")
+    : null;
+  if (baseline) {
+    assert.ok(linux);
+    delete env.AGY_ACP_STATE_DIR;
+    await baseline.prepareBaseline(runtime, env);
+  }
   await start();
   async function restart() {
     await stop();
@@ -200,9 +212,25 @@ try {
     runtime = next;
     await start();
   }
-  await verifyEdition({ runtime, manifest, invoke, env, restart });
-  if (linux) {
+  if (baseline) {
+    await baseline.verifyBaseline(runtime, env, invoke);
+  } else {
+    await verifyEdition({ runtime, manifest, invoke, env, restart });
+  }
+  if (linux && !baseline) {
     await stop();
+    const { DatabaseSync } = await import("node:sqlite");
+    const db = new DatabaseSync(join(temp, "data", "bb.db"));
+    try {
+      assert.equal(
+        db
+          .prepare("DELETE FROM app_settings_values WHERE key = ?")
+          .run("pluginSuccession:antigravity-v1").changes,
+        1,
+      );
+    } finally {
+      db.close();
+    }
     const old = manifest.version + "-fork.20000101.1";
     await writeFile(
       join(runtime, "release.json"),
@@ -253,14 +281,16 @@ try {
       providers.find((p) => p.id === "acp-cursor-sdk").enabled,
       false,
     );
-    assert.equal(
-      providers.find((p) => p.id === "acp-agy").displayName,
-      "My AGY",
+    assert.equal(verifyAntigravity(providers).available, true);
+    verifySavedProfiles(invoke, providers);
+    const config = JSON.parse(
+      invoke("bb", ["plugin", "config", "bb--provider-antigravity", "--json"]),
     );
+    assert.equal(config.values.stateDir, join(env.HOME, "old-state"));
     console.log("Linux rollback, retry and restart passed", manifest.tag);
   }
   process.stdout.write(
-    `Standalone runtime passed: ${manifest.tag} ${manifest.platform}-${manifest.arch} ${manifest.source}\n`,
+    `${baseline ? "AGY fixture baseline" : "Standalone runtime"} passed: ${manifest.tag} ${manifest.platform}-${manifest.arch} ${manifest.source}\n`,
   );
 } finally {
   await stop();

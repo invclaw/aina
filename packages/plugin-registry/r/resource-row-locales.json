@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "resource-row-locales",
+  "type": "registry:ui",
+  "title": "resource-row-locales",
+  "description": "BB ui \"resource-row-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/resource/row-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": { retry: \"重试\" },\n  \"zh-TW\": { retry: \"重試\" },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/resource/row-locales.ts"
+    }
+  ]
+}

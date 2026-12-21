@@ -7,12 +7,14 @@
   "registryDependencies": [
     "@bb/activity-motion",
     "@bb/button",
-    "@bb/icon"
+    "@bb/document-locale",
+    "@bb/icon",
+    "@bb/thread-unarchive-button-locales"
   ],
   "files": [
     {
       "path": "registry/components/ui/thread-unarchive-button.tsx",
-      "content": "import { Button } from \"./button\";\nimport { ActivityMotion } from \"./activity-motion\";\nimport { Icon } from \"./icon\";\n\nexport function ThreadUnarchiveButton({\n  isPending,\n  onUnarchive,\n  variant = \"icon\",\n}: {\n  isPending?: boolean;\n  onUnarchive: () => void;\n  variant?: \"icon\" | \"secondary\";\n}) {\n  const isSecondary = variant === \"secondary\";\n  return (\n    <Button\n      type=\"button\"\n      variant={isSecondary ? \"secondary\" : \"ghost\"}\n      size={isSecondary ? undefined : \"icon\"}\n      aria-label=\"Unarchive thread\"\n      onClick={onUnarchive}\n      disabled={Boolean(isPending)}\n      className={\n        isSecondary ? \"h-7 shrink-0 px-2.5 text-xs font-normal\" : \"size-6\"\n      }\n    >\n      {isSecondary ? (\n        isPending ? (\n          \"Restoring…\"\n        ) : (\n          \"Unarchive\"\n        )\n      ) : isPending ? (\n        <ActivityMotion motion=\"spin\" icon=\"Spinner\" iconClassName=\"size-3\" />\n      ) : (\n        <Icon name=\"ArchiveRestore\" className=\"size-3\" />\n      )}\n    </Button>\n  );\n}\n",
+      "content": "import { localeCatalogs } from \"./thread-unarchive-button-locales.js\";\nimport { Button } from \"./button\";\nimport { createSharedTranslator } from \"../../lib/document-locale\";\nimport { ActivityMotion } from \"./activity-motion\";\nimport { Icon } from \"./icon\";\n\nconst threadUnarchiveI18n = createSharedTranslator(\n  \"shared-ui-thread-unarchive-button\",\n  {\n    en: {\n      ariaLabel: \"Unarchive thread\",\n      restoring: \"Restoring…\",\n      unarchive: \"Unarchive\",\n    },\n    ...localeCatalogs,\n  },\n);\n\nexport function ThreadUnarchiveButton({\n  isPending,\n  onUnarchive,\n  variant = \"icon\",\n}: {\n  isPending?: boolean;\n  onUnarchive: () => void;\n  variant?: \"icon\" | \"secondary\";\n}) {\n  const { t } = threadUnarchiveI18n.useTranslate();\n  const isSecondary = variant === \"secondary\";\n  return (\n    <Button\n      type=\"button\"\n      variant={isSecondary ? \"secondary\" : \"ghost\"}\n      size={isSecondary ? undefined : \"icon\"}\n      aria-label={t(\"ariaLabel\")}\n      onClick={onUnarchive}\n      disabled={Boolean(isPending)}\n      className={\n        isSecondary ? \"h-7 shrink-0 px-2.5 text-xs font-normal\" : \"size-6\"\n      }\n    >\n      {isSecondary ? (\n        isPending ? (\n          t(\"restoring\")\n        ) : (\n          t(\"unarchive\")\n        )\n      ) : isPending ? (\n        <ActivityMotion motion=\"spin\" icon=\"Spinner\" iconClassName=\"size-3\" />\n      ) : (\n        <Icon name=\"ArchiveRestore\" className=\"size-3\" />\n      )}\n    </Button>\n  );\n}\n",
       "type": "registry:ui",
       "target": "components/ui/thread-unarchive-button.tsx"
     }

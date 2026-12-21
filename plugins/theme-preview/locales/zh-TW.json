@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "主題預覽器",
+    "description": "在代表性應用畫面、元件、浮層、樣式權杖與對比度檢查器中預覽並驗證 bb 主題。"
+  },
+  "navPanels": {
+    "preview": {
+      "title": "主題預覽"
+    }
+  }
+}

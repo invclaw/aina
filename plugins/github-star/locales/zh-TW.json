@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "GitHub 點星提示",
+    "description": "在傳送若干則訊息後提示一次為專案點亮 GitHub Star。"
+  }
+}

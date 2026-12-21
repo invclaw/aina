@@ -8,8 +8,10 @@ import {
   skillsQueryClient,
 } from "./detail-queries";
 import { parseSkillsPage } from "./routes";
+import { skillsI18n } from "./i18n";
 
 export function useSkillsPageTitle({ subPath }: PluginNavPanelProps) {
+  const { t } = skillsI18n.useI18n();
   const page = parseSkillsPage(subPath);
   const sdk = useSdk();
   const client = skillsQueryClient(sdk);
@@ -31,13 +33,17 @@ export function useSkillsPageTitle({ subPath }: PluginNavPanelProps) {
   );
   if (page.kind === "not-found") return null;
   const library = page.kind === "library" || page.kind === "skill";
-  const collection = library ? "My skills" : "Browse";
+  const collection = library ? t("mySkills") : t("browse");
+  const skillsTitle = t("skills");
   if (!("id" in page))
-    return { title: collection, windowTitle: collection + " · Skills" };
+    return {
+      title: collection,
+      windowTitle: `${collection} · ${skillsTitle}`,
+    };
   const label =
     page.kind === "skill"
-      ? (local.data ?? "Skill")
-      : (registry.data?.name ?? "Registry skill");
+      ? (local.data ?? t("skill"))
+      : (registry.data?.name ?? t("registrySkill"));
   return {
     breadcrumbs: [
       {
@@ -46,6 +52,6 @@ export function useSkillsPageTitle({ subPath }: PluginNavPanelProps) {
       },
       { label },
     ],
-    windowTitle: label + " · Skills",
+    windowTitle: `${label} · ${skillsTitle}`,
   };
 }

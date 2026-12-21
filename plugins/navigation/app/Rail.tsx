@@ -29,6 +29,7 @@ import {
   SidebarNavigationItemContextMenu,
   SidebarNavigationMoreMenu,
 } from "./ItemMenus.js";
+import { navigationPluginI18n } from "./i18n.js";
 import { clickTarget, isNewViewClick } from "./target.js";
 
 export const NEW_THREAD_ITEM_ID = "__bb__/new-thread";
@@ -113,6 +114,7 @@ function RailItem({ item }: { item: ExperimentalSidebarNavigationItem }) {
 }
 
 export function Rail() {
+  const { t } = navigationPluginI18n.useI18n();
   const { items, isHomeActive, actions } = experimental_useSidebarNavigation();
 
   const destinations = items.filter(
@@ -133,7 +135,7 @@ export function Rail() {
       >
         <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto py-0.5 [scrollbar-width:none]">
           <RailButton
-            label="Home"
+            label={t("home")}
             active={isHomeActive}
             onClick={(event) =>
               actions.goHome({
@@ -151,8 +153,10 @@ export function Rail() {
               <RailButton
                 label={
                   hiddenBadgeLabels.length > 0
-                    ? `More, ${hiddenBadgeLabels.join(", ")}`
-                    : "More"
+                    ? t("moreWithBadges", {
+                        badges: hiddenBadgeLabels.join(", "),
+                      })
+                    : t("more")
                 }
               >
                 <Icon name="MoreHorizontal" aria-hidden="true" />

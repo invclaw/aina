@@ -1,11 +1,11 @@
 name: Feature request
-description: A workflow you could not complete, or behavior bb should have. Open the issue before a PR for features and UI changes.
+description: A workflow you could not complete, or behavior bb should have. Open the issue before a PR for new features and architecture changes.
 labels: []
 body:
   - type: markdown
     attributes:
       value: |
-        See [docs/filing-issues.md](https://github.com/get-bb/bb/blob/main/docs/filing-issues.md) and [CONTRIBUTING.md](https://github.com/get-bb/bb/blob/main/CONTRIBUTING.md). Prototype links from a fork are welcome; please get sign-off here before opening a PR.
+        See [docs/filing-issues.md](https://github.com/invclaw/bb/blob/main/docs/filing-issues.md) and [CONTRIBUTING.md](https://github.com/invclaw/bb/blob/main/CONTRIBUTING.md). Discuss scope here and link this issue in your PR. Prototype links from a fork are welcome.
   - type: textarea
     id: workflow
     attributes:

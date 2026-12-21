@@ -1,4 +1,18 @@
+import { localeCatalogs } from "./gitDiffPanelHelpers-locales.js";
+import {
+  experimental_createPluginI18n,
+  experimental_getLocale,
+} from "@get-bb/plugin-sdk/app";
 import type { GitDiffSelectionOption } from "./GitDiffToolbar.js";
+
+const gitDiffSelectionI18n = experimental_createPluginI18n({
+  en: {
+    allChanges: "All changes",
+    committedChanges: "Committed changes",
+    uncommittedChanges: "Uncommitted changes",
+  },
+  ...localeCatalogs,
+});
 import type {
   WorkspaceCommitSummary,
   WorkspaceDiffTarget,
@@ -53,6 +67,7 @@ export type GitDiffSelectionValue = string | null;
 
 interface GitDiffSelectionAvailability {
   hasUncommittedChanges: boolean;
+  locale?: string;
 }
 
 export function buildGitDiffTarget(
@@ -92,17 +107,18 @@ export function buildGitDiffSelectionOptions(
     hasUncommittedChanges: false,
   },
 ): GitDiffSelectionOption[] {
+  const locale = options.locale ?? experimental_getLocale();
   const allChangesOption = {
     value: ALL_GIT_DIFF_SELECTION,
-    label: "All changes",
+    label: gitDiffSelectionI18n.tFor(locale, "allChanges"),
   };
   const committedOption = {
     value: COMMITTED_GIT_DIFF_SELECTION,
-    label: "Committed changes",
+    label: gitDiffSelectionI18n.tFor(locale, "committedChanges"),
   };
   const uncommittedOption = {
     value: UNCOMMITTED_GIT_DIFF_SELECTION,
-    label: "Uncommitted changes",
+    label: gitDiffSelectionI18n.tFor(locale, "uncommittedChanges"),
   };
   const commitOptions = diffCommits.map((commit) => ({
     value: commit.sha,

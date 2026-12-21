@@ -51,6 +51,7 @@ import {
 import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { Icon } from "@bb/shared-ui/icon";
 import { Input } from "@bb/shared-ui/input";
+import { connectI18n } from "./i18n.js";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { copyTextWithSdkToast } from "@bb/shared-ui/sdk-clipboard-copy";
 import { MobilePlatformIcon } from "@bb/shared-ui/mobile-platform-icon";
@@ -521,6 +522,7 @@ function PairForm({
     [errorCode, submit],
   );
 
+  const t = connectI18n.useT();
   const complete = isCompleteCode(code);
   const copy = errorCode !== null ? PAIR_ERROR_COPY[errorCode] : null;
 
@@ -528,10 +530,10 @@ function PairForm({
     <div className={layout === "setupGuide" ? "space-y-3" : "space-y-2.5"}>
       {layout === "setupGuide" ? (
         <CodeEntryForm
-          label="Pairing code"
+          label={t("pairingCode")}
           value={code}
           placeholder="XXXX–XXXX"
-          submitLabel="Pair"
+          submitLabel={t("pair")}
           canSubmit={complete}
           pending={pending}
           invalid={errorCode !== null}
@@ -1822,9 +1824,6 @@ const MOBILE_APP_INSTALL_OPTIONS: readonly {
   },
 ];
 
-const SETUP_GUIDE_DESCRIPTION =
-  "A private web address for your bb server, like me.getbb.app, to use bb from any browser or your phone. Your projects and files stay on your machines.";
-
 const PAIRING_CODE_RENEW_BEFORE_MS = 15_000;
 const PAIRING_CODE_RETRY_MS = 15_000;
 const PAIRING_LOOKUP_MS = 3_000;
@@ -1838,18 +1837,20 @@ function SetupGuideError({ children }: { children: ReactNode }) {
 }
 
 function HaveTheAppLink({ onClick }: { onClick: () => void }) {
+  const t = connectI18n.useT();
   return (
     <button
       type="button"
       onClick={onClick}
       className={INLINE_CHIP_BUTTON_CLASS}
     >
-      <span className="underline underline-offset-2">I have the app</span>
+      <span className="underline underline-offset-2">{t("haveTheApp")}</span>
     </button>
   );
 }
 
 function AppInstallQr({ platform }: { platform: MobilePlatform }) {
+  const t = connectI18n.useT();
   const install = MOBILE_APP_INSTALL_OPTIONS.find(
     (option) => option.platform === platform,
   );
@@ -1858,20 +1859,20 @@ function AppInstallQr({ platform }: { platform: MobilePlatform }) {
     <div className="flex items-center gap-3">
       <QrCodeImage
         value={install.url}
-        alt={`QR code to install bb on ${install.label}`}
+        alt={t("installQrAlt", { label: install.label })}
         className="size-16 shrink-0 p-1"
       />
       <div className="flex flex-col items-start gap-2">
-        <p>Scan with your phone's camera.</p>
+        <p>{t("scanWithPhoneCamera")}</p>
         <QuietTextAction
           icon="Copy"
           onClick={() =>
             void copyTextWithSdkToast(install.url, {
-              successMessage: "Install link copied",
+              successMessage: t("installLinkCopied"),
             })
           }
         >
-          Copy install link
+          {t("copyInstallLink")}
         </QuietTextAction>
       </div>
     </div>
@@ -1981,6 +1982,7 @@ function PairingCode({
   pairing: PhonePairing;
   dashboardHost: string;
 }) {
+  const t = connectI18n.useT();
   if (pairing.kind === "error") {
     return (
       <SetupGuideError>
@@ -1989,20 +1991,20 @@ function PairingCode({
     );
   }
   if (pairing.kind !== "code") {
-    return <PendingStatus>Getting a pairing code…</PendingStatus>;
+    return <PendingStatus>{t("gettingPairingCode")}</PendingStatus>;
   }
   return (
     <div className="flex items-stretch gap-3">
       <QrCodeImage
         value={encodeMobilePairingPayload(pairing.payload)}
-        alt="QR code to pair the bb mobile app"
+        alt={t("pairQrAlt")}
         className="size-16 shrink-0 p-1"
       />
       <CodeDisplay
         className="flex-1"
         code={pairing.payload.code}
-        label="Mobile pairing code"
-        copyLabel="Copy pairing code"
+        label={t("mobilePairingCode")}
+        copyLabel={t("copyPairingCode")}
         onCopy={(value) => void copyTextWithSdkToast(value)}
       />
     </div>
@@ -2022,15 +2024,14 @@ function PhonePairingSteps({
   pairing: PhonePairing;
   dashboardHost: string;
 }) {
+  const t = connectI18n.useT();
   const [openPlatform, setOpenPlatform] = useState<MobilePlatform | null>(null);
   return (
     <div className="flex flex-col items-start gap-3 border-t border-border-hairline bg-surface-recessed p-3 text-xs text-muted-foreground">
       {step === "install" ? (
         <>
           <div className="flex flex-col items-start gap-1">
-            <span className="text-foreground">
-              Install the bb app on your phone:
-            </span>
+            <span className="text-foreground">{t("installAppOnPhone")}</span>
             <p className="-ml-1 flex flex-wrap items-center gap-x-1 gap-y-1">
               {MOBILE_APP_INSTALL_OPTIONS.map((option, index) => {
                 const expanded = openPlatform === option.platform;
@@ -2062,12 +2063,12 @@ function PhonePairingSteps({
         </>
       ) : (
         <>
-          <p className="text-foreground">Open the bb app and scan this code:</p>
+          <p className="text-foreground">{t("openAppAndScan")}</p>
           <div className="w-full">
             <PairingCode pairing={pairing} dashboardHost={dashboardHost} />
           </div>
           <QuietTextAction onClick={() => onStepChange("install")}>
-            Don't have the app yet?
+            {t("dontHaveAppYet")}
           </QuietTextAction>
         </>
       )}
@@ -2082,6 +2083,7 @@ function ConnectOnSetupRow({
   status: ConnectStatus;
   onPhone: boolean;
 }) {
+  const t = connectI18n.useT();
   const [step, setStep] = useState<PhoneStep>("install");
   const pairing = usePhonePairing(!onPhone && step === "pair");
   const url = status.url;
@@ -2115,7 +2117,7 @@ function ConnectOnSetupRow({
             />
           </span>
           <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-foreground @max-xl/onboarding:flex-col @max-xl/onboarding:items-start">
-            <span>bb connect is on</span>
+            <span>{t("connectIsOn")}</span>
             {url === null ? null : (
               <>
                 <span
@@ -2133,7 +2135,7 @@ function ConnectOnSetupRow({
                     variant="ghost"
                     size="icon"
                     className="-my-1 size-6 shrink-0"
-                    aria-label="Copy URL"
+                    aria-label={t("copyUrl")}
                     onClick={() => void copyTextWithSdkToast(url)}
                   >
                     <Icon name="Copy" aria-hidden className="size-3.5" />
@@ -2152,7 +2154,7 @@ function ConnectOnSetupRow({
             aria-hidden
             className="size-3.5 text-success"
           />
-          Phone paired
+          {t("phonePaired")}
         </p>
       ) : null}
     </SetupOptionRow>
@@ -2162,6 +2164,7 @@ function ConnectOnSetupRow({
 function setupGuideLoginPanel(
   login: AccountLogin["login"],
   openUrl: (url: string) => boolean,
+  t: ReturnType<typeof connectI18n.useT>,
 ): ReactNode {
   if (login?.state !== "pending") return null;
   return (
@@ -2180,26 +2183,27 @@ function setupGuideLoginPanel(
         aria-hidden
       />
       <span>
-        Finish signing in on{" "}
+        {t("finishSignInPrefix")}
         <InlineTextLink href={login.verificationUrl} onOpen={openUrl}>
           {hostOf(login.verificationUrl)}
         </InlineTextLink>
-        .
+        {t("finishSignInSuffix")}
       </span>
     </p>
   );
 }
 
-function setupGuideLoginContent(login: AccountLogin["login"]): ReactNode {
+function setupGuideLoginContent(
+  login: AccountLogin["login"],
+  t: ReturnType<typeof connectI18n.useT>,
+): ReactNode {
   if (login === null) return null;
   if (login.state === "pending") return null;
   if (login.state === "signed-in") {
-    return <PendingStatus>Signed in. Turning on bb connect…</PendingStatus>;
+    return <PendingStatus>{t("signedInTurningOn")}</PendingStatus>;
   }
   return (
-    <SetupGuideError>
-      {login.message ?? "Sign-in didn't finish."}
-    </SetupGuideError>
+    <SetupGuideError>{login.message ?? t("signInDidntFinish")}</SetupGuideError>
   );
 }
 
@@ -2208,6 +2212,7 @@ export function ConnectSetupGuideSection({
   onSetupStarted,
   onSetupFailed,
 }: InternalDoNotUseSetupGuideSectionProps) {
+  const t = connectI18n.useT();
   const rpc = useRpc<typeof connectRpcContract>();
   const navigate = useBbNavigate();
   const { status, loadError, refetch } = useConnectStatus();
@@ -2338,7 +2343,7 @@ export function ConnectSetupGuideSection({
     <SetupOptionRow
       icon="ComputerCloud"
       title="bb connect"
-      description={SETUP_GUIDE_DESCRIPTION}
+      description={t("setupGuideDescription")}
       footer={
         pendingSignIn === null ? null : (
           <div className="px-3 pb-3">
@@ -2350,13 +2355,13 @@ export function ConnectSetupGuideSection({
                     expanded={openFooterPanel === "signInCode"}
                     onToggle={() => toggleFooterPanel("signInCode")}
                   >
-                    Show pairing code
+                    {t("showPairingCode")}
                   </DisclosureToggle>
                   <DisclosureToggle
                     expanded={openFooterPanel === "pairingForm"}
                     onToggle={() => toggleFooterPanel("pairingForm")}
                   >
-                    Have a pairing code?
+                    {t("havePairingCode")}
                   </DisclosureToggle>
                 </>
               }
@@ -2365,8 +2370,8 @@ export function ConnectSetupGuideSection({
                   <div className="border-t border-border-hairline p-3">
                     <CodeDisplay
                       code={pendingSignIn.login.userCode}
-                      label="bb connect sign-in code"
-                      copyLabel="Copy code"
+                      label={t("signInCodeLabel")}
+                      copyLabel={t("copyCode")}
                       onCopy={(code) => void copyTextWithSdkToast(code)}
                     />
                   </div>
@@ -2388,7 +2393,9 @@ export function ConnectSetupGuideSection({
           </div>
         )
       }
-      panel={connecting ? null : setupGuideLoginPanel(login, navigate.openUrl)}
+      panel={
+        connecting ? null : setupGuideLoginPanel(login, navigate.openUrl, t)
+      }
       action={
         connecting || signingIn ? undefined : (
           <Button
@@ -2407,7 +2414,7 @@ export function ConnectSetupGuideSection({
                 iconClassName="size-4"
               />
             ) : null}
-            Set up
+            {t("setUp")}
           </Button>
         )
       }
@@ -2417,13 +2424,13 @@ export function ConnectSetupGuideSection({
           {connecting ? (
             <PendingStatus>
               {connectingState === "reconnecting"
-                ? "bb connect is reconnecting…"
-                : "bb connect is starting…"}
+                ? t("reconnecting")
+                : t("starting")}
             </PendingStatus>
           ) : turnOnError !== null ? null : turningOnAfterPairing ? (
-            <PendingStatus>Signed in. Turning on bb connect…</PendingStatus>
+            <PendingStatus>{t("signedInTurningOn")}</PendingStatus>
           ) : (
-            setupGuideLoginContent(login)
+            setupGuideLoginContent(login, t)
           )}
           {error !== null ? <SetupGuideError>{error}</SetupGuideError> : null}
           {turnOnError !== null ? (
@@ -2431,7 +2438,7 @@ export function ConnectSetupGuideSection({
           ) : null}
           {loadError !== null ? (
             <SetupGuideError>
-              Couldn't load bb connect: {loadError}
+              {t("loadFailed", { error: loadError })}
             </SetupGuideError>
           ) : null}
         </>

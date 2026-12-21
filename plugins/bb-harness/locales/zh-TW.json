@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "bb harness",
+    "description": "專為 bb 調校的內建代理執行環境（基於 pi-durable），直接於 bb 伺服器內執行，無需獨立主機。"
+  }
+}

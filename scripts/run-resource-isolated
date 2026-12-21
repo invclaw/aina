@@ -27,35 +27,54 @@ current_cgroup() {
   awk -F: '$1 == "0" {print $3}' /proc/self/cgroup
 }
 
-release_idle_scope() {
-  local load_state active_state control_group populated attempts
-  attempts=0
-  while (( attempts < 40 )); do
-    load_state="$(systemctl --user show "${unit_name}.scope" -p LoadState --value)"
-    [[ "${load_state}" == 'not-found' ]] && return 0
-    [[ "${load_state}" == 'loaded' ]] || { printf 'Unknown resource unit state; preserving existing ownership\n' >&2; exit 1; }
-    active_state="$(systemctl --user show "${unit_name}.scope" -p ActiveState --value)"
-    control_group="$(systemctl --user show "${unit_name}.scope" -p ControlGroup --value)"
-    if [[ -n "${control_group}" ]]; then
-      [[ -r "/sys/fs/cgroup${control_group}/cgroup.events" ]] || { printf 'Resource cgroup metadata is unavailable; preserving existing ownership\n' >&2; exit 1; }
-      populated="$(awk '$1 == "populated" {print $2}' "/sys/fs/cgroup${control_group}/cgroup.events")"
-      case "${populated}" in
-        1) printf 'Another %s job is still running; wait for its complete cgroup to exit\n' "${unit_name}" >&2; exit 1 ;;
-        0) ;;
-        *) printf 'Resource cgroup populated state is unavailable; preserving existing ownership\n' >&2; exit 1 ;;
-      esac
-    elif [[ "${active_state}" != 'inactive' && "${active_state}" != 'failed' ]]; then
-      printf 'Resource unit has no verifiable cgroup; preserving existing ownership\n' >&2
-      exit 1
+wait_for_idle_scope() {
+  local timeout_ms timeout_s start elapsed last_report load_state active_state
+  timeout_ms="${BB_CI_SCOPE_TIMEOUT_MS:-${BB_CI_QUEUE_TIMEOUT_MS:-7200000}}"
+  if [[ ! "${timeout_ms}" =~ ^[0-9]+$ ]]; then
+    printf 'BB_CI_SCOPE_TIMEOUT_MS must be a non-negative integer\n' >&2
+    exit 2
+  fi
+  if (( timeout_ms == 0 )); then
+    timeout_s=0
+  else
+    timeout_s=$(( (timeout_ms + 999) / 1000 ))
+  fi
+  start=${SECONDS}
+  last_report=-1
+  while :; do
+    load_state=""
+    if ! load_state="$(systemctl --user show "${unit_name}.scope" -p LoadState --value 2>/dev/null)"; then
+      load_state=""
     fi
-    if [[ "${active_state}" == 'failed' ]]; then
-      systemctl --user reset-failed "${unit_name}.scope"
+    if [[ "${load_state}" == 'not-found' ]]; then
+      return 0
     fi
-    attempts=$((attempts + 1))
-    sleep 0.05
+    if [[ "${load_state}" == 'loaded' ]]; then
+      active_state=""
+      if ! active_state="$(systemctl --user show "${unit_name}.scope" -p ActiveState --value 2>/dev/null)"; then
+        active_state=""
+      fi
+      if [[ "${active_state}" == 'inactive' || "${active_state}" == 'failed' ]]; then
+        if [[ "${active_state}" == 'failed' ]]; then
+          systemctl --user reset-failed "${unit_name}.scope" 2>/dev/null || true
+        fi
+        return 0
+      fi
+    fi
+    elapsed=$((SECONDS - start))
+    if (( timeout_s > 0 && elapsed >= timeout_s )); then
+      printf 'Timed out after %ss waiting for the existing %s.scope to finish; it belongs to another task and was left untouched\n' "${timeout_s}" "${unit_name}" >&2
+      return 1
+    fi
+    if (( last_report < 0 )); then
+      printf 'Waiting for the existing %s.scope to finish; it belongs to another task and will not be interrupted\n' "${unit_name}" >&2
+      last_report=${elapsed}
+    elif (( elapsed - last_report >= 30 )); then
+      printf 'Still waiting for the existing %s.scope (%ss elapsed)\n' "${unit_name}" "${elapsed}" >&2
+      last_report=${elapsed}
+    fi
+    sleep 0.5
   done
-  printf 'Empty %s.scope has not been collected; retry after systemd completes its cleanup\n' "${unit_name}" >&2
-  exit 1
 }
 
 if [[ "${1:-}" == '--help' || "${1:-}" == '-h' ]]; then
@@ -108,36 +127,70 @@ case "${profile}" in
   *) printf 'Unknown resource profile: %s\n' "${profile}" >&2; exit 2 ;;
 esac
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-budget_tool="${here}/resource-runtime.mjs"
-export BB_RESOURCE_BUDGET="$(node "${budget_tool}" select "${profile}")"
-[[ -n "${BB_RESOURCE_BUDGET}" ]] || exit 1
-fields="$(node "${budget_tool}" fields "${profile}")"
-read -r memory_high memory_max cpu_quota workers tasks_max vitest_workers <<< "${fields}"
-export BB_RESOURCE_VITEST_WORKERS="${workers}"
-export VITEST_MAX_WORKERS="${vitest_workers}"
-
 if (( $# == 0 )); then
   usage >&2
   exit 2
 fi
 
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+queue_token=""
+queue_owned=0
+release_queue() {
+  if (( queue_owned == 1 )); then
+    node "${here}/ci-queue.mjs" release --token "${queue_token}" || true
+  fi
+}
+trap release_queue EXIT
+
 cgroup="$(current_cgroup)"
+nested_scope=0
+scope_group=""
 case "${cgroup}" in
   */"${unit_name}.scope"|*/"${unit_name}.scope"/*)
+    nested_scope=1
     scope_group="${cgroup%%/${unit_name}.scope*}/${unit_name}.scope"
-    node "${budget_tool}" verify "${profile}" "${scope_group}"
-    exec "$@"
     ;;
 esac
 
-command -v systemd-run >/dev/null 2>&1 || {
-  printf '%s\n' 'systemd-run is required for resource-isolated execution' >&2
-  exit 1
-}
+if (( nested_scope == 0 )); then
+  command -v systemd-run >/dev/null 2>&1 || {
+    printf '%s\n' 'systemd-run is required for resource-isolated execution' >&2
+    exit 1
+  }
+  user_manager_env
+  wait_for_idle_scope
+  if [[ -z "${BB_CI_RESERVATION:-}" && "${BB_CI_QUEUE:-1}" != '0' && -z "${CI:-}" ]]; then
+    queue_profile='heavy'
+    [[ "${profile}" == 'package' ]] && queue_profile='package'
+    queue_json="$(node "${here}/ci-queue.mjs" acquire --json --owner-pid "$$" \
+      --profile "${queue_profile}" --exclusive --label "$(basename "$PWD")" \
+      --timeout "${BB_CI_QUEUE_TIMEOUT_MS:-7200000}")" || exit 1
+    queue_token="$(printf '%s' "${queue_json}" | node -e 'let s=""; process.stdin.on("data", (d) => { s += d; }); process.stdin.on("end", () => process.stdout.write(JSON.parse(s).reservation.token));')" || exit 1
+    export BB_RESOURCE_BUDGET="$(printf '%s' "${queue_json}" | node -e 'let s=""; process.stdin.on("data", (d) => { s += d; }); process.stdin.on("end", () => process.stdout.write(JSON.stringify(JSON.parse(s).budget)));')" || exit 1
+    queue_owned=1
+    export BB_CI_RESERVATION="${queue_token}"
+  fi
+fi
 
-user_manager_env
-release_idle_scope
+budget_tool="${here}/resource-runtime.mjs"
+if [[ -z "${BB_RESOURCE_BUDGET:-}" ]]; then
+  export BB_RESOURCE_BUDGET="$(node "${budget_tool}" select "${profile}")"
+fi
+[[ -n "${BB_RESOURCE_BUDGET}" ]] || exit 1
+fields="$(node "${budget_tool}" fields "${profile}")"
+read -r memory_high memory_max cpu_quota workers tasks_max vitest_workers <<< "${fields}"
+export BB_RESOURCE_CPU_QUOTA_PERCENT="${cpu_quota}"
+export BB_RESOURCE_MEMORY_MAX_BYTES="${memory_max}"
+export BB_RESOURCE_MEMORY_HIGH_BYTES="${memory_high}"
+export BB_RESOURCE_VITEST_WORKERS="${workers}"
+export VITEST_MAX_WORKERS="${vitest_workers}"
+
+if (( nested_scope == 1 )); then
+  node "${budget_tool}" verify "${profile}" "${scope_group}"
+  exec "$@"
+fi
+
+wait_for_idle_scope
 
 export TURBO_CACHE_DIR="${TURBO_CACHE_DIR:-${HOME}/.cache/bb-turbo}"
 
@@ -147,12 +200,10 @@ if [[ -n "${BB_FORK_CGROUP_PLAN:-}" ]]; then
 fi
 
 nice_level=5
-if [[ "$profile" == package ]]; then
-  inherited_nice="$(nice)"
-  if (( inherited_nice > nice_level )); then nice_level="$inherited_nice"; fi
-fi
+inherited_nice="$(nice)"
+if (( inherited_nice > nice_level )); then nice_level="$inherited_nice"; fi
 
-exec systemd-run --user --scope --collect --quiet "${slice_args[@]}" \
+systemd-run --user --scope --collect --quiet "${slice_args[@]}" \
   --unit="${unit_name}" \
   --description='BB local verification resource boundary' \
   --nice="$nice_level" \

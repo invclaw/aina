@@ -14,7 +14,7 @@
   {
     "predecessor": "acp-extensions",
     "successor": "provider-acp",
-    "settings": ["customAgents", "preferBundledAgy"]
+    "settings": ["customAgents"]
   },
   {
     "predecessor": "thread-list-extras",

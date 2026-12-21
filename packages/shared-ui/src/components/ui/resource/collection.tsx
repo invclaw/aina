@@ -1,11 +1,22 @@
+import { localeCatalogs } from "./collection-locales.js";
 import { ExpandableText } from "../expandable-text";
 import type { ReactNode, Ref } from "react";
+import { createSharedTranslator } from "../../../lib/document-locale";
 import { Button, type ButtonProps } from "../button";
 import { ScrollArea } from "../scroll-area";
 import { cn } from "../../../lib/utils";
 import { ResourceSectionTitle } from "./detail-shell";
 import { ResourceActionButton } from "./row";
 import { ResourceTabDescription } from "./toolbar";
+
+const messages = createSharedTranslator("shared-ui-resource-collection", {
+  en: {
+    seeAll: "See all",
+    useTemplateWithTitle: "Use template: {title}",
+    useTemplate: "Use template",
+  },
+  ...localeCatalogs,
+});
 
 export interface ResourceCollectionMode<Mode extends string> {
   id: Mode;
@@ -296,9 +307,10 @@ export function ResourceShelfSeeAllAction({
   className,
   ...props
 }: Omit<ButtonProps, "children" | "size" | "variant">) {
+  const { t } = messages.useTranslate();
   return (
     <ResourceShelfAction className={className} {...props}>
-      See all
+      {t("seeAll")}
     </ResourceShelfAction>
   );
 }
@@ -448,17 +460,19 @@ export function ResourceTemplateBrowseCard({
   description: ReactNode;
   onUse: () => void;
 }) {
+  const { t } = messages.useTranslate();
+  const useLabel = t("useTemplateWithTitle", { title });
   return (
     <ResourceBrowseCard
       title={title}
       description={description}
       descriptionLines={3}
-      openLabel={`Use template: ${title}`}
+      openLabel={useLabel}
       pointerOnlyOpen
       headerAction={
         <ResourceActionButton
-          label={`Use template: ${title}`}
-          tooltipLabel="Use template"
+          label={useLabel}
+          tooltipLabel={t("useTemplate")}
           icon="MessageCirclePlus"
           className="size-7 hover:bg-state-hover focus-visible:bg-state-hover"
           onClick={onUse}

@@ -1,0 +1,43 @@
+{
+  "manifest": {
+    "name": "推送通知",
+    "description": "在移动端、网页端与桌面端为需要关注的会话发送推送通知。"
+  },
+  "settings": {
+    "mobileEnabled": {
+      "label": "移动端通知",
+      "description": "向已注册的手机与平板发送推送消息。"
+    },
+    "webEnabled": {
+      "label": "网页端通知",
+      "description": "在浏览器打开 bb 时显示系统通知（需在各浏览器授予通知权限）。"
+    },
+    "desktopEnabled": {
+      "label": "桌面端通知",
+      "description": "在 bb 桌面应用运行时显示系统通知。"
+    },
+    "activeDeviceFirst": {
+      "label": "优先通知当前正在使用的设备",
+      "description": "当你正在手机、浏览器或桌面端使用 bb 时，优先立即通知该类设备；若 90 秒后仍未读再通知其他设备。"
+    },
+    "defaultLevel": {
+      "label": "默认通知级别",
+      "description": "适用于未单独设置的会话。“仅需输入时”会跳过普通完成轮次。",
+      "optionLabels": {
+        "all": "全部通知",
+        "input-only": "仅需输入时",
+        "muted": "静音"
+      }
+    },
+    "childLevel": {
+      "label": "子会话通知级别",
+      "description": "适用于未单独设置的子会话；父会话通知级别也会限制其子会话。",
+      "optionLabels": {
+        "inherit": "继承父会话",
+        "all": "全部通知",
+        "input-only": "仅需输入时",
+        "muted": "静音"
+      }
+    }
+  }
+}

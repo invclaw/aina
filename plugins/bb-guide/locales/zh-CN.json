@@ -1,0 +1,32 @@
+{
+  "manifest": {
+    "name": "BB 指南",
+    "description": "管理 BB 入门引导与内置智能体技能。"
+  },
+  "settings": {
+    "introduction": {
+      "label": "发送 BB 简介",
+      "description": "向 Agent 介绍 BB CLI、会话和可点击链接，对新启动的 Agent 会话生效。"
+    },
+    "skills": {
+      "label": "启用内置技能",
+      "description": "向 Agent 提供所选的 BB 指南内置技能。"
+    },
+    "bbCli": {
+      "label": "BB CLI 技能",
+      "description": "通过 CLI 检查与管理 BB。"
+    },
+    "pluginAuthoring": {
+      "label": "插件开发技能",
+      "description": "创建和修改 BB 插件与 SDK 扩展。"
+    },
+    "skillCreator": {
+      "label": "技能创作技能",
+      "description": "创建并优化 BB 技能。"
+    },
+    "submitPlugin": {
+      "label": "插件发布技能",
+      "description": "将 BB 插件发布到公共插件市场。"
+    }
+  }
+}

@@ -15,8 +15,9 @@ import {
   ThreadLifecycleFilterItems,
   threadLifecycleFilterLabel,
 } from "@/components/thread/ThreadLifecycleFilter";
+import { commandPaletteI18n } from "@/lib/command-palette/palette-i18n";
 import {
-  PALETTE_THREAD_SORT_OPTIONS,
+  getLocalizedPaletteThreadSortOptions,
   type PaletteThreadSort,
   type PaletteThreadSortDirection,
 } from "@/lib/command-palette/palette-preferences";
@@ -26,10 +27,10 @@ const MENU_SECTION_LABEL_CLASS = "font-normal text-subtle-foreground";
 
 const MENU_GAP_PX = 8;
 
-function sortLabel(value: PaletteThreadSort): string {
+function sortLabel(value: PaletteThreadSort, locale: string): string {
+  const options = getLocalizedPaletteThreadSortOptions(locale);
   return (
-    PALETTE_THREAD_SORT_OPTIONS.find((option) => option.value === value)
-      ?.label ?? PALETTE_THREAD_SORT_OPTIONS[0].label
+    options.find((option) => option.value === value)?.label ?? options[0].label
   );
 }
 
@@ -51,9 +52,15 @@ export function PaletteThreadViewMenu({
   ) => void;
   onCloseAutoFocus: (event: Event) => void;
 }) {
+  const { locale, t } = commandPaletteI18n.useTranslate();
+  const sortOptions = getLocalizedPaletteThreadSortOptions(locale);
   const isPointerCoarse = usePointerCoarse();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [sideOffset, setSideOffset] = useState(MENU_GAP_PX);
+  const directionSuffix =
+    sort === "relevance"
+      ? ""
+      : t("directionSuffix", { direction: t(sortDirection) });
   return (
     <DropdownMenu
       modal={false}
@@ -74,9 +81,11 @@ export function PaletteThreadViewMenu({
           variant="ghost"
           size="sm"
           className="w-8 justify-center px-0 text-subtle-foreground"
-          aria-label={`Filter and sort: ${threadLifecycleFilterLabel(lifecycles)}, ${sortLabel(sort)}${
-            sort === "relevance" ? "" : `, ${sortDirection}`
-          }`}
+          aria-label={t("filterAndSortAria", {
+            filter: threadLifecycleFilterLabel(lifecycles, locale),
+            sort: sortLabel(sort, locale),
+            direction: directionSuffix,
+          })}
         >
           <Icon
             name="SlidersHorizontal"
@@ -89,12 +98,12 @@ export function PaletteThreadViewMenu({
         side={isPointerCoarse ? "bottom" : "right"}
         align={isPointerCoarse ? "end" : "start"}
         sideOffset={isPointerCoarse ? undefined : sideOffset}
-        mobileTitle="Filter and sort"
+        mobileTitle={t("filterAndSort")}
         onCloseAutoFocus={onCloseAutoFocus}
       >
-        <DropdownMenuGroup aria-label="Filter">
+        <DropdownMenuGroup aria-label={t("filter")}>
           <DropdownMenuLabel className={MENU_SECTION_LABEL_CLASS}>
-            Filter
+            {t("filter")}
           </DropdownMenuLabel>
           <ThreadLifecycleFilterItems
             value={lifecycles}
@@ -102,11 +111,11 @@ export function PaletteThreadViewMenu({
           />
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuGroup aria-label="Sort by">
+        <DropdownMenuGroup aria-label={t("sortBy")}>
           <DropdownMenuLabel className={MENU_SECTION_LABEL_CLASS}>
-            Sort by
+            {t("sortBy")}
           </DropdownMenuLabel>
-          {PALETTE_THREAD_SORT_OPTIONS.map((option) => {
+          {sortOptions.map((option) => {
             const selected = option.value === sort;
             const reversible = option.value !== "relevance";
             const direction = selected ? sortDirection : "descending";
@@ -123,7 +132,11 @@ export function PaletteThreadViewMenu({
                 aria-checked={selected}
                 aria-label={
                   selected && reversible
-                    ? `${option.label}, ${direction}. Sort ${nextDirection}`
+                    ? t("sortOptionAria", {
+                        label: option.label,
+                        direction: t(direction),
+                        nextDirection: t(nextDirection),
+                      })
                     : option.label
                 }
                 onSelect={(event) => {

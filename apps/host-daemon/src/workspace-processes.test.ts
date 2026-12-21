@@ -165,7 +165,7 @@ it.skipIf(process.platform !== "linux")(
     vi.mocked(readdir).mockResolvedValue(["501"] as never);
     vi.mocked(readFile).mockImplementation(async (file) => {
       if (String(file).endsWith("/status"))
-        return `State:\tS\nUid:\t${uid}\t0\t0\t0\n`;
+        return `State:\tS\nUid:\t${uid}\t${uid + 1}\t${uid + 1}\t${uid + 1}\n`;
       throw Object.assign(new Error("denied"), { code: "EACCES" });
     });
     vi.mocked(readlink).mockRejectedValue(

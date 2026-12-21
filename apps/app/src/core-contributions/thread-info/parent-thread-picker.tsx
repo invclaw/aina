@@ -20,6 +20,7 @@ import { useResetPickerScroll } from "@bb/shared-ui/hooks/use-reset-picker-scrol
 import { ListLoadingPlaceholder } from "@bb/shared-ui/list-loading-placeholder";
 import { PICKER_MOBILE_CLASS_NAME } from "@bb/shared-ui/picker-layout";
 import { Popover, PopoverContent, PopoverTrigger } from "@bb/shared-ui/popover";
+import { createSharedTranslator } from "@bb/shared-ui/lib/document-locale";
 
 interface ParentThreadPickerOption {
   label: string;
@@ -36,6 +37,20 @@ interface ParentThreadPickerProps {
   onOpenChange: (open: boolean) => void;
 }
 
+const parentThreadPickerI18n = createSharedTranslator(
+  "core-contributions-parent-thread-picker",
+  {
+    en: {
+      none: "None",
+      assignParentThread: "Assign parent thread",
+      searchParentThreads: "Search parent threads",
+      searchThreadsPlaceholder: "Search threads…",
+      loadingThreads: "Loading threads…",
+      noMatchingThreads: "No matching threads.",
+    },
+  },
+);
+
 export default function ParentThreadPicker({
   value,
   options,
@@ -44,6 +59,7 @@ export default function ParentThreadPicker({
   onChange,
   onOpenChange,
 }: ParentThreadPickerProps) {
+  const { t } = parentThreadPickerI18n.useTranslate();
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const listRef = useResetPickerScroll<HTMLDivElement>(searchQuery);
@@ -58,7 +74,7 @@ export default function ParentThreadPicker({
     [options, searchQuery],
   );
   const selectedLabel =
-    options.find((option) => option.value === value)?.label ?? "None";
+    options.find((option) => option.value === value)?.label ?? t("none");
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
       setOpen(nextOpen);
@@ -95,16 +111,16 @@ export default function ParentThreadPicker({
         mobileClassName={PICKER_MOBILE_CLASS_NAME}
         align="start"
         className="flex min-h-0 w-72 flex-col p-0 max-md:flex-1"
-        mobileTitle="Assign parent thread"
+        mobileTitle={t("assignParentThread")}
       >
         <Command
-          label="Search parent threads"
+          label={t("searchParentThreads")}
           shouldFilter={false}
           className="min-h-0"
         >
           <CommandInput
-            aria-label="Search parent threads"
-            placeholder="Search threads…"
+            aria-label={t("searchParentThreads")}
+            placeholder={t("searchThreadsPlaceholder")}
             value={searchQuery}
             onValueChange={setSearchQuery}
           />
@@ -113,10 +129,10 @@ export default function ParentThreadPicker({
             className="min-h-0 max-h-72 max-md:max-h-none max-md:flex-1"
           >
             {isLoading ? (
-              <ListLoadingPlaceholder label="Loading threads…" />
+              <ListLoadingPlaceholder label={t("loadingThreads")} />
             ) : filteredOptions.length === 0 ? (
               <div className="py-6 text-center text-sm">
-                No matching threads.
+                {t("noMatchingThreads")}
               </div>
             ) : (
               <CommandGroup>

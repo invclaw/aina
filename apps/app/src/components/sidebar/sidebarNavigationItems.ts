@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE } from "@bb/domain";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import type {
   ExperimentalBadge,
   ExperimentalSidebarNavigationAction,
@@ -64,23 +66,54 @@ function hostRow(
   };
 }
 
-const HOST_ROWS: readonly SidebarNavigationRow[] = [
-  hostRow(NEW_THREAD_NAVIGATION_ITEM_ID, "New thread", "new-thread", {
-    kind: "new-thread",
-  }),
-  hostRow(SEARCH_THREADS_NAVIGATION_ITEM_ID, "Search threads", "search", {
-    kind: "search-threads",
-  }),
-  hostRow(PLUGINS_NAVIGATION_ITEM_ID, "Plugins", "extensions", {
-    kind: "open-extensions",
-  }),
-];
+export const sidebarNavigationHostI18n = createAppI18n(
+  "components-sidebar-sidebar-navigation-items",
+  {
+    en: {
+      newThread: "New thread",
+      searchThreads: "Search threads",
+      plugins: "Plugins",
+      pluginDisabled: "{label} disabled",
+      pluginDisableFailed: "Failed to disable {label}",
+    },
+  },
+);
+
+function buildHostRows(locale: string): readonly SidebarNavigationRow[] {
+  return [
+    hostRow(
+      NEW_THREAD_NAVIGATION_ITEM_ID,
+      sidebarNavigationHostI18n.translate(locale, "newThread"),
+      "new-thread",
+      {
+        kind: "new-thread",
+      },
+    ),
+    hostRow(
+      SEARCH_THREADS_NAVIGATION_ITEM_ID,
+      sidebarNavigationHostI18n.translate(locale, "searchThreads"),
+      "search",
+      {
+        kind: "search-threads",
+      },
+    ),
+    hostRow(
+      PLUGINS_NAVIGATION_ITEM_ID,
+      sidebarNavigationHostI18n.translate(locale, "plugins"),
+      "extensions",
+      {
+        kind: "open-extensions",
+      },
+    ),
+  ];
+}
 
 export function createSidebarNavigationRows(
   panelEntries: readonly PluginNavPanelChromeEntry[],
+  locale: string = DEFAULT_LOCALE,
 ): SidebarNavigationRow[] {
   return [
-    ...HOST_ROWS,
+    ...buildHostRows(locale),
     ...panelEntries
       .filter((entry) => !entry.chrome.hideFromNavigation)
       .map((entry): SidebarNavigationRow => {
@@ -88,10 +121,11 @@ export function createSidebarNavigationRows(
         const isSkills =
           chrome.pluginId === SKILLS_PLUGIN_ID && chrome.path === "library";
         const isAutomations = chrome.pluginId === AUTOMATIONS_PLUGIN_ID;
+        const label = chrome.title;
         return {
           pluginId: isSkills || isAutomations ? "__bb__" : chrome.pluginId,
           id: isSkills ? "skills" : isAutomations ? "automations" : chrome.id,
-          label: chrome.title,
+          label,
           icon: {
             kind: "plugin",
             pluginId: chrome.pluginId,

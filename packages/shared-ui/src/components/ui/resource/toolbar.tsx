@@ -1,3 +1,4 @@
+import { localeCatalogs } from "./toolbar-locales.js";
 import {
   Fragment,
   forwardRef,
@@ -28,8 +29,34 @@ import {
   TooltipTrigger,
 } from "../tooltip";
 import { observeSharedResize } from "../../../lib/shared-resize-observer";
+import { createSharedTranslator } from "../../../lib/document-locale";
 import { cn } from "../../../lib/utils";
 import { isNonImeKey } from "../../../lib/ime-keyboard";
+
+const resourceToolbarI18n = createSharedTranslator(
+  "shared-ui-resource-toolbar",
+  {
+    en: {
+      searchTooltip: "Search: {value}",
+      clearSearch: "Clear search",
+      clearFilter: "Clear filter",
+      all: "All",
+      selectedCount: "{label}: {count} selected",
+      filters: "Filters",
+      filtersSummary: "Filters: {summary}",
+      filtersAll: "Filters: All",
+      sort: "Sort",
+      clearSort: "Clear sort",
+      ascending: "ascending",
+      descending: "descending",
+      sortState: "Sort: {value}",
+      sortStateWithDirection: "Sort: {value}, {direction}",
+      examples: "Examples",
+      createOptions: "{label} options",
+    },
+    ...localeCatalogs,
+  },
+);
 
 interface ToolbarLayout {
   combined: boolean;
@@ -159,6 +186,7 @@ export function ResourceToolbar({
   compact?: boolean;
   expandSearchOnFocus?: boolean;
 }) {
+  const { t } = resourceToolbarI18n.useTranslate();
   const isCompactViewport = useIsCompactViewport();
   const toolbarRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
@@ -259,7 +287,11 @@ export function ResourceToolbar({
           <ResourceControlButton
             ref={searchButtonRef}
             label={searchLabel ?? searchPlaceholder}
-            tooltip={searchValue ? `Search: ${searchValue}` : searchPlaceholder}
+            tooltip={
+              searchValue
+                ? t("searchTooltip", { value: searchValue })
+                : searchPlaceholder
+            }
             icon="Search"
             active={searchValue !== ""}
             onClick={() => setSearchExpanded(true)}
@@ -301,7 +333,7 @@ export function ResourceToolbar({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label="Clear search"
+                      aria-label={t("clearSearch")}
                       className="absolute inset-y-0 right-0 size-8 text-muted-foreground hover:text-foreground"
                       onClick={() => {
                         onSearchChange("");
@@ -311,7 +343,7 @@ export function ResourceToolbar({
                       <Icon name="X" />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>Clear search</TooltipContent>
+                  <TooltipContent>{t("clearSearch")}</TooltipContent>
                 </Tooltip>
               </TooltipProvider>
             ) : null}
@@ -539,6 +571,7 @@ export function ResourceMultiSelectMenuItems({
   clearInFooter?: boolean;
   showHeading?: boolean;
 }) {
+  const { t } = resourceToolbarI18n.useTranslate();
   const selected = new Set(selectedValues);
   function updateValue(option: ResourceOption, checked: boolean) {
     const next = nextSelectedValues(option, checked, selectedValues);
@@ -587,7 +620,7 @@ export function ResourceMultiSelectMenuItems({
                 "md:px-1.5 pointer-fine:px-1.5 md:py-1 pointer-fine:py-1",
             )}
           >
-            Clear filter
+            {t("clearFilter")}
           </DropdownMenuItem>
         </>
       ) : null}
@@ -616,18 +649,19 @@ export function ResourceMultiSelectMenu({
   showLabel?: boolean;
   showHeading?: boolean;
 }) {
+  const { t } = resourceToolbarI18n.useTranslate();
   const [open, setOpen] = useState(false);
   const selected = new Set(selectedValues);
   const activeOptions = options.filter((option) => selected.has(option.id));
   const activeSelectedCount = activeOptions.length;
   const selectionSummary =
     activeSelectedCount === 0
-      ? "All"
+      ? t("all")
       : activeOptions.map((option) => option.label).join(", ");
   const triggerLabel =
     activeSelectedCount === 0
       ? label
-      : `${label}: ${activeSelectedCount} selected`;
+      : t("selectedCount", { label, count: activeSelectedCount });
   const triggerTooltip = `${label}: ${selectionSummary}`;
 
   return (
@@ -678,6 +712,7 @@ export function ResourceFilterMenu({
   groups: readonly ResourceFilterGroup[];
   compact?: boolean;
 }) {
+  const { t } = resourceToolbarI18n.useTranslate();
   const [open, setOpen] = useState(false);
   const renderedGroups = groups
     .filter((group) => group.options.length > 0)
@@ -696,8 +731,8 @@ export function ResourceFilterMenu({
     );
   const hasActiveFilter = activeSummaries.length > 0;
   const triggerLabel = hasActiveFilter
-    ? `Filters: ${activeSummaries.join("; ")}`
-    : "Filters";
+    ? t("filtersSummary", { summary: activeSummaries.join("; ") })
+    : t("filters");
 
   return (
     <DropdownMenu onOpenChange={setOpen}>
@@ -706,11 +741,11 @@ export function ResourceFilterMenu({
         icon="SlidersHorizontal"
         active={hasActiveFilter}
         open={open}
-        tooltip={hasActiveFilter ? activeSummaries.join("; ") : "Filters: All"}
+        tooltip={hasActiveFilter ? activeSummaries.join("; ") : t("filtersAll")}
       />
       <DropdownMenuContent
         align="end"
-        mobileTitle="Filters"
+        mobileTitle={t("filters")}
         className={cn(
           compact ? "w-max max-w-64 md:p-0.5 pointer-fine:p-0.5" : "min-w-44",
         )}
@@ -765,7 +800,7 @@ export function ResourceSortMenuItems({
   options,
   onChange,
   onClear,
-  placeholderLabel = "Sort",
+  placeholderLabel,
   compact = false,
   clearInFooter = false,
   showHeading = true,
@@ -780,6 +815,8 @@ export function ResourceSortMenuItems({
   clearInFooter?: boolean;
   showHeading?: boolean;
 }) {
+  const { t } = resourceToolbarI18n.useTranslate();
+  const resolvedPlaceholder = placeholderLabel ?? t("sort");
   return (
     <>
       {showHeading ? (
@@ -790,7 +827,7 @@ export function ResourceSortMenuItems({
               "md:px-1.5 pointer-fine:px-1.5 md:py-1 pointer-fine:py-1",
           )}
         >
-          Sort
+          {t("sort")}
         </DropdownMenuLabel>
       ) : null}
       {onClear === undefined || clearInFooter ? null : (
@@ -807,7 +844,7 @@ export function ResourceSortMenuItems({
               "md:gap-2 pointer-fine:gap-2 md:px-1.5 pointer-fine:px-1.5 md:py-1 pointer-fine:py-1",
           )}
         >
-          {placeholderLabel}
+          {resolvedPlaceholder}
           <Icon
             name="Check"
             aria-hidden
@@ -868,7 +905,7 @@ export function ResourceSortMenuItems({
                 "md:px-1.5 pointer-fine:px-1.5 md:py-1 pointer-fine:py-1",
             )}
           >
-            Clear sort
+            {t("clearSort")}
           </DropdownMenuItem>
         </>
       ) : null}
@@ -882,7 +919,7 @@ export function ResourceSortMenu({
   options,
   onChange,
   onClear,
-  placeholderLabel = "Sort",
+  placeholderLabel,
   compact = false,
   clearInFooter = false,
   showLabel = false,
@@ -903,21 +940,26 @@ export function ResourceSortMenu({
   showHeading?: boolean;
   tooltip?: string;
 }) {
+  const { t } = resourceToolbarI18n.useTranslate();
+  const resolvedPlaceholder = placeholderLabel ?? t("sort");
   const [open, setOpen] = useState(false);
   const selectedOption = options.find((option) => option.id === value);
-  const directionLabel = direction === "asc" ? "ascending" : "descending";
+  const directionLabel = direction === "asc" ? t("ascending") : t("descending");
   const sortStateLabel =
     selectedOption === undefined
-      ? `Sort: ${placeholderLabel}`
+      ? t("sortState", { value: resolvedPlaceholder })
       : selectedOption.omitDirection === true
-        ? `Sort: ${selectedOption.label}`
-        : `Sort: ${selectedOption.label}, ${directionLabel}`;
+        ? t("sortState", { value: selectedOption.label })
+        : t("sortStateWithDirection", {
+            value: selectedOption.label,
+            direction: directionLabel,
+          });
 
   return (
     <DropdownMenu onOpenChange={setOpen}>
       <ResourceMenuTrigger
         label={sortStateLabel}
-        text={showLabel ? (selectedOption?.label ?? "Sort") : undefined}
+        text={showLabel ? (selectedOption?.label ?? t("sort")) : undefined}
         icon={triggerIcon}
         trailingIcon={showLabel ? "ChevronDown" : undefined}
         tooltip={tooltip ?? sortStateLabel}
@@ -926,7 +968,7 @@ export function ResourceSortMenu({
       />
       <DropdownMenuContent
         align="end"
-        mobileTitle="Sort"
+        mobileTitle={t("sort")}
         className={cn("min-w-40", compact && "md:p-0.5 pointer-fine:p-0.5")}
       >
         <ResourceSortMenuItems
@@ -935,7 +977,7 @@ export function ResourceSortMenu({
           options={options}
           onChange={onChange}
           onClear={onClear}
-          placeholderLabel={placeholderLabel}
+          placeholderLabel={resolvedPlaceholder}
           compact={compact}
           clearInFooter={clearInFooter}
           showHeading={showHeading}
@@ -982,8 +1024,10 @@ export function ResourceCreateButton({
   icon?: IconName;
   shortLabel?: string;
 }) {
+  const { t } = resourceToolbarI18n.useTranslate();
+  const examplesLabel = t("examples");
   const groups: readonly ResourceCreateTemplateGroup[] = templateGroups ?? [
-    { label: "Examples", templates },
+    { label: examplesLabel, templates },
   ];
   const createButton = (
     <Button
@@ -1025,7 +1069,7 @@ export function ResourceCreateButton({
           <Button
             type="button"
             size="sm"
-            aria-label={`${label} options`}
+            aria-label={t("createOptions", { label })}
             className={cn(
               "rounded-l-none px-1.5",
               compactWhenNarrow && "pl-1 pr-2",
@@ -1037,7 +1081,7 @@ export function ResourceCreateButton({
         <DropdownMenuContent
           align="end"
           className="min-w-40 w-max"
-          mobileTitle="Examples"
+          mobileTitle={examplesLabel}
         >
           {menuActions.map((action) => (
             <DropdownMenuItem key={action.label} onSelect={action.onSelect}>

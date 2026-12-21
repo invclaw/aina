@@ -92,6 +92,10 @@ General. Machine-related keys (`machineServerUrl`, `serverAccessOrder`,
 `localNetworkEnabled`, `machineGitCredentialsEnabled`) are covered
 in `bb guide machines`; prefer `bb server access` for the route keys.
 
+- `locale` (default `"system"`; Settings → General → Display language): sets the
+  interface display language (`"system"`, `"en"`, `"zh-CN"`, or `"zh-TW"`). `"system"`
+  follows the browser or OS language. Set it with
+  `bb settings general locale zh-CN` or SDK `system.updateGeneralSettings`.
 - `showDiagnosticEvents` (default false) shows provider environment resolution
   (variable names and sources; values only where a plugin records them) and
   unhandled provider events in the timeline. Warnings, errors, and model

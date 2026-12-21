@@ -498,6 +498,41 @@ describe("timeline CLI rendering snapshots", () => {
     `);
   });
 
+  it.each([
+    ["steer_delivery_unknown", "unconfirmed", "delivery unknown"],
+    ["steer_unconfirmed", "rejected", "steer failed"],
+    ["steer_not_sent", "rejected", "steer failed"],
+  ] as const)(
+    "explains %s on the original correction",
+    (reason, status, label) => {
+      const event = createTimelineEventFactory({ threadId: "thread-1" });
+      const request = event.clientTurnRequested({
+        target: { kind: "steer", expectedTurnId: "turn-1" },
+        text: "Correction",
+      });
+      const timeline = renderIdleTimeline([
+        event.turnStarted(),
+        request,
+        event.clientTurnRejected({ requestId: request.data.requestId, reason }),
+        event.turnCompleted(),
+      ]);
+      const steerRow = timeline.rows.find(
+        (
+          row,
+        ): row is Extract<
+          TimelineRow,
+          { kind: "conversation"; role: "user" }
+        > => row.kind === "conversation" && row.role === "user",
+      );
+      expect(steerRow?.turnRequest).toEqual({
+        isGrouped: false,
+        kind: "steer",
+        status,
+      });
+      expect(timeline.text).toContain(label);
+    },
+  );
+
   it("shows a rejected steer as failed instead of pending", () => {
     const event = createTimelineEventFactory({ threadId: "thread-1" });
     const request = event.clientTurnRequested({

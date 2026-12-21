@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "Pi 服务商",
+    "description": "使用 Pi 运行 bb 会话。"
+  }
+}

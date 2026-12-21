@@ -1,3 +1,4 @@
+import { localeCatalogs } from "./sidebar-visibility-customize-locales.js";
 import { useCallback, useId, useMemo, type ReactNode } from "react";
 import {
   DndContext,
@@ -10,6 +11,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { Checkbox } from "./checkbox";
+import { createSharedTranslator } from "../../lib/document-locale";
 import { Icon } from "./icon";
 import {
   COARSE_POINTER_COMPACT_ROW_HEIGHT_CLASS,
@@ -20,6 +22,17 @@ import { cn } from "../../lib/utils";
 import { SidebarCustomizePanel } from "./sidebar-customize-panel";
 import { useSidebarSortable } from "./sortable-motion";
 import { useSidebarReorderDnd } from "./use-sidebar-reorder-dnd";
+
+const sidebarVisibilityI18n = createSharedTranslator(
+  "shared-ui-sidebar-visibility-customize",
+  {
+    en: {
+      reorderItem: "Reorder {title}",
+      showInSidebar: "Show {title} in sidebar",
+    },
+    ...localeCatalogs,
+  },
+);
 
 export interface SidebarVisibilityItem {
   id: string;
@@ -143,6 +156,7 @@ function SidebarCustomizeItem({
   reorderDisabled: boolean;
   testIdPrefix: string;
 }) {
+  const { t } = sidebarVisibilityI18n.useTranslate();
   const checkboxId = useId();
   const {
     dragBindings: { setActivatorNodeRef, attributes, listeners },
@@ -172,7 +186,7 @@ function SidebarCustomizeItem({
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        aria-label={`Reorder ${item.title}`}
+        aria-label={t("reorderItem", { title: item.title })}
         className={cn(
           "relative z-10 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-subtle-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring active:cursor-grabbing",
           COARSE_POINTER_ROW_ACTION_SIZE_CLASS,
@@ -223,7 +237,7 @@ function SidebarCustomizeItem({
         <Checkbox
           id={checkboxId}
           checked={checked}
-          aria-label={`Show ${item.title} in sidebar`}
+          aria-label={t("showInSidebar", { title: item.title })}
           onCheckedChange={(nextChecked) =>
             onCheckedChange(nextChecked === true)
           }

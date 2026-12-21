@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "resource-collection-locales",
+  "type": "registry:ui",
+  "title": "resource-collection-locales",
+  "description": "BB ui \"resource-collection-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/resource/collection-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": {\n    seeAll: \"查看全部\",\n    useTemplateWithTitle: \"使用模板：{title}\",\n    useTemplate: \"使用模板\",\n  },\n  \"zh-TW\": {\n    seeAll: \"檢視全部\",\n    useTemplateWithTitle: \"使用範本：{title}\",\n    useTemplate: \"使用範本\",\n  },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/resource/collection-locales.ts"
+    }
+  ]
+}

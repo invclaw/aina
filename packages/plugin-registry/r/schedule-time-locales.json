@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "schedule-time-locales",
+  "type": "registry:lib",
+  "title": "schedule-time-locales",
+  "description": "BB lib \"schedule-time-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/lib/schedule-time-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": {\n    in5m: \"5 分钟后\",\n    in10m: \"10 分钟后\",\n    in30m: \"30 分钟后\",\n    in1h: \"1 小时后\",\n    in2h: \"2 小时后\",\n    thisEvening: \"今晚\",\n    tomorrowMorning: \"明天上午\",\n    optionPassed: \"该时间已过，请选择其他时间。\",\n    chooseDate: \"请选择日期。\",\n    chooseTime: \"请选择时间。\",\n    chooseRealDateTime: \"请选择有效的日期和时间。\",\n    chooseFutureTime: \"请选择未来的时间。\",\n    withinNextYear: \"请选择未来一年内的时间。\",\n    todayAt: \"今天 {time}\",\n    tomorrowAt: \"明天 {time}\",\n    yesterdayAt: \"昨天 {time}\",\n    dateAt: \"{date} {time}\",\n    localTime: \"本地时间 · {timeZone}\",\n    localTimeWithShort: \"本地时间 · {timeZone} ({timeZoneName})\",\n  },\n  \"zh-TW\": {\n    in5m: \"5 分鐘後\",\n    in10m: \"10 分鐘後\",\n    in30m: \"30 分鐘後\",\n    in1h: \"1 小時後\",\n    in2h: \"2 小時後\",\n    thisEvening: \"今晚\",\n    tomorrowMorning: \"明天上午\",\n    optionPassed: \"該時間已過，請選擇其他時間。\",\n    chooseDate: \"請選擇日期。\",\n    chooseTime: \"請選擇時間。\",\n    chooseRealDateTime: \"請選擇有效的日期與時間。\",\n    chooseFutureTime: \"請選擇未來的時間。\",\n    withinNextYear: \"請選擇未來一年內的時間。\",\n    todayAt: \"今天 {time}\",\n    tomorrowAt: \"明天 {time}\",\n    yesterdayAt: \"昨天 {time}\",\n    dateAt: \"{date} {time}\",\n    localTime: \"本地時間 · {timeZone}\",\n    localTimeWithShort: \"本地時間 · {timeZone} ({timeZoneName})\",\n  },\n};\n",
+      "type": "registry:lib",
+      "target": "lib/schedule-time-locales.ts"
+    }
+  ]
+}

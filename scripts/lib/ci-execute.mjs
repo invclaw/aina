@@ -1,0 +1,155 @@
+import { computeReceiptInputs, snapshotOutputs } from "../ci-receipts.mjs";
+
+export async function executeChecks({
+  checks,
+  ctx,
+  imageId = null,
+  receipts = null,
+  reuse = true,
+  retryFailed = false,
+  execute,
+  onProgress = () => {},
+  continueOnError = false,
+  snapshot = snapshotOutputs,
+}) {
+  const results = [];
+  let failed = false;
+  let interrupted = false;
+  for (const check of checks) {
+    if (interrupted || (failed && !continueOnError)) {
+      results.push({
+        id: check.id,
+        title: check.title,
+        gate: check.gate,
+        status: "unverified",
+        reason: "not run because an earlier check failed",
+        durationMs: 0,
+        reused: false,
+      });
+      continue;
+    }
+    const expected = receipts
+      ? computeReceiptInputs({ check, ctx, imageId })
+      : null;
+    let evaluation = { valid: false, reason: "receipts disabled" };
+    if (receipts && reuse && check.resumable) {
+      evaluation = receipts.evaluate(check, expected);
+    } else if (check.resumable && ctx.dirty) {
+      evaluation = {
+        valid: false,
+        reason: "dirty checkout cannot be reused as clean evidence",
+      };
+    } else if (!check.resumable) {
+      evaluation = {
+        valid: false,
+        reason: "not a resumable stage (Turbo-backed or cheap)",
+      };
+    }
+    if (evaluation.valid) {
+      if (receipts) receipts.markReused(check.id);
+      const receipt = receipts?.read(check.id);
+      const result = {
+        id: check.id,
+        title: check.title,
+        gate: check.gate,
+        status: "passed",
+        durationMs: 0,
+        reused: true,
+        reuseReason: evaluation.reason,
+        provenance: {
+          receipt: receipts?.pathFor(check.id),
+          createdAt: receipt?.createdAt ?? null,
+          originalDurationMs: receipt?.durationMs ?? null,
+          imageId: receipt?.imageId ?? null,
+          mode: receipt?.mode ?? null,
+        },
+      };
+      results.push(result);
+      onProgress(result);
+      continue;
+    }
+    onProgress({
+      id: check.id,
+      title: check.title,
+      gate: check.gate,
+      status: "running",
+      reused: false,
+      reuseReason: evaluation.reason,
+    });
+    let outcome;
+    let firstAttempt;
+    try {
+      outcome = await execute(check, false);
+      if (
+        retryFailed &&
+        outcome.status === "failed" &&
+        !outcome.signal &&
+        !outcome.scopeRefused &&
+        outcome.exitCode > 0 &&
+        outcome.exitCode < 125
+      ) {
+        firstAttempt = outcome;
+        onProgress({
+          id: check.id,
+          status: "running",
+          reuseReason: "retrying failed check",
+        });
+        outcome = await execute(check, true);
+      }
+    } catch (error) {
+      outcome = {
+        status: "failed",
+        exitCode: 1,
+        durationMs: 0,
+        tail: error instanceof Error ? error.message : String(error),
+      };
+    }
+    const result = {
+      id: check.id,
+      title: check.title,
+      gate: check.gate,
+      status: outcome.status,
+      exitCode: outcome.exitCode ?? null,
+      durationMs: (outcome.durationMs ?? 0) + (firstAttempt?.durationMs ?? 0),
+      cacheSummary: outcome.cacheSummary ?? [],
+      scopeRefused: outcome.scopeRefused ?? false,
+      ...(firstAttempt
+        ? { firstFailure: firstAttempt.tail, firstAttempt }
+        : {}),
+      reused: false,
+      reuseReason: evaluation.reason,
+      logPath: outcome.logPath ?? null,
+      tail: outcome.tail ?? null,
+      outputs: outcome.outputs ?? null,
+      peaks: outcome.peaks ?? null,
+    };
+    if (
+      outcome.status === "passed" &&
+      receipts &&
+      check.resumable &&
+      !ctx.dirty
+    ) {
+      try {
+        expected.outputs = check.outputs.length
+          ? snapshot(check.outputs, { cwd: ctx.repoRoot })
+          : [];
+        expected.durationMs = outcome.durationMs ?? 0;
+        receipts.write(expected);
+        result.receiptPath = receipts.pathFor(check.id);
+      } catch (error) {
+        result.status = "failed";
+        result.tail = `Declared output could not be recorded: ${error instanceof Error ? error.message : String(error)}`;
+      }
+    }
+    results.push(result);
+    onProgress(result);
+    if (result.status === "failed") {
+      failed = true;
+      interrupted = Boolean(
+        outcome.scopeRefused || outcome.signal || outcome.exitCode === 137,
+      );
+      if (!continueOnError) continue;
+    }
+  }
+  return { results, failed };
+}

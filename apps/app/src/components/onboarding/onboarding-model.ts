@@ -11,6 +11,8 @@ import type {
   SystemProviderState,
 } from "@bb/server-contract";
 import { OFFICIAL_PLUGIN_MARKETPLACE } from "@/lib/official-plugins";
+import type { TranslateFn } from "@/lib/i18n/create-namespace";
+import type { OnboardingMessages } from "@/lib/i18n/onboarding-messages";
 
 export type OnboardingStepId = "agent" | "projects" | "plugins" | "devices";
 
@@ -94,6 +96,54 @@ export const STEP_COPY: Readonly<Record<OnboardingStepId, StepCopy>> = {
   },
 };
 
+export function getOnboardingStepCopy(
+  step: OnboardingStepId,
+  t: TranslateFn<OnboardingMessages>,
+): StepCopy {
+  switch (step) {
+    case "agent":
+      return {
+        title: t("step.agent.title"),
+        description: t("step.agent.description"),
+        primaryLabel: t("button.continue"),
+      };
+    case "projects":
+      return {
+        title: t("step.projects.title"),
+        description: t("step.projects.description"),
+        primaryLabel: t("button.continue"),
+      };
+    case "plugins":
+      return {
+        title: t("step.plugins.title"),
+        description: t("step.plugins.description"),
+        primaryLabel: t("button.continue"),
+      };
+    case "devices":
+      return {
+        title: t("step.devices.title"),
+        description: t("step.devices.description"),
+        primaryLabel: t("button.startUsingBb"),
+      };
+  }
+}
+
+export function getOnboardingStepLabel(
+  step: OnboardingStepId,
+  t: TranslateFn<OnboardingMessages>,
+): string {
+  switch (step) {
+    case "agent":
+      return t("step.agent.label");
+    case "projects":
+      return t("step.projects.label");
+    case "plugins":
+      return t("step.plugins.label");
+    case "devices":
+      return t("step.devices.label");
+  }
+}
+
 export type StepOutcome = "completed" | "skipped";
 
 export function skippedStepIds(
@@ -134,6 +184,7 @@ interface ResolveAgentSetupStateArgs {
   signingIn: boolean;
   signInFailed: boolean;
   installInfoPending: boolean;
+  t?: TranslateFn<OnboardingMessages>;
 }
 
 export function setupGuidePlanHealth(
@@ -154,6 +205,7 @@ export function resolveAgentSetupState({
   signingIn,
   signInFailed,
   installInfoPending,
+  t,
 }: ResolveAgentSetupStateArgs): AgentSetupState {
   if (health.status === "ready") {
     const detail = [
@@ -188,7 +240,11 @@ export function resolveAgentSetupState({
         detail:
           health.minimumSupportedVersion === null
             ? health.statusMessage
-            : `Needs version ${health.minimumSupportedVersion} or newer`,
+            : t === undefined
+              ? `Needs version ${health.minimumSupportedVersion} or newer`
+              : t("agent.needsVersion", {
+                  version: health.minimumSupportedVersion,
+                }),
         canInstall,
       };
     case "unauthenticated":
@@ -261,7 +317,15 @@ export type AgentRowSoFar =
     }
   | { kind: "loading"; key: string };
 
-export function agentCheckFailedMessage(failure: AgentCheckFailure): string {
+export function agentCheckFailedMessage(
+  failure: AgentCheckFailure,
+  t?: TranslateFn<OnboardingMessages>,
+): string {
+  if (t !== undefined) {
+    return failure === "timed_out"
+      ? t("agent.checkTimedOut")
+      : t("agent.checkFailed");
+  }
   return failure === "timed_out"
     ? "Didn't respond in time."
     : "Couldn't load agent";
@@ -285,10 +349,19 @@ export function agentListFailure({
 export function agentListFailedMessage({
   failure,
   machineName,
+  t,
 }: {
   failure: AgentListFailure;
   machineName: string | null;
+  t?: TranslateFn<OnboardingMessages>;
 }): string {
+  if (t !== undefined) {
+    return failure === "host_unavailable"
+      ? t("agent.listHostUnavailable", {
+          machine: machineName ?? t("agent.thisComputer"),
+        })
+      : t("agent.listFailed");
+  }
   return failure === "host_unavailable"
     ? `Can't reach ${machineName ?? "this computer"}. Make sure bb is running there, then retry.`
     : "Couldn't load agents";

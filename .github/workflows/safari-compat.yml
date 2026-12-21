@@ -21,4 +21,4 @@ jobs:
           pnpm-version: "12.26.0"
           node-version: 24.15.0
       - run: pnpm --filter . install --frozen-lockfile --ignore-scripts
-      - run: pnpm exec turbo run lint:safari
+      - run: node scripts/ci-check-runner.mjs --check safari --force

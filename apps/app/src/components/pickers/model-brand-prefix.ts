@@ -5,6 +5,7 @@ export interface ProviderPickerOption extends PickerOption<string> {
   brandPrefix?: string;
   planModeCopy?: string;
   installUrl?: string;
+  profileHue?: number;
 }
 
 export function stripModelBrandPrefix(

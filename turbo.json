@@ -599,6 +599,7 @@
         "$TURBO_ROOT$/apps/app/package.json",
         "$TURBO_ROOT$/apps/app/src/components/ui/theme.css",
         "$TURBO_ROOT$/packages/plugin-sdk/src/**",
+        "!$TURBO_ROOT$/packages/plugin-sdk/src/**/node_modules/.vite/**",
         "$TURBO_ROOT$/packages/shared-ui/src/**",
         "$TURBO_ROOT$/pnpm-lock.yaml"
       ],
@@ -616,7 +617,8 @@
         "$TURBO_ROOT$/packages/plugin-sdk/package.json",
         "$TURBO_ROOT$/packages/plugin-sdk/scripts/api-index.mjs",
         "$TURBO_ROOT$/packages/plugin-sdk/scripts/generate-api-index.mjs",
-        "$TURBO_ROOT$/packages/plugin-sdk/src/**"
+        "$TURBO_ROOT$/packages/plugin-sdk/src/**",
+        "!$TURBO_ROOT$/packages/plugin-sdk/src/**/node_modules/.vite/**"
       ],
       "outputs": ["skills/bb-plugin-authoring/references/*-api-index.md"]
     },
@@ -707,6 +709,14 @@
         "UPDATE_TRANSCRIPT_EXPECTATIONS"
       ]
     },
+    "@bb/domain#test": {
+      "dependsOn": ["//#ensure-native-modules", "topo"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest*.ts",
+        "$TURBO_ROOT$/docs/lifecycle-diagrams.md"
+      ]
+    },
     "@bb/scripts#test": {
       "dependsOn": ["//#ensure-native-modules", "@bb/cli#build", "topo"],
       "inputs": [
@@ -720,6 +730,9 @@
         "$TURBO_ROOT$/.github/workflows/ci-cache-maintenance.yml",
         "$TURBO_ROOT$/scripts/lib/**",
         "$TURBO_ROOT$/scripts/forkable-plugins.json",
+        "$TURBO_ROOT$/scripts/ci-run-mode.sh",
+        "$TURBO_ROOT$/scripts/ci-test-shards.json",
+        "$TURBO_ROOT$/scripts/safari/related.mjs",
         "$TURBO_ROOT$/.github/workflows/bb-box.yml",
         "$TURBO_ROOT$/.github/workflows/version-lockstep.yml",
         "$TURBO_ROOT$/.github/workflows/safari-compat.yml",
@@ -747,7 +760,8 @@
         "$TURBO_ROOT$/plugins/provider-pi/package.json",
         "$TURBO_ROOT$/packages/provider-bridge-acp/src/**",
         "$TURBO_ROOT$/packages/provider-bridge-acp/package.json",
-        "$TURBO_ROOT$/packages/plugin-sdk/src/**"
+        "$TURBO_ROOT$/packages/plugin-sdk/src/**",
+        "!$TURBO_ROOT$/packages/plugin-sdk/src/**/node_modules/.vite/**"
       ]
     },
     "@bb/provider-parity#test": {
@@ -756,6 +770,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/plugin-sdk/package.json",
         "$TURBO_ROOT$/packages/plugin-sdk/src/**",
+        "!$TURBO_ROOT$/packages/plugin-sdk/src/**/node_modules/.vite/**",
         "$TURBO_ROOT$/packages/provider-bridge-acp/package.json",
         "$TURBO_ROOT$/packages/provider-bridge-acp/src/**",
         "$TURBO_ROOT$/plugins/provider-acp/package.json",
@@ -831,6 +846,7 @@
         "$TURBO_ROOT$/scripts/resource-profile.mjs",
         "$TURBO_ROOT$/plugins/*/**",
         "!$TURBO_ROOT$/plugins/*/node_modules/**",
+        "!$TURBO_ROOT$/plugins/*/.turbo/**",
         "!$TURBO_ROOT$/plugins/*/dist/**",
         "$TURBO_ROOT$/tests/scripted-echo-provider/host.ts",
         "$TURBO_ROOT$/tests/scripted-echo-provider/src/**",
@@ -918,6 +934,7 @@
         "$TURBO_ROOT$/examples/plugins/*/icons/**",
         "$TURBO_ROOT$/plugins/keep-awake/**",
         "$TURBO_ROOT$/plugins/provider-acp/**",
+        "$TURBO_ROOT$/plugins/provider-antigravity/**",
         "$TURBO_ROOT$/plugins/provider-claude-code/**",
         "$TURBO_ROOT$/plugins/provider-codex/**",
         "$TURBO_ROOT$/plugins/provider-pi/**",
@@ -926,6 +943,7 @@
         "$TURBO_ROOT$/plugins/environment-personal-workspace/**",
         "$TURBO_ROOT$/plugins/environment-project-checkout/**",
         "!$TURBO_ROOT$/plugins/*/node_modules/**",
+        "!$TURBO_ROOT$/plugins/*/.turbo/**",
         "!$TURBO_ROOT$/plugins/*/dist/**",
         "!$TURBO_ROOT$/plugins/*/.bundled-runtime/**",
         "$TURBO_ROOT$/packages/environment-provider-host/package.json",
@@ -942,6 +960,7 @@
         "$TURBO_ROOT$/plugins/provider-claude-code/src/**",
         "$TURBO_ROOT$/packages/domain/src/**",
         "$TURBO_ROOT$/packages/plugin-sdk/src/**",
+        "!$TURBO_ROOT$/packages/plugin-sdk/src/**/node_modules/.vite/**",
         "$TURBO_ROOT$/packages/provider-bridge-protocol/src/**",
         "$TURBO_ROOT$/scripts/build-utils.mjs",
         "$TURBO_ROOT$/packages/plugin-build/src/zod-locale-stub.mjs",
@@ -959,6 +978,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/plugins/provider-codex/**",
         "!$TURBO_ROOT$/plugins/*/node_modules/**",
+        "!$TURBO_ROOT$/plugins/*/.turbo/**",
         "!$TURBO_ROOT$/plugins/*/dist/**",
         "!$TURBO_ROOT$/plugins/*/.bundled-runtime/**",
         "$TURBO_ROOT$/tests/scripted-echo-provider/src/**",
@@ -977,10 +997,12 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/plugins/provider-acp/**",
+        "$TURBO_ROOT$/plugins/provider-antigravity/**",
         "$TURBO_ROOT$/plugins/provider-claude-code/**",
         "$TURBO_ROOT$/plugins/provider-codex/**",
         "$TURBO_ROOT$/plugins/provider-pi/**",
         "!$TURBO_ROOT$/plugins/*/node_modules/**",
+        "!$TURBO_ROOT$/plugins/*/.turbo/**",
         "!$TURBO_ROOT$/plugins/*/dist/**",
         "!$TURBO_ROOT$/plugins/*/.bundled-runtime/**",
         "$TURBO_ROOT$/vitest*.ts"
@@ -1021,6 +1043,7 @@
         "$TURBO_ROOT$/packages/templates/src/**",
         "$TURBO_ROOT$/plugins/*/**",
         "!$TURBO_ROOT$/plugins/*/node_modules/**",
+        "!$TURBO_ROOT$/plugins/*/.turbo/**",
         "!$TURBO_ROOT$/plugins/*/dist/**",
         "!$TURBO_ROOT$/plugins/*/.bundled-runtime/**",
         "$TURBO_ROOT$/tests/scripted-echo-provider/host.ts",
@@ -1064,6 +1087,7 @@
         "$TURBO_ROOT$/apps/server/src/**",
         "$TURBO_ROOT$/plugins/*/**",
         "!$TURBO_ROOT$/plugins/*/node_modules/**",
+        "!$TURBO_ROOT$/plugins/*/.turbo/**",
         "!$TURBO_ROOT$/plugins/*/dist/**",
         "!$TURBO_ROOT$/plugins/*/.bundled-runtime/**",
         "$TURBO_ROOT$/tests/integration/global-setup.ts",
@@ -1114,6 +1138,7 @@
         "$TURBO_ROOT$/packages/templates/src/**",
         "$TURBO_ROOT$/plugins/*/**",
         "!$TURBO_ROOT$/plugins/*/node_modules/**",
+        "!$TURBO_ROOT$/plugins/*/.turbo/**",
         "!$TURBO_ROOT$/plugins/*/dist/**",
         "!$TURBO_ROOT$/plugins/*/.bundled-runtime/**",
         "$TURBO_ROOT$/vitest*.ts"
@@ -1156,6 +1181,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/vitest*.ts",
         "$TURBO_ROOT$/docs/api_to_audit.md",
+        "$TURBO_ROOT$/docs/provider-plugin-api.md",
         "$TURBO_ROOT$/plugins/plugin-api-docs/src/surfaces.ts"
       ]
     },
@@ -1625,6 +1651,16 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/plugin-registry/flavors/**"
+      ]
+    },
+    "bb-plugin-bb--provider-antigravity#typecheck": {
+      "dependsOn": ["@get-bb/plugin-sdk#build:types", "topo"]
+    },
+    "bb-plugin-bb--provider-antigravity#test": {
+      "dependsOn": [
+        "//#ensure-native-modules",
+        "@get-bb/plugin-sdk#build",
+        "topo"
       ]
     },
     "bb-plugin-provider-claude-code#typecheck": {

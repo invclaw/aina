@@ -22,6 +22,7 @@ import type {
   PluginThreadActionTarget,
   PluginThreadActionsOptions,
 } from "@get-bb/plugin-sdk";
+import { useAppI18nLocale } from "@/lib/i18n/create-namespace";
 import { PluginContext } from "@/components/plugin/plugin-context";
 import {
   FocusedAppNavigationSurfaceProvider,
@@ -532,8 +533,9 @@ const retainedThreadActionEntries = new WeakMap<
 function retainThreadActionEntries(
   owner: object,
   evaluated: readonly PluginThreadActionEntry[],
+  locale?: string,
 ): readonly PluginThreadActionEntry[] {
-  const signature = JSON.stringify(evaluated);
+  const signature = `${locale ?? ""}:${JSON.stringify(evaluated)}`;
   let retained = retainedThreadActionEntries.get(owner);
   if (retained === undefined || retained.signature !== signature) {
     const latest = new Map<string, PluginBoundThreadAction>();
@@ -561,6 +563,7 @@ function useThreadEntries(
   options: PluginThreadActionsOptions | undefined,
   placement: PluginThreadActionPlacement,
 ): readonly PluginThreadActionEntry[] {
+  const locale = useAppI18nLocale();
   const [owner] = useState(() => ({}));
   const thread = useThreadActionTarget(threadId);
   const entries = useSyncExternalStore(subscribe, () =>
@@ -577,6 +580,7 @@ function useThreadEntries(
             (entry) =>
               placement === "menu" || entry.action.choices === undefined,
           ),
+          locale,
         ),
   );
   const surfaceVisible = useContext(ThreadActionSurfaceVisibleContext);
@@ -603,6 +607,7 @@ export function useThreadHeaderActionEntries(thread: {
 export function useThreadBulkActionEntries(
   selection: readonly { id: string }[],
 ): readonly PluginThreadActionEntry[] {
+  useAppI18nLocale();
   const registry = useSyncExternalStore(subscribe, getSnapshot);
   const surfaceVisible = useContext(ThreadActionSurfaceVisibleContext);
   const threadIds = useStableThreadIds(selection);
@@ -629,6 +634,7 @@ export function useDefaultRequestRename(): (threadId: string) => void {
 }
 
 export function useThreadActionRegistrationInfos(): readonly PluginThreadActionRegistrationInfo[] {
+  useAppI18nLocale();
   const { records } = useSyncExternalStore(subscribe, getSnapshot);
   return records
     .filter((record) => hasPlacement(record, "menu"))

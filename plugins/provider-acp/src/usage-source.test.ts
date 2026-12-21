@@ -25,6 +25,7 @@ it("publishes only its own maintenance providers without a display and only meas
   }));
   let removed = false;
   const { bb, harness } = createFakePluginHost({
+    pluginId: "provider-acp",
     sdk: {
       hosts: {
         list: async () => [
@@ -128,6 +129,7 @@ it("publishes only its own maintenance providers without a display and only meas
 
 it("forwards validated provider-owned identity and normalization metadata while tolerating older providers", async () => {
   const { bb, harness } = createFakePluginHost({
+    pluginId: "provider-acp",
     sdk: {
       hosts: {
         list: async () => [
@@ -204,6 +206,7 @@ it("coalesces concurrent reads and makes a forced refresh wait for a fresh colle
     };
   });
   const { bb, harness } = createFakePluginHost({
+    pluginId: "provider-acp",
     sdk: {
       hosts: {
         list: async () => [

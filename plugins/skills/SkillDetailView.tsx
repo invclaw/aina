@@ -27,6 +27,7 @@ import {
 import { useCopiedFeedback } from "@bb/shared-ui/copy-button";
 import { toast } from "sonner";
 import { ProvenancePill } from "./ProvenancePill";
+import { skillsI18n } from "./i18n";
 
 type SkillDetailTitleBadge = {
   label: string;
@@ -56,10 +57,11 @@ interface SkillDetailViewProps {
 }
 
 function SkillPath({ path, href }: { path: string; href?: string }) {
+  const { t } = skillsI18n.useI18n();
   const { copied, markCopied } = useCopiedFeedback();
   const copy = async () => {
     if (await experimental_copyToClipboard({ text: path })) markCopied();
-    else toast.error("Failed to copy path.");
+    else toast.error(t("failedToCopyPath"));
   };
   const displayPath = formatHomePathForDisplay(path);
 
@@ -72,7 +74,7 @@ function SkillPath({ path, href }: { path: string; href?: string }) {
               href={href}
               target="_blank"
               rel="noreferrer"
-              aria-label={`Open ${path} in a new tab`}
+              aria-label={t("openInNewTabAria", { path })}
               className="group -ml-1.5 inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs text-subtle-foreground transition-colors hover:bg-state-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <span className="truncate font-mono">{displayPath}</span>
@@ -85,7 +87,7 @@ function SkillPath({ path, href }: { path: string; href?: string }) {
           ) : (
             <button
               type="button"
-              aria-label={`Copy skill path: ${path}`}
+              aria-label={t("copySkillPathAria", { path })}
               onClick={() => void copy()}
               className="group -ml-1.5 inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs text-subtle-foreground transition-colors hover:bg-state-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
@@ -102,7 +104,7 @@ function SkillPath({ path, href }: { path: string; href?: string }) {
           )}
         </TooltipTrigger>
         <TooltipContent>
-          {href ? "Open on skills.sh" : copied ? "Copied" : "Copy path"}
+          {href ? t("openOnSkillsSh") : copied ? t("copied") : t("copyPath")}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -233,6 +235,7 @@ export function SkillDetailView({
   footer,
   markdownDocument,
 }: SkillDetailViewProps) {
+  const { t } = skillsI18n.useI18n();
   const directoryPath = getSkillDirectoryPath(path);
   const selectedDisplayPath = formatHomePathForDisplay(selectedPath);
   const selectedFileIsMarkdown = selectedPath.toLowerCase().endsWith(".md");
@@ -255,7 +258,7 @@ export function SkillDetailView({
     >
       <ResourceDetailStack>
         {files.length > 1 ? (
-          <ResourceDetailIncludesSection label="Files">
+          <ResourceDetailIncludesSection label={t("filesSection")}>
             <SkillFileList
               files={files}
               selectedPath={selectedPath}
@@ -270,7 +273,7 @@ export function SkillDetailView({
               surface="recessed"
               className="px-3 py-10 text-center text-sm text-muted-foreground"
             >
-              Loading {selectedDisplayPath}…
+              {t("loadingFile", { path: selectedDisplayPath })}
             </ResourceDetailPanel>
           ) : contentState.kind === "error" ? (
             <ResourceDetailPanel
@@ -295,7 +298,7 @@ export function SkillDetailView({
                 className="mt-3"
                 onClick={contentState.onRetry}
               >
-                Retry
+                {t("retry")}
               </Button>
             </ResourceDetailPanel>
           ) : (

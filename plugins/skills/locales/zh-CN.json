@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "技能",
+    "description": "从 skills.sh 浏览并管理可供 bb 智能体调用的技能。"
+  },
+  "navPanels": {
+    "library": {
+      "title": "技能"
+    }
+  }
+}

@@ -33,6 +33,7 @@ import {
   formatUsdCents,
   usageBarColorClass,
 } from "./usage-format.js";
+import { providerUsageI18n } from "./i18n.js";
 import { LIST_HOVER_TRANSITION } from "@/components/ui/motion";
 import {
   OPTION_BASE_CLASS_NAME,
@@ -188,7 +189,7 @@ function formatResetCountdown(resetsAt: string | null): string | null {
   if (resetsAt === null) return null;
   const remaining = new Date(resetsAt).getTime() - Date.now();
   if (!Number.isFinite(remaining)) return null;
-  if (remaining <= 0) return "now";
+  if (remaining <= 0) return providerUsageI18n.t("now");
   const minutes = Math.ceil(remaining / 60_000);
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);
@@ -220,8 +221,9 @@ type MessageNotice = {
 type CardNotice = { kind: "loading" } | MessageNotice;
 
 function UsageSkeleton({ rows }: { rows: number }) {
+  const t = providerUsageI18n.useT();
   return (
-    <div role="status" aria-label={usageFeedbackMessages.loading}>
+    <div role="status" aria-label={t("loading")}>
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className="flex h-6 items-center gap-2">
           <Skeleton className="size-3.5 rounded-full" />
@@ -246,6 +248,7 @@ function UsageNotice({
   onRetry: () => void;
   className?: string;
 }) {
+  const t = providerUsageI18n.useT();
   return (
     <div
       role="status"
@@ -269,7 +272,7 @@ function UsageNotice({
           className="shrink-0 rounded-sm text-sidebar-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           onClick={onRetry}
         >
-          Retry
+          {t("retry")}
         </button>
       ) : null}
     </div>
@@ -280,12 +283,13 @@ const USAGE_GRID_CLASS_NAME =
   "grid grid-cols-[max-content_minmax(0,1fr)_max-content_max-content] gap-x-3";
 
 function UsageWindow({ window }: { window: UsageWindowValue }) {
+  const t = providerUsageI18n.useT();
   const [showReset, setShowReset] = useState(false);
   const reset = formatUsageReset(window.resetsAt);
   const countdown = formatResetCountdown(window.resetsAt);
   const value =
     window.cost === null
-      ? Math.round(window.usedPercent) + "% used"
+      ? t("usedPercent", { percent: Math.round(window.usedPercent) })
       : formatUsdCents(window.cost.usedUsdCents, true) +
         " / " +
         formatUsdCents(window.cost.limitUsdCents, false);
@@ -293,8 +297,8 @@ function UsageWindow({ window }: { window: UsageWindowValue }) {
     <button
       type="button"
       className="col-span-full grid grid-cols-subgrid rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-      title={`${window.label} · ${reset ?? "Reset time not reported"}`}
-      aria-label={`${window.label}: ${value}. ${reset ?? "Reset time not reported"}`}
+      title={`${window.label} · ${reset ?? t("resetTimeNotReported")}`}
+      aria-label={`${window.label}: ${value}. ${reset ?? t("resetTimeNotReported")}`}
       aria-expanded={showReset}
       onClick={() => setShowReset((shown) => !shown)}
     >
@@ -330,7 +334,7 @@ function UsageWindow({ window }: { window: UsageWindowValue }) {
       </span>
       {showReset ? (
         <span className="col-span-full pb-1 text-2xs text-subtle-foreground">
-          {reset ?? "Reset time not reported."}
+          {reset ?? t("resetTimeNotReportedPeriod")}
           {window.cost === null ? "" : ` · ${value}`}
         </span>
       ) : null}
@@ -345,11 +349,11 @@ function accountStatusMessage(
   const usage = account.usage;
   switch (usage?.status) {
     case undefined:
-      return "Usage not reported.";
+      return providerUsageI18n.t("usageNotReported");
     case "ok":
       return windows.length === 0 ? emptyWindowsMessage(usage.windows) : null;
     case "not_installed":
-      return "Not installed on this machine.";
+      return providerUsageI18n.t("notInstalled");
     case "unauthenticated":
       return account.signInHint;
     case "expired":
@@ -465,6 +469,7 @@ function MachineSelector({
   activeMachine: UsageMachine | null;
   onSelect: (machineId: string) => void;
 }) {
+  const t = providerUsageI18n.useT();
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild disabled={machines.length === 0}>
@@ -474,8 +479,8 @@ function MachineSelector({
           size="sm"
           aria-label={
             activeMachine === null
-              ? "Usage machine"
-              : "Usage machine: " + activeMachine.displayName
+              ? t("usageMachine")
+              : t("usageMachineNamed", { name: activeMachine.displayName })
           }
           disabled={machines.length === 0}
           className={cn(
@@ -486,13 +491,13 @@ function MachineSelector({
           )}
         >
           <span className="block min-w-0 flex-1 truncate">
-            {activeMachine?.displayName ?? "Usage"}
+            {activeMachine?.displayName ?? t("usage")}
           </span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        mobileTitle="Usage source"
+        mobileTitle={t("usageSource")}
         className="max-w-72"
       >
         {machines.map((machine) => {
@@ -552,6 +557,7 @@ export function ProviderUsageStatusContent({
     return () => window.clearInterval(timer);
   }, []);
   const machines = snapshot.data?.machines ?? [];
+  const t = providerUsageI18n.useT();
   const [requestedMachineId, setRequestedMachineId] = useState<string | null>(
     () => readSelectedMachine(machineSelectionStorageKey),
   );
@@ -757,20 +763,20 @@ export function ProviderUsageStatusContent({
       >
         {providers.length < 2 ? (
           <span className="px-1.5 text-2xs font-medium text-sidebar-foreground">
-            Usage
+            {t("usage")}
           </span>
         ) : (
           <div
             role="tablist"
-            aria-label="Usage provider"
+            aria-label={t("usageProvider")}
             className="flex min-w-0 shrink items-center gap-0.5 overflow-x-auto"
           >
             {showAllTab ? (
               <button
                 type="button"
                 role="tab"
-                title="All accounts"
-                aria-label="All accounts"
+                title={t("allAccounts")}
+                aria-label={t("allAccounts")}
                 aria-selected={isAllTab}
                 aria-controls={panelId}
                 tabIndex={isAllTab ? 0 : -1}
@@ -784,7 +790,7 @@ export function ProviderUsageStatusContent({
                 onKeyDown={(event) => handleTabKeyDown(event, 0)}
               >
                 <span aria-hidden="true" className="text-2xs font-medium">
-                  All
+                  {t("all")}
                 </span>
               </button>
             ) : null}
@@ -805,7 +811,10 @@ export function ProviderUsageStatusContent({
                   title={
                     tone === null
                       ? provider.displayName
-                      : `${provider.displayName}: an account usage window is at least ${tone === "critical" ? "95" : "80"}% used.`
+                      : t("providerToneTooltip", {
+                          provider: provider.displayName,
+                          threshold: tone === "critical" ? "95" : "80",
+                        })
                   }
                   aria-label={provider.displayName}
                   aria-selected={isActive}
@@ -859,7 +868,7 @@ export function ProviderUsageStatusContent({
         </div>
         <button
           type="button"
-          aria-label="Reload provider usage"
+          aria-label={t("reloadUsage")}
           disabled={snapshot.isRefreshing}
           className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:opacity-50"
           onClick={reload}
@@ -874,7 +883,7 @@ export function ProviderUsageStatusContent({
         </button>
         <button
           type="button"
-          aria-label="Collapse provider usage"
+          aria-label={t("collapseUsage")}
           className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           onClick={dismiss}
         >
@@ -886,21 +895,21 @@ export function ProviderUsageStatusContent({
         role="tabpanel"
         aria-label={
           activeMachine === null
-            ? "Provider usage"
+            ? t("providerUsage")
             : isAllTab
-              ? activeMachine.displayName + " usage for all accounts"
+              ? t("machineUsageAll", { machine: activeMachine.displayName })
               : activeProvider === null
-                ? "Provider usage"
-                : activeMachine.displayName +
-                  " " +
-                  activeProvider.displayName +
-                  " usage"
+                ? t("providerUsage")
+                : t("machineProviderUsage", {
+                    machine: activeMachine.displayName,
+                    provider: activeProvider.displayName,
+                  })
         }
         className="min-h-0 overflow-y-auto p-2.5"
       >
         {hasUsageWindows ? (
           <p className="mb-2 text-2xs font-medium text-subtle-foreground">
-            Quota used
+            {t("quotaUsed")}
           </p>
         ) : null}
         {notice !== null && notice.kind !== "loading" ? (

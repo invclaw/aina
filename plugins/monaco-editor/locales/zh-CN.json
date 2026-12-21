@@ -1,0 +1,47 @@
+{
+  "manifest": {
+    "name": "文件编辑器",
+    "description": "使用 Monaco 编辑器在 BB 内直接编辑文件，替代只读预览。"
+  },
+  "commands": {
+    "fold-level-1": {
+      "title": "编辑器：折叠至第 1 层"
+    },
+    "fold-level-2": {
+      "title": "编辑器：折叠至第 2 层"
+    },
+    "fold-level-3": {
+      "title": "编辑器：折叠至第 3 层"
+    },
+    "fold-level-4": {
+      "title": "编辑器：折叠至第 4 层"
+    },
+    "fold-level-5": {
+      "title": "编辑器：折叠至第 5 层"
+    },
+    "fold-recursively": {
+      "title": "编辑器：递归折叠代码"
+    },
+    "unfold-all": {
+      "title": "编辑器：展开全部代码"
+    },
+    "unfold-recursively": {
+      "title": "编辑器：递归展开代码"
+    },
+    "unfold": {
+      "title": "编辑器：在光标处展开"
+    },
+    "sort-lines-ascending": {
+      "title": "编辑器：将选中行按升序排列"
+    },
+    "sort-lines-descending": {
+      "title": "编辑器：将选中行按降序排列"
+    },
+    "copy-path": {
+      "title": "编辑器：复制当前文件绝对路径"
+    },
+    "copy-relative-path": {
+      "title": "编辑器：复制当前文件相对路径"
+    }
+  }
+}

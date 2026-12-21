@@ -1,0 +1,21 @@
+# Third-Party Notices and Attribution
+
+This workspace package consolidates the Antigravity ACP adapter, hooks, tests,
+and BB launcher into the BB repository. Original license texts are preserved in
+`LICENSE` and `BB-PLUGINS-LICENSE`.
+
+## Antigravity ACP Adapter and Hooks
+
+- Upstream project: https://github.com/shubzkothekar/antigravity-acp
+- Fork source imported: https://github.com/hxy91819/antigravity-acp
+- Source revision: `8f824572046a7f659ace1b584470a234f1f77360`
+- License: MIT (`LICENSE`)
+- Copyright: Copyright (c) 2026 shubzkothekar
+
+## BB AGY Launcher (`agy-entry.mjs`)
+
+- Source imported: https://github.com/invclaw/bb-plugins (`tools/agy-launch`)
+- Source revision: `9fe587c0cf22be8fe6e93e36951722fc49f488f1`
+- Derived from `antigravity-acp` revision `3b4b7bde3d003b7400c4601e4579dbbb7c8a2967`
+- License: MIT (`BB-PLUGINS-LICENSE` and `LICENSE`)
+- Copyright: Copyright (c) 2026 Michael Yong; Copyright (c) 2026 shubzkothekar

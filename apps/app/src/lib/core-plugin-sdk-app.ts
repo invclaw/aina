@@ -1,4 +1,9 @@
 export { definePluginApp } from "@/lib/plugin-app-definition";
+export {
+  getResolvedLocale as experimental_getLocale,
+  useResolvedLocale as experimental_useLocale,
+} from "@/hooks/useAppLocale";
+export { hostCreatePluginI18n as experimental_createPluginI18n } from "@/lib/plugin-i18n-runtime";
 export { lazyComponent as experimental_lazy } from "@/lib/lazy-component";
 export { copyToClipboard as experimental_copyToClipboard } from "@/lib/clipboard";
 export { appendQuoteToComposerDraft as experimental_appendQuoteToDraft } from "@get-bb/plugin-sdk/internal/composer-handle";

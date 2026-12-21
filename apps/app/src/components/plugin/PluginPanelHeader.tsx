@@ -1,5 +1,9 @@
 import { usePageTitleValue } from "@/components/layout/page-title";
 import { PageTitleHeader } from "@/components/layout/PageTitleHeader";
+import {
+  localizePluginNavPanelTitle,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
 import { Component, type ReactNode } from "react";
 import type { PluginNavPanelChrome } from "@/lib/plugin-nav-panel-chrome";
 import type { PluginNavPanelSlot } from "@/lib/plugin-slots";
@@ -47,7 +51,9 @@ export function PluginPanelHeaderCenter({
 }) {
   const HeaderTitle = panel?.experimental_headerTitle;
   usePluginCss(HeaderTitle === undefined ? null : chrome.pluginId);
-  const defaultCenter = <DefaultPluginPanelHeaderCenter chrome={chrome} />;
+  const defaultCenter = (
+    <DefaultPluginPanelHeaderCenter chrome={chrome} panelId={panel?.id} />
+  );
   if (panel === undefined || HeaderTitle === undefined) return defaultCenter;
   return (
     <HeaderContentBoundary
@@ -70,10 +76,22 @@ export function PluginPanelHeaderCenter({
 
 function DefaultPluginPanelHeaderCenter({
   chrome,
+  panelId,
 }: {
   chrome: Pick<PluginNavPanelChrome, "pluginId" | "icon" | "title">;
+  panelId: string | undefined;
 }) {
+  const pluginLocales = usePluginLocalesMap();
   const pageTitle = usePageTitleValue();
+  const localizedTitle =
+    panelId === undefined
+      ? chrome.title
+      : localizePluginNavPanelTitle(
+          chrome.pluginId,
+          panelId,
+          chrome.title,
+          pluginLocales,
+        );
   return (
     <PageTitleHeader
       icon={
@@ -83,7 +101,7 @@ function DefaultPluginPanelHeaderCenter({
           className="text-muted-foreground"
         />
       }
-      title={chrome.title}
+      title={localizedTitle}
       value={pageTitle}
     />
   );

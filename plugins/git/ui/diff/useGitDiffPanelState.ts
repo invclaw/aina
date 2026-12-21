@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { experimental_useLocale } from "@get-bb/plugin-sdk/app";
 import type { GitDiffSelectionOption } from "./GitDiffToolbar.js";
 import {
   ALL_GIT_DIFF_SELECTION,
@@ -81,11 +82,16 @@ export function useGitDiffPanelState({
     workspaceStatus,
   ]);
 
+  const locale = experimental_useLocale();
   const diffCommits = useMemo(() => statusCommits ?? [], [statusCommits]);
   const gitDiffSelectValue = selectedGitDiffSelection ?? ALL_GIT_DIFF_SELECTION;
   const gitDiffSelectOptions: GitDiffSelectionOption[] = useMemo(
-    () => buildGitDiffSelectionOptions(diffCommits, { hasUncommittedChanges }),
-    [diffCommits, hasUncommittedChanges],
+    () =>
+      buildGitDiffSelectionOptions(diffCommits, {
+        hasUncommittedChanges,
+        locale,
+      }),
+    [diffCommits, hasUncommittedChanges, locale],
   );
 
   const onGitDiffSelectionChange = useCallback((value: string) => {

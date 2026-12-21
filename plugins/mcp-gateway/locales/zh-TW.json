@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "MCP 連線閘道 [搶先體驗]",
+    "description": "將外部 MCP 服務接入 bb 一次，即可在所有代理程式中共用。"
+  }
+}

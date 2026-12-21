@@ -6,6 +6,7 @@ import {
   withoutBridgeRuntimeEnv,
   type ProviderUsageResult,
 } from "@get-bb/plugin-sdk/provider-bridge";
+import { z } from "zod";
 
 export function usageError(message: string): ProviderUsageResult {
   return {
@@ -22,6 +23,37 @@ export interface QueryOptions {
 
 const ISO_TIMESTAMP_RE =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
+
+const structuredUsageResponseSchema = z.object({
+  status: z.literal("SUCCESS"),
+  command: z.object({
+    name: z.literal("usage"),
+    data: z.object({
+      groups: z
+        .array(
+          z.object({
+            name: z.string().min(1),
+            buckets: z
+              .array(
+                z.object({
+                  name: z.string().min(1),
+                  window: z.string().min(1),
+                  remaining_fraction: z.number().min(0).max(1),
+                  reset_time: z.iso
+                    .datetime({ offset: true })
+                    .nullish()
+                    .transform((time) =>
+                      time && Date.parse(time) > 0 ? time : null,
+                    ),
+                }),
+              )
+              .min(1),
+          }),
+        )
+        .min(1),
+    }),
+  }),
+});
 
 function normalizeAgyMetricLabel(metric: string): string | null {
   const normalized = metric.toLowerCase();
@@ -65,9 +97,44 @@ function parseStrictIsoReset(value: string): string | null {
   return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
 }
 
+function normalizeStructuredAgyUsage(raw: string): ProviderUsageResult | null {
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const parsed = structuredUsageResponseSchema.safeParse(decoded);
+  if (!parsed.success) return null;
+  return providerUsageResultSchema.parse({
+    supported: true,
+    usage: {
+      status: "ok",
+      accountKey: null,
+      accountEmail: null,
+      planLabel: null,
+      windows: parsed.data.command.data.groups.flatMap((group) =>
+        group.buckets.map((bucket) => ({
+          label: `${group.name}: ${bucket.name.replace(/\s+remaining$/iu, "")}`,
+          model: group.name.replace(/\s+models$/iu, ""),
+          kind:
+            bucket.window === "5h"
+              ? ("five-hour" as const)
+              : bucket.window === "weekly"
+                ? ("weekly" as const)
+                : ("custom" as const),
+          usedPercent:
+            Math.round((1 - bucket.remaining_fraction) * 10_000) / 100,
+          resetsAt: bucket.reset_time,
+        })),
+      ),
+    },
+  });
+}
+
 export function normalizeAgyUsage(raw: string): ProviderUsageResult {
   const text = stripVTControlCharacters(raw).replace(/^[\r\n]+|[\r\n]+$/g, "");
-  if (/not logged in|not logged into|please log in/i.test(text))
+  if (/please sign in|not logged in|not logged into|please log in/i.test(text))
     return { supported: true, usage: { status: "unauthenticated" } };
   if (/(?:token|session).{0,30}expired/i.test(text))
     return { supported: true, usage: { status: "expired" } };
@@ -120,20 +187,36 @@ export function normalizeAgyUsage(raw: string): ProviderUsageResult {
   };
 }
 
-export async function readAgyUsage(
+interface RawCommandRun {
+  kind: "exited" | "not_installed" | "error";
+  exitCode: number | null;
+  stdout: string;
+  stderr: string;
+  errorMessage?: string;
+}
+
+function runUsageCommand(
   command: string,
-  options: QueryOptions = {},
-): Promise<ProviderUsageResult> {
-  if (options.signal?.aborted)
-    return usageError("Account limits query cancelled.");
+  args: string[],
+  options: QueryOptions,
+): Promise<RawCommandRun> {
+  if (options.signal?.aborted) {
+    return Promise.resolve({
+      kind: "error",
+      exitCode: null,
+      stdout: "",
+      stderr: "",
+      errorMessage: "Account limits query cancelled.",
+    });
+  }
   return new Promise((resolve) => {
-    const child = spawn(command, ["--print", "/usage"], {
+    const child = spawn(command, args, {
       cwd: options.cwd ?? homedir(),
       env: withoutBridgeRuntimeEnv({ ...process.env, ...options.env }),
       stdio: ["pipe", "pipe", "pipe"],
       detached: process.platform !== "win32",
     });
-    let result: ProviderUsageResult | undefined;
+    let outcome: RawCommandRun | undefined;
     let closed = false;
     let stopping: ReturnType<typeof setTimeout> | undefined;
     const kill = (signal: NodeJS.Signals) => {
@@ -145,9 +228,9 @@ export async function readAgyUsage(
         return;
       }
     };
-    const finish = (next: ProviderUsageResult) => {
-      if (result || closed) return;
-      result = next;
+    const finish = (next: RawCommandRun) => {
+      if (outcome || closed) return;
+      outcome = next;
       child.stdin.end();
       stopping = setTimeout(() => {
         kill("SIGTERM");
@@ -155,40 +238,148 @@ export async function readAgyUsage(
       }, 1000);
     };
     const timer = setTimeout(
-      () => finish(usageError("Account limits query timed out.")),
+      () =>
+        finish({
+          kind: "error",
+          exitCode: null,
+          stdout: "",
+          stderr: "",
+          errorMessage: "Account limits query timed out.",
+        }),
       options.timeoutMs ?? 20000,
     );
-    const abort = () => finish(usageError("Account limits query cancelled."));
+    const abort = () =>
+      finish({
+        kind: "error",
+        exitCode: null,
+        stdout: "",
+        stderr: "",
+        errorMessage: "Account limits query cancelled.",
+      });
     options.signal?.addEventListener("abort", abort, { once: true });
     child.stdin.on("error", () =>
-      finish(usageError("Account limits process closed its input.")),
+      finish({
+        kind: "error",
+        exitCode: null,
+        stdout: "",
+        stderr: "",
+        errorMessage: "Account limits process closed its input.",
+      }),
     );
     child.on("error", (error) =>
       finish(
         "code" in error && error.code === "ENOENT"
-          ? { supported: true, usage: { status: "not_installed" } }
-          : usageError("Could not start account limits query."),
+          ? { kind: "not_installed", exitCode: null, stdout: "", stderr: "" }
+          : {
+              kind: "error",
+              exitCode: null,
+              stdout: "",
+              stderr: "",
+              errorMessage: "Could not start account limits query.",
+            },
       ),
     );
-    let output = "";
+    let stdout = "";
+    let stderr = "";
     child.stdin.end();
     child.stdout.on("data", (chunk) => {
-      if (output.length <= 128 * 1024) output += chunk.toString();
-      if (output.length > 128 * 1024)
-        finish(usageError("AGY usage output exceeded the size limit."));
+      if (stdout.length <= 128 * 1024) stdout += chunk.toString();
+      if (stdout.length > 128 * 1024)
+        finish({
+          kind: "error",
+          exitCode: null,
+          stdout,
+          stderr,
+          errorMessage: "AGY usage output exceeded the size limit.",
+        });
     });
-    child.stderr.resume();
-    const onExit = () =>
-      child.exitCode === 0
-        ? normalizeAgyUsage(output)
-        : usageError("AGY account limits command failed; check the CLI login.");
-
+    child.stderr.on("data", (chunk) => {
+      if (stderr.length <= 16 * 1024) stderr += chunk.toString();
+    });
     child.on("close", () => {
       closed = true;
       clearTimeout(timer);
       clearTimeout(stopping);
       options.signal?.removeEventListener("abort", abort);
-      resolve(providerUsageResultSchema.parse(result ?? onExit()));
+      resolve(
+        outcome ?? {
+          kind: "exited",
+          exitCode: child.exitCode,
+          stdout,
+          stderr,
+        },
+      );
     });
   });
+}
+
+export async function readAgyUsage(
+  command: string,
+  options: QueryOptions = {},
+): Promise<ProviderUsageResult> {
+  if (options.signal?.aborted)
+    return usageError("Account limits query cancelled.");
+
+  const structuredRun = await runUsageCommand(
+    command,
+    ["usage", "--json"],
+    options,
+  );
+  if (structuredRun.kind === "not_installed") {
+    return providerUsageResultSchema.parse({
+      supported: true,
+      usage: { status: "not_installed" },
+    });
+  }
+  if (structuredRun.kind === "error") {
+    return providerUsageResultSchema.parse(
+      usageError(
+        structuredRun.errorMessage ?? "Could not start account limits query.",
+      ),
+    );
+  }
+  if (structuredRun.exitCode === 0) {
+    const parsed = normalizeStructuredAgyUsage(structuredRun.stdout);
+    if (parsed !== null) return parsed;
+  }
+  if (
+    /please sign in|not logged in|not logged into|please log in/i.test(
+      structuredRun.stderr,
+    )
+  ) {
+    return providerUsageResultSchema.parse({
+      supported: true,
+      usage: { status: "unauthenticated" },
+    });
+  }
+  if (/(?:token|session).{0,30}expired/i.test(structuredRun.stderr)) {
+    return providerUsageResultSchema.parse({
+      supported: true,
+      usage: { status: "expired" },
+    });
+  }
+
+  const fallbackRun = await runUsageCommand(
+    command,
+    ["--print", "/usage"],
+    options,
+  );
+  if (fallbackRun.kind === "not_installed") {
+    return providerUsageResultSchema.parse({
+      supported: true,
+      usage: { status: "not_installed" },
+    });
+  }
+  if (fallbackRun.kind === "error") {
+    return providerUsageResultSchema.parse(
+      usageError(
+        fallbackRun.errorMessage ?? "Could not start account limits query.",
+      ),
+    );
+  }
+  return providerUsageResultSchema.parse(
+    fallbackRun.exitCode === 0
+      ? normalizeAgyUsage(fallbackRun.stdout)
+      : usageError("AGY account limits command failed; check the CLI login."),
+  );
 }

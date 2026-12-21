@@ -1,5 +1,7 @@
+import { experimental_getLocale } from "@get-bb/plugin-sdk/app";
 import type { SidebarThread } from "./sidebar-thread.js";
 import { projectRootThreadGroups } from "./project-thread-groups.js";
+import { threadListI18n } from "../i18n.js";
 
 interface MachineHost {
   id: string;
@@ -17,11 +19,12 @@ interface MachineThreadGroup {
 export function buildMachineThreadGroups(
   threads: readonly SidebarThread[],
   hosts: readonly MachineHost[],
+  locale = experimental_getLocale(),
 ): MachineThreadGroup[] {
   const threadsByKey = new Map(
     projectRootThreadGroups(threads, (thread) => ({
       key: thread.host?.id ?? NO_MACHINE_GROUP_KEY,
-      label: thread.host?.name ?? "No machine",
+      label: thread.host?.name ?? threadListI18n.tFor(locale, "noMachine"),
     })).map((group) => [group.key, group.threads]),
   );
 
@@ -41,7 +44,7 @@ export function buildMachineThreadGroups(
   for (const hostId of unknownHostIds) {
     groups.push({
       key: hostId,
-      label: "Unknown machine",
+      label: threadListI18n.tFor(locale, "unknownMachine"),
       threads: threadsByKey.get(hostId) ?? [],
     });
   }
@@ -49,7 +52,7 @@ export function buildMachineThreadGroups(
   if (noMachineThreads) {
     groups.push({
       key: NO_MACHINE_GROUP_KEY,
-      label: "No machine",
+      label: threadListI18n.tFor(locale, "noMachine"),
       threads: noMachineThreads,
     });
   }

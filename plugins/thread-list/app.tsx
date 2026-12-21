@@ -11,7 +11,6 @@ import { CompactViewportOverrideProvider } from "@/components/ui/hooks/use-compa
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PreferencesSync } from "./app/preferences/PreferencesSync.js";
 import { ProjectList } from "./app/list/ProjectList.js";
-import { useSidebarThreadReveal } from "./app/list/useSidebarThreadReveal.js";
 import { moveThreadAction } from "./app/rows/moveThreadAction.js";
 import { ThreadSelectionProvider } from "./app/selection/threadSelection.js";
 import { SidebarScrollAreaProvider } from "./app/ui/sidebar.js";
@@ -28,22 +27,17 @@ function ThreadList({
         <TooltipProvider>
           <PreferencesSync />
           <SideChatsSync />
-          <ThreadListReveal />
           <ThreadSelectionProvider activeThreadId={activeThreadId}>
             <ProjectList
               activeThreadId={activeThreadId}
               onProjectSelect={onNavigate}
+              revealOnRoute
             />
           </ThreadSelectionProvider>
         </TooltipProvider>
       </SidebarScrollAreaProvider>
     </CompactViewportOverrideProvider>
   );
-}
-
-function ThreadListReveal() {
-  useSidebarThreadReveal();
-  return null;
 }
 
 export default definePluginApp((app) => {

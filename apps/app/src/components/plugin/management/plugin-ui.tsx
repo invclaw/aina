@@ -2,9 +2,11 @@ import { pluginInstallBadge } from "@bb/domain/plugin-install-badge";
 import { PluginBrandIcon } from "@bb/shared-ui/plugin-icon";
 import { useState, type ReactNode } from "react";
 import { Icon } from "@bb/shared-ui/icon";
+import { getAppI18nLocale } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { ResourceIconFrame } from "@bb/shared-ui/resource-list";
 import { PluginIcon } from "@/components/plugin/PluginIcon";
+import { pluginsI18n } from "@/components/plugin/plugins-i18n";
 import { usePreferredTheme } from "@/hooks/useTheme";
 import type { PluginListItem } from "@/hooks/queries/plugin-settings-queries";
 
@@ -35,25 +37,35 @@ export function pluginInstallCountPresentation(
   entry: Parameters<typeof pluginInstallBadge>[0],
   now: number = Date.now(),
 ): PluginInstallCountPresentation | undefined {
+  const locale = getAppI18nLocale();
   const badge = pluginInstallBadge(entry, now);
   if (badge === null) return undefined;
   if (badge.kind === "builtin") {
+    const label = pluginsI18n.translate(locale, "builtInBadge");
     return {
-      display: "Built in",
-      accessibleLabel: "Built in",
+      display: label,
+      accessibleLabel: label,
       tone: "builtin",
     };
   }
   if (badge.kind === "new") {
-    return { display: "New", accessibleLabel: "New", tone: "new" };
+    const label = pluginsI18n.translate(locale, "newBadge");
+    return { display: label, accessibleLabel: label, tone: "new" };
   }
-  return countPresentation(badge.installs);
+  return countPresentation(badge.installs, locale);
 }
 
-function countPresentation(installs: number): PluginInstallCountPresentation {
+function countPresentation(
+  installs: number,
+  locale = getAppI18nLocale(),
+): PluginInstallCountPresentation {
+  const unit = pluginsI18n.translate(
+    locale,
+    installs === 1 ? "installSingular" : "installPlural",
+  );
   return {
     display: PLUGIN_INSTALL_COUNT_FORMATTER.format(installs),
-    accessibleLabel: `${installs.toLocaleString()} ${installs === 1 ? "install" : "installs"}`,
+    accessibleLabel: `${installs.toLocaleString()} ${unit}`,
     tone: "count",
   };
 }
@@ -248,11 +260,15 @@ export function CatalogEntryIconChip({
 }
 
 export function formatAbsoluteDate(epochMs: number): string {
-  return new Date(epochMs).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  const locale = getAppI18nLocale();
+  return new Date(epochMs).toLocaleDateString(
+    locale === "en" ? undefined : locale,
+    {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    },
+  );
 }
 
 export function formatUrlLabel(url: string): string {
@@ -321,16 +337,14 @@ export function KeyValueGrid({
 }
 
 export function FullTrustWarning() {
+  const { t } = pluginsI18n.useTranslate();
   return (
     <p
       className="flex items-start gap-1.5 text-2xs leading-snug text-subtle-foreground"
       data-testid="full-trust-warning"
     >
       <Icon name="Lock" className="mt-0.5 size-3 shrink-0" />
-      <span>
-        Plugins run as full-trust code with access to your computer. Only
-        install from sources you trust.
-      </span>
+      <span>{t("fullTrustWarning")}</span>
     </p>
   );
 }
@@ -342,16 +356,14 @@ export function RollbackNote({
   fromVersion: string;
   toVersion: string;
 }) {
+  const { t } = pluginsI18n.useTranslate();
   return (
     <div
       className="flex gap-2.5 rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground"
       data-testid="rollback-note"
     >
       <Icon name="RotateCcw" className="mt-0.5 size-3.5 shrink-0" />
-      <span>
-        Your plugin data is snapshotted first — if {toVersion} fails to start,
-        bb restores {fromVersion} and its data automatically.
-      </span>
+      <span>{t("rollbackNote", { fromVersion, toVersion })}</span>
     </div>
   );
 }

@@ -63,6 +63,7 @@ import {
   useCreateTerminal,
 } from "@/hooks/queries/thread-terminal-queries";
 import { useDesktopWindowState } from "@/hooks/useDesktopWindowState";
+import { useUpdateAppLocale } from "@/hooks/useAppLocale";
 import { useHostDaemon } from "@/hooks/useHostDaemon";
 import { useQuickCreateProjectController } from "@/hooks/useQuickCreateProject";
 import {
@@ -73,6 +74,8 @@ import { decodeBase64Bytes } from "@/lib/base64-bytes";
 import { copyToClipboardWithToast } from "@/lib/clipboard";
 import { sdk } from "@/lib/sdk";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { useNamespaceI18n } from "@/lib/i18n/create-namespace";
+import { onboardingI18n } from "@/lib/i18n/onboarding-messages";
 import { openUrlInExternalBrowser } from "@/lib/url-open-routing";
 import {
   AgentSignInInstruction,
@@ -92,7 +95,6 @@ import {
   CONNECT_PLUGIN_ID,
   ONBOARDING_PLUGIN_MARKETPLACE,
   ONBOARDING_STEPS,
-  STEP_COPY,
   connectAccessUrl,
   devicesShowMachines,
   agentRowSetup,
@@ -103,6 +105,7 @@ import {
   agentListFailedMessage,
   agentListFailure,
   failedAgentProviderIds,
+  getOnboardingStepCopy,
   resolveAgentRows,
   hasReadyAgent,
   projectsPrimaryAction,
@@ -118,6 +121,11 @@ import {
   type TerminalConnectFlow,
   type StepOutcome,
 } from "./onboarding-model";
+import {
+  localizePluginDescription,
+  localizePluginDisplayName,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
 import { operationFailureReason } from "./operation-failure-reason";
 import {
   recordTelemetryEvent,
@@ -155,8 +163,6 @@ const SIGN_IN_TERMINAL_FALLBACK_DELAY_MS = 3_000;
 const CONNECT_INPUT_SETTLE_MS = 500;
 const INSTALL_SETTLE_TIMEOUT_MS = 20_000;
 const INSTALL_SETTLE_POLL_MS = 2_000;
-const INSTALL_FAILED_MESSAGE =
-  "Couldn't install. Check your connection and retry.";
 const AGENT_STATES_LOAD_TIMEOUT_MS = 10_000;
 const ONBOARDING_PHONE_QUERY = "(max-width: 640px) and (pointer: coarse)";
 const ONBOARDING_COMPACT_QUERY = "(max-width: 640px)";
@@ -282,6 +288,7 @@ function AgentSignInContainer({
     if (exited) onExit(exitCode);
   }, [exitCode, exited, onExit]);
 
+  const { t } = useNamespaceI18n(onboardingI18n);
   const submitCode = () => {
     const trimmed = code.trim();
     if (trimmed.length === 0) return;
@@ -293,7 +300,7 @@ function AgentSignInContainer({
       })
       .catch(() => {
         setCodeSubmitted(false);
-        appToast.error("Couldn't send the code. Try again.");
+        appToast.error(t("agent.sendCodeFailed"));
       });
   };
 
@@ -358,6 +365,7 @@ function AgentStepContainer({
   hostName,
   loadRecords,
   onContinue,
+  onChangeLocalePreference,
 }: {
   chrome: StepChrome;
   entry: OnboardingEntry;
@@ -367,7 +375,9 @@ function AgentStepContainer({
   hostName: string | null;
   loadRecords: StepLoadRecords;
   onContinue: () => void;
+  onChangeLocalePreference: ReturnType<typeof useUpdateAppLocale>;
 }) {
+  const { t } = useNamespaceI18n(onboardingI18n);
   const statesQuery = useSystemProviderStates({
     enabled: hostId !== null,
     ...(hostId === null ? {} : { hostId }),
@@ -443,6 +453,7 @@ function AgentStepContainer({
             ],
           }),
           machineName: hostName,
+          t,
         }),
         retrying:
           rows === undefined
@@ -590,7 +601,7 @@ function AgentStepContainer({
               provider: providerIcon(row.providerId),
               state: {
                 status: "checkFailed",
-                message: agentCheckFailedMessage(row.failure),
+                message: agentCheckFailedMessage(row.failure, t),
                 detail: row.detail,
                 retrying: row.retrying,
               },
@@ -640,10 +651,11 @@ function AgentStepContainer({
                   (health.status === "not_installed" ||
                     health.status === "unsupported_version")),
               installFailure:
-                installFailure === undefined ? null : INSTALL_FAILED_MESSAGE,
+                installFailure === undefined ? null : t("agent.installFailed"),
               signingIn,
               signInFailed: signIns.failedProviderIds.has(health.providerId),
               installInfoPending: cliStatusQuery.isPending,
+              t,
             }),
             expanded:
               signIn === null ? undefined : (
@@ -665,11 +677,12 @@ function AgentStepContainer({
           };
         });
 
+  const stepCopy = getOnboardingStepCopy("agent", t);
   return (
     <OnboardingLayout
       {...chrome}
       step="agent"
-      {...STEP_COPY.agent}
+      {...stepCopy}
       primaryDisabled={statesLoading && !statesLoad.timedOut}
       onPrimary={onContinue}
     >
@@ -677,6 +690,7 @@ function AgentStepContainer({
         machineName={hostName}
         agents={agents}
         loadFailed={loadFailed}
+        onChangeLocalePreference={onChangeLocalePreference}
         onSignIn={(providerId) => void startSignIn(providerId)}
         onInstall={(providerId) => void startInstall(providerId)}
         onCancelSignIn={(providerId) => signIns.end(providerId)}
@@ -711,6 +725,7 @@ function ProjectsStepContainer({
   onContinue: () => void;
   onSkip: () => void;
 }) {
+  const { locale, t } = useNamespaceI18n(onboardingI18n);
   const reposQuery = useHostDiscoveredRepos(hostId);
   const quickCreateProject = useQuickCreateProjectController();
   const navigationQuery = useSidebarNavigation();
@@ -791,12 +806,13 @@ function ProjectsStepContainer({
         lastActive: formatRelativeTime({
           timestamp: Date.parse(repo.lastActivityAt),
           now,
+          locale,
         }),
         remote: shortRemoteName(repo.originUrl),
         added: repo.projectId !== null,
       })),
     ];
-  }, [discovered, hostProjects, now, projectIdsAtOpen]);
+  }, [discovered, hostProjects, locale, now, projectIdsAtOpen]);
 
   const recordFolderAdd = (
     result:
@@ -832,7 +848,7 @@ function ProjectsStepContainer({
   };
 
   const scanning = hostId === null || reposQuery.isPending || rescanning;
-  const copy = STEP_COPY.projects;
+  const copy = getOnboardingStepCopy("projects", t);
   return (
     <OnboardingLayout
       {...chrome}
@@ -842,7 +858,9 @@ function ProjectsStepContainer({
       primaryLabel={
         scanning || selectedPaths.size === 0
           ? copy.primaryLabel
-          : `Import ${selectedPaths.size} ${selectedPaths.size === 1 ? "project" : "projects"}`
+          : selectedPaths.size === 1
+            ? t("projects.importOne")
+            : t("projects.importMany", { count: selectedPaths.size })
       }
       primaryDisabled={scanning}
       primaryBusy={importing}
@@ -865,7 +883,7 @@ function ProjectsStepContainer({
             : reposQuery.isError
               ? {
                   kind: "error",
-                  message: "bb couldn't scan this computer for git repos.",
+                  message: t("projects.scanError"),
                 }
               : { kind: "results", truncated: reposQuery.data.truncated }
         }
@@ -946,6 +964,19 @@ function PluginCardContainer({
   onSelected: () => void;
   onDeselected: () => void;
 }) {
+  const { t } = useNamespaceI18n(onboardingI18n);
+  const pluginLocales = usePluginLocalesMap();
+  const localizedName = localizePluginDisplayName(
+    entry.pluginId,
+    entry.displayName,
+    pluginLocales,
+  );
+  const localizedDescription =
+    localizePluginDescription(
+      entry.pluginId,
+      entry.description,
+      pluginLocales,
+    ) ?? entry.description;
   const changePlugin = useOnboardingPluginChange({
     onboardingEntry,
     plugin: entry,
@@ -964,15 +995,15 @@ function PluginCardContainer({
         appToast.error(
           error instanceof Error
             ? error.message
-            : `Failed to update ${entry.displayName}.`,
+            : t("plugins.updateFailed", { name: localizedName }),
         ),
     });
   };
 
   return (
     <OnboardingPluginCard
-      name={entry.displayName}
-      description={entry.description}
+      name={localizedName}
+      description={localizedDescription}
       icon={{
         icon: entry.icon,
         iconUrl: entry.iconUrl,
@@ -982,7 +1013,7 @@ function PluginCardContainer({
       unavailableReason={
         entry.installed || entry.compatible
           ? null
-          : (entry.incompatibleReason ?? "Not available on this server.")
+          : (entry.incompatibleReason ?? t("plugins.notAvailable"))
       }
       onToggle={toggle}
     />
@@ -1008,6 +1039,7 @@ function PluginsStepContainer({
   onContinue: () => void;
   onSkip: () => void;
 }) {
+  const { t } = useNamespaceI18n(onboardingI18n);
   const catalogQuery = usePluginCatalogSearch("", { enabled: true });
   useLoadTelemetry({
     entry: onboardingEntry,
@@ -1077,12 +1109,13 @@ function PluginsStepContainer({
     }
   }, [entries, recommendationIds, recordRecommendation]);
 
+  const stepCopy = getOnboardingStepCopy("plugins", t);
   return (
     <OnboardingLayout
       {...chrome}
       step="plugins"
       width="wide"
-      {...STEP_COPY.plugins}
+      {...stepCopy}
       onPrimary={() => {
         if (!(entries ?? []).some(isShownEnabled)) onSkip();
         else onContinue();
@@ -1136,6 +1169,7 @@ function DevicesStepContainer({
   onFinish: () => void;
   onLeave: () => void;
 }) {
+  const { t } = useNamespaceI18n(onboardingI18n);
   const configQuery = useSystemConfig();
   const hostsQuery = useHosts();
   const [addMachineOpen, setAddMachineOpen] = useState(false);
@@ -1172,12 +1206,13 @@ function DevicesStepContainer({
     void hostsQuery.refetch();
     setAddMachineOpen(false);
   };
+  const stepCopy = getOnboardingStepCopy("devices", t);
   return (
     <OnboardingLayout
       {...chrome}
       step="devices"
       width="wide"
-      {...STEP_COPY.devices}
+      {...stepCopy}
       onPrimary={onFinish}
       onBack={onBack}
     >
@@ -1322,6 +1357,7 @@ export function OnboardingFlow({
     });
     onClose(step);
   };
+  const updateAppLocale = useUpdateAppLocale();
   const compact = useMediaQuery(ONBOARDING_COMPACT_QUERY);
   const [desktopInfo] = useState(getBbDesktopInfo);
   const windowState = useDesktopWindowState();
@@ -1361,6 +1397,7 @@ export function OnboardingFlow({
           noHost={noHost}
           hostName={primaryHost?.name ?? null}
           loadRecords={loadRecords}
+          onChangeLocalePreference={updateAppLocale}
           onContinue={advance(
             hasReadyAgent(agentStates) ? "completed" : "skipped",
           )}

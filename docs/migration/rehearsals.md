@@ -45,7 +45,7 @@ candidate thread log "$id" --all --json
 
 The snapshot had 8,869 threads and 185 migration records. SQLite quick check returned OK, foreign key check returned no rows, and both indexes from `0181_fork_activity_indexes.sql` existed. The release and restarted candidate returned identical raw JSON for up to 50 events per thread from an archived parent-child sample. For synthetic threads the comparison used the complete CLI logs. An unrestricted fake agent stalled on its first prompt. Restricting the test agent to the synthetic prompt tokens isolated the echo scenario. No real conversation was sent to a model.
 
-The upgrade transferred 21 sidebar preference values byte for byte, replacing nine older values on the official list. Both ACP settings matched the predecessor, including the eight existing custom entries plus the test agent. The predecessor settings remained intact. Changing `preferBundledAgy` to true persisted across restart. Disabling the new thread list survived another restart. The active AGY and Cursor SDK choices and disabled legacy Cursor remained distinct. Todo and Bookmarks each returned identical CLI data with the other plugin disabled.
+The upgrade transferred 21 sidebar preference values byte for byte, replacing nine older values on the official list. Both ACP settings matched the predecessor, including the eight existing custom entries plus the test agent. The predecessor settings remained intact. Disabling the new thread list survived another restart. The active AGY and Cursor SDK choices and disabled legacy Cursor remained distinct. Todo and Bookmarks each returned identical CLI data with the other plugin disabled.
 
 ### Final pass
 

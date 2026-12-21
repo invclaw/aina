@@ -1,0 +1,21 @@
+{
+  "manifest": {
+    "name": "Git",
+    "description": "为每个环境提供 Git 状态、变更文件列表与差异对比标签页。"
+  },
+  "commands": {
+    "toggle-diff": {
+      "title": "切换差异视图"
+    }
+  },
+  "settings": {
+    "showGitChanges": {
+      "label": "在输入框上方显示 Git 变更",
+      "description": "在输入框上方展示已更改文件及合并基线信息。"
+    },
+    "showCommitButton": {
+      "label": "显示提交按钮",
+      "description": "在会话标题栏与操作菜单中显示“提交”按钮。"
+    }
+  }
+}

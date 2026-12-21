@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { PERSONAL_PROJECT_ID, THREAD_JUMP_APP_COMMAND_IDS } from "@bb/domain";
 import { useNavigate } from "react-router-dom";
@@ -100,6 +101,10 @@ interface AppSidebarProps {
   alternateBody: ReactNode;
 }
 
+const appSidebarI18n = createAppI18n("app-sidebar", {
+  en: { settings: "Settings" },
+});
+
 export function AppSidebar({
   onResizeMouseDown,
   isResizing,
@@ -109,6 +114,7 @@ export function AppSidebar({
   isSettingsActive,
   alternateBody,
 }: AppSidebarProps) {
+  const { t } = appSidebarI18n.useTranslate();
   const placement = sidebarNavigationPlacement(navigation);
   const [desktopInfo] = useState(getBbDesktopInfo);
   const isFramed = useIsSidebarFramed();
@@ -316,9 +322,12 @@ export function AppSidebar({
                   {
                     id: "settings" as const,
                     href: settingsRoutePath,
-                    ariaLabel: settingsShortcut
-                      ? `Settings (${settingsShortcut.label})`
-                      : "Settings",
+                    ariaLabel: (() => {
+                      const settingsText = t("settings");
+                      return settingsShortcut
+                        ? `${settingsText} (${settingsShortcut.label})`
+                        : settingsText;
+                    })(),
                     ariaKeyShortcuts: settingsShortcut?.ariaKeyshortcuts,
                     onActivate: () => {
                       closeOnMobile();

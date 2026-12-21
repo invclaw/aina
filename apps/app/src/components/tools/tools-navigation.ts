@@ -1,4 +1,5 @@
 import { matchPath } from "react-router-dom";
+import { createAppI18n, getAppI18nLocale } from "@/lib/i18n/create-namespace";
 import {
   getPluginsRoutePath,
   PLUGIN_DETAIL_ROUTE_PATH,
@@ -6,8 +7,19 @@ import {
   isPluginsRoutePath,
 } from "@/lib/route-paths";
 
+const toolsNavI18n = createAppI18n("components-tools-tools-navigation", {
+  en: {
+    plugins: "Plugins",
+    createAPlugin: "Create a plugin",
+    installed: "Installed",
+    browse: "Browse",
+    pluginFallback: "Plugin",
+    browsePlugins: "Browse plugins",
+    installedPlugins: "Installed plugins",
+  },
+});
+
 const PLUGINS_SECTION = { label: "Plugins", to: getPluginsRoutePath() };
-const INSTALLED_LABEL = "Installed";
 const INSTALLED_VIEW = "installed";
 
 export function getInstalledPluginsCollectionRoutePath(): string {
@@ -22,6 +34,7 @@ interface ToolsBreadcrumbSegment {
 function resolvePluginCreateBreadcrumbs(
   pathname: string,
   search: string,
+  locale: string = getAppI18nLocale(),
 ): ToolsBreadcrumbSegment[] | null {
   if (
     pathname !== PLUGINS_SECTION.to ||
@@ -30,8 +43,11 @@ function resolvePluginCreateBreadcrumbs(
     return null;
   }
   return [
-    { label: "Plugins", to: getPluginsRoutePath() },
-    { label: "Create a plugin" },
+    {
+      label: toolsNavI18n.translate(locale, "plugins"),
+      to: getPluginsRoutePath(),
+    },
+    { label: toolsNavI18n.translate(locale, "createAPlugin") },
   ];
 }
 
@@ -45,28 +61,31 @@ function routeResourceLabel(value: string | undefined, fallback: string) {
   return segments.at(-1) ?? fallback;
 }
 
-const sectionCrumb: ToolsBreadcrumbSegment = {
-  label: PLUGINS_SECTION.label,
-  to: PLUGINS_SECTION.to,
-};
-
 export function resolveToolsBreadcrumbs(
   pathname: string,
   search = "",
   resourceLabel?: string | null,
 ): ToolsBreadcrumbSegment[] | null {
+  const locale = getAppI18nLocale();
   const view = new URLSearchParams(search).get("view");
   const pluginCreateBreadcrumbs = resolvePluginCreateBreadcrumbs(
     pathname,
     search,
+    locale,
   );
   if (pluginCreateBreadcrumbs !== null) {
     return pluginCreateBreadcrumbs;
   }
+  const localizedSectionCrumb: ToolsBreadcrumbSegment = {
+    label: toolsNavI18n.translate(locale, "plugins"),
+    to: PLUGINS_SECTION.to,
+  };
+  const installedLabel = toolsNavI18n.translate(locale, "installed");
+  const browseLabel = toolsNavI18n.translate(locale, "browse");
   if (pathname === PLUGINS_SECTION.to) {
     return [
-      sectionCrumb,
-      { label: view === INSTALLED_VIEW ? INSTALLED_LABEL : "Browse" },
+      localizedSectionCrumb,
+      { label: view === INSTALLED_VIEW ? installedLabel : browseLabel },
     ];
   }
   const match = matchPath(PLUGIN_DETAIL_ROUTE_PATH, pathname);
@@ -74,16 +93,20 @@ export function resolveToolsBreadcrumbs(
   const collection =
     view === INSTALLED_VIEW
       ? {
-          label: INSTALLED_LABEL,
+          label: installedLabel,
           to: getInstalledPluginsCollectionRoutePath(),
         }
-      : { label: "Browse", to: getPluginsRoutePath() };
+      : { label: browseLabel, to: getPluginsRoutePath() };
   return [
-    sectionCrumb,
+    localizedSectionCrumb,
     collection,
     {
       label:
-        resourceLabel ?? routeResourceLabel(match.params.pluginId, "Plugin"),
+        resourceLabel ??
+        routeResourceLabel(
+          match.params.pluginId,
+          toolsNavI18n.translate(locale, "pluginFallback"),
+        ),
     },
   ];
 }
@@ -107,6 +130,23 @@ export const PLUGIN_PAGES: readonly ResourcePageDefinition[] = [
   },
 ];
 
+export function getPluginPages(
+  locale: string = getAppI18nLocale(),
+): readonly ResourcePageDefinition[] {
+  return [
+    {
+      id: "plugins-browse",
+      label: toolsNavI18n.translate(locale, "browsePlugins"),
+      to: PLUGINS_SECTION.to,
+    },
+    {
+      id: "plugins-installed",
+      label: toolsNavI18n.translate(locale, "installedPlugins"),
+      to: `${PLUGINS_SECTION.to}?view=${INSTALLED_VIEW}`,
+    },
+  ];
+}
+
 export function resolveToolsActivePage(
   _pathname: string,
   search = "",
@@ -125,12 +165,17 @@ export function resolvePluginsWorkspaceHeaderMeta(
   search = "",
 ): ResourceWorkspaceHeaderMeta | null {
   if (!isPluginsRoutePath(pathname)) return null;
+  const locale = getAppI18nLocale();
   const pluginCreateBreadcrumbs = resolvePluginCreateBreadcrumbs(
     pathname,
     search,
+    locale,
   );
   if (pluginCreateBreadcrumbs !== null) {
     return { kind: "breadcrumbs", breadcrumbs: pluginCreateBreadcrumbs };
   }
-  return { kind: "section-title", title: "Plugins" };
+  return {
+    kind: "section-title",
+    title: toolsNavI18n.translate(locale, "plugins"),
+  };
 }

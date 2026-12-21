@@ -13,7 +13,13 @@ A checkout of `main` should build the complete product. Follow [Contributing](..
 
 ## Decide where behavior belongs
 
-Core owns basic workspace behavior and shared lifecycles. Prefer public extension points for independently useful customizations. Maintain official plugins here using public contracts. Integrate enhancements into the existing implementation, preserving upstream behavior, plugin IDs, preferences and data. Check upgrades for duplicate activation.
+Use the [feature maintenance index](feature-index.md) and [glossary](../GLOSSARY.md) to check current ownership across the three layers:
+
+- **Core** (`apps/`, `packages/`): Shared workspace behavior, domain object lifecycles, and native shell/editor rendering that must work even when optional plugins are disabled.
+- **Official plugins** (`plugins/`): Product capabilities isolated behind public plugin contracts and maintained, tested, and released with `invclaw/bb` (including built-in providers such as `provider-codex`, `provider-claude-code`, `provider-pi`, and `provider-acp`, plus `thread-list`, `composer`, and `bookmarks`).
+- **Third-party plugins** (external repos such as `bb-plugins`): Personal workflows, private protocol adapters, optional integrations, and shared-instance tooling ([ADR 0005](adr/0005-personal-workspace.md)) that evolve independently over the public SDK.
+
+Prefer public extension points for independently useful customizations. Integrate enhancements into the existing implementation, preserving upstream behavior, plugin IDs, preferences and data. Check upgrades for duplicate activation.
 
 Before merging, invoke [domain review](../.bb/skills/domain-review/SKILL.md) as described in [ADR 0004](adr/0004-maintainer-review.md).
 

@@ -1,0 +1,17 @@
+{
+  "manifest": {
+    "name": "服务商自动重试",
+    "description": "在遇到临时服务商错误或订阅额度重置后自动重试当前轮次。"
+  },
+  "settings": {
+    "maximumWait": {
+      "label": "最大自动等待时长",
+      "description": "当订阅额度重置时间超过该时长时，不再自动排程重试。",
+      "optionLabels": {
+        "6 hours": "6 小时",
+        "24 hours": "24 小时",
+        "No limit": "不限制"
+      }
+    }
+  }
+}

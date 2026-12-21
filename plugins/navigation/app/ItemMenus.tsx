@@ -19,7 +19,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
+import { experimental_getLocale } from "@get-bb/plugin-sdk/app";
 import { NavigationBadgeMark } from "./badges.js";
+import { navigationPluginI18n } from "./i18n.js";
 
 export type SidebarNavigationSurface = "rail" | "sidebar";
 
@@ -51,6 +53,7 @@ function SidebarNavigationItemMenuItems({
   menu: MenuSurface;
   canOpenInSplit: boolean;
 }) {
+  const { t } = navigationPluginI18n.useI18n();
   const { actions } = experimental_useSidebarNavigation();
   const { disablePending, disable } = useDisablePlugin(item.id);
   const Item = menu === "context" ? ContextMenuItem : DropdownMenuItem;
@@ -62,30 +65,30 @@ function SidebarNavigationItemMenuItems({
       {canOpenInSplit ? (
         <Item onSelect={() => actions.activate(item.id, { target: "split" })}>
           <Icon name="Columns2" aria-hidden="true" />
-          Open in split
+          {t("openInSplit")}
         </Item>
       ) : null}
       {isPluginItem ? (
         <Item onSelect={() => actions.openDetails(item.id)}>
           <Icon name="Info" aria-hidden="true" />
-          View details
+          {t("viewDetails")}
         </Item>
       ) : null}
       {canOpenInSplit || isPluginItem ? <Separator /> : null}
       <Item onSelect={() => actions.setVisible(item.id, false)}>
         <Icon name="EyeOff" aria-hidden="true" />
-        Hide from {surface}
+        {surface === "rail" ? t("hideFromRail") : t("hideFromSidebar")}
       </Item>
       <Item onSelect={() => actions.openCustomize()}>
         <Icon name="SlidersHorizontal" aria-hidden="true" />
-        Customize navigation
+        {t("customizeNavigation")}
       </Item>
       {isPluginItem ? (
         <>
           <Separator />
           <Item disabled={disablePending} onSelect={disable}>
             <Icon name="Unavailable" aria-hidden="true" />
-            Disable
+            {t("disable")}
           </Item>
         </>
       ) : null}
@@ -95,10 +98,15 @@ function SidebarNavigationItemMenuItems({
 
 export function sidebarNavigationItemMenuLabel(
   item: ExperimentalSidebarNavigationItem,
+  locale = experimental_getLocale(),
 ): string {
   return item.pluginId === null
-    ? `${item.label} options`
-    : `${item.label} panel options`;
+    ? navigationPluginI18n.tFor(locale, "hostItemOptions", {
+        label: item.label,
+      })
+    : navigationPluginI18n.tFor(locale, "pluginItemOptions", {
+        label: item.label,
+      });
 }
 
 export function SidebarNavigationItemContextMenu({
@@ -114,10 +122,13 @@ export function SidebarNavigationItemContextMenu({
   onOpenChange?: (isOpen: boolean) => void;
   children: ReactNode;
 }) {
+  const { locale } = navigationPluginI18n.useI18n();
   return (
     <ContextMenu {...(onOpenChange ? { onOpenChange } : {})}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <ContextMenuContent aria-label={sidebarNavigationItemMenuLabel(item)}>
+      <ContextMenuContent
+        aria-label={sidebarNavigationItemMenuLabel(item, locale)}
+      >
         <SidebarNavigationItemMenuItems
           item={item}
           surface={surface}
@@ -142,6 +153,7 @@ export function SidebarNavigationItemDropdownMenu({
   onOpenChange: (isOpen: boolean) => void;
   trigger: ReactNode;
 }) {
+  const { locale } = navigationPluginI18n.useI18n();
   return (
     <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
@@ -149,7 +161,7 @@ export function SidebarNavigationItemDropdownMenu({
         side="right"
         align="start"
         sideOffset={4}
-        aria-label={sidebarNavigationItemMenuLabel(item)}
+        aria-label={sidebarNavigationItemMenuLabel(item, locale)}
       >
         <SidebarNavigationItemMenuItems
           item={item}
@@ -177,6 +189,7 @@ export function SidebarNavigationMoreMenu({
   sideOffset: number;
   testId: string;
 }) {
+  const { t } = navigationPluginI18n.useI18n();
   const { actions } = experimental_useSidebarNavigation();
   return (
     <DropdownMenu>
@@ -210,7 +223,7 @@ export function SidebarNavigationMoreMenu({
         {hidden.length > 0 ? <DropdownMenuSeparator /> : null}
         <DropdownMenuItem onSelect={() => actions.openCustomize()}>
           <Icon name="SlidersHorizontal" aria-hidden="true" />
-          Customize navigation
+          {t("customizeNavigation")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -62,6 +62,7 @@ import {
 } from "@/hooks/queries/thread-queries";
 import { useRouteState } from "@/hooks/useRouteState";
 import { getThreadDisplayTitle } from "@/lib/thread-title";
+import { createAppI18n, useAppI18nLocale } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { APP_OVERLAY_LAYER } from "@/components/ui/app-overlay-layers";
 import {
@@ -255,10 +256,25 @@ interface SidebarTriggerOverlayProps {
   usesDesktopChrome: boolean;
 }
 
+const appLayoutI18n = createAppI18n("components-layout-app-layout", {
+  en: {
+    toggleSidebar: "Toggle sidebar",
+    settings: "Settings",
+    automations: "Automations",
+    plugins: "Plugins",
+    projectSettings: "Project settings",
+    threadFallback: "Thread",
+    threadWithId: "Thread {id}",
+    threads: "Threads",
+    archived: "Archived",
+  },
+});
+
 function SidebarTriggerOverlay({
   reserveMacosTrafficLights,
   usesDesktopChrome,
 }: SidebarTriggerOverlayProps) {
+  const { t } = appLayoutI18n.useTranslate();
   const isCompactViewport = useIsCompactViewport();
   const { openMobile } = useSidebar();
   const isFramed = useIsSidebarFramed();
@@ -267,10 +283,9 @@ function SidebarTriggerOverlay({
     isSidebarDrawerOpen: openMobile,
   });
   const shortcut = useAppCommandShortcut("sidebar.toggle");
+  const toggleText = t("toggleSidebar");
   const triggerProps = {
-    "aria-label": shortcut
-      ? `Toggle sidebar (${shortcut.label})`
-      : "Toggle sidebar",
+    "aria-label": shortcut ? `${toggleText} (${shortcut.label})` : toggleText,
     "aria-keyshortcuts": shortcut?.ariaKeyshortcuts,
   };
   if (isFramed) {
@@ -346,17 +361,21 @@ function SidebarTriggerOverlay({
   );
 }
 
-const routeTitles: Record<string, { title: string }> = {
-  "/": { title: "bb" },
-  "/settings": { title: "Settings" },
-  "/automations": { title: "Automations" },
-};
-
-function resolveRouteTitle(pathname: string): { title: string } | undefined {
+function resolveRouteTitle(
+  pathname: string,
+  locale: Parameters<typeof appLayoutI18n.translate>[0] = "en",
+): { title: string } | undefined {
   if (matchPath(`${SETTINGS_ROUTE_PATH}/*`, pathname)) {
-    return routeTitles[SETTINGS_ROUTE_PATH];
+    return { title: appLayoutI18n.translate(locale, "settings") };
   }
-  return routeTitles[pathname];
+  if (pathname === "/") return { title: "bb" };
+  if (pathname === "/settings") {
+    return { title: appLayoutI18n.translate(locale, "settings") };
+  }
+  if (pathname === "/automations") {
+    return { title: appLayoutI18n.translate(locale, "automations") };
+  }
+  return undefined;
 }
 
 interface AppHeaderProps {
@@ -385,6 +404,7 @@ function AppHeader({
   pluginPanelSubPath,
   meta,
 }: AppHeaderProps) {
+  const { t } = appLayoutI18n.useTranslate();
   const pageTitle = usePageTitleValue();
   const headerBreadcrumbs = pluginPanelChrome
     ? undefined
@@ -401,7 +421,7 @@ function AppHeader({
       icon={
         <Icon name="Plug02" className="size-4 shrink-0 text-muted-foreground" />
       }
-      title="Plugins"
+      title={t("plugins")}
       value={pageTitle}
     />
   ) : headerBreadcrumbs ? (
@@ -441,7 +461,7 @@ function AppHeader({
           "inline-flex items-center justify-center transition-colors",
           "text-muted-foreground hover:bg-state-hover hover:text-foreground",
         )}
-        aria-label="Project settings"
+        aria-label={t("projectSettings")}
       >
         <Icon name="Settings" />
       </Link>
@@ -478,6 +498,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 }
 
 function AppLayoutContent({ children }: AppLayoutProps) {
+  const locale = useAppI18nLocale();
   const quickCreateProject = useQuickCreateProjectController();
   const isCompactViewport = useIsCompactViewport();
   const store = useStore();
@@ -637,12 +658,16 @@ function AppLayoutContent({ children }: AppLayoutProps) {
         titleMentionResources,
       )
     : threadId
-      ? `Thread ${threadId.slice(0, 8)}`
-      : "Thread";
+      ? appLayoutI18n.translate(locale, "threadWithId", {
+          id: threadId.slice(0, 8),
+        })
+      : appLayoutI18n.translate(locale, "threadFallback");
   const resourceWorkspaceHeaderMeta = resolvePluginsWorkspaceHeaderMeta(
     location.pathname,
     location.search,
   );
+  const threadsBreadcrumb = appLayoutI18n.translate(locale, "threads");
+  const archivedBreadcrumb = appLayoutI18n.translate(locale, "archived");
   const meta =
     resourceWorkspaceHeaderMeta?.kind === "section-title"
       ? { title: resourceWorkspaceHeaderMeta.title }
@@ -656,11 +681,11 @@ function AppLayoutContent({ children }: AppLayoutProps) {
             ? {
                 title: "",
                 breadcrumbs: [
-                  { label: "Threads", to: getRootComposeRoutePath() },
+                  { label: threadsBreadcrumb, to: getRootComposeRoutePath() },
                   ...(archivedSectionName
                     ? [{ label: archivedSectionName }]
                     : []),
-                  { label: "Archived" },
+                  { label: archivedBreadcrumb },
                 ],
               }
             : {
@@ -670,14 +695,14 @@ function AppLayoutContent({ children }: AppLayoutProps) {
                     label: projectLabel ?? projectId,
                     to: getLegacyProjectComposeRoutePath(projectId),
                   },
-                  { label: "Archived" },
+                  { label: archivedBreadcrumb },
                 ],
               }
           : projectId
             ? {
                 title: projectLabel ?? projectId,
               }
-            : (resolveRouteTitle(location.pathname) ?? { title: "" });
+            : (resolveRouteTitle(location.pathname, locale) ?? { title: "" });
 
   const documentTitle = (() => {
     if (focusedPageTitle) {
@@ -698,15 +723,15 @@ function AppLayoutContent({ children }: AppLayoutProps) {
     if (isArchivedView && projectId) {
       if (isProjectlessProjectId(projectId)) {
         return archivedSectionName
-          ? `${archivedSectionName} · Archived`
-          : "Threads · Archived";
+          ? `${archivedSectionName} · ${archivedBreadcrumb}`
+          : `${threadsBreadcrumb} · ${archivedBreadcrumb}`;
       }
-      return `${projectLabel ?? projectId} · Archived`;
+      return `${projectLabel ?? projectId} · ${archivedBreadcrumb}`;
     }
     if (projectId) {
       return projectLabel ?? projectId;
     }
-    const routeTitle = resolveRouteTitle(location.pathname)?.title;
+    const routeTitle = resolveRouteTitle(location.pathname, locale)?.title;
     return routeTitle && routeTitle.length > 0 ? routeTitle : "BB";
   })();
   const currentThreadPendingInteractionsQuery = useThreadPendingInteractions(

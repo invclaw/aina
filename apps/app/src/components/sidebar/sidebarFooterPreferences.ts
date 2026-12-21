@@ -1,6 +1,7 @@
 import { type RefObject, useLayoutEffect } from "react";
 import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
 import { observeSharedResize } from "@bb/shared-ui/lib/shared-resize-observer";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import {
   usePluginSlotKind,
   type PluginSidebarFooterItemSlot,
@@ -42,18 +43,27 @@ export function useMeasureSidebarFooterCapacity(
   }, [rowRef, moreRef, setCapacity]);
 }
 
+const sidebarFooterPrefsI18n = createAppI18n(
+  "components-sidebar-sidebar-footer-preferences",
+  {
+    en: {
+      settings: "Settings",
+      mobileApps: "Mobile apps",
+      reportBug: "Report a bug",
+    },
+  },
+);
+
 export type BuiltinFooterId = "settings" | "mobile" | "report-bug";
 export type FooterItem = { key: string; label: string; icon: string } & (
   | { kind: "builtin"; id: BuiltinFooterId }
   | { kind: "plugin"; slot: PluginSidebarFooterItemSlot }
 );
-const SETTINGS_FOOTER_ITEM: FooterItem = {
-  kind: "builtin",
-  id: "settings",
-  key: "builtin:settings",
-  label: "Settings",
-  icon: "Settings",
-};
+
+import {
+  localizePluginSidebarFooterLabel,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
 
 export function footerPreferenceKey(item: {
   pluginId: string;
@@ -63,24 +73,41 @@ export function footerPreferenceKey(item: {
 }
 
 export function useSidebarFooterPreferences() {
+  const { t } = sidebarFooterPrefsI18n.useTranslate();
+  const pluginLocales = usePluginLocalesMap();
   const sidebarFooterItems = usePluginSlotKind("sidebarFooterItems");
   const [order, setOrder] = useAtom(sidebarFooterOrderAtom);
   const [hidden, setHidden] = useAtom(sidebarFooterHiddenAtom);
   const capacity = useAtomValue(sidebarFooterCapacityAtom);
   const hasRail = useSidebarNavigationPlacement() === "rail";
   const items: FooterItem[] = [
-    ...(hasRail ? [] : [SETTINGS_FOOTER_ITEM]),
+    ...(hasRail
+      ? []
+      : [
+          {
+            kind: "builtin" as const,
+            id: "settings" as const,
+            key: "builtin:settings",
+            label: t("settings"),
+            icon: "Settings",
+          },
+        ]),
     {
       kind: "builtin",
       id: "mobile",
       key: "builtin:mobile",
-      label: "Mobile apps",
+      label: t("mobileApps"),
       icon: "Smartphone",
     },
     ...sidebarFooterItems.map((slot): FooterItem => ({
       kind: "plugin",
       key: footerPreferenceKey(slot),
-      label: slot.label,
+      label: localizePluginSidebarFooterLabel(
+        slot.pluginId,
+        slot.id,
+        slot.label,
+        pluginLocales,
+      ),
       icon: slot.icon,
       slot,
     })),
@@ -88,7 +115,7 @@ export function useSidebarFooterPreferences() {
       kind: "builtin",
       id: "report-bug",
       key: "builtin:report-bug",
-      label: "Report a bug",
+      label: t("reportBug"),
       icon: "Bug",
     },
   ];

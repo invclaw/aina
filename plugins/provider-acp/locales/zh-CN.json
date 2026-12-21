@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "name": "ACP 服务商",
+    "description": "使用兼容 ACP 协议的智能体运行 bb 会话（支持 Grok Build、opencode、omp 等）。"
+  },
+  "settings": {
+    "preferBundledAgy": {
+      "label": "对现有 AGY 配置优先使用内置 AGY",
+      "description": "使用内置全权限适配器，同时保留自定义命令以便随时切换回去。"
+    },
+    "customAgents": {
+      "label": "自定义 Agent",
+      "description": "配置自定义 ACP Agent 列表（支持 JSON 格式）。"
+    }
+  }
+}

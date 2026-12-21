@@ -1,0 +1,17 @@
+{
+  "manifest": {
+    "name": "供應商自動重試",
+    "description": "在遇到暫時性供應商錯誤或訂閱額度重置後自動重試目前回合。"
+  },
+  "settings": {
+    "maximumWait": {
+      "label": "最大自動等待時長",
+      "description": "當訂閱額度重設時間超過此長度時，不再自動排程重試。",
+      "optionLabels": {
+        "6 hours": "6 小時",
+        "24 hours": "24 小時",
+        "No limit": "不限制"
+      }
+    }
+  }
+}

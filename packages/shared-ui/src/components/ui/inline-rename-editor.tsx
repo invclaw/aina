@@ -1,4 +1,6 @@
+import { localeCatalogs } from "./inline-rename-editor-locales.js";
 import { useCallback, useEffect, useId, useRef } from "react";
+import { createSharedTranslator } from "../../lib/document-locale";
 import { useActivityMotion } from "./activity-motion";
 import { Icon } from "./icon";
 import { COARSE_POINTER_ICON_SIZE_CLASS } from "./coarse-pointer-sizing";
@@ -7,11 +9,23 @@ import { SIDEBAR_CONTROL_BUTTON_CLASS } from "./sidebar-row-classes";
 import type { InlineRenameEditorProps } from "./inline-rename";
 import { isImeComposing, isNonImeKey } from "../../lib/ime-keyboard";
 
+const inlineRenameEditorI18n = createSharedTranslator(
+  "shared-ui-inline-rename-editor",
+  {
+    en: {
+      savingName: "Saving name",
+      clearCustomName: "Clear custom name",
+    },
+    ...localeCatalogs,
+  },
+);
+
 export function InlineRenameEditor({
   session,
   controller,
   fitContent = false,
 }: InlineRenameEditorProps) {
+  const { t } = inlineRenameEditorI18n.useTranslate();
   const isPending = Boolean(session.pending);
   const inputRef = useRef<HTMLInputElement>(null);
   const {
@@ -150,14 +164,14 @@ export function InlineRenameEditor({
         }}
       />
       {isPending && (
-        <span role="status" aria-label="Saving name" className="sr-only">
-          Saving name
+        <span role="status" aria-label={t("savingName")} className="sr-only">
+          {t("savingName")}
         </span>
       )}
       {session.onClear && session.name && (
         <button
           type="button"
-          aria-label="Clear custom name"
+          aria-label={t("clearCustomName")}
           disabled={isPending || session.cannotRetry}
           className={cn(
             SIDEBAR_CONTROL_BUTTON_CLASS,

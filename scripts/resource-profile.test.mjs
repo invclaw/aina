@@ -40,7 +40,11 @@ await test("ancestor quotas and memory usage constrain selection even if child i
   const read = (p) => {
     if (p === "/proc/meminfo") return "MemAvailable: 44040192 kB\n";
     if (p === "/proc/self/cgroup") return "0::/parent/child\n";
-    if (p === "/sys/fs/cgroup/cpu.max") throw new Error("Root has no cpu.max");
+    if (p === "/sys/fs/cgroup/cpu.max") {
+      const error = new Error("Root has no cpu.max");
+      error.code = "ENOENT";
+      throw error;
+    }
     if (p.endsWith("cpu.max"))
       return p.includes("/parent/cpu.max") ? "150000 100000" : "max 100000";
     if (p.endsWith("memory.current")) return String(G);
@@ -108,4 +112,26 @@ await test("disabled child controllers inherit verifiable ancestor limits while 
       }),
     /metadata unavailable/,
   );
+});
+
+await test("a container cgroup namespace root reports its own limits instead of failing", () => {
+  const read = (p) => {
+    if (p === "/proc/meminfo") return "MemAvailable: 1048576 kB\n";
+    if (p === "/proc/self/cgroup") return "0::/\n";
+    if (p === "/sys/fs/cgroup/cpu.max") return "100000 100000";
+    if (p === "/sys/fs/cgroup/memory.current") return String(512 * 1024 ** 2);
+    if (p === "/sys/fs/cgroup/memory.max") return String(2 * 1024 ** 3);
+    if (p === "/sys/fs/cgroup/memory.high") return "max";
+    if (p.endsWith("cgroup.events")) return "populated 1\n";
+    throw new Error(p);
+  };
+  const detected = detectResources({
+    read,
+    effectiveCpus: 32,
+    totalBytes: 64 * 1024 ** 3,
+  });
+  assert.equal(detected.effectiveCpus, 1);
+  assert.equal(detected.availableBytes, 1024 ** 2 * 1024);
+  assert.equal(detected.cgroupHeadroomBytes, 1.5 * 1024 ** 3);
+  assert.equal(detected.ancestors.length, 1);
 });

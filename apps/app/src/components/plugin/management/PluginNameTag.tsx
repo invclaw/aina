@@ -2,12 +2,24 @@ import {
   splitPluginDisplayName,
   type PluginNameTag as PluginNameTagValue,
 } from "@bb/domain/plugin-display-name";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 
 const TONE_CLASS: Record<PluginNameTagValue["tone"], string> = {
   attention: "border-attention/50 bg-surface-attention text-foreground",
   neutral: "border-border bg-surface-recessed text-muted-foreground",
 };
+
+const pluginTagI18n = createAppI18n(
+  "components-plugin-management-plugin-name-tag",
+  {
+    en: {
+      experimental: "Experimental",
+      earlyAccess: "Early access",
+      beta: "Beta",
+    },
+  },
+);
 
 export function PluginNameTag({
   tag,
@@ -16,6 +28,18 @@ export function PluginNameTag({
   tag: PluginNameTagValue;
   className?: string;
 }) {
+  const { locale, t } = pluginTagI18n.useTranslate();
+  const normalized = tag.label.trim().toLowerCase();
+  const localizedLabel =
+    locale === "en"
+      ? tag.label
+      : normalized === "experimental"
+        ? t("experimental")
+        : normalized === "early access"
+          ? t("earlyAccess")
+          : normalized === "beta"
+            ? t("beta")
+            : tag.label;
   return (
     <span
       className={cn(
@@ -24,7 +48,7 @@ export function PluginNameTag({
         className,
       )}
     >
-      <span className="truncate">{tag.label}</span>
+      <span className="truncate">{localizedLabel}</span>
     </span>
   );
 }

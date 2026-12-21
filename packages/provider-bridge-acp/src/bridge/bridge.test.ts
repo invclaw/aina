@@ -3771,55 +3771,6 @@ describe("acp bridge", () => {
     );
   });
 
-  it("sends the instructions as Antigravity's appended system prompt instead of in the first prompt", async () => {
-    const requestLog = join(workspaceDir, "antigravity-system-prompt.jsonl");
-    const { providerThreadId } = await startThread({
-      dialectId: "antigravity",
-      instructions: "Use when the user invokes /learn.",
-      envVars: {
-        FAKE_ACP_AGENT_META: JSON.stringify({
-          antigravity: { systemPrompt: { append: true } },
-        }),
-        FAKE_ACP_REQUEST_LOG: requestLog,
-      },
-    });
-    const turnId = sendTurnRequest("turn/start", providerThreadId, {
-      input: [{ type: "text", text: "hi", mentions: [] }],
-    });
-    await waitForResponse(turnId);
-    await waitForTurnCompleted();
-
-    expect(
-      loggedAcpRequests(requestLog).find(
-        (request) => request.method === "session/new",
-      )?.params,
-    ).toMatchObject({
-      _meta: {
-        antigravity: {
-          systemPrompt: { append: "Use when the user invokes /learn." },
-        },
-      },
-    });
-    expect(agentMessageTexts().at(-1)).toBe("echo:hi");
-  });
-
-  it("keeps the instructions in the first prompt when Antigravity does not advertise an appended system prompt", async () => {
-    const { providerThreadId } = await startThread({
-      dialectId: "antigravity",
-      instructions: "Be terse.",
-      envVars: { FAKE_ACP_SYSTEM_PROMPT: "1" },
-    });
-    const turnId = sendTurnRequest("turn/start", providerThreadId, {
-      input: [{ type: "text", text: "hi", mentions: [] }],
-    });
-    await waitForResponse(turnId);
-    await waitForTurnCompleted();
-
-    expect(agentMessageTexts().at(-1)).toBe(
-      "echo:<system_instructions>\nBe terse.\n</system_instructions>\nhi",
-    );
-  });
-
   it("auto-allows permission requests in full mode", async () => {
     const { providerThreadId } = await startThread({ permissionMode: "full" });
     const turnId = sendTurnRequest("turn/start", providerThreadId, {
@@ -3836,7 +3787,7 @@ describe("acp bridge", () => {
     expect(agentMessageTexts()).toContain("permission:yes");
   });
 
-  it.each(["grok", "antigravity", "omp", "fx", "acp"])(
+  it.each(["grok", "omp", "fx", "acp"])(
     "allows the %s dialect's workspace edits itself in accept-edits mode and asks for the rest",
     async (dialectId) => {
       const { providerThreadId } = await startThread({
@@ -5848,6 +5799,131 @@ describe("acp bridge", () => {
     ]);
   });
 
+  it.each([
+    [
+      "confirmed,confirmed,confirmed,confirmed,confirmed",
+      ["steer", "steer", "steer", "steer", "steer"],
+      [],
+    ],
+    ["queueRequired,queueRequired", ["queued", "queued"], []],
+    ["stopTimeout,notSent", [], ["steer_delivery_unknown", "steer_not_sent"]],
+    ["stop,notSent", [], ["steer_delivery_unknown", "steer_not_sent"]],
+    ["unknown,queueRequired", [], ["steer_delivery_unknown", "steer_not_sent"]],
+    ["notSent,notSent", [], ["steer_not_sent", "steer_not_sent"]],
+  ] as const)(
+    "orders steer receipts for %s",
+    async (scenario, deliveries, rejected) => {
+      const promptLog = join(workspaceDir, "receipt-history.jsonl");
+      const requestLog = join(workspaceDir, "receipt-requests.jsonl");
+      const { providerThreadId } = await startThread({
+        agent: {
+          command: process.execPath,
+          args: [resolve(dirname(FAKE_AGENT_PATH), "receipt-peer.mjs")],
+        },
+        envVars: {
+          FAKE_ACP_RECEIPTS: scenario,
+          FAKE_ACP_PROMPT_LOG: promptLog,
+          FAKE_ACP_REQUEST_LOG: requestLog,
+        },
+      });
+      await waitForResponse(
+        sendTurnRequest("turn/start", providerThreadId, {
+          input: [{ type: "text", text: "primary", mentions: [] }],
+        }),
+      );
+      const ids = scenario
+        .split(",")
+        .map((_, index) => `creq_stermti22${index + 2}`);
+      for (const id of ids) {
+        await waitForResponse(
+          sendTurnRequest("turn/steer", providerThreadId, {
+            expectedTurnId: "turn-1",
+            clientRequestId: id,
+            input: [{ type: "text", text: id, mentions: [] }],
+          }),
+        );
+        if (id !== ids.at(-1))
+          expect(threadEventsOfType("turn/input/accepted")).toHaveLength(1);
+      }
+      if (scenario.startsWith("stop")) {
+        await waitForResponse(
+          sendRequest("thread/stop", {
+            threadId: bbThreadIdFor(providerThreadId),
+            providerThreadId,
+            intent: "interrupt",
+            activeTurnId: null,
+          }),
+        );
+      }
+      await waitForTurnCompleted();
+      expect(threadEventsOfType("turn/input/delivery")).toMatchObject(
+        deliveries.map((delivery, index) => ({
+          delivery,
+          clientRequestId: ids[index],
+        })),
+      );
+      expect(threadEventsOfType("client/turn/rejected")).toMatchObject(
+        rejected.map((reason, index) => ({ reason, requestId: ids[index] })),
+      );
+      expect(loggedPrompts(promptLog)).toEqual([
+        "primary",
+        ...ids.slice(0, deliveries.length),
+      ]);
+      const prompts = loggedAcpRequests(requestLog).filter(
+        (request) => request.method === "session/prompt",
+      );
+      expect(
+        new Set(prompts.map((request) => request.params?.["sessionId"])),
+      ).toEqual(new Set([providerThreadId]));
+      expect(prompts).toHaveLength(
+        1 +
+          ids.length +
+          deliveries.filter((value) => value === "queued").length,
+      );
+    },
+    10000,
+  );
+
+  it("steers the queued prompt once earlier inputs have drained", async () => {
+    const promptLog = join(workspaceDir, "continued.jsonl");
+    const { providerThreadId } = await startThread({
+      agent: {
+        command: process.execPath,
+        args: [resolve(dirname(FAKE_AGENT_PATH), "receipt-peer.mjs")],
+      },
+      envVars: {
+        FAKE_ACP_RECEIPTS: "continue",
+        FAKE_ACP_PROMPT_LOG: promptLog,
+        FAKE_ACP_REQUEST_LOG: join(workspaceDir, "continued-requests.jsonl"),
+      },
+    });
+    await waitForResponse(
+      sendTurnRequest("turn/start", providerThreadId, {
+        input: [{ type: "text", text: "primary", mentions: [] }],
+      }),
+    );
+    const steer = (text: string, clientRequestId: string) =>
+      waitForResponse(
+        sendTurnRequest("turn/steer", providerThreadId, {
+          expectedTurnId: "turn-1",
+          clientRequestId,
+          input: [{ type: "text", text, mentions: [] }],
+        }),
+      );
+    await steer("late", "creq_stermti222");
+    await waitFor(
+      () => (loggedPrompts(promptLog).length === 2 ? true : undefined),
+      "queued prompt",
+    );
+    await steer("correction", "creq_stermti223");
+    await waitForTurnCompleted();
+    expect(loggedPrompts(promptLog)).toEqual(["primary", "late", "correction"]);
+    expect(threadEventsOfType("turn/input/delivery")).toMatchObject([
+      { delivery: "queued" },
+      { delivery: "steer" },
+    ]);
+  });
+
   it("injects multiple steers in order while the prompt runs", async () => {
     const promptLog = join(workspaceDir, "steer-multi-prompts.jsonl");
     const { providerThreadId } = await startThread({
@@ -6491,6 +6567,62 @@ describe("acp bridge", () => {
     });
   });
 
+  it("does not hand off a checkpoint fork to a live source connection without checkpoint capability", async () => {
+    const sourceForkLog = join(workspaceDir, "source-tip-only-fork.json");
+    const newForkLog = join(workspaceDir, "upgraded-checkpoint-fork.json");
+    const sourceThreadId = "thread-tip-only-source";
+    const startId = sendRequest("thread/start", {
+      threadId: sourceThreadId,
+      cwd: workspaceDir,
+      instructionMode: "append",
+      options: executionOptions({
+        providerOptions: {
+          acpLaunchSpec: acpLaunchSpec({
+            envVars: {
+              FAKE_ACP_FORK_SESSION: "1",
+              FAKE_ACP_CLOSE_SESSION: "1",
+              FAKE_ACP_RESUME_SESSION: "1",
+              FAKE_ACP_FORK_LOG: sourceForkLog,
+            },
+          }),
+        },
+      }),
+    });
+    const sourceProviderThreadId = providerThreadIdOf(
+      await waitForResponse(startId),
+    );
+    bbThreadIdByProviderThreadId.set(sourceProviderThreadId, sourceThreadId);
+
+    const forkId = sendRequest("thread/fork", {
+      threadId: "thread-checkpoint-after-upgrade",
+      cwd: workspaceDir,
+      instructionMode: "append",
+      options: executionOptions({
+        providerOptions: {
+          acpLaunchSpec: acpLaunchSpec({
+            envVars: {
+              FAKE_ACP_FORK_SESSION: "1",
+              FAKE_ACP_CHECKPOINT_FORK: "1",
+              FAKE_ACP_CLOSE_SESSION: "1",
+              FAKE_ACP_RESUME_SESSION: "1",
+              FAKE_ACP_FORK_LOG: newForkLog,
+            },
+          }),
+        },
+      }),
+      sourceProviderThreadId,
+      sourceProviderCheckpointId: "step-1",
+    });
+
+    const forkResponse = await waitForResponse(forkId);
+    expect(forkResponse.error).toBeUndefined();
+    expect(existsSync(sourceForkLog)).toBe(false);
+    expect(JSON.parse(readFileSync(newForkLog, "utf8"))).toMatchObject({
+      sessionId: sourceProviderThreadId,
+      _meta: { "cursor-acp/checkpoint": "step-1" },
+    });
+  });
+
   it("rejects an unadvertised checkpoint fork before session/fork", async () => {
     const forkLog = join(workspaceDir, "checkpoint-fork-params.json");
     const forkId = sendRequest("thread/fork", {
@@ -7071,6 +7203,28 @@ describe("acp bridge", () => {
     await waitForTurnCompleted();
 
     expect(agentMessageTexts()).toContain("selected-effort:high");
+  });
+
+  it("keeps history read-only when the provider requires restore and load is unsupported", async () => {
+    const log = join(workspaceDir, "requests.jsonl");
+    const response = await waitForResponse(
+      sendRequest("thread/resume", {
+        threadId: "thread-strict-restore",
+        cwd: workspaceDir,
+        instructionMode: "append",
+        options: executionOptions({
+          providerOptions: {
+            acpLaunchSpec: {
+              ...acpLaunchSpec({ envVars: { FAKE_ACP_REQUEST_LOG: log } }),
+              requireRestore: true,
+            },
+          },
+        }),
+        providerThreadId: "missing-session",
+      }),
+    );
+    expect(response.error?.message).toContain("read-only");
+    expect(readFileSync(log, "utf8")).not.toContain("session/new");
   });
 
   it("falls back to a fresh session with a warning when load is unsupported", async () => {

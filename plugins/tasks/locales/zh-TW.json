@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "name": "工作看板",
+    "description": "在 BB 中規劃與追蹤工作、委派給代理程式執行，並保持工作上下文與執行對話聯動。"
+  },
+  "commands": {
+    "new-task": {
+      "title": "新增工作"
+    }
+  },
+  "navPanels": {
+    "tasks": {
+      "title": "工作"
+    }
+  }
+}

@@ -1,11 +1,19 @@
 import { useMemo } from "react";
 import type { ExperimentalSidebarNavigationPlacement } from "@get-bb/plugin-sdk";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import type { SidebarVisibilityItem } from "@bb/shared-ui/sidebar-visibility-customize";
 import { SidebarVisibilityCustomize } from "./SidebarVisibilityControls";
 import {
   SidebarNavigationIcon,
   useSidebarNavigationModel,
 } from "./SidebarNavigationModel";
+
+const sidebarNavigationCustomizeI18n = createAppI18n(
+  "sidebar-navigation-customize",
+  {
+    en: { sidebarNavigation: "Sidebar navigation" },
+  },
+);
 
 export function SidebarNavigationCustomize({
   title,
@@ -16,6 +24,7 @@ export function SidebarNavigationCustomize({
   placement: ExperimentalSidebarNavigationPlacement;
   onClose: (restoreFocus: boolean) => void;
 }) {
+  const { t } = sidebarNavigationCustomizeI18n.useTranslate();
   const model = useSidebarNavigationModel();
   const items = useMemo<SidebarVisibilityItem[]>(
     () =>
@@ -40,7 +49,7 @@ export function SidebarNavigationCustomize({
     >
       <SidebarVisibilityCustomize
         title={title}
-        listLabel="Sidebar navigation"
+        listLabel={t("sidebarNavigation")}
         variant="compact"
         items={items}
         visibleIds={arrangement.visibleKeys}

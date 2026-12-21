@@ -1,0 +1,92 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { relatedTests } from "./related.mjs";
+const git = (...args) =>
+  execFileSync("git", args, {
+    encoding: "utf8",
+    maxBuffer: 16777216,
+  }).trimEnd();
+const files = new Set();
+for (const line of readFileSync(0, "utf8").split("\n").filter(Boolean)) {
+  const [, sha, ref, remote] = line.split(" ");
+  if (!ref.startsWith("refs/heads/") || /^0+$/u.test(sha)) continue;
+  if (sha !== git("rev-parse", "HEAD"))
+    throw new Error("Check out the outgoing branch before pushing");
+  const base = git(
+    "merge-base",
+    /^0+$/u.test(remote) ? "origin/main" : remote,
+    sha,
+  );
+  for (const path of git(
+    "diff",
+    "--name-only",
+    "--no-renames",
+    "-z",
+    base,
+    sha,
+    "--",
+  )
+    .split("\0")
+    .filter(Boolean))
+    files.add(path);
+}
+const owners = new Map();
+const commands = [];
+function owner(dir) {
+  if (!owners.has(dir)) {
+    const manifest = JSON.parse(
+      readFileSync(join(dir, "package.json"), "utf8"),
+    );
+    owners.set(dir, { manifest, paths: [], allTests: false });
+  }
+  return owners.get(dir);
+}
+for (const file of files) {
+  if (file === "docs/lifecycle-diagrams.md")
+    owner("packages/domain").paths.push("test/lifecycle-diagram.test.ts");
+  if (file === "docs/provider-plugin-api.md")
+    owner("packages/plugin-sdk").paths.push(
+      "src/__tests__/provider-plugin-doc.test.ts",
+    );
+  if (file === "docs/api_to_audit.md")
+    owner("packages/plugin-sdk").paths.push(
+      "src/__tests__/api-audit-registry.test.ts",
+      "src/__tests__/provider-bridge-scheduled-removals.test.ts",
+    );
+  if (/^(?:scripts\/|\.github\/workflows\/|turbo\.json$)/u.test(file))
+    owner("packages/scripts").allTests = true;
+  const match = /^((?:apps|packages|plugins|tests)\/[^/]+)\/(.+)$/u.exec(file);
+  if (!match || !existsSync(match[1] + "/package.json")) continue;
+  const [, dir, path] = match;
+  owner(dir).paths.push(path);
+}
+const types = [];
+for (const [dir, { manifest, paths, allTests }] of owners) {
+  const tests = allTests ? [] : relatedTests(dir, paths);
+  const filter = "--filter=" + manifest.name;
+  if (manifest.scripts?.typecheck) types.push(filter);
+  if (manifest.scripts?.test)
+    commands.push([
+      "test",
+      filter,
+      ...(tests.length && manifest.scripts.test.includes("vitest run")
+        ? ["--", ...tests]
+        : []),
+    ]);
+}
+if (types.length) commands.unshift(["typecheck", ...types]);
+console.log(JSON.stringify({ files: [...files], commands }));
+if (commands.length && !process.argv.includes("--dry-run")) {
+  if (git("status", "--porcelain"))
+    throw new Error("Push checks require a clean checkout");
+  for (const args of commands) {
+    const cmd = ["pnpm", "exec", "turbo", "run", ...args];
+    if (process.platform === "linux")
+      execFileSync("scripts/run-resource-isolated", ["--", ...cmd], {
+        stdio: "inherit",
+      });
+    else execFileSync(cmd[0], cmd.slice(1), { stdio: "inherit" });
+  }
+}

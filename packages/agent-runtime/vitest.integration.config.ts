@@ -33,7 +33,7 @@ export default defineWorkspaceTestConfig({
     testTimeout: 45_000,
     hookTimeout: 10_000,
     fileParallelism: false,
-    maxConcurrency: 16,
+    maxConcurrency: 3,
     env: dotEnv,
   },
 });

@@ -10,30 +10,11 @@ export function enhancedBin() {
 export function enhancedAgents(bin: string): AcpAgentDefinition[] {
   return [
     {
-      id: "acp-agy",
-      displayName: "Antigravity (AGY)",
-      icon: "provider-acp/registry-antigravity-acp",
-      iconTint: { light: "#3186FF", dark: "#60A5FA" },
-      signInCommand: "agy login",
-      installUrl: "https://antigravity.google/docs/cli",
-      visibility: "installed",
-      fork: "checkpoint",
-      providerUsage: true,
-      reasoningLevels: ["medium"],
-      enhanced: "agy",
-      launch: {
-        displayName: "Antigravity (AGY)",
-        command: join(bin, "bb-agy"),
-        args: [],
-        env: {},
-        nativeSkillRoots: { user: [".gemini/config/skills"], project: [] },
-      },
-    },
-    {
       id: "acp-cursor-sdk",
       displayName: "Cursor SDK",
       icon: "provider-acp/registry-cursor",
-      signInCommand: "bb-cursor login",
+      signInCommand:
+        "'" + join(bin, "bb-cursor").replaceAll("'", "'\\''") + "' login",
       installUrl: "https://cursor.com/docs/sdk/typescript",
       visibility: "installed",
       fork: "checkpoint",

@@ -1506,7 +1506,7 @@ export function validatePluginProviderDeclaration(
     providerId: id,
     value: capabilities,
     scope: "capabilities.",
-    read: new Set(),
+    read: new Set(["experimental_strictHistoricalFork"]),
     renamed: MOVED_PROVIDER_CAPABILITY_FIELDS,
     verb: "moved",
   });
@@ -1549,10 +1549,21 @@ export function validatePluginProviderDeclaration(
       `provider "${id}" capabilities.fork must be one of ${PROVIDER_FORK_VALUES.join(", ")}`,
     );
   }
+  if (
+    capabilities.experimental_strictHistoricalFork !== undefined &&
+    typeof capabilities.experimental_strictHistoricalFork !== "boolean"
+  ) {
+    throw new Error(
+      `provider "${id}" capabilities.experimental_strictHistoricalFork must be a boolean`,
+    );
+  }
   const normalizedCapabilities: PluginProviderCapabilities = Object.freeze({
     supportsServiceTier: capabilities.supportsServiceTier,
     supportsNativeUserQuestion: capabilities.supportsNativeUserQuestion,
     fork: capabilities.fork,
+    ...(capabilities.experimental_strictHistoricalFork === true
+      ? { experimental_strictHistoricalFork: true }
+      : {}),
     supportsManualCompaction: capabilities.supportsManualCompaction,
     supportsThreadArchive: capabilities.supportsThreadArchive,
     supportsThreadRename: capabilities.supportsThreadRename,

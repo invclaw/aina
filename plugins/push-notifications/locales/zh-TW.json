@@ -1,0 +1,43 @@
+{
+  "manifest": {
+    "name": "推播通知",
+    "description": "在行動版、網頁版與桌面版為需要關注的對話傳送推播通知。"
+  },
+  "settings": {
+    "mobileEnabled": {
+      "label": "行動端通知",
+      "description": "向已註冊的手機與平板傳送推播訊息。"
+    },
+    "webEnabled": {
+      "label": "網頁端通知",
+      "description": "在瀏覽器開啟 bb 時顯示系統通知（需在各瀏覽器授予通知權限）。"
+    },
+    "desktopEnabled": {
+      "label": "桌面端通知",
+      "description": "在 bb 桌面應用程式執行時顯示系統通知。"
+    },
+    "activeDeviceFirst": {
+      "label": "優先通知目前正在使用的裝置",
+      "description": "當你正在手機、瀏覽器或桌面端使用 bb 時，優先立即通知該類裝置；若 90 秒後仍未讀再通知其他裝置。"
+    },
+    "defaultLevel": {
+      "label": "預設通知層級",
+      "description": "適用於未單獨設定的對話。「僅需輸入時」會略過一般完成輪次。",
+      "optionLabels": {
+        "all": "全部通知",
+        "input-only": "僅需輸入時",
+        "muted": "靜音"
+      }
+    },
+    "childLevel": {
+      "label": "子對話通知層級",
+      "description": "適用於未單獨設定的子對話；父對話通知層級也會限制其子對話。",
+      "optionLabels": {
+        "inherit": "繼承父對話",
+        "all": "全部通知",
+        "input-only": "僅需輸入時",
+        "muted": "靜音"
+      }
+    }
+  }
+}

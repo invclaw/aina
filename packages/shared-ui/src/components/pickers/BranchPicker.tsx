@@ -1,3 +1,4 @@
+import { localeCatalogs } from "./BranchPicker-locales.js";
 import { ListLoadingPlaceholder } from "../ui/list-loading-placeholder";
 import { PICKER_MOBILE_CLASS_NAME } from "../ui/picker-layout";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -24,11 +25,29 @@ import {
   OPTION_TRIGGER_CONTENT_CLASS_NAME,
 } from "../ui/option-display";
 import { cn } from "../../lib/utils";
+import { createSharedTranslator } from "../../lib/document-locale";
 import { searchPickerOptions } from "@bb/fuzzy-match";
 import { useResetPickerScroll } from "../ui/use-reset-picker-scroll";
 
+const branchPickerI18n = createSharedTranslator("shared-ui-branch-picker", {
+  en: {
+    branchFromPrefix: "Branch from:",
+    loadingBranchesTrigger: "Loading branches...",
+    selectBranch: "Select branch",
+    branch: "Branch",
+    branches: "Branches",
+    loadingBranchesList: "Loading branches…",
+    noBranchesFound: "No branches found.",
+    currentEmptyRepo: "Current (empty repo)",
+  },
+  ...localeCatalogs,
+});
+
 const EMPTY_BRANCH_OPTIONS: readonly string[] = [];
-const BRANCH_LABEL_PREFIXES = ["Branch from:"] as const;
+const BRANCH_LABEL_PREFIXES = [
+  "Branch from:",
+  ...Object.values(localeCatalogs).map((catalog) => catalog.branchFromPrefix),
+] as const;
 
 interface BranchPlainLabelParts {
   kind: "plain";
@@ -202,6 +221,7 @@ export function BranchPicker({
   modal = false,
   popoverAlign = "start",
 }: BranchPickerProps) {
+  const { locale, t } = branchPickerI18n.useTranslate();
   const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
   const optionsScrollRef = useResetPickerScroll<HTMLDivElement>(query);
@@ -244,9 +264,18 @@ export function BranchPicker({
       firstFilteredOption)
     : firstFilteredOption;
   const unresolvedTriggerLabel = loading
-    ? "Loading branches..."
-    : (placeholder ?? "Select branch");
-  const triggerLabel = triggerLabelOverride ?? value ?? unresolvedTriggerLabel;
+    ? t("loadingBranchesTrigger")
+    : (placeholder ?? t("selectBranch"));
+  const rawTriggerLabel =
+    triggerLabelOverride ?? value ?? unresolvedTriggerLabel;
+  const triggerLabel =
+    locale === "en"
+      ? rawTriggerLabel
+      : rawTriggerLabel === "Current (empty repo)"
+        ? t("currentEmptyRepo")
+        : rawTriggerLabel.startsWith("Branch from: ")
+          ? `${t("branchFromPrefix")} ${rawTriggerLabel.slice("Branch from: ".length)}`
+          : rawTriggerLabel;
   const triggerHasPlainBranchValue =
     emphasizeTriggerValue &&
     triggerLabelOverride === undefined &&
@@ -284,7 +313,7 @@ export function BranchPicker({
           variant={variant === "default" ? "outline" : "ghost"}
           size="sm"
           disabled={disabled}
-          aria-label="Branch"
+          aria-label={t("branch")}
           className={cn(
             LIST_HOVER_TRANSITION,
             variant === "default" &&
@@ -347,7 +376,7 @@ export function BranchPicker({
         align={popoverAlign}
         sideOffset={6}
         collisionPadding={16}
-        mobileTitle={menuLabel || "Branch"}
+        mobileTitle={menuLabel || t("branch")}
         autoFocusRef={inputRef}
         className={cn(
           BRANCH_PICKER_CONTENT_CLASS_NAME,
@@ -370,7 +399,7 @@ export function BranchPicker({
               event.stopPropagation();
             }}
           >
-            <BranchPickerSectionHeader label={menuLabel || "Branches"} />
+            <BranchPickerSectionHeader label={menuLabel || t("branches")} />
             {filteredBranchOptions.map((branch) => (
               <BranchPickerRow
                 key={branch}
@@ -385,10 +414,10 @@ export function BranchPicker({
             ))}
             {filteredBranchOptions.length === 0 ? (
               loading ? (
-                <ListLoadingPlaceholder label="Loading branches…" />
+                <ListLoadingPlaceholder label={t("loadingBranchesList")} />
               ) : (
                 <p className="px-2 py-3 text-center text-xs text-muted-foreground">
-                  No branches found.
+                  {t("noBranchesFound")}
                 </p>
               )
             ) : null}

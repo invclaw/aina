@@ -1,3 +1,4 @@
+import { localeCatalogs } from "./branch-picker-primitives-locales.js";
 import {
   createContext,
   useContext,
@@ -8,6 +9,7 @@ import {
   type RefObject,
 } from "react";
 import { cn } from "../../lib/utils";
+import { createSharedTranslator } from "../../lib/document-locale";
 import {
   COARSE_POINTER_COMPACT_ICON_SIZE_SHRINK_CLASS,
   COARSE_POINTER_ICON_SIZE_SHRINK_CLASS,
@@ -16,6 +18,11 @@ import { Icon, type IconName } from "./icon";
 import { Input } from "./input";
 import { LIST_HOVER_TRANSITION } from "./motion";
 import { isImeComposing, isNonImeKey } from "../../lib/ime-keyboard";
+
+const messages = createSharedTranslator("shared-ui-branch-picker-primitives", {
+  en: { searchBranches: "Search branches" },
+  ...localeCatalogs,
+});
 
 const BRANCH_PICKER_ROW_CLASS_NAME =
   "flex w-full min-w-0 scroll-mt-7 items-center gap-2 rounded-sm px-2 py-[0.3125rem] text-left text-xs outline-none data-[highlighted]:bg-state-hover data-[highlighted]:text-foreground focus-visible:bg-state-hover focus-visible:text-foreground";
@@ -258,8 +265,10 @@ export function BranchPickerSearch({
   query,
   onQueryChange,
   ariaLabel,
-  placeholder = "Search branches",
+  placeholder,
 }: BranchPickerSearchProps) {
+  const { t } = messages.useTranslate();
+  const resolvedPlaceholder = placeholder ?? t("searchBranches");
   return (
     <div className="shrink-0 border-b border-border p-1.5">
       <div className="relative">
@@ -272,7 +281,7 @@ export function BranchPickerSearch({
           aria-label={ariaLabel}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           className="h-8 border-0 bg-transparent pl-8 pr-2 text-xs shadow-none focus-visible:ring-0"
         />
       </div>

@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "主题预览器",
+    "description": "在典型应用界面、组件、浮层、样式令牌与对比度检查器中预览并校验 bb 主题。"
+  },
+  "navPanels": {
+    "preview": {
+      "title": "主题预览"
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { localeCatalogs } from "./app-locales.js";
 import {
   Fragment,
   useEffect,
@@ -34,6 +35,10 @@ import {
   type promptLibraryRpcContract,
 } from "./contract.js";
 import { isNonImeKey } from "@/lib/ime-keyboard";
+import {
+  experimental_createPluginI18n,
+  experimental_getLocale,
+} from "@get-bb/plugin-sdk/app";
 
 const POPUP_ID = "prompt-library";
 
@@ -52,11 +57,56 @@ const TWO_PANE_MIN_WIDTH = 560;
 const SEARCH_TIMEOUT_MS = 5_000;
 const SLOW_SEARCH_MS = 300;
 
-const SCOPE_LABELS: Record<PromptScope, string> = {
-  thread: "Thread",
-  project: "Project",
-  global: "All",
-};
+const promptLibraryI18n = experimental_createPluginI18n({
+  en: {
+    scopeThread: "Thread",
+    scopeProject: "Project",
+    scopeGlobal: "All",
+    justNow: "just now",
+    minutesAgo: "{count}m ago",
+    hoursAgo: "{count}h ago",
+    daysAgo: "{count}d ago",
+    promptTitle: "Prompt title",
+    addTitle: "Add title",
+    saving: "Saving…",
+    saveTitle: "Save title",
+    cancel: "Cancel",
+    editTitle: "Edit title",
+    loadingTimedOut: "Loading prompts timed out. Try again.",
+    historyUnavailable: "History unavailable: {error}",
+    starredAge: "Starred {age}",
+    usedAge: "Used {age}",
+    starCurrentDraft: "Star current draft",
+    unstar: "Unstar",
+    starPrompt: "Star prompt",
+    promptPreview: "Prompt preview",
+    back: "Back",
+    characters: "{count} characters",
+    starDraft: "Star draft",
+    starred: "Starred",
+    star: "Star",
+    insert: "Insert",
+    searchingPrompts: "Searching prompts",
+    searchPrompts: "Search prompts",
+    searchScope: "Search scope",
+    retry: "Retry",
+    prompts: "Prompts",
+    noPromptsFound: "No prompts found",
+    recent: "Recent",
+  },
+  ...localeCatalogs,
+});
+
+function scopeLabel(scope: PromptScope, locale: string): string {
+  switch (scope) {
+    case "thread":
+      return promptLibraryI18n.tFor(locale, "scopeThread");
+    case "project":
+      return promptLibraryI18n.tFor(locale, "scopeProject");
+    case "global":
+      return promptLibraryI18n.tFor(locale, "scopeGlobal");
+  }
+}
 
 function composerKind(scope: PluginComposerScope): ComposerKind {
   return scope.kind === "new-thread" ? "new-thread" : "follow-up";
@@ -95,15 +145,26 @@ function scopeTargets(
   }
 }
 
-function formatAge(timestamp: number, now: number): string {
+function formatAge(
+  timestamp: number,
+  now: number,
+  locale: string = experimental_getLocale(),
+): string {
   const minutes = Math.floor((now - timestamp) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return promptLibraryI18n.tFor(locale, "justNow");
+  if (minutes < 60)
+    return promptLibraryI18n.tFor(locale, "minutesAgo", {
+      count: minutes,
+    });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24)
+    return promptLibraryI18n.tFor(locale, "hoursAgo", { count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  return new Date(timestamp).toLocaleDateString();
+  if (days < 30)
+    return promptLibraryI18n.tFor(locale, "daysAgo", { count: days });
+  return new Date(timestamp).toLocaleDateString(
+    locale === "en" ? undefined : locale,
+  );
 }
 
 function isStarShortcut(event: ReactKeyboardEvent): boolean {
@@ -168,6 +229,7 @@ function PromptTitleEditor({
   onEditingChange: (editing: boolean) => void;
   onSaved: () => void;
 }) {
+  const { t } = promptLibraryI18n.useI18n();
   const rpc = useRpc<typeof promptLibraryRpcContract>();
   const [value, setValue] = useState(title ?? "");
   const [saving, setSaving] = useState(false);
@@ -198,9 +260,9 @@ function PromptTitleEditor({
         <div>
           <input
             autoFocus
-            aria-label="Prompt title"
+            aria-label={t("promptTitle")}
             maxLength={120}
-            placeholder="Add title"
+            placeholder={t("addTitle")}
             value={value}
             disabled={saving}
             onChange={(event) => setValue(event.target.value)}
@@ -223,7 +285,7 @@ function PromptTitleEditor({
               disabled={saving}
               className="rounded px-2 py-1 text-xs hover:bg-state-hover"
             >
-              {saving ? "Saving…" : "Save title"}
+              {saving ? t("saving") : t("saveTitle")}
             </button>
             <button
               type="button"
@@ -231,7 +293,7 @@ function PromptTitleEditor({
               onClick={cancel}
               className="rounded px-2 py-1 text-xs hover:bg-state-hover"
             >
-              Cancel
+              {t("cancel")}
             </button>
           </div>
           {error === null ? null : (
@@ -243,7 +305,7 @@ function PromptTitleEditor({
       ) : (
         <button
           type="button"
-          aria-label="Edit title"
+          aria-label={t("editTitle")}
           onClick={() => onEditingChange(true)}
           className="flex w-full items-center gap-2 rounded text-left text-sm font-medium text-foreground hover:bg-state-hover"
         >
@@ -259,6 +321,7 @@ function PromptTitleEditor({
 }
 
 function PromptLibraryPopup() {
+  const { locale, t } = promptLibraryI18n.useI18n();
   const composer = useComposer();
   const rpc = useRpc<typeof promptLibraryRpcContract>();
   const pluginId = experimental_usePluginId();
@@ -329,7 +392,15 @@ function PromptLibraryPopup() {
       setError(null);
       setIsSearching(true);
       timeout = window.setTimeout(
-        () => finish(() => setError("Loading prompts timed out. Try again.")),
+        () =>
+          finish(() =>
+            setError(
+              promptLibraryI18n.tFor(
+                experimental_getLocale(),
+                "loadingTimedOut",
+              ),
+            ),
+          ),
         SEARCH_TIMEOUT_MS,
       );
       try {
@@ -348,7 +419,13 @@ function PromptLibraryPopup() {
           pendingHistoryQueryRef.current = next.loading ? query : null;
           setResult({ ...next, query });
           if (next.historyError !== null)
-            setError(`History unavailable: ${next.historyError}`);
+            setError(
+              promptLibraryI18n.tFor(
+                experimental_getLocale(),
+                "historyUnavailable",
+                { error: next.historyError },
+              ),
+            );
           if (next.loading)
             poll = window.setTimeout(
               () => setReloadCount((count) => count + 1),
@@ -531,14 +608,14 @@ function PromptLibraryPopup() {
     row.kind === "recent"
       ? [
           row.row.projectId !== targets.projectId ? row.row.projectName : null,
-          formatAge(row.row.createdAt, now),
+          formatAge(row.row.createdAt, now, locale),
         ]
           .filter((part) => part !== null)
           .join(" · ")
       : row.kind === "starred"
         ? row.row.lastUsedAt === null
-          ? `Starred ${formatAge(row.row.createdAt, now)}`
-          : `Used ${formatAge(row.row.lastUsedAt, now)}`
+          ? t("starredAge", { age: formatAge(row.row.createdAt, now, locale) })
+          : t("usedAge", { age: formatAge(row.row.lastUsedAt, now, locale) })
         : null;
 
   const renderRow = (row: Row, index: number) => {
@@ -566,7 +643,7 @@ function PromptLibraryPopup() {
           {row.kind === "star-draft" ? (
             <span className="flex items-center gap-1.5 text-foreground">
               <Icon name="Star" className="size-3.5 text-subtle-foreground" />
-              Star current draft
+              {t("starCurrentDraft")}
             </span>
           ) : (
             <>
@@ -587,9 +664,9 @@ function PromptLibraryPopup() {
         {row.kind === "star-draft" ? null : (
           <button
             type="button"
-            aria-label={starred ? "Unstar" : "Star prompt"}
+            aria-label={starred ? t("unstar") : t("starPrompt")}
             aria-pressed={starred}
-            title={starred ? "Unstar" : "Star prompt"}
+            title={starred ? t("unstar") : t("starPrompt")}
             className={cn(
               "relative flex size-6 shrink-0 items-center justify-center rounded text-subtle-foreground hover:text-foreground",
               !(selected || starred) && [
@@ -628,7 +705,7 @@ function PromptLibraryPopup() {
     return (
       <div
         className="flex min-h-0 min-w-0 flex-1 flex-col"
-        aria-label="Prompt preview"
+        aria-label={t("promptPreview")}
         role="region"
       >
         {twoPane ? null : (
@@ -640,7 +717,7 @@ function PromptLibraryPopup() {
               onClick={() => setPreviewKey(null)}
             >
               <Icon name="ArrowLeft" className="size-3.5" />
-              Back
+              {t("back")}
             </button>
           </div>
         )}
@@ -661,7 +738,8 @@ function PromptLibraryPopup() {
         </div>
         <div className="flex items-center gap-2 border-t border-border px-3 py-1.5">
           <span className="min-w-0 flex-1 truncate text-xs text-subtle-foreground">
-            {meta ?? `${content.length.toLocaleString()} characters`}
+            {meta ??
+              t("characters", { count: content.length.toLocaleString() })}
           </span>
           {row.kind === "starred" && row.row.title === null && !editingTitle ? (
             <button
@@ -669,7 +747,7 @@ function PromptLibraryPopup() {
               className="shrink-0 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-state-hover hover:text-foreground"
               onClick={() => setEditingTitleKey(titleKey)}
             >
-              Add title
+              {t("addTitle")}
             </button>
           ) : null}
           {row.kind === "star-draft" ? (
@@ -679,7 +757,7 @@ function PromptLibraryPopup() {
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => activate(row)}
             >
-              Star draft
+              {t("starDraft")}
             </button>
           ) : (
             <>
@@ -694,7 +772,7 @@ function PromptLibraryPopup() {
                   name="Star"
                   className={cn("size-3.5", starred && "fill-current")}
                 />
-                {starred ? "Starred" : "Star"}
+                {starred ? t("starred") : t("star")}
               </button>
               <button
                 type="button"
@@ -702,7 +780,7 @@ function PromptLibraryPopup() {
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => activate(row)}
               >
-                Insert
+                {t("insert")}
               </button>
             </>
           )}
@@ -722,13 +800,13 @@ function PromptLibraryPopup() {
           icon={isSlowSearch ? "Spinner" : "Search"}
           className="shrink-0 text-muted-foreground"
           iconClassName="size-3.5"
-          aria-label={isSlowSearch ? "Searching prompts" : undefined}
+          aria-label={isSlowSearch ? t("searchingPrompts") : undefined}
         />
         <input
           autoFocus
-          aria-label="Search prompts"
+          aria-label={t("searchPrompts")}
           aria-controls="prompt-library-results"
-          placeholder="Search prompts"
+          placeholder={t("searchPrompts")}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -739,7 +817,7 @@ function PromptLibraryPopup() {
         />
         <div
           role="radiogroup"
-          aria-label="Search scope"
+          aria-label={t("searchScope")}
           className="flex shrink-0 items-center gap-0.5"
         >
           {availableScopes.map((option) => (
@@ -757,7 +835,7 @@ function PromptLibraryPopup() {
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => changeScope(option)}
             >
-              {SCOPE_LABELS[option]}
+              {scopeLabel(option, locale)}
             </button>
           ))}
         </div>
@@ -774,7 +852,7 @@ function PromptLibraryPopup() {
               reload();
             }}
           >
-            Retry
+            {t("retry")}
           </button>
         </div>
       ) : null}
@@ -783,7 +861,7 @@ function PromptLibraryPopup() {
           <div
             id="prompt-library-results"
             role="listbox"
-            aria-label="Prompts"
+            aria-label={t("prompts")}
             aria-busy={isLoading}
             className={cn(
               "min-h-0 overflow-y-auto p-1",
@@ -793,17 +871,17 @@ function PromptLibraryPopup() {
             {rows.length === 0 ? (
               result !== null && !isLoading && error === null ? (
                 <div className="px-3 py-2 text-xs text-muted-foreground">
-                  No prompts found
+                  {t("noPromptsFound")}
                 </div>
               ) : null
             ) : (
               rows.map((row, index) => (
                 <Fragment key={row.key}>
                   {index === starredStart ? (
-                    <SectionHeader>Starred</SectionHeader>
+                    <SectionHeader>{t("starred")}</SectionHeader>
                   ) : null}
                   {index === recentStart ? (
-                    <SectionHeader>Recent</SectionHeader>
+                    <SectionHeader>{t("recent")}</SectionHeader>
                   ) : null}
                   {renderRow(row, index)}
                 </Fragment>

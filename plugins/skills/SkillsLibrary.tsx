@@ -53,6 +53,7 @@ import {
 } from "./skills-queries";
 import { CreateSkillButton } from "./create-skill";
 import { registryEntryOptions } from "./detail-queries";
+import { skillsI18n } from "./i18n";
 
 const EMPTY_SKILLS: readonly SkillSummary[] = [];
 
@@ -143,6 +144,7 @@ function SkillDetailPage({
 }
 
 export function SkillsLibrary({ page }: { page: SkillsPage }) {
+  const { t } = skillsI18n.useI18n();
   const sdk = useSdk();
   const registry = sdk.skills.registry;
   const providerRoster = useProviderRoster();
@@ -477,20 +479,20 @@ export function SkillsLibrary({ page }: { page: SkillsPage }) {
       {routeSkillId !== undefined && hasError ? (
         <ResourceListState
           state="error"
-          message="Couldn't load skill."
+          message={t("couldntLoadSkill")}
           layout="detail"
           onRetry={() => void skillsQuery.refetch()}
         />
       ) : routeSkillId !== undefined && isLoading ? (
         <ResourceListState
           state="loading"
-          message="Loading skill"
+          message={t("loadingSkill")}
           layout="detail"
         />
       ) : routeSkillId !== undefined && selectedSkill === null ? (
         <ResourceListState
           state="empty"
-          message="Skill not found."
+          message={t("skillNotFound")}
           layout="detail"
         />
       ) : selectedSkill ? (
@@ -506,8 +508,8 @@ export function SkillsLibrary({ page }: { page: SkillsPage }) {
           state={registryEntryQuery.isError ? "error" : "loading"}
           message={
             registryEntryQuery.isError
-              ? "This registry skill could not be loaded."
-              : "Loading registry skill"
+              ? t("registrySkillLoadFailed")
+              : t("loadingRegistrySkill")
           }
           layout="detail"
           onRetry={() => void registryEntryQuery.refetch()}
@@ -515,14 +517,14 @@ export function SkillsLibrary({ page }: { page: SkillsPage }) {
       ) : selectedRegistrySkill && registryDetailQuery.isLoading ? (
         <ResourceListState
           state="loading"
-          message="Checking skill source"
+          message={t("checkingSkillSource")}
           layout="detail"
         />
       ) : selectedRegistrySkill &&
         (registryDetailQuery.isError || registryDetail === null) ? (
         <ResourceListState
           state="error"
-          message="This registry skill is no longer available from its source."
+          message={t("registrySkillUnavailable")}
           layout="detail"
           onRetry={() => void registryDetailQuery.refetch()}
         />

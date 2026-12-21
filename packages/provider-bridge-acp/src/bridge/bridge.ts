@@ -231,7 +231,16 @@ interface AcpPendingTurnInput {
   delivery: AcpInputDelivery | undefined;
 }
 
+interface PendingReceipt {
+  input: AcpPendingTurnInput;
+  outcome?: "confirmed" | "queueRequired" | "notSent" | "unknown";
+}
+
 interface AcpTurnContext {
+  receipts: PendingReceipt[];
+  lateInputs: AcpPendingTurnInput[];
+  deliveryBlocked: boolean;
+  replaying: boolean;
   inFlight: number;
   primarySubmitted: boolean;
   nativeSteerInFlight: AcpPendingTurnInput | undefined;
@@ -1353,17 +1362,19 @@ async function loadSessionDiscoveredModels(
   dialectId: string,
   selectedModel: string | undefined,
 ): Promise<AvailableModel[] | null> {
+  const dialect = resolveAcpDialect({ dialectId, command: agent.command });
+  const discoveryTtlMs =
+    dialect.sessionModelDiscoveryTtlMs ?? SESSION_MODEL_DISCOVERY_TTL_MS;
   const key = declaredSessionOptionsKey(agent);
   if (
     selectedModel === undefined &&
+    discoveryTtlMs > 0 &&
     cachedSessionDiscoveredModels?.key === key &&
-    Date.now() - cachedSessionDiscoveredModels.fetchedAt <
-      SESSION_MODEL_DISCOVERY_TTL_MS
+    Date.now() - cachedSessionDiscoveredModels.fetchedAt < discoveryTtlMs
   ) {
     return cachedSessionDiscoveredModels.models;
   }
 
-  const dialect = resolveAcpDialect({ dialectId, command: agent.command });
   const configUpdates = watchDiscoveryConfigUpdates();
   const childEnv = buildProviderCliEnv(agent.envVars);
   const connection = createBridgeAgentConnection({
@@ -1450,7 +1461,7 @@ async function loadSessionDiscoveredModels(
     }
 
     if (configOptionModels.length === 0) {
-      if (selectedModel === undefined) {
+      if (selectedModel === undefined && discoveryTtlMs > 0) {
         cachedSessionDiscoveredModels = {
           key,
           models: sessionModels,
@@ -1484,7 +1495,7 @@ async function loadSessionDiscoveredModels(
         ? { ...model, description: sessionDescriptions.get(model.id) ?? "" }
         : model,
     );
-    if (selectedModel === undefined) {
+    if (selectedModel === undefined && discoveryTtlMs > 0) {
       cachedSessionDiscoveredModels = { key, models, fetchedAt: Date.now() };
     }
     return models;
@@ -2954,6 +2965,8 @@ async function startAgentSession(
         !source.stopping &&
         !source.connection.exited &&
         source.capabilities?.session.fork === true &&
+        (request.sourceProviderCheckpointId === undefined ||
+          source.capabilities.session.checkpointFork === true) &&
         source.capabilities.session.close === true &&
         (capabilities.session.resume || supportsLoadSession)
           ? source
@@ -3063,6 +3076,11 @@ async function startAgentSession(
     }
 
     if (sessionId === undefined) {
+      if (params.requireRestore && resumeProviderThreadId !== undefined) {
+        throw new Error(
+          `History is read-only. ${restoreFailureDetails ?? "The agent cannot restore this session."}`,
+        );
+      }
       session.loading = false;
       session.loadingSessionId = undefined;
       session.pendingLoadUsageUpdate = undefined;
@@ -3214,10 +3232,12 @@ async function stopSession(
     return;
   }
   session.stopping = true;
-  rejectUnsettledSteers(
-    session,
-    "ACP session stopped before the steer was sent",
-  );
+  if (!usesSteerReceipts(session)) {
+    rejectUnsettledSteers(
+      session,
+      "ACP session stopped before the steer was sent",
+    );
+  }
   cancelPendingPermissions(session);
 
   if (session.activePromptKind !== null && !session.connection.exited) {
@@ -3666,6 +3686,9 @@ function canInjectSteer(
     ctx.failedMessage === undefined &&
     !session.cancelRequested &&
     ctx.primarySubmitted &&
+    !ctx.replaying &&
+    !ctx.deliveryBlocked &&
+    ctx.lateInputs.length === 0 &&
     ctx.nativeSteerInFlight === undefined &&
     ctx.inFlight > 0 &&
     session.steeringNative &&
@@ -3718,6 +3741,14 @@ function whenTurnGroupDrained(ctx: AcpTurnContext): Promise<void> {
   });
 }
 
+function usesSteerReceipts(session: AcpThreadSession): boolean {
+  return (
+    session.steering === undefined &&
+    session.steeringNative &&
+    session.capabilities?.initializeMeta["bb/steerReceipts"] === true
+  );
+}
+
 function submitTurnPrompt(
   session: AcpThreadSession,
   ctx: AcpTurnContext,
@@ -3739,6 +3770,13 @@ function submitTurnPrompt(
             params: {
               sessionId: session.providerThreadId,
               prompt,
+              ...(usesSteerReceipts(session)
+                ? {
+                    _meta: {
+                      "bb/steerReceipts": nativeSteer ? "steer" : "primary",
+                    },
+                  }
+                : {}),
             },
             resultSchema: acpPromptResultSchema,
             onSubmitted: () => {
@@ -3824,6 +3862,28 @@ function dispatchNativeSteer(
     );
     return;
   }
+  if (usesSteerReceipts(session)) {
+    const receipt: PendingReceipt = { input: pending };
+    ctx.receipts.push(receipt);
+    void request.then(
+      (result) => {
+        const value = result._meta?.["bb/steerReceipt"];
+        receipt.outcome =
+          result.stopReason === "end_turn" &&
+          (value === "confirmed" ||
+            value === "queueRequired" ||
+            value === "notSent")
+            ? value
+            : "unknown";
+        drainReceipts(session, ctx);
+      },
+      () => {
+        receipt.outcome = "unknown";
+        drainReceipts(session, ctx);
+      },
+    );
+    return;
+  }
   ctx.nativeSteerInFlight = pending;
   void request.then(
     ({ stopReason }) => {
@@ -3848,6 +3908,39 @@ function dispatchNativeSteer(
       drainQueuedInputs(session, ctx);
     },
   );
+}
+
+function drainReceipts(session: AcpThreadSession, ctx: AcpTurnContext): void {
+  if (session.turn !== ctx) return;
+  while (ctx.receipts[0]?.outcome) {
+    const receipt = ctx.receipts.shift()!;
+    const pending = receipt.input;
+    switch (receipt.outcome) {
+      case "confirmed":
+        acceptTurnInput(session, pending);
+        emitInputDelivery(session, pending, "steer");
+        break;
+      case "queueRequired":
+        ctx.lateInputs.push(pending);
+        break;
+      case "notSent":
+        dropTurnInput(
+          session,
+          pending,
+          "Steer was not sent. Retry the message.",
+        );
+        break;
+      case "unknown":
+        ctx.deliveryBlocked = true;
+        rejectSteerInput(
+          session,
+          pending,
+          "steer_delivery_unknown",
+          "Delivery unknown. Check conversation history before resending.",
+        );
+        break;
+    }
+  }
 }
 
 function isConcurrentPromptRejection(error: unknown): boolean {
@@ -3923,7 +4016,7 @@ function acceptTurnInput(
 function rejectSteerInput(
   session: AcpThreadSession,
   pending: AcpPendingTurnInput,
-  reason: "steer_not_sent" | "steer_unconfirmed",
+  reason: "steer_not_sent" | "steer_unconfirmed" | "steer_delivery_unknown",
   message: string,
 ): void {
   if (!pending.steeringDeltas) return;
@@ -3963,10 +4056,16 @@ function rejectUnsettledSteers(
   session: AcpThreadSession,
   reason: string,
 ): void {
+  const ctx = session.turn;
+  if (ctx) {
+    for (const receipt of ctx.receipts) receipt.outcome ??= "unknown";
+    drainReceipts(session, ctx);
+    for (const pending of ctx.lateInputs.splice(0))
+      dropTurnInput(session, pending, reason);
+  }
   for (const pending of session.queuedInputs.splice(0)) {
     dropTurnInput(session, pending, reason);
   }
-  const ctx = session.turn;
   if (ctx?.nativeSteerInFlight !== undefined) {
     rejectSteerInput(
       session,
@@ -4093,6 +4192,10 @@ function runTurn(
   turnAlreadyOpen = false,
 ): void {
   const ctx: AcpTurnContext = {
+    receipts: [],
+    lateInputs: [],
+    deliveryBlocked: false,
+    replaying: false,
     inFlight: 0,
     primarySubmitted: false,
     nativeSteerInFlight: undefined,
@@ -4197,6 +4300,15 @@ function runTurn(
         return;
       }
 
+      if (usesSteerReceipts(session)) {
+        session.queuedInputs.unshift(...ctx.lateInputs.splice(0));
+        if (ctx.deliveryBlocked || stopReason !== "end_turn") {
+          rejectUnsettledSteers(
+            session,
+            "Steer was not sent because earlier delivery is unresolved or the turn stopped.",
+          );
+        }
+      }
       if (!session.stopping) {
         const next = session.queuedInputs.shift();
         if (next) {
@@ -4205,6 +4317,8 @@ function runTurn(
               threadId: session.bbThreadId,
             });
           }
+          ctx.replaying =
+            usesSteerReceipts(session) && session.queuedInputs.length > 0;
           pending = next;
           continue;
         }

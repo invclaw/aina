@@ -3,7 +3,6 @@ const PLUGIN_ID = "provider-acp";
 export const REGISTRY_ICON_AGENT_IDS: readonly string[] = [
   "agoragentic-acp",
   "amp-acp",
-  "antigravity-acp",
   "auggie",
   "autohand",
   "bob",

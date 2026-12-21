@@ -18,7 +18,7 @@ export function builtinSourceId(pluginId: string): string {
     : "bb";
 }
 
-function savedAgents(raw: string) {
+export function savedAgents(raw: string) {
   try {
     const text = z.string().parse(JSON.parse(raw));
     return z.array(z.unknown()).parse(JSON.parse(text.trim() || "[]"));
@@ -32,5 +32,9 @@ export function mergeAcpAgents(active: string, official: string): string {
   const existing = savedAgents(official);
   if (!incoming) return official;
   if (!existing?.length) return active;
-  return JSON.stringify(JSON.stringify([...incoming, ...existing]));
+  return encodeSavedAgents([...incoming, ...existing]);
+}
+
+export function encodeSavedAgents(entries: readonly unknown[]) {
+  return JSON.stringify(JSON.stringify(entries));
 }

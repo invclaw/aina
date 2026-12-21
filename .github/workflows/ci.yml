@@ -8,9 +8,14 @@ on:
   schedule:
     - cron: "17 19 * * *"
   workflow_dispatch:
+    inputs:
+      live_provider_probe:
+        description: Run the live Claude Code model listing probe
+        type: boolean
+        default: false
 
 env:
-  PRIMARY_NODE_VERSION: "22.x"
+  PRIMARY_NODE_VERSION: "22.22.0"
   PNPM_VERSION: "12.26.0"
 
 concurrency:
@@ -37,7 +42,7 @@ jobs:
         with:
           fetch-depth: 2
       - name: Check source files for literal NUL bytes
-        run: node scripts/check-source-nul.mjs
+        run: node scripts/ci-check-runner.mjs --check source-nul --force
       - name: Resolve comparison base
         id: comparison
         env:
@@ -77,17 +82,16 @@ jobs:
         with:
           pnpm-version: ${{ env.PNPM_VERSION }}
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
+      - name: Install lightweight workspace dependencies
+        if: ${{ fromJSON(steps.select.outputs.selection).lightweight }}
+        run: pnpm --filter . install --frozen-lockfile --ignore-scripts
       - name: Check standalone scripts and documentation
         if: ${{ fromJSON(steps.select.outputs.selection).lightweight }}
-        run: |
-          pnpm --filter . install --frozen-lockfile --ignore-scripts
-          node scripts/check-format.mjs
-          bash -n scripts/daily-security
-          pnpm exec oxlint scripts/daily-security.test.mjs scripts/upstream-review{,.test}.mjs scripts/ci-status{,.test}.mjs scripts/local-ci{,.test}.mjs scripts/local-release{,.test}.mjs
+        run: node scripts/ci-check-runner.mjs --check lightweight-lint --force
 
       - name: Select live provider probe
         id: provider-probe
-        if: ${{ github.event_name != 'pull_request' && fromJSON(steps.select.outputs.selection).providers }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.live_provider_probe }}
         env:
           HAS_CREDENTIAL: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
         run: |
@@ -113,36 +117,27 @@ jobs:
           BASE_BRANCH: ${{ github.base_ref || github.event.repository.default_branch }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_BRANCH" || true
-          node scripts/check-provider-literal-ratchet.mjs --base "origin/$BASE_BRANCH"
+          node scripts/ci-check-runner.mjs --check provider-ratchet --base "origin/$BASE_BRANCH"
 
       - name: Check repo rules
         env:
           BASE_BRANCH: ${{ github.base_ref || github.event.repository.default_branch }}
-        run: node scripts/check-repo-rules.mjs --base "origin/$BASE_BRANCH"
+        run: node scripts/ci-check-runner.mjs --check repo-rules --base "origin/$BASE_BRANCH"
+
+      - name: Check i18n guardrails
+        run: node scripts/ci-check-runner.mjs --check i18n-guardrails --force
 
       - name: Check tests observe processes by handle
-        run: node scripts/check-test-process-identity.mjs
+        run: node scripts/ci-check-runner.mjs --check test-process-identity --force
 
-      - name: Test upstream review
-        run: node --test scripts/upstream-review.test.mjs
-
-      - name: Test deployment source selection
-        run: node --test .bb/skills/local-aggregate-deploy/scripts/verify-package-source.test.mjs
-
-      - name: Test daily security proposals
-        run: node --test scripts/daily-security.test.mjs
-
-      - name: Test CI status diagnostics
-        run: node --test scripts/ci-status.test.mjs
-
-      - name: Test local CI runner
-        run: node --test scripts/local-ci.test.mjs
-
-      - name: Test local release runner
-        run: node --test scripts/local-release.test.mjs
+      - name: Test standalone maintenance fixtures
+        run: node scripts/ci-check-runner.mjs --check maintenance-fixtures --force
 
       - name: Check branch ref owner
-        run: node scripts/check-branch-ref-owner.mjs
+        run: node scripts/ci-check-runner.mjs --check branch-ref-owner --force
+
+      - name: Check Local CI and Actions parity
+        run: node scripts/ci-check-runner.mjs --check ci-parity --force
 
   dependencies:
     name: Validate dependencies
@@ -160,10 +155,10 @@ jobs:
           pnpm-version: ${{ env.PNPM_VERSION }}
       - name: Validate frozen dependency installation
         timeout-minutes: 5
-        run: bash .github/actions/setup-workspace/install-dependencies.sh --ignore-scripts
+        run: node scripts/ci-check-runner.mjs --check dependencies-frozen --force --container
       - name: Audit dependency vulnerabilities
         timeout-minutes: 2
-        run: pnpm audit --audit-level moderate
+        run: node scripts/ci-check-runner.mjs --check dependencies-audit --force --container
 
   windows-dependency-cache:
     name: Warm Windows dependencies
@@ -553,7 +548,7 @@ jobs:
         uses: ./.github/actions/cache-native-prebuilds
 
       - name: Setup Bun
-        if: ${{ matrix.shard == 'plugins-1' }}
+        if: ${{ matrix.shard == 'plugins-1' || matrix.shard == 'packages-other' }}
         timeout-minutes: 4
         uses: ./.github/actions/setup-bun
         with:
@@ -640,10 +635,14 @@ jobs:
         run: bash .github/actions/setup-workspace/install-dependencies.sh
 
       - name: Check formatting
-        run: node scripts/check-format.mjs
+        env:
+          CI_SELECTION: ${{ needs.plan.outputs.selection }}
+        run: node scripts/ci-check-runner.mjs --check format --container
 
       - name: Lint and typecheck
-        run: pnpm exec turbo run lint lint:type-aware typecheck ${{ fromJSON(needs.plan.outputs.selection).staticFilters }} --cache-dir="${TURBO_CACHE_DIR:-.turbo/cache}" --output-logs=new-only --summarize --concurrency=4
+        env:
+          CI_SELECTION: ${{ needs.plan.outputs.selection }}
+        run: node scripts/ci-check-runner.mjs --check static --container
 
       - name: Bound saved Turbo cache
         run: node scripts/prune-turbo-cache.mjs --dir .turbo/cache --max-size-mb 1024 --keep-run-summaries .turbo/runs
@@ -705,30 +704,16 @@ jobs:
       # so turbo's default of ten concurrent tasks only adds contention here.
       # Measured pinned to 4 CPUs, two rounds each: 96 s / 110 s at the
       # default vs 90 s / 58 s at four.
-      - name: Build plugin SDK for version validation
+      - name: Build plugin SDK and check its npm version
         if: ${{ fromJSON(needs.plan.outputs.selection).sdkBuild }}
-        run: pnpm exec turbo run build --filter=@get-bb/plugin-sdk --cache-dir="${TURBO_CACHE_DIR:-.turbo/cache}" --output-logs=new-only --concurrency=4
-
-      # A published version whose packed files or consumer-facing manifest
-      # fields changed is a hard failure; an unreachable registry or a failed
-      # local pack (exit 2) is infrastructure, not a finding.
-      - name: Check plugin SDK npm version guard
-        if: ${{ fromJSON(needs.plan.outputs.selection).sdkBuild }}
-        run: |
-          # +e so the exit code can be inspected: GitHub's default shell runs
-          # with -e, which would abort the step before the exit-2 check.
-          set +e
-          node packages/plugin-sdk/scripts/check-npm-version-guard.mjs
-          guard_exit=$?
-          set -e
-          if [[ "$guard_exit" -eq 2 ]]; then
-            echo "::warning::Skipping the plugin SDK npm version guard: the npm registry was unreachable."
-            exit 0
-          fi
-          exit "$guard_exit"
+        env:
+          CI_SELECTION: ${{ needs.plan.outputs.selection }}
+        run: node scripts/ci-check-runner.mjs --check sdk-build --container
 
       - name: Build
-        run: pnpm exec turbo run build ${{ fromJSON(needs.plan.outputs.selection).buildFilters }} --cache-dir="${TURBO_CACHE_DIR:-.turbo/cache}" --output-logs=new-only --summarize --concurrency=4
+        env:
+          CI_SELECTION: ${{ needs.plan.outputs.selection }}
+        run: node scripts/ci-check-runner.mjs --check build --container
 
       # Guards the JavaScript that blocks first paint in the web app, and the
       # thread route's static closure that blocks first thread paint. Heavy
@@ -736,7 +721,9 @@ jobs:
       # re-exports, which typecheck and lint cannot see.
       - name: Check app bundle budgets
         if: ${{ fromJSON(needs.plan.outputs.selection).appBuild }}
-        run: node apps/app/scripts/check-bundle-budget.mjs
+        env:
+          CI_SELECTION: ${{ needs.plan.outputs.selection }}
+        run: node scripts/ci-check-runner.mjs --check bundle-budget --container
 
       # Exceeding the Actions cache quota is silent: GitHub evicts entries
       # without failing or warning anything, so the only symptom is caches
@@ -744,7 +731,7 @@ jobs:
       - name: Check Actions cache usage
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/check-actions-cache-usage.mjs
+        run: node scripts/ci-check-runner.mjs --check actions-cache-usage --force
 
       - name: Bound saved Turbo cache
         run: node scripts/prune-turbo-cache.mjs --dir .turbo/cache --max-size-mb 1024
@@ -840,11 +827,8 @@ jobs:
           BB_QUERY_PLAN_EXECUTED: .query-plan/executed.jsonl
           BB_TEST_DURATIONS_DIR: ${{ github.workspace }}/.test-durations
           VITEST_MAX_WORKERS: ${{ (startsWith(matrix.shard, 'server-') || matrix.shard == 'integration') && '4' || '2' }}
-        run: ${{ contains(matrix.filter, '--filter=@bb/desktop') && 'xvfb-run -a' || '' }} pnpm exec turbo run test ${{ matrix.filter }} --cache-dir="${TURBO_CACHE_DIR:-.turbo/cache}" --output-logs=new-only --summarize --concurrency=4
-
-      - name: Test native browser address interactions
-        if: ${{ contains(matrix.filter, '--filter=@bb/desktop') }}
-        run: xvfb-run -a pnpm exec turbo run smoke:browser-address --filter=@bb/desktop --output-logs=new-only
+          CI_SELECTION: ${{ needs.plan.outputs.selection }}
+        run: node scripts/ci-check-runner.mjs --check "test:${{ matrix.shard }}" --container
 
       - name: List query functions
         if: ${{ needs.plan.outputs.query-functions == 'true' && contains(matrix.filter, '--filter=@bb/db') }}
@@ -939,14 +923,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/render-invariants/package.json') }}
 
-      # Without --with-deps: the runner image already has Chromium's libraries, and the
-      # apt-get update it triggers can spend the whole timeout on a stalled Ubuntu mirror.
-      - name: Install Chromium
-        timeout-minutes: 5
-        run: pnpm --filter @bb/render-invariants exec playwright-core install --only-shell chromium
-
       - name: Check render invariants
-        run: pnpm exec turbo run test:render-invariants --filter=@bb/render-invariants --cache-dir="${TURBO_CACHE_DIR:-.turbo/cache}" --output-logs=new-only --summarize --concurrency=4
+        run: node scripts/ci-check-runner.mjs --check render-invariants --force --container
 
       - name: Bound saved Turbo cache
         run: node scripts/prune-turbo-cache.mjs --dir .turbo/cache --max-size-mb 1024
@@ -976,7 +954,7 @@ jobs:
       - name: Check query functions in changed files
         env:
           BASE_SHA: ${{ needs.plan.outputs.base }}
-        run: node scripts/check-pr-query-functions.mjs --base "$BASE_SHA" --artifacts "$RUNNER_TEMP/query-functions"
+        run: node scripts/ci-check-runner.mjs --check query-functions --base-sha "$BASE_SHA" --force --container
 
   # Every other suite mocks the Agent SDK, so an upstream CLI release that
   # breaks the model probe passes CI silently. This runs it against a real,
@@ -1057,7 +1035,7 @@ jobs:
         env:
           VITEST_MAX_WORKERS: "2"
           BASE_SHA: ${{ github.event_name == 'pull_request' && needs.plan.outputs.base || '' }}
-        run: node scripts/check-plugin-forks.mjs --changed-from="$BASE_SHA" --shard=${{ matrix.shard }}/2 --concurrency=8
+        run: node scripts/ci-check-runner.mjs --check "plugin-forks:${{ matrix.shard }}" --base-sha "$BASE_SHA" --force --container
 
       - name: Upload fork dependency evidence
         if: ${{ !cancelled() && steps.selection.outputs.count != '0' }}
@@ -1099,7 +1077,7 @@ jobs:
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
         run: bash .github/actions/setup-workspace/install-dependencies.sh --filter '!@bb/mobile'
       - name: Run server and client conformance
-        run: pnpm --filter bb-plugin-bb--mcp-gateway conformance
+        run: node scripts/ci-check-runner.mjs --check mcp-gateway --force --container
 
   provider-model-listing:
     needs: plan
@@ -1218,11 +1196,8 @@ jobs:
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
         run: bash .github/actions/setup-workspace/install-dependencies.sh --filter '!@bb/mobile'
 
-      - name: Package Linux artifacts and smoke bb-app tarball
-        run: pnpm exec turbo run 'bb-app#smoke:tarball' '@bb/desktop#desktop:build:linux' --cache-dir="${TURBO_CACHE_DIR:-.turbo/cache}" --output-logs=new-only --summarize --concurrency=4 --continue=dependencies-successful
-
-      - name: Smoke Linux AppImage mount lifecycle
-        run: xvfb-run -a pnpm exec turbo run smoke:appimage-lifecycle --filter=@bb/desktop --force --cache-dir="${TURBO_CACHE_DIR:-.turbo/cache}" --output-logs=new-only
+      - name: Package Linux artifacts and smoke their lifecycle
+        run: node scripts/ci-check-runner.mjs --check package-smoke --force
 
       - name: Bound saved Turbo cache
         run: node scripts/prune-turbo-cache.mjs --dir .turbo/cache --max-size-mb 1024 --keep-run-summaries .turbo/runs

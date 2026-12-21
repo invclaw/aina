@@ -207,6 +207,7 @@ async function bootAutomationsPlugin(
               : declaredPermissionModes;
           return [
             { id: "codex", capabilities: { permissionModes } },
+            { id: "acp-agy", capabilities: { permissionModes: ["full"] } },
             {
               id: "claude",
               capabilities: { permissionModes: ["auto", "full"] },
@@ -1939,6 +1940,94 @@ describe("automations server plugin harness", () => {
       await harness.dispose();
     }
   });
+
+  it.each(["idle", "archived", "deleted", "stopping"] as const)(
+    "delivers a one-shot Antigravity continuation only to its origin across repeated sweeps (%s)",
+    async (state) => {
+      vi.useFakeTimers();
+      const { harness } = await bootAutomationsPlugin();
+      harness.sdk.stub("projects.newThreadExecution", async () => ({
+        providerId: "acp-agy",
+        model: "test-model",
+      }));
+      const result = await harness.runCli(
+        [
+          "create",
+          "--project",
+          PROJECT_ID,
+          "--target-thread",
+          THREAD_ID,
+          "--name",
+          "Antigravity follow-up",
+          "--in",
+          "30s",
+          "--prompt",
+          "Check deployment",
+          "--json",
+        ],
+        { threadId: THREAD_ID },
+      );
+      expect(result.exitCode, result.stderr).toBe(0);
+      const automation = automationDetailResponseSchema.parse(
+        JSON.parse(result.stdout ?? ""),
+      );
+      expect(automation.execution).toMatchObject({
+        providerId: "acp-agy",
+        targetThreadId: THREAD_ID,
+      });
+      harness.sdk.stub("threads.get", async ({ threadId }) => ({
+        ...makeThreadResponse({ id: threadId, projectId: PROJECT_ID }),
+        archivedAt: state === "archived" ? Date.now() : null,
+        deletedAt: state === "deleted" ? Date.now() : null,
+        status: state === "stopping" ? "stopping" : "idle",
+      }));
+      vi.setSystemTime(Date.now() + 31_000);
+      const service = harness.runService("automation-sweep");
+      try {
+        await vi.advanceTimersByTimeAsync(10_000);
+        if (state === "idle") {
+          await harness.emitThreadEvent("experimental_thread.settled", {
+            outcome: "completed",
+            thread: makeThreadResponse({
+              id: THREAD_ID,
+              projectId: PROJECT_ID,
+            }),
+            lastAssistantText: "Deployment checked",
+          });
+        }
+        await vi.advanceTimersByTimeAsync(90_000);
+        const sends = harness.sdk.callsTo("threads.send");
+        const runs = await listRuns(harness, automation.id);
+        expect(runs).toHaveLength(1);
+        expect(harness.sdk.callsTo("threads.spawn")).toHaveLength(0);
+        if (state === "idle") {
+          expect(sends).toHaveLength(1);
+          expect(sends[0]?.[0]).toMatchObject({
+            threadId: THREAD_ID,
+            input: [
+              {
+                text: `[bb automation due:${automation.id}]\n\nCheck deployment`,
+              },
+            ],
+          });
+          expect(runs[0]).toMatchObject({
+            threadId: THREAD_ID,
+            status: "succeeded",
+          });
+        } else {
+          expect(sends).toHaveLength(0);
+          expect(runs[0]).toMatchObject({
+            status: "failed",
+            error: expect.stringContaining(state),
+          });
+        }
+      } finally {
+        service.controller.abort();
+        await service.done;
+        await harness.dispose();
+      }
+    },
+  );
 
   it("dispatches a due agent automation from one sweep tick and closes it from thread.idle", async () => {
     vi.useFakeTimers();

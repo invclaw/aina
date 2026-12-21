@@ -17,6 +17,7 @@ import { pluginShellSummaryQueryOptions } from "../queries/plugin-shell-summary-
 import {
   allPluginCatalogSearchQueryKeyPrefix,
   allPluginListQueryKeyPrefix,
+  allPluginLocalesQueryKeyPrefix,
   pluginInstallJobsQueryKey,
   pluginUpdateJobsQueryKey,
   pluginListQueryKey,
@@ -168,13 +169,18 @@ export function applyPluginSafeMode(args: {
   args.queryClient.setQueryData(pluginSafeModeQueryKey(), args.enabled);
 }
 
-export function invalidatePluginList(args: {
+export async function invalidatePluginList(args: {
   queryClient: QueryClient;
 }): Promise<void> {
   markPluginShellSummaryChanged(args.queryClient);
-  return args.queryClient.invalidateQueries({
-    queryKey: allPluginListQueryKeyPrefix(),
-  });
+  await Promise.all([
+    args.queryClient.invalidateQueries({
+      queryKey: allPluginListQueryKeyPrefix(),
+    }),
+    args.queryClient.invalidateQueries({
+      queryKey: allPluginLocalesQueryKeyPrefix(),
+    }),
+  ]);
 }
 
 export async function markPluginShellSummaryStale(args: {

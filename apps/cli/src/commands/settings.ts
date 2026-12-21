@@ -17,6 +17,7 @@ import {
   type AiServiceSelection,
   type AiTask,
   type AppSettings,
+  type AppSettingsUpdate,
   type AppShortcut,
   type CompletedTurnDisplay,
   type ExperimentUpdates,
@@ -236,11 +237,17 @@ function generalSettingValueCandidates(value: string): unknown[] {
   }
 }
 
+const generalSettingsPatchSchema = appSettingsSchema
+  .extend({
+    locale: appSettingsSchema.shape.locale.optional(),
+  })
+  .strip();
+
 function updateGeneralSetting(
   settings: AppSettings,
   key: string,
   value: string,
-): AppSettings {
+): AppSettingsUpdate {
   const settingKey = appSettingsSchema.keyof().safeParse(key);
   if (!settingKey.success) {
     throw new Error(
@@ -252,7 +259,7 @@ function updateGeneralSetting(
 
   let message: string | null = null;
   for (const candidate of generalSettingValueCandidates(value)) {
-    const updated = appSettingsSchema.strip().safeParse({
+    const updated = generalSettingsPatchSchema.safeParse({
       ...settings,
       [settingKey.data]: candidate,
     });
@@ -315,13 +322,13 @@ function updateProviderCompletedTurnDisplay(
   settings: AppSettings,
   providerId: string,
   display: CompletedTurnDisplay | null,
-): AppSettings {
+): AppSettingsUpdate {
   const remaining = Object.fromEntries(
     Object.entries(settings.providerCompletedTurnDisplay).filter(
       ([id]) => id !== providerId,
     ),
   );
-  return appSettingsSchema.strip().parse({
+  return generalSettingsPatchSchema.parse({
     ...settings,
     providerCompletedTurnDisplay:
       display === null ? remaining : { ...remaining, [providerId]: display },

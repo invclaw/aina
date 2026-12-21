@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "儲存與保留原則 [Experimental]",
+    "description": "檢視裝置儲存空間佔用，並自動封存、移至冷儲存或清理過期歷史對話。"
+  },
+  "navPanels": {
+    "storage": {
+      "title": "儲存與保留原則"
+    }
+  }
+}

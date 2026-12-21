@@ -359,6 +359,29 @@ describe("theme.css terminal font token", () => {
   });
 });
 
+describe("theme.css CJK sans font stack", () => {
+  for (const mode of MODES) {
+    it(`includes cross-platform CJK system fallbacks in ${mode} --font-sans`, () => {
+      const fontFamily = variableValue(modeBlock(mode), "font-sans");
+
+      expect(fontFamily).toContain('"Inter Variable"');
+      expect(fontFamily).toContain('"PingFang SC"');
+      expect(fontFamily).toContain('"Microsoft YaHei"');
+    });
+  }
+
+  it("relaxes tight letter spacing for Chinese locales and prefers TC fonts for Traditional Chinese", () => {
+    const zhRule = css.match(/html:lang\(zh\)\s*\{([^}]*)\}/)?.[1];
+    expect(zhRule).toBeDefined();
+    expect(zhRule).toMatch(/--tracking-tight:\s*0em;/);
+
+    const tcRule = css.match(/html:lang\(zh-TW\)[\s\S]*?\{([^}]*)\}/)?.[1];
+    expect(tcRule).toBeDefined();
+    expect(tcRule).toContain('"PingFang TC"');
+    expect(tcRule).toContain('"Microsoft JhengHei"');
+  });
+});
+
 describe("theme.css semantic update surfaces", () => {
   it("registers the attention surface utility with Tailwind", () => {
     expect(css).toMatch(

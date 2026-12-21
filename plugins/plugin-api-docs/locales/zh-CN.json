@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "插件开发指南",
+    "description": "以交互式产品结构图的形式浏览 bb 插件 API 文档。"
+  },
+  "navPanels": {
+    "plugin-api": {
+      "title": "插件开发指南"
+    }
+  }
+}

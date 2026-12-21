@@ -25,6 +25,8 @@ import { UiPreferencesSync } from "@/lib/ui-preferences/UiPreferencesSync";
 import { AppFileExternalNavigationHost } from "./components/plugin/AppFileExternalNavigationHost";
 import { pluginDetailKeyFromRoute } from "./components/plugin/plugin-detail-key";
 import { useAppTheme } from "./hooks/useAppTheme";
+import { useAppLocaleSync } from "./hooks/useAppLocale";
+import { usePluginLocalesSync } from "./lib/plugin-locales";
 import { useFaviconColorSync } from "./lib/favicon-color-preference";
 import { useDesktopThemeSync } from "./hooks/useDesktopThemeSync";
 import { usePluginFrontendBoot } from "./hooks/usePluginFrontendBoot";
@@ -548,6 +550,8 @@ export function App() {
   useWebSocket();
   useDesktopThemeSync();
   useAppTheme();
+  useAppLocaleSync();
+  usePluginLocalesSync();
   useFaviconColorSync();
   usePluginFrontendBoot();
   useCodeRendererPreloads();

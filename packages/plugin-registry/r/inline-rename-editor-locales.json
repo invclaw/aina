@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "inline-rename-editor-locales",
+  "type": "registry:ui",
+  "title": "inline-rename-editor-locales",
+  "description": "BB ui \"inline-rename-editor-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/inline-rename-editor-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": { savingName: \"正在保存名称\", clearCustomName: \"清除自定义名称\" },\n  \"zh-TW\": { savingName: \"正在儲存名稱\", clearCustomName: \"清除自訂名稱\" },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/inline-rename-editor-locales.ts"
+    }
+  ]
+}

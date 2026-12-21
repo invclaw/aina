@@ -1,0 +1,21 @@
+{
+  "manifest": {
+    "name": "向用户提问",
+    "description": "让任意服务商都能像 Claude Code 原生 AskUserQuestion 一样向用户发起多选题提问。"
+  },
+  "settings": {
+    "questionTimeout": {
+      "label": "提问超时时间",
+      "description": "提问卡片保持打开、等待你回复的最长时间。",
+      "optionLabels": {
+        "30 minutes": "30 分钟",
+        "1 hour": "1 小时",
+        "4 hours": "4 小时",
+        "8 hours": "8 小时",
+        "24 hours": "24 小时",
+        "3 days": "3 天",
+        "7 days": "7 天"
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "resource-toolbar-locales",
+  "type": "registry:ui",
+  "title": "resource-toolbar-locales",
+  "description": "BB ui \"resource-toolbar-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/resource/toolbar-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": {\n    searchTooltip: \"搜索：{value}\",\n    clearSearch: \"清除搜索\",\n    clearFilter: \"清除筛选\",\n    all: \"全部\",\n    selectedCount: \"{label}：已选 {count} 项\",\n    filters: \"筛选\",\n    filtersSummary: \"筛选：{summary}\",\n    filtersAll: \"筛选：全部\",\n    sort: \"排序\",\n    clearSort: \"清除排序\",\n    ascending: \"升序\",\n    descending: \"降序\",\n    sortState: \"排序：{value}\",\n    sortStateWithDirection: \"排序：{value}，{direction}\",\n    examples: \"示例\",\n    createOptions: \"{label}选项\",\n  },\n  \"zh-TW\": {\n    searchTooltip: \"搜尋：{value}\",\n    clearSearch: \"清除搜尋\",\n    clearFilter: \"清除篩選\",\n    all: \"全部\",\n    selectedCount: \"{label}：已選 {count} 項\",\n    filters: \"篩選\",\n    filtersSummary: \"篩選：{summary}\",\n    filtersAll: \"篩選：全部\",\n    sort: \"排序\",\n    clearSort: \"清除排序\",\n    ascending: \"升冪\",\n    descending: \"降冪\",\n    sortState: \"排序：{value}\",\n    sortStateWithDirection: \"排序：{value}，{direction}\",\n    examples: \"範例\",\n    createOptions: \"{label}選項\",\n  },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/resource/toolbar-locales.ts"
+    }
+  ]
+}

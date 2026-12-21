@@ -467,6 +467,7 @@ process.exit(3);
 
   test("the build's environment is made for it: none of the platform's secrets, node and npm beside the platform's Node first, a home and a cache in the data folder, devDependencies installed", async () => {
     const { platform, ada, owner, workspace } = await start({
+      PATH: `${process.env.PATH}:${"/long-path".repeat(220)}`,
       ANTHROPIC_API_KEY: "sk-ant-not-for-builds",
       MODEL_SECRET: "secret-not-for-builds",
       BB_EVERYWHERE_SECRET: "an-app-variable",
@@ -483,7 +484,9 @@ process.exit(3);
         build: ["npm install", "node build.mjs", "node env.mjs"],
         files: {
           "env.mjs": `import { execSync } from "node:child_process";
-console.log("ENV " + JSON.stringify(process.env));
+// The build log truncates individual lines at 2000 characters.
+const json = JSON.stringify(process.env);
+for (const chunk of json.match(/.{1,900}/gu)) console.log("ENV " + chunk);
 console.log("NPM " + execSync("command -v npm", { encoding: "utf8" }).trim());
 console.log("NODE " + process.execPath);
 `,
@@ -499,7 +502,13 @@ console.log("NODE " + process.execPath);
         .split("\n")
         .find((text) => text.startsWith(prefix))!
         .slice(prefix.length);
-    const env = JSON.parse(line("ENV ")) as Record<string, string>;
+    const env = JSON.parse(
+      build
+        .split("\n")
+        .filter((text) => text.startsWith("ENV "))
+        .map((text) => text.slice(4))
+        .join(""),
+    ) as Record<string, string>;
     const names = Object.keys(env);
     for (const value of [
       "sk-ant-not-for-builds",
@@ -518,6 +527,7 @@ console.log("NODE " + process.execPath);
       join(platform.dataDir, "builds", "cache"),
     );
     const nodeDir = dirname(line("NODE "));
+    expect(env["PATH"]!.length).toBeGreaterThan(2000);
     expect(env["PATH"]!.split(":")[0]).toBe(nodeDir);
     expect(line("NPM ")).toBe(join(nodeDir, "npm"));
     expect(nodeDir).toBe(dirname(process.execPath));

@@ -7,6 +7,12 @@ editingNotes: Keep flags accurate against the CLI implementation.
 ---
 Provider commands
 
+Antigravity routes unconditional one-shot timers to BB Automations in the
+originating thread. A native timer denial with a BB automation ID means the
+follow-up is already scheduled. Check `bb automation list --target-thread
+"$BB_THREAD_ID"` before retrying an uncertain request. Use `bb automation runs
+<id> --project "$BB_PROJECT_ID"` to see the outcome if the target is unavailable.
+
 Providers are agent backends (e.g., codex, claude-code). Each supports different models.
 
   bb provider list [--machine <id-or-name> | --environment <id>]
@@ -114,12 +120,56 @@ subscription-window limits come from the bundled Provider retry plugin
 (`bb provider-retry status`); see `bb guide plugins`. For a manual retry of a
 failed turn, use `bb thread retry`.
 
+On enhanced Linux builds the Antigravity plugin (`bb--provider-antigravity`)
+provides `acp-agy` independently of ACP providers. Install and sign in to the
+official `agy` CLI on the execution host. Use `bb provider enable acp-agy` or
+`bb provider disable acp-agy` to change its availability. Antigravity discovers
+account models from `agy models` (refreshing on account or CLI changes without
+a hardcoded whitelist), exposes per-model reasoning controls where supported,
+supports manual `/compact` compaction via `agy acp`, reads quota usage via
+`agy usage --json` (falling back to `--print /usage`), and indexes both user
+and project native skill/plugin roots. Antigravity requires Full access.
+
+On an upgraded thread, inspect `bb thread options <id>` and use
+`bb thread options <id> --set antigravity-access=full` to grant Full access or
+`--set antigravity-access=read-only` to decline. The same choice is available in
+thread options and `bb.threads.update({threadId, sessionOptions: {"antigravity-access": "full"}})`.
+The original host must still have the conversation. Missing history stays readable.
+Start with `bb thread spawn --provider acp-agy --prompt "..."` and continue with
+`bb thread tell <thread-id> "..."`.
+
+Antigravity diagnostics use the execution host's resolved CLI for every check.
+The provider row in Settings → Providers controls availability and default order.
+The SDK currently has no provider-detail settings slot, so the diagnostic panel
+is rendered under Settings → Plugins → Antigravity. It shows the effective path,
+version, sign-in state, Full access permission, and independent chat, fork,
+steering, and scheduling capabilities. The same operations are available without
+editing launcher files:
+
+  bb antigravity status [--host <host-id>] [--json]
+  bb antigravity path <absolute-path> [--host <host-id>] [--json]
+  bb antigravity redetect [--host <host-id>] [--json]
+  bb antigravity repair [--host <host-id>] [--json]
+
+`path` stores an explicit executable for the official plugin. Pass `""`
+(`bb antigravity path ""`) or clear it in Settings to return to `agy` on the
+execution host PATH. `redetect` reruns the
+independent probes. `repair` installs or repairs the BB-owned hook and returns
+per-capability reasons when repair cannot complete. A degraded result remains
+usable for capabilities that are still marked available. The SDK exposes the
+same results through `bb.sdk.plugins.callRpc` with plugin ID
+`bb--provider-antigravity` and methods `status`, `setPath`, `redetect`, and
+`repair`. Each method accepts `{ hostId? }`, while `setPath` also accepts
+`{ path: string | null }`. SDK callers must also pass an `outputSchema` to
+`callRpc`, such as `z.unknown()` when the caller does not need to narrow the
+result.
+
 Grok Build (provider acp-grok, the grok CLI) is always listed. Other known ACP
 agents appear automatically when their CLI is installed on the host. For
-example, opencode, omp, Hermes' hermes CLI, the Antigravity CLI's agy, or fx on
+example, opencode, omp, Hermes' hermes CLI, or fx on
 PATH appears as provider acp-opencode, acp-omp, acp-hermes-agent,
-acp-antigravity, or acp-fx. The acp-provider skill covers OpenCode launch settings,
-OpenCode Go and Antigravity usage, and per-agent compaction support.
+or acp-fx. The acp-provider skill covers OpenCode launch settings,
+OpenCode Go usage, and per-agent compaction support.
 
 bb indexes the native user and project skill roots for Codex, Claude Code, Pi,
 OpenCode, omp, Grok Build, and Hermes Agent. This includes compatibility

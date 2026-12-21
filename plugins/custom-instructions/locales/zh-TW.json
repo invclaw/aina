@@ -1,0 +1,12 @@
+{
+  "manifest": {
+    "name": "自訂指令",
+    "description": "為目前 bb 主機上的代理程式工作附加持久化自訂指令。"
+  },
+  "settings": {
+    "instructions": {
+      "label": "自訂指令",
+      "description": "為這台 bb 主機上的 Agent 任務補充全域指令與背景資訊。"
+    }
+  }
+}

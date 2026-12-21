@@ -1,24 +1,35 @@
 import { CHROME_SUBTLE_ICON_BUTTON_FOREGROUND_CLASS } from "@bb/shared-ui/chrome-style-tokens";
 import { COARSE_POINTER_HEADER_ICON_BUTTON_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
+import { createAppI18n, getAppI18nLocale } from "@/lib/i18n/create-namespace";
 
 type PanelToggleAction = "enter-full-screen" | "exit-full-screen";
 
 type PanelToggleIconName = "Maximize2" | "Minimize2";
 
 interface PanelToggleActionPresentation {
-  label: string;
+  labelKey: "enterFullScreen" | "exitFullScreen";
   iconName: PanelToggleIconName;
   isFullScreen: boolean;
 }
 
+const panelToggleI18n = createAppI18n(
+  "components-secondary-panel-panel-toggle-control-state",
+  {
+    en: {
+      enterFullScreen: "Full Screen",
+      exitFullScreen: "Exit Full Screen",
+    },
+  },
+);
+
 const PANEL_TOGGLE_ACTION_PRESENTATION = {
   "enter-full-screen": {
-    label: "Full Screen",
+    labelKey: "enterFullScreen",
     iconName: "Maximize2",
     isFullScreen: false,
   },
   "exit-full-screen": {
-    label: "Exit Full Screen",
+    labelKey: "exitFullScreen",
     iconName: "Minimize2",
     isFullScreen: true,
   },
@@ -43,8 +54,11 @@ export function resolveConversationCollapseControl({
   const action: PanelToggleAction = isConversationCollapsed
     ? "exit-full-screen"
     : "enter-full-screen";
+  const presentation = PANEL_TOGGLE_ACTION_PRESENTATION[action];
   return {
-    ...PANEL_TOGGLE_ACTION_PRESENTATION[action],
+    label: panelToggleI18n.translate(getAppI18nLocale(), presentation.labelKey),
+    iconName: presentation.iconName,
+    isFullScreen: presentation.isFullScreen,
     onClick: onToggleConversationCollapse,
   };
 }

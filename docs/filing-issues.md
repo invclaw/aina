@@ -37,7 +37,7 @@ Paste the actual output verbatim (terminal output, log lines, HTTP responses, `b
 
 - Logs from `~/.bb/logs/` (or the dev data dir printed by `pnpm dev`), trimmed to the relevant window.
 - Thread ids (`thr_…`), project ids, environment ids when relevant. They are primary keys and let us query the database directly.
-- If you cite code, use a permalink to a commit: `https://github.com/get-bb/bb/blob/<sha>/<path>#L<n>-L<m>`. Branch links rot.
+- If you cite code, use a permalink to a commit: `https://github.com/invclaw/bb/blob/<sha>/<path>#L<n>-L<m>`. Branch links rot.
 - If you measured something (memory, timings, counts), say how.
 
 ### 6. What you ruled out
@@ -50,7 +50,7 @@ Optional but useful. One line: how many users it hits, whether there is a workar
 
 ## Feature requests and tasks
 
-Feature requests describe the workflow you could not complete, why the current behavior falls short, and what you would expect. Prototype links from a fork are welcome. Per [CONTRIBUTING.md](../CONTRIBUTING.md), open the issue before a PR for features and UI changes.
+Feature requests describe the workflow you could not complete, why the current behavior falls short, and what you would expect. Prototype links from a fork are welcome. Per [CONTRIBUTING.md](../CONTRIBUTING.md), open the issue before a PR for new features and architecture changes.
 
 Tasks (refactors, docs, chores) state the concrete work and its acceptance criteria.
 

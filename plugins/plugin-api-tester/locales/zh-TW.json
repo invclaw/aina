@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "外掛 API 測試器",
+    "description": "在開發過程中除錯並檢查 bb 外掛各類擴充插槽與介面。"
+  },
+  "navPanels": {
+    "plugin-api-tester": {
+      "title": "外掛 API 測試器"
+    }
+  }
+}

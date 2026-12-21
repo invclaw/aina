@@ -48,12 +48,21 @@ const run = (
   env: Record<string, string> = {},
   path = process.env["PATH"],
 ) => {
-  const result = spawnSync("npx", [packageName, ...args], {
-    cwd: installed,
-    env: { ...process.env, PATH: path, ...env },
-    encoding: "utf8",
-    timeout: 30_000,
-  });
+  // A root runner can otherwise write through the read-only fixture's 0555 mode.
+  const command =
+    process.getuid?.() === 0
+      ? ["setpriv", "--bounding-set=-dac_override,-dac_read_search", "npx"]
+      : ["npx"];
+  const result = spawnSync(
+    command[0]!,
+    [...command.slice(1), packageName, ...args],
+    {
+      cwd: installed,
+      env: { ...process.env, PATH: path, ...env },
+      encoding: "utf8",
+      timeout: 30_000,
+    },
+  );
   return { code: result.status, out: result.stdout, err: result.stderr };
 };
 
@@ -426,9 +435,23 @@ describe("stopping", () => {
         ).status,
       ).toBe(200);
       const processes = tree(first.child.pid!);
-      // npx, its shell, the platform, the supervisor, the backend's shell and the backend.
-      expect(processes.length).toBeGreaterThanOrEqual(5);
-      await first.stop(signal);
+      try {
+        // A shell can exec its command in place. Check the platform, supervisor
+        // and live backend directly, regardless of how many shells remain.
+        const lock = JSON.parse(
+          readFileSync(join(data, "platform.lock"), "utf8"),
+        );
+        expect(processes).toContain(lock.pid);
+        const supervisor = childrenOf(lock.pid).find((pid) =>
+          readFileSync(`/proc/${pid}/cmdline`, "utf8").includes(
+            "/supervise.js\0",
+          ),
+        );
+        expect(supervisor).toBeDefined();
+        expect(childrenOf(supervisor!).some(alive)).toBe(true);
+      } finally {
+        await first.stop(signal);
+      }
       await waitUntil(() => !processes.some(alive), 10_000);
       expect(await free(port)).toBe(true);
       expect(await free(backendPort)).toBe(true);

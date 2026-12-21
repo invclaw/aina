@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "服务商用量",
+    "description": "在插件设置及可选的侧边栏底部卡片中查看各服务商额度用量。"
+  },
+  "sidebarFooter": {
+    "usage": {
+      "label": "服务商额度"
+    }
+  }
+}

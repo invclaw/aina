@@ -10,6 +10,7 @@ import {
   extractThinkingStatusLine,
   trailingRollUpReasoningRow,
 } from "@bb/thread-view";
+import { useAppI18nLocale } from "@/lib/i18n/create-namespace";
 import {
   isRunningThreadRuntimeDisplayStatus,
   type PromptMentionLinkResolver,
@@ -33,6 +34,7 @@ import { TimelineStatusIndicator } from "./TimelineStatusIndicator.js";
 import type { TimelineTitleActionResolver } from "./TimelineTitleView.js";
 import { TimelineReasoningExpansionProvider } from "./TimelineReasoningExpansion.js";
 import {
+  formatWorkingThinkingStatusLabel,
   TimelineWorkingIndicator,
   workingIndicatorLabel,
 } from "./TimelineWorkingIndicator.js";
@@ -170,6 +172,7 @@ export function ThreadTimelineSurface({
   unreadDividerAutoScroll,
   unreadDividerPlacement,
 }: ThreadTimelineSurfaceProps) {
+  const locale = useAppI18nLocale();
   const showCatchUpIndicator =
     isCatchingUpTimeline &&
     !isThreadTimelinePending &&
@@ -221,7 +224,7 @@ export function ThreadTimelineSurface({
     !showActiveThinking
       ? trailingRollUpReasoningRow(timelineRowsWithPendingStop)
       : null;
-  const trailingReasoningLabel =
+  const trailingReasoningStatusLine =
     trailingReasoning === null
       ? null
       : (extractThinkingStatusLine(trailingReasoning.detail) ??
@@ -230,10 +233,15 @@ export function ThreadTimelineSurface({
           lastThinkingLabel.id
           ? lastThinkingLabel.label
           : null));
+  const trailingReasoningLabel =
+    trailingReasoningStatusLine === null
+      ? null
+      : formatWorkingThinkingStatusLabel(trailingReasoningStatusLine, locale);
   const ongoingIndicatorText = workingIndicatorLabel({
     label: ongoingIndicatorLabel ?? trailingReasoningLabel ?? undefined,
     isThinking: showActiveThinking,
     details: activeThinkingDetails,
+    locale,
   });
   const isOngoingIndicatorVisible =
     showOngoingIndicator &&

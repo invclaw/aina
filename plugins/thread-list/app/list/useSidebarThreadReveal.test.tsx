@@ -321,3 +321,26 @@ it.each(["absent", "hook", "projection"] as const)(
     expect(store.get(sidebarCollapsedContributionGroupsAtom)).toEqual([key]);
   },
 );
+
+it("does not expand collapsed main-list sections when navigating to a separated automation thread", () => {
+  const parent = thread("auto_parent", {
+    originPluginId: "automations",
+    sectionId: "first",
+  });
+  const child = thread("auto_child", {
+    parentThreadId: "auto_parent",
+    sectionId: "first",
+  });
+  const { store, update } = setup([parent, child], {
+    selectedThreadId: undefined,
+    automationThreadIds: new Set(["auto_parent", "auto_child"]),
+  });
+  act(() => {
+    store.set(collapsedThreadIdsAtom, ["auto_parent"]);
+  });
+  update({ selectedThreadId: "auto_child" });
+  expect(store.get(collapsedThreadIdsAtom)).toEqual([]);
+  expect(store.get(sidebarCollapsedThreadSectionsAtom)).toContain(
+    "chronological::first",
+  );
+});
