@@ -2,24 +2,43 @@
 
 ## Aina PR verification
 
-The active hosted workflow for PRs into `invclaw/aina:main` is [PR quick checks](../.github/workflows/ci-script-tests.yml).
-One Linux job runs the eight repository checks and the CI script tests against
-the proposed merge. It uses the runner's Node tool cache and a temporary Node
-compile cache shared by steps. It installs no workspace dependencies and saves
-no remote cache. Each PR update supersedes its previous run. The shared job
-queue runs one PR at a time with a two-minute job timeout.
+Keep GitHub-hosted usage small and predictable. For PRs into `invclaw/aina:main`,
+use the following split until a self-managed verification server takes over
+individual checks.
 
-Finish the pre-push hook before starting Docker verification. While Actions
-checks the merge, run [local CI](../CONTRIBUTING.md#run-local-ci) on the clean
-pushed head for the selected builds, suites and platform checks. Keep the cheap
-checks in both paths so local verification also works offline. Reuse the
-existing local pnpm and Turbo caches. Link the local report for that head in
-the PR and list any uncovered platforms. A hosted pass covers only the quick
-checks. Refresh the report after changing the head.
+- **GitHub Actions** runs [PR quick checks](../.github/workflows/ci-script-tests.yml)
+  on the proposed merge. Use one Linux job with a two-minute timeout, queue
+  PRs serially and cancel superseded runs of the same PR. Keep the repository
+  checks and CI script tests dependency-free. Reuse the runner's Node tool
+  cache and the job's temporary compile cache. Keep workspace installs, remote
+  cache uploads, build matrices and scheduled full runs off GitHub-hosted runners.
+- **Local verification** owns the selected builds, type checks, test suites,
+  rendering and packaging. Finish pre-push before starting [local CI](../CONTRIBUTING.md#run-local-ci)
+  so the two runs do not compete for the host. Docker can run alongside Actions.
+  Reuse local pnpm and Turbo caches within the existing resource budget. Keep
+  the quick checks available locally for offline verification.
+- **PR evidence** pairs the hosted result with the local report for the same
+  PR head. Record the comparison base, skipped checks and platform gaps.
+  A green quick check covers only its listed tasks. Reuse a matching report
+  when publishing it. Refresh evidence when the head changes.
+
+### Moving checks to a self-managed server
+
+Move one group of heavy checks at a time using the existing check definitions
+and Docker runner. Start with a representative workload that spends substantial
+time in the local queue. Compare the same head, base and selection locally and
+remotely. Check coverage and outcomes, then compare queue time, cold and warm
+run times, cache hits and peak memory.
+
+Once the server provides equivalent coverage within its resource budget, use
+its report for that group and stop routine duplicate local runs. Keep the
+remaining checks local. If the server is unavailable or results disagree, run
+the affected group locally and record the gap. Keep the GitHub job small
+throughout the migration.
 
 ## Full hosted workflow (disabled in Aina)
 
-Open **CI → Select CI checks → Summary** to see the comparison base, selection reason, filters and shards. The PR merge commit is compared with its first parent when its second parent matches the PR head. Superseded PR runs are canceled. The eight protected checks still report on every PR, including drafts and automated changes.
+The following describes the disabled `ci.yml` configuration. In a run of that workflow, open **CI → Select CI checks → Summary** to see the comparison base, selection reason, filters and shards. The PR merge commit is compared with its first parent when its second parent matches the PR head. Superseded PR runs are canceled. The configuration defines checks for drafts and automated PRs as well.
 
 - Known prose and the daily security and upstream review scripts get formatting, maintenance fixtures and repository checks. Documentation used by executable contracts stays outside the prose list. Mixed changes retain the code checks.
 - Turbo supplies affected workspace tasks. UI changes retain rendering checks where applicable. Safari and both version checks run independently. Public plugin SDK changes also exercise plugin builds and packaging. Global or unrecognized paths retain the full test matrix. Failed comparisons or unreadable task data fall back to full checks.
@@ -28,7 +47,11 @@ Open **CI → Select CI checks → Summary** to see the comparison base, selecti
 
 ## Request full coverage
 
-Choose **Actions → CI → Run workflow** on the branch to verify, or run `gh workflow run ci.yml --ref main`. Manual dispatch always requests the full cross-platform matrix. It does not replace required PR results. For a failed daily regression, fix the failure and dispatch CI or let the next schedule retry. To diagnose a selection locally, run `pnpm exec turbo query affected --base BASE_SHA --head HEAD > affected.json` and `node scripts/plan-ci.mjs --base BASE_SHA --affected affected.json` from the checkout. Compare with `node scripts/plan-ci.mjs --full`.
+In Aina, run `node scripts/local-ci.mjs --base origin/main --stage full`
+from a clean checkout and report any platform gaps. Keep `ci.yml` disabled.
+Its manual dispatch requests the entire cross-platform matrix.
+
+To diagnose a selection locally, run `pnpm exec turbo query affected --base BASE_SHA --head HEAD > affected.json` and `node scripts/plan-ci.mjs --base BASE_SHA --affected affected.json` from the checkout. Compare with `node scripts/plan-ci.mjs --full`.
 
 ## Measure feedback time
 
@@ -38,10 +61,9 @@ The primary CI run for [#78](https://github.com/invclaw/bb/actions/runs/49962631
 
 ## Staged verification and rollout
 
-Local CI and Actions use fast selection by default for PRs. The Linux scheduler
+Local CI defaults to fast selection. The [hosted checks](#aina-pr-verification) run a fixed subset. When enabled, the Linux scheduler
 uses incremental checks from the last green main SHA and full checks nightly.
-Keep Required PR checks, safari, both version checks, bb box, domain review and
-stable plugin compatibility evidence. Skipping a hook never exempts a PR.
+Keep maintainer review separate from contributor verification.
 Use `--stage incremental` to compare broader coverage locally. To roll back the
 PR policy, restore the incremental default in `scripts/lib/ci-stage.mjs`.
 Compare plans from a clean, installed checkout with a pinned ancestor in BASE.

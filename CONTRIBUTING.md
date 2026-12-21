@@ -42,6 +42,10 @@ evidence for each applicable row. Omit unrelated rows.
 
 ## Run local CI
 
+Follow the [Aina PR verification policy](docs/ci-performance.md#aina-pr-verification).
+Finish the push before starting Docker verification. GitHub quick checks can
+run alongside Docker.
+
 Use the target repository's `main` as your base. If `origin` points to your
 fork, add `invclaw/aina` as a remote once (for example,
 `git remote add bb-target https://github.com/invclaw/aina.git`) and use
@@ -56,14 +60,11 @@ node scripts/local-ci.mjs --base origin/main --dry-run
 node scripts/local-ci.mjs --base origin/main
 ```
 
-In Aina, let the push finish before starting local CI so both checks can use
-the verification queue in turn. The [hosted quick checks](docs/ci-performance.md#aina-pr-verification)
-can run alongside Docker. Local CI defaults to fast selection. Use `--stage incremental` or
-`--stage full` for broader coverage. The preview shows the selected checks. The second command runs them. Paste
-the resulting Markdown under **How you verified** or link the report. Use
-`--report-file <path.md>` to save it outside the checkout. If the PR already exists,
-use `--post-pr <number>` on the first run to publish the report through GitHub CLI. The remote PR head must match
-your local commit. Refresh the evidence when the head changes.
+Local CI defaults to fast selection. Use `--stage incremental` or `--stage full`
+for broader coverage. Save the report outside the checkout with
+`--report-file <path.md>` and paste or link it under **How you verified**.
+For an existing PR, add `--post-pr <number>` to the first run to publish the
+report directly. The remote PR head must match your local commit.
 
 Report failed or skipped checks and any unverified platforms. If you lack
 a required environment, identify the gap so a maintainer can arrange coverage.
