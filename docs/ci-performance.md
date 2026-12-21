@@ -1,5 +1,24 @@
 # CI selection and timing
 
+## Aina PR verification
+
+The active hosted workflow for PRs into `invclaw/aina:main` is [PR quick checks](../.github/workflows/ci-script-tests.yml).
+One Linux job runs the eight repository checks and the CI script tests against
+the proposed merge. It uses the runner's Node tool cache and a temporary Node
+compile cache shared by steps. It installs no workspace dependencies and saves
+no remote cache. Each PR update supersedes its previous run. The shared job
+queue runs one PR at a time with a two-minute job timeout.
+
+Finish the pre-push hook before starting Docker verification. While Actions
+checks the merge, run [local CI](../CONTRIBUTING.md#run-local-ci) on the clean
+pushed head for the selected builds, suites and platform checks. Keep the cheap
+checks in both paths so local verification also works offline. Reuse the
+existing local pnpm and Turbo caches. Link the local report for that head in
+the PR and list any uncovered platforms. A hosted pass covers only the quick
+checks. Refresh the report after changing the head.
+
+## Full hosted workflow (disabled in Aina)
+
 Open **CI → Select CI checks → Summary** to see the comparison base, selection reason, filters and shards. The PR merge commit is compared with its first parent when its second parent matches the PR head. Superseded PR runs are canceled. The eight protected checks still report on every PR, including drafts and automated changes.
 
 - Known prose and the daily security and upstream review scripts get formatting, maintenance fixtures and repository checks. Documentation used by executable contracts stays outside the prose list. Mixed changes retain the code checks.

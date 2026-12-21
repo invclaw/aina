@@ -65,7 +65,7 @@ export function parseCliArgs(argv) {
       json: { type: "boolean", default: false },
       "report-file": { type: "string" },
       "post-pr": { type: "string" },
-      repo: { type: "string", default: "invclaw/bb" },
+      repo: { type: "string", default: "invclaw/aina" },
       "skip-dirty-check": { type: "boolean", default: false },
       "continue-on-error": { type: "boolean", default: false },
       docker: { type: "boolean", default: false },

@@ -1,12 +1,12 @@
 ---
 name: local-ci
-description: Run local equivalent CI for an invclaw/bb branch or PR using scripts/local-ci.mjs and publish SHA-bound verification evidence.
+description: Run local equivalent CI for an invclaw/aina branch or PR using scripts/local-ci.mjs and publish SHA-bound verification evidence.
 disable-model-invocation: true
 ---
 
 # Local equivalent CI
 
-Run this manually when GitHub Actions is unavailable or when running full PR-equivalent verification locally before merging into `invclaw/bb:main`.
+Run this manually when GitHub Actions is unavailable or when running full PR-equivalent verification locally before merging into `invclaw/aina:main`.
 
 Local CI executes the logical checks defined once in `scripts/lib/ci-checks.mjs`. GitHub Actions runs the same definitions through `scripts/ci-check-runner.mjs`; `scripts/ci-parity.mjs` fails when either side stops covering a check, changes its command or weakens the required gate. The normal path is a non-root Docker container built from `docker/local-ci/Dockerfile`.
 
@@ -19,9 +19,11 @@ Local CI executes the logical checks defined once in `scripts/lib/ci-checks.mjs`
      ```sh
      node scripts/local-ci.mjs --base origin/main --dry-run
      ```
-     The default fast plan matches PR CI. Use `--stage incremental` or `--stage full` for broader coverage. Add `--json` for a machine-readable preview. `--only <id[,id]>` limits a diagnostic preview or run.
+     The default fast plan covers the selected local checks. Aina runs only [quick checks](../../../docs/ci-performance.md#aina-pr-verification) on GitHub. Use `--stage incremental` or `--stage full` for broader coverage. Add `--json` for a machine-readable preview. `--only <id[,id]>` limits a diagnostic preview or run.
 
 2. **Execute local equivalent CI**:
+
+   Finish any authorized push and its pre-push hook before starting Docker. Hosted quick checks can run in parallel with Docker. For an existing PR with authorized publication, append `--post-pr <pr-number>` to this first run. Otherwise save the report outside the checkout with `--report-file <path.md>` for the PR body.
 
    ```sh
    node scripts/local-ci.mjs --base origin/main
@@ -36,17 +38,13 @@ Local CI executes the logical checks defined once in `scripts/lib/ci-checks.mjs`
 
 3. **Domain review and SHA-bound PR evidence**:
    - If the change targets a PR that does not yet have a maintainer review for the current `HEAD` SHA, invoke the `domain-review` skill by name for that PR.
-   - Push the verified `HEAD` commit, then post the SHA-bound local CI evidence to the PR:
-     ```sh
-     node scripts/local-ci.mjs --base origin/main --post-pr <pr-number>
-     ```
-     (`--post-pr` refuses to post if the working tree is dirty or if the remote PR head differs from local `HEAD`.)
+   - Match the report to the pushed head and check the hosted result separately. Reuse the saved report for the same revision instead of rerunning CI for publication. Refresh evidence if the revision changes. `--post-pr` checks for a clean tree and a matching remote PR head.
 
 4. **Merge (when requested/authorized)**:
    - Report any `Unverified Platform Coverage` items (Windows or macOS native checks and host-only checks that cannot run on Linux) clearly before merging platform-touching changes.
    - When Actions is unavailable and merging the user's own verified PR is requested, merge using the repository admin bypass instead of disabling branch protection:
      ```sh
-     gh pr merge <pr-number> -R invclaw/bb --squash --admin --delete-branch
+     gh pr merge <pr-number> -R invclaw/aina --squash --admin --delete-branch
      ```
    - After merge, fast-forward the root checkout on `main`, remove the temporary worktree with `git worktree remove` (without `--force`), and prune the merged local branch.
 
