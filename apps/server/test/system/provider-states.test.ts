@@ -67,7 +67,6 @@ describe("getProviderStates", () => {
         "codex",
         "claude-code",
         "pi",
-        "acp-cursor",
         "acp-grok",
       ]);
       expect(result.providers).toEqual(
@@ -288,7 +287,6 @@ describe("getProviderStates", () => {
       expect(checked.slice(0, 3)).toEqual(["codex", "claude-code", "pi"]);
       expect([...checked].sort()).toEqual(
         [
-          "acp-cursor",
           "acp-dsh",
           "acp-fx",
           "acp-grok",
@@ -304,7 +302,6 @@ describe("getProviderStates", () => {
         "codex",
         "claude-code",
         "pi",
-        "acp-cursor",
         "acp-opencode",
         "acp-grok",
       ]);
@@ -356,7 +353,7 @@ describe("getProviderStates", () => {
             request.command.providerId === "acp-hermes-agent",
         );
         expect(hermesChecks).toHaveLength(1);
-        expect(responder.requests).toHaveLength(10);
+        expect(responder.requests).toHaveLength(9);
         expect(states.providers.map((provider) => provider.providerId)).toEqual(
           listed.map((provider) => provider.id),
         );
@@ -596,7 +593,7 @@ describe("getProviderStates", () => {
 
       expect(result.providers[0]?.providerId).toBe("codex");
       expect(primaryCalls).toBe(0);
-      expect(healthCwds).toEqual(Array(10).fill(environment.path));
+      expect(healthCwds).toEqual(Array(9).fill(environment.path));
     });
   });
 });

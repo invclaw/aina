@@ -415,7 +415,6 @@ describe("resolveSystemExecutionOptions", () => {
         "codex",
         "claude-code",
         "pi",
-        "acp-cursor",
         "acp-grok",
       ]);
       expect(response.modelLoadError).toEqual({
@@ -1077,7 +1076,7 @@ describe("resolveSystemExecutionOptions", () => {
         registry.markRegistrationsSettled();
 
         expect((await providersPromise).map((provider) => provider.id)).toEqual(
-          ["codex", "claude-code", "pi", "acp-cursor", "acp-grok"],
+          ["codex", "claude-code", "pi", "acp-grok"],
         );
       },
     );
