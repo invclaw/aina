@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "name": "bb 远程连接",
+    "description": "通过 getbb.app 远程访问 — 当前 bb 可通过 https://<handle>.getbb.app 访问；停用即可切断所有远程连接。"
+  },
+  "settings": {
+    "remoteAccess": {
+      "label": "远程访问",
+      "description": "登录 bb 账号后保持通过 getbb.app 地址远程访问本机 bb；关闭时不会退出账号。"
+    },
+    "sendRemoteInstructions": {
+      "label": "告知 Agent 远程访问方式",
+      "description": "远程使用 BB 时提示 Agent 通过 Connect 共享服务地址，对新会话生效。"
+    }
+  }
+}

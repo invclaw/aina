@@ -17,7 +17,18 @@ import { Button } from "@bb/shared-ui/button";
 import { COARSE_POINTER_TEXT_SM_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
 import { Icon } from "@bb/shared-ui/icon";
 import { cn } from "@bb/shared-ui/lib/utils";
+import { createSharedTranslator } from "@bb/shared-ui/lib/document-locale";
 import ParentThreadPicker from "./parent-thread-picker";
+
+const parentRowI18n = createSharedTranslator("core-contributions-parent-row", {
+  en: {
+    none: "None",
+    parentThread: "Parent thread",
+    failedToAssignParent: "Failed to assign parent thread.",
+    parent: "Parent",
+    clearParentThread: "Clear parent thread",
+  },
+});
 
 interface ParentOption {
   value: string;
@@ -52,15 +63,19 @@ function buildParentOptions({
   projectThreads,
   parentThreadId,
   parentLabel,
+  locale,
 }: {
   threadId: string;
   projectThreads: readonly PluginSidebarThread[];
   parentThreadId: string | null;
   parentLabel: string;
+  locale: string;
 }): ParentOption[] {
+  const noneLabel = parentRowI18n.translate(locale, "none");
+  const parentFallback = parentRowI18n.translate(locale, "parentThread");
   const descendants = collectDescendantIds(threadId, projectThreads);
   const options: ParentOption[] = [
-    { value: "none", label: "None", searchText: "None" },
+    { value: "none", label: noneLabel, searchText: `${noneLabel} None` },
   ];
   const seen = new Set<string>(["none"]);
   const addOption = (value: string, label: string, searchText: string) => {
@@ -92,7 +107,7 @@ function buildParentOptions({
       }
       addOption(
         candidate.id,
-        candidate.title?.trim() ? candidate.title : "Parent thread",
+        candidate.title?.trim() ? candidate.title : parentFallback,
         candidate.displayTitle,
       );
     }
@@ -101,6 +116,7 @@ function buildParentOptions({
 }
 
 export default function ParentRow({ threadId }: ExperimentalThreadInfoProps) {
+  const { locale, t } = parentRowI18n.useTranslate();
   const { thread } = useThread(threadId);
   const parentThreadId = thread?.parentThreadId ?? null;
   const parent = useThread(parentThreadId ?? "");
@@ -116,7 +132,7 @@ export default function ParentRow({ threadId }: ExperimentalThreadInfoProps) {
   const parentLabel =
     parentTitle && parentTitle.trim().length > 0
       ? parentTitle
-      : (parentThreadId ?? "Parent thread");
+      : (parentThreadId ?? t("parentThread"));
   const options = useMemo(
     () =>
       buildParentOptions({
@@ -124,8 +140,9 @@ export default function ParentRow({ threadId }: ExperimentalThreadInfoProps) {
         projectThreads,
         parentThreadId,
         parentLabel,
+        locale,
       }),
-    [parentLabel, parentThreadId, projectThreads, threadId],
+    [locale, parentLabel, parentThreadId, projectThreads, threadId],
   );
   if (thread === null) return null;
   const canAssignToParent =
@@ -140,14 +157,14 @@ export default function ParentRow({ threadId }: ExperimentalThreadInfoProps) {
       .catch((error: unknown) => {
         showErrorToast({
           error,
-          fallbackMessage: "Failed to assign parent thread.",
+          fallbackMessage: t("failedToAssignParent"),
         });
       })
       .finally(() => setIsPending(false));
   };
 
   return (
-    <DetailRow icon="UserRound" label="Parent">
+    <DetailRow icon="UserRound" label={t("parent")}>
       {parentThreadId !== null ? (
         <div
           className={cn(
@@ -171,7 +188,7 @@ export default function ParentRow({ threadId }: ExperimentalThreadInfoProps) {
             className="size-3.5 shrink-0 rounded-full p-0 text-muted-foreground hover:bg-transparent hover:text-foreground [&_[data-icon-root]]:size-3 max-md:pointer-coarse:h-9 max-md:pointer-coarse:w-9 max-md:pointer-coarse:[&_[data-icon-root]]:size-5"
             disabled={isPending}
             onClick={() => assignParent(null)}
-            aria-label="Clear parent thread"
+            aria-label={t("clearParentThread")}
           >
             <Icon name="X" />
           </Button>

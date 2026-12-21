@@ -79,3 +79,29 @@ describe("hiddenProviders", () => {
     ).toBe(true);
   });
 });
+
+describe("locale", () => {
+  it("defaults to system and accepts explicit locale preferences", () => {
+    expect(defaultAppSettings.locale).toBe("system");
+    expect(
+      appSettingsSchema.parse({ ...defaultAppSettings, locale: "zh-CN" })
+        .locale,
+    ).toBe("zh-CN");
+    expect(
+      appSettingsSchema.safeParse({ ...defaultAppSettings, locale: "fr-FR" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("lets older clients omit locale from a full settings update", () => {
+    const { locale, ...legacyPayload } = defaultAppSettings;
+    expect(locale).toBe("system");
+    expect(appSettingsUpdateSchema.safeParse(legacyPayload).success).toBe(true);
+    expect(
+      appSettingsUpdateSchema.safeParse({
+        ...legacyPayload,
+        showUnhandledProviderEvents: false,
+      }).success,
+    ).toBe(true);
+  });
+});

@@ -842,6 +842,7 @@ it("classifies a thread through missing archived ancestors without rendering the
       resolveRoot = resolve;
     },
   );
+  const requestedAncestors: string[] = [];
   renderList(
     { threadLifecycles: ["active", "archived"] },
     {
@@ -860,14 +861,16 @@ it("classifies a thread through missing archived ancestors without rendering the
         subscribe: () => () => {},
         threads: {
           list: async () => [],
-          get: async ({ threadId }) =>
-            threadId === "thr_archived_middle"
+          get: async ({ threadId }) => {
+            requestedAncestors.push(threadId);
+            return threadId === "thr_archived_middle"
               ? makeThreadResponse({
                   id: threadId,
                   archivedAt: 400,
                   parentThreadId: "thr_archived_root",
                 })
-              : pendingRoot,
+              : pendingRoot;
+          },
         },
       },
     },
@@ -888,6 +891,10 @@ it("classifies a thread through missing archived ancestors without rendering the
     ),
   );
   expect(await screen.findByText(child.displayTitle)).toBeTruthy();
+  expect(requestedAncestors).toEqual([
+    "thr_archived_middle",
+    "thr_archived_root",
+  ]);
   expect(
     screen
       .getByText(child.displayTitle)

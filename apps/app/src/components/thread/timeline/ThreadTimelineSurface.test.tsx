@@ -232,7 +232,7 @@ describe("ThreadTimelineSurface thinking status line", () => {
     expect(
       view
         .topLevelRows()
-        .getByRole("button", { name: "Verifying port settings" }),
+        .getByRole("button", { name: "Thinking · Verifying port settings" }),
     ).toBeTruthy();
 
     view.rerenderWith({
@@ -243,7 +243,7 @@ describe("ThreadTimelineSurface thinking status line", () => {
     expect(
       view
         .topLevelRows()
-        .getByRole("button", { name: "Verifying port settings" }),
+        .getByRole("button", { name: "Thinking · Verifying port settings" }),
     ).toBeTruthy();
     expect(
       view.topLevelRows().queryByRole("button", { name: "Working..." }),
@@ -316,7 +316,9 @@ describe("ThreadTimelineSurface thinking status line", () => {
       timelineRows: [user, doneTool],
     });
     expect(
-      view.topLevelRows().getByRole("button", { name: "Mapping architecture" }),
+      view
+        .topLevelRows()
+        .getByRole("button", { name: "Thinking · Mapping architecture" }),
     ).toBeTruthy();
 
     view.rerenderWith({
@@ -325,7 +327,9 @@ describe("ThreadTimelineSurface thinking status line", () => {
       timelineRows: [user, doneTool, deferredThought],
     });
     expect(
-      view.topLevelRows().getByRole("button", { name: "Mapping architecture" }),
+      view
+        .topLevelRows()
+        .getByRole("button", { name: "Thinking · Mapping architecture" }),
     ).toBeTruthy();
   });
 
@@ -347,7 +351,7 @@ describe("ThreadTimelineSurface thinking status line", () => {
       ],
     });
     expect(
-      screen.getByRole("button", { name: "Preparing test suite" }),
+      screen.getByRole("button", { name: "Thinking · Preparing test suite" }),
     ).toBeTruthy();
 
     view.rerenderWith({

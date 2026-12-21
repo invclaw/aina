@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "confirm-delete-dialog-locales",
+  "type": "registry:ui",
+  "title": "confirm-delete-dialog-locales",
+  "description": "BB ui \"confirm-delete-dialog-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/confirm-delete-dialog-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": { cancel: \"取消\" },\n  \"zh-TW\": { cancel: \"取消\" },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/confirm-delete-dialog-locales.ts"
+    }
+  ]
+}

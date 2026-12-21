@@ -4,6 +4,7 @@ import type { PluginMarketplace } from "@bb/server-contract";
 import { Badge } from "@bb/shared-ui/badge";
 import { Button } from "@bb/shared-ui/button";
 import { Input } from "@bb/shared-ui/input";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { Switch } from "@bb/shared-ui/switch";
 import { SettingsSection } from "@bb/shared-ui/settings-section";
 import { appToast } from "@/components/ui/app-toast";
@@ -23,20 +24,84 @@ import {
 } from "@/hooks/queries/plugin-management-queries";
 
 const SOURCE_PLACEHOLDER = "https://example.com/marketplace.json";
-const SUBDIRECTORY_PLACEHOLDER = "Subdirectory (optional)";
 
-function formatRefreshedAt(marketplace: PluginMarketplace): string {
+const marketplacesI18n = createAppI18n(
+  "components-settings-marketplaces-settings-section",
+  {
+    en: {
+      subdirectoryPlaceholder: "Subdirectory (optional)",
+      disabledStatus: "Disabled. Not refreshed, and its plugins are hidden",
+      refreshFailedStatus: "Last refresh failed: {error}",
+      neverRefreshed: "Never refreshed",
+      refreshedAt: "Refreshed {time}",
+      addedToast: "Added {name}",
+      addedToastDesc:
+        "{count} plugins listed. Adding a marketplace installs nothing.",
+      addFailedToast: "Adding the marketplace failed",
+      refreshedToast: "Marketplace refreshed",
+      refreshFailedToast: "Refreshing the marketplace failed",
+      unknownError: "Unknown error",
+      lastCatalogKeptDesc:
+        "{error}. The last catalog bb validated is still in use.",
+      enableFailedToast: "Enabling the marketplace failed",
+      disableFailedToast: "Disabling the marketplace failed",
+      removedToast: "Marketplace removed",
+      keptDirectDesc: "Kept as direct installs: {ids}",
+      removeFailedToast: "Removing the marketplace failed",
+      aboutAria: "About plugin marketplaces",
+      howWorkTitle: "How marketplaces work",
+      howWorkBody:
+        "bb reads plugin catalogs from these marketplaces. Adding one validates and caches its catalog; it never installs, updates, or runs plugin code.",
+      sourceAria: "Marketplace source",
+      subdirectoryAria: "Marketplace subdirectory",
+      adding: "Adding…",
+      add: "Add",
+      sourceHintPrefix: "An https manifest URL,",
+      sourceHintOr: ", or",
+      sourceHintSuffix: "on the bb server’s machine.",
+      gitSubdirHint:
+        " Set a subdirectory when the repository keeps marketplace.json outside its root.",
+      officialBadge: "Official",
+      subdirectoryMeta: " · subdirectory {dir}",
+      pluginsCount: "{count} plugins",
+      enableAria: "Enable {name}",
+      refreshAria: "Refresh {name}",
+      refresh: "Refresh",
+      removeAria: "Remove {name}",
+      remove: "Remove",
+      removing: "Removing…",
+      removeTitle: "Remove {name}?",
+      marketplaceNoun: "marketplace",
+      removeDesc:
+        "Its catalog and cached icons are deleted. Plugins installed from it keep running as direct installs and keep checking for updates from their recorded source.",
+    },
+  },
+);
+
+function formatRefreshedAt(
+  marketplace: PluginMarketplace,
+  locale: string,
+): string {
   if (!marketplace.enabled) {
-    return "Disabled. Not refreshed, and its plugins are hidden";
+    return marketplacesI18n.translate(locale, "disabledStatus");
   }
   if (marketplace.lastError !== null) {
-    return `Last refresh failed: ${marketplace.lastError}`;
+    return marketplacesI18n.translate(locale, "refreshFailedStatus", {
+      error: marketplace.lastError,
+    });
   }
-  if (marketplace.lastRefreshAt === null) return "Never refreshed";
-  return `Refreshed ${new Date(marketplace.lastRefreshAt).toLocaleString()}`;
+  if (marketplace.lastRefreshAt === null) {
+    return marketplacesI18n.translate(locale, "neverRefreshed");
+  }
+  return marketplacesI18n.translate(locale, "refreshedAt", {
+    time: new Date(marketplace.lastRefreshAt).toLocaleString(
+      locale === "en" ? undefined : locale,
+    ),
+  });
 }
 
 export function MarketplacesSettingsSection() {
+  const { locale, t } = marketplacesI18n.useTranslate();
   const queryClient = useQueryClient();
   const [source, setSource] = useState("");
   const [subdirectory, setSubdirectory] = useState("");
@@ -55,12 +120,12 @@ export function MarketplacesSettingsSection() {
       setSource("");
       setSubdirectory("");
       invalidate();
-      appToast.success(`Added ${marketplace.displayName}`, {
-        description: `${marketplace.entryCount} plugins listed. Adding a marketplace installs nothing.`,
+      appToast.success(t("addedToast", { name: marketplace.displayName }), {
+        description: t("addedToastDesc", { count: marketplace.entryCount }),
       });
     },
     onError: (error) => {
-      appToast.error("Adding the marketplace failed", {
+      appToast.error(t("addFailedToast"), {
         description: pluginAdminErrorMessage(error),
       });
     },
@@ -73,15 +138,17 @@ export function MarketplacesSettingsSection() {
       invalidate();
       const failed = results.filter((result) => !result.ok);
       if (failed.length === 0) {
-        appToast.success("Marketplace refreshed");
+        appToast.success(t("refreshedToast"));
         return;
       }
-      appToast.error("Refreshing the marketplace failed", {
-        description: `${failed[0]?.error ?? "Unknown error"}. The last catalog bb validated is still in use.`,
+      appToast.error(t("refreshFailedToast"), {
+        description: t("lastCatalogKeptDesc", {
+          error: failed[0]?.error ?? t("unknownError"),
+        }),
       });
     },
     onError: (error) => {
-      appToast.error("Refreshing the marketplace failed", {
+      appToast.error(t("refreshFailedToast"), {
         description: pluginAdminErrorMessage(error),
       });
     },
@@ -94,9 +161,7 @@ export function MarketplacesSettingsSection() {
     onSuccess: () => invalidate(),
     onError: (error, value) => {
       appToast.error(
-        value.enabled
-          ? "Enabling the marketplace failed"
-          : "Disabling the marketplace failed",
+        value.enabled ? t("enableFailedToast") : t("disableFailedToast"),
         { description: pluginAdminErrorMessage(error) },
       );
     },
@@ -108,15 +173,17 @@ export function MarketplacesSettingsSection() {
     onSuccess: (result) => {
       setRemoving(null);
       invalidate();
-      appToast.success("Marketplace removed", {
+      appToast.success(t("removedToast"), {
         description:
           result.convertedPluginIds.length === 0
             ? undefined
-            : `Kept as direct installs: ${result.convertedPluginIds.join(", ")}`,
+            : t("keptDirectDesc", {
+                ids: result.convertedPluginIds.join(", "),
+              }),
       });
     },
     onError: (error) => {
-      appToast.error("Removing the marketplace failed", {
+      appToast.error(t("removeFailedToast"), {
         description: pluginAdminErrorMessage(error),
       });
     },
@@ -125,15 +192,8 @@ export function MarketplacesSettingsSection() {
   return (
     <SettingsSection
       banner={
-        <SettingsInfoNote
-          ariaLabel="About plugin marketplaces"
-          title="How marketplaces work"
-        >
-          <p>
-            bb reads plugin catalogs from these marketplaces. Adding one
-            validates and caches its catalog; it never installs, updates, or
-            runs plugin code.
-          </p>
+        <SettingsInfoNote ariaLabel={t("aboutAria")} title={t("howWorkTitle")}>
+          <p>{t("howWorkBody")}</p>
         </SettingsInfoNote>
       }
       bodyClassName="border-0 bg-transparent p-0"
@@ -143,7 +203,7 @@ export function MarketplacesSettingsSection() {
           <div className="min-w-0 flex-1 space-y-1.5">
             <Input
               value={source}
-              aria-label="Marketplace source"
+              aria-label={t("sourceAria")}
               placeholder={SOURCE_PLACEHOLDER}
               className="h-8 font-mono text-xs"
               onChange={(event) => setSource(event.target.value)}
@@ -151,8 +211,8 @@ export function MarketplacesSettingsSection() {
             {isGitSource ? (
               <Input
                 value={subdirectory}
-                aria-label="Marketplace subdirectory"
-                placeholder={SUBDIRECTORY_PLACEHOLDER}
+                aria-label={t("subdirectoryAria")}
+                placeholder={t("subdirectoryPlaceholder")}
                 className="h-8 font-mono text-xs"
                 onChange={(event) => setSubdirectory(event.target.value)}
               />
@@ -172,15 +232,14 @@ export function MarketplacesSettingsSection() {
               })
             }
           >
-            {add.isPending ? "Adding…" : "Add"}
+            {add.isPending ? t("adding") : t("add")}
           </Button>
         </div>
         <p className="text-2xs text-subtle-foreground">
-          An https manifest URL, <code>git:&lt;url&gt;[@&lt;ref&gt;]</code>, or{" "}
-          <code>path:&lt;directory&gt;</code> on the bb server&rsquo;s machine.
-          {isGitSource
-            ? " Set a subdirectory when the repository keeps marketplace.json outside its root."
-            : null}
+          {t("sourceHintPrefix")} <code>git:&lt;url&gt;[@&lt;ref&gt;]</code>
+          {t("sourceHintOr")} <code>path:&lt;directory&gt;</code>{" "}
+          {t("sourceHintSuffix")}
+          {isGitSource ? t("gitSubdirHint") : null}
         </p>
       </div>
 
@@ -204,7 +263,7 @@ export function MarketplacesSettingsSection() {
                 </span>
                 {marketplace.official ? (
                   <Badge variant="outline" className="text-2xs font-normal">
-                    Official
+                    {t("officialBadge")}
                   </Badge>
                 ) : null}
               </div>
@@ -212,11 +271,11 @@ export function MarketplacesSettingsSection() {
                 {marketplace.source}
                 {marketplace.subdirectory === null
                   ? null
-                  : ` · subdirectory ${marketplace.subdirectory}`}
+                  : t("subdirectoryMeta", { dir: marketplace.subdirectory })}
               </p>
               <p className="text-2xs text-subtle-foreground">
-                {marketplace.entryCount} plugins ·{" "}
-                {formatRefreshedAt(marketplace)}
+                {t("pluginsCount", { count: marketplace.entryCount })} ·{" "}
+                {formatRefreshedAt(marketplace, locale)}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -224,7 +283,9 @@ export function MarketplacesSettingsSection() {
                 <Switch
                   checked={marketplace.enabled}
                   disabled={setEnabled.isPending}
-                  aria-label={`Enable ${marketplace.displayName}`}
+                  aria-label={t("enableAria", {
+                    name: marketplace.displayName,
+                  })}
                   onCheckedChange={(enabled) =>
                     setEnabled.mutate({ name: marketplace.name, enabled })
                   }
@@ -235,20 +296,24 @@ export function MarketplacesSettingsSection() {
                 variant="outline"
                 size="sm"
                 disabled={refresh.isPending || !marketplace.enabled}
-                aria-label={`Refresh ${marketplace.displayName}`}
+                aria-label={t("refreshAria", {
+                  name: marketplace.displayName,
+                })}
                 onClick={() => refresh.mutate(marketplace.name)}
               >
-                Refresh
+                {t("refresh")}
               </Button>
               {marketplace.official ? null : (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  aria-label={`Remove ${marketplace.displayName}`}
+                  aria-label={t("removeAria", {
+                    name: marketplace.displayName,
+                  })}
                   onClick={() => setRemoving(marketplace)}
                 >
-                  Remove
+                  {t("remove")}
                 </Button>
               )}
             </div>
@@ -263,9 +328,11 @@ export function MarketplacesSettingsSection() {
         }}
       >
         <ConfirmDeleteDialogContent
-          title={`Remove ${removing?.displayName ?? "marketplace"}?`}
-          description="Its catalog and cached icons are deleted. Plugins installed from it keep running as direct installs and keep checking for updates from their recorded source."
-          confirmLabel={remove.isPending ? "Removing…" : "Remove"}
+          title={t("removeTitle", {
+            name: removing?.displayName ?? t("marketplaceNoun"),
+          })}
+          description={t("removeDesc")}
+          confirmLabel={remove.isPending ? t("removing") : t("remove")}
           pending={remove.isPending}
           onConfirm={() => {
             if (removing !== null) remove.mutate(removing.name);

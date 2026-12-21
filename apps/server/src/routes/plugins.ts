@@ -1,4 +1,5 @@
 import { HOST_TAILWIND_VERSION } from "@bb/plugin-build/host-tailwind-version";
+import { normalizePluginLocaleTag } from "@bb/domain";
 import type { PluginUpdateJobs } from "../services/plugins/plugin-update-jobs.js";
 import { timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -513,6 +514,21 @@ export function registerPluginRoutes(
   app.get("/plugins/shell-summary", (context) =>
     context.json(plugins.shellSummary()),
   );
+
+  app.get("/plugins/locales", async (context) => {
+    const rawLocale = context.req.query("locale");
+    if (!rawLocale) {
+      return context.json({ error: "Missing locale query parameter" }, 400);
+    }
+    const locale = normalizePluginLocaleTag(rawLocale);
+    if (locale === null) {
+      return context.json({ error: "Invalid locale query parameter" }, 400);
+    }
+    const response = plugins.listLocales
+      ? await plugins.listLocales(locale)
+      : { locale, plugins: {} };
+    return context.json(response);
+  });
 
   app.get("/plugins/contributions", (context) =>
     context.json({

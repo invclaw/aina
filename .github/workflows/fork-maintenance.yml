@@ -43,4 +43,6 @@ jobs:
       - name: Verify kernel resource limits
         run: scripts/run-resource-isolated --profile package -- node scripts/fork-release/verify-resource-scope.mjs
       - name: Test fork maintenance
-        run: scripts/run-resource-isolated --profile package -- node --test scripts/resource-profile.test.mjs scripts/fork-maintenance.test.mjs scripts/fork-flow.test.mjs scripts/daily-security.test.mjs scripts/fork-release/enhanced/launch.test.mjs scripts/fork-release/windows-desktop.test.mjs
+        env:
+          BB_CI_QUEUE: "0"
+        run: scripts/run-resource-isolated --profile package -- node scripts/ci-check-runner.mjs --check fork-maintenance --force

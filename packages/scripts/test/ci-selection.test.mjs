@@ -4,12 +4,14 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it, onTestFinished } from "vitest";
+import { parse } from "yaml";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -86,7 +88,7 @@ function fixture() {
         version: "1.0.0",
         bb,
         scripts: {
-          test: "echo test",
+          test: "vitest run",
           build: "echo build",
           lint: "echo lint",
           typecheck: "echo typecheck",
@@ -95,6 +97,7 @@ function fixture() {
       }),
     );
     put(`${path}/src/index.ts`, "export const value = 1;\n");
+    put(`${path}/src/index.test.ts`, "export {};\n");
   }
   put(
     "scripts/ci-test-shards.json",
@@ -112,7 +115,7 @@ function fixture() {
     put,
     git,
     base,
-    plan(path, { full = false } = {}) {
+    plan(path, { stage = "incremental", full = false } = {}) {
       put(path, "export const value = 2;\n");
       git("add", ".");
       git("commit", "-m", "change");
@@ -141,6 +144,8 @@ function fixture() {
           [
             join(root, "scripts/plan-ci.mjs"),
             ...(full ? ["--full"] : []),
+            "--stage",
+            stage,
             "--base",
             base,
             "--affected",
@@ -272,6 +277,8 @@ it.each([
   "scripts/fork-release/smoke-webkit16.mjs",
   ".github/workflows/fork-release.yml",
   "scripts/ci-status.mjs",
+  "scripts/local-ci.mjs",
+  "scripts/local-release.mjs",
   "scripts/run-resource-isolated",
 ])(
   "routes standalone maintenance or tooling file %s to lightweight CI",
@@ -282,6 +289,40 @@ it.each([
     expect(plan.packaging).toBe(false);
     expect(plan.packagingMacos).toBe(false);
     expect(plan.lightweight).toBe(true);
+  },
+  30_000,
+);
+
+it("keeps GitHub templates and contributor docs on lightweight CI", () => {
+  const f = fixture();
+  f.put(".github/ISSUE_TEMPLATE/bug.yml", "name: Bug");
+  f.put(".github/ISSUE_TEMPLATE/feature.yml", "name: Feature");
+  f.put("AGENTS.md", "# Agents");
+  f.put("CONTRIBUTING.md", "# Contributing");
+  f.put("docs/filing-issues.md", "# Issues");
+  const plan = f.plan(".github/PULL_REQUEST_TEMPLATE.md");
+  expect(plan.lightweight).toBe(true);
+  expect(plan.tests.include).toEqual([]);
+  expect(plan.buildNeeded).toBe(false);
+  expect(plan.packaging).toBe(false);
+}, 30_000);
+
+it("keeps the same affected checks when adding a GitHub template to an app change", () => {
+  const appOnly = fixture().plan("apps/app/src/index.ts");
+  const f = fixture();
+  f.put(".github/ISSUE_TEMPLATE/config.yml", "blank_issues_enabled: false");
+  expect(f.plan("apps/app/src/index.ts")).toEqual(appOnly);
+}, 30_000);
+
+it.each([".github/workflows/ci.yml", ".github/ISSUE_TEMPLATE/helper.mjs"])(
+  "retains full Linux coverage for %s alongside a GitHub template",
+  (path) => {
+    const f = fixture();
+    f.put(".github/PULL_REQUEST_TEMPLATE.md", "# Summary");
+    const plan = f.plan(path);
+    expect(plan.tests.include.length).toBeGreaterThan(0);
+    expect(plan.packaging).toBe(true);
+    expect(plan.appBuild).toBe(true);
   },
   30_000,
 );
@@ -514,3 +555,121 @@ it("keeps full main-branch coverage but skips MCP conformance for an unrelated p
   expect(plan.foundation).toBe(true);
   expect(plan.mcpGateway).toBe(false);
 }, 30_000);
+
+it("limits standalone tests to their owner but retains consumers of helpers", () => {
+  const plan = fixture().plan("packages/config/src/value.test.ts", {
+    stage: "fast",
+  });
+  expect(plan.tests.include.map((job) => job.filter)).toEqual([
+    "--filter=@bb/config",
+  ]);
+  expect(plan.buildNeeded).toBe(false);
+  const shared = fixture().plan("packages/config/test/helpers/value.ts", {
+    stage: "fast",
+  });
+  expect(
+    shared.tests.include.some((job) => job.filter.includes("@bb/app")),
+  ).toBe(true);
+}, 30000);
+
+it("keeps #112 and #113 templates lightweight and covers mixed changes", () => {
+  const f = fixture();
+  f.put("AGENTS.md", "guidance");
+  f.put(".github/ISSUE_TEMPLATE/bug.yml", "name: Bug");
+  expect(
+    f.plan(".github/PULL_REQUEST_TEMPLATE.md", { stage: "fast" }).lightweight,
+  ).toBe(true);
+  const mixed = f.plan("packages/plugin-sdk/src/index.ts", { stage: "fast" });
+  expect(mixed.packaging && mixed.sdkBuild && mixed.forks).toBe(true);
+}, 30000);
+
+it.each(["apps/app", "plugins/with-app"])(
+  "fast %s targets the sibling test and incremental keeps rendered coverage",
+  (dir) => {
+    const f = fixture();
+    const standalone = fixture().plan(dir + "/src/index.test.ts", {
+      stage: "fast",
+    });
+    expect(standalone.tests.include.map((job) => job.testFiles)).toEqual([
+      ["src/index.test.ts"],
+    ]);
+    const source = fixture().plan(dir + "/src/index.ts", { stage: "fast" });
+    expect(source.renderInvariants).toBe(false);
+    expect(source.tests.include.map((job) => job.testFiles)).toEqual([
+      ["src/index.test.ts"],
+    ]);
+    expect(f.plan(dir + "/src/index.ts").renderInvariants).toBe(true);
+  },
+  30000,
+);
+
+it.each([
+  "scripts/plan-ci.mjs",
+  "packages/db/drizzle/0030_change.sql",
+  "new-tool/config",
+])(
+  "keeps broad checks on risk or incomplete evidence for %s",
+  (path) => {
+    const plan = fixture().plan(path, { stage: "fast" });
+    expect(plan.packaging).toBe(true);
+    expect(
+      plan.tests.include.some((job) => job.filter.includes("--filter=@bb/db")),
+    ).toBe(true);
+  },
+  30000,
+);
+
+it.skipIf(process.platform === "win32")(
+  "publishes the fast PR matrix from the Actions selection step and falls back on query failure",
+  () => {
+    const f = fixture();
+    const file = "src/index.test.ts";
+    const fast = f.plan("apps/app/" + file, { stage: "fast" });
+    const workflow = parse(
+      readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"),
+    );
+    const step = workflow.jobs.plan.steps.find(({ id }) => id === "select");
+    symlinkSync(
+      join(root, "scripts/plan-ci.mjs"),
+      join(f.cwd, "scripts/plan-ci.mjs"),
+    );
+    f.git("remote", "add", "origin", ".");
+    const run = (query) => {
+      const output = join(f.cwd, "output");
+      writeFileSync(output, "");
+      execFileSync(
+        "bash",
+        ["-eo", "pipefail", "-c", `npx() { ${query}; }\n${step.run}`],
+        {
+          cwd: f.cwd,
+          env: {
+            ...process.env,
+            MODE: "affected",
+            BASE_SHA: f.base,
+            GITHUB_EVENT_NAME: "pull_request",
+            RUNNER_TEMP: f.cwd,
+            GITHUB_OUTPUT: output,
+            GITHUB_STEP_SUMMARY: join(f.cwd, "summary"),
+          },
+          stdio: "pipe",
+        },
+      );
+      return JSON.parse(
+        readFileSync(output, "utf8").trim().slice("selection=".length),
+      );
+    };
+    const selected = run("cat affected.json");
+    expect(selected).toEqual(fast);
+    expect(selected.tests.include).toMatchObject([
+      { shard: "app-1", vitestShard: "", testFiles: [file] },
+    ]);
+    const fallback = run("return 1");
+    expect(fallback.packaging).toBe(true);
+    expect(
+      fallback.tests.include
+        .filter(({ filter }) => filter === "--filter=@bb/app")
+        .map(({ vitestShard }) => vitestShard),
+    ).toEqual(Array.from({ length: 8 }, (_, i) => `${i + 1}/8`));
+  },
+  30000,
+);

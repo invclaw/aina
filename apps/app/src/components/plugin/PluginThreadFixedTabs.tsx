@@ -16,6 +16,27 @@ import type { AppFixedTabReference } from "@/lib/app-navigation-host";
 import { isThreadTab, type PluginThreadFixedTabSlot } from "@/lib/plugin-slots";
 import { PluginTabScope, usePluginTabs } from "./PluginTabs";
 import type { ExperimentalThreadEnvironment } from "@get-bb/plugin-sdk";
+import { createAppI18n, getAppI18nLocale } from "@/lib/i18n/create-namespace";
+
+const fixedTabsI18n = createAppI18n(
+  "components-plugin-plugin-thread-fixed-tabs",
+  {
+    en: {
+      info: "Info",
+      diff: "Diff",
+      changes: "Changes",
+      showPanel: "Show {panel} panel",
+    },
+  },
+);
+
+function localizeFixedTabText(text: string, locale: string): string {
+  if (locale === "en") return text;
+  if (text === "Info") return fixedTabsI18n.translate(locale, "info");
+  if (text === "Diff") return fixedTabsI18n.translate(locale, "diff");
+  if (text === "Changes") return fixedTabsI18n.translate(locale, "changes");
+  return text;
+}
 
 export interface ThreadFixedTabEntry {
   slot: PluginThreadFixedTabSlot;
@@ -35,12 +56,19 @@ export function createThreadFixedTabDescriptor(
   threadId: string,
   environment: ExperimentalThreadEnvironment | null,
   open: (reference: AppFixedTabReference) => void,
+  locale: string = getAppI18nLocale(),
 ) {
-  const tooltip = entry.slot.tooltip ?? entry.slot.title;
+  const rawTooltip = entry.slot.tooltip ?? entry.slot.title;
+  const label = localizeFixedTabText(entry.slot.title, locale);
+  const tooltip = localizeFixedTabText(rawTooltip, locale);
+  const ariaLabel =
+    locale === "en"
+      ? `Show ${rawTooltip.toLowerCase()} panel`
+      : fixedTabsI18n.translate(locale, "showPanel", { panel: tooltip });
   const Component = entry.slot.component;
   return {
-    ariaLabel: `Show ${tooltip.toLowerCase()} panel`,
-    label: entry.slot.title,
+    ariaLabel,
+    label,
     leadingVisual: (
       <PluginItemIcon pluginId={entry.slot.pluginId} icon={entry.slot.icon} />
     ),

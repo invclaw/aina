@@ -33,7 +33,14 @@ function finish(id) {
   const events = log(id);
   const last = events.findLast((e) => e.type === "turn/completed");
   assert.ok(last && turn(last), id);
-  return { last, reply: replies(events).at(-1) };
+  const previous = events.findLast(
+    (e) => e.type === "turn/completed" && e.seq < last.seq,
+  );
+  const reply = replies(
+    events.filter((e) => e.seq > (previous?.seq ?? -1) && e.seq < last.seq),
+  ).at(-1);
+  assert.ok(reply, `No new reply in ${id}`);
+  return { last, reply };
 }
 const tell = (id, prompt, mode = "auto") =>
   bb("thread", "tell", id, prompt, "--mode", mode);
@@ -73,9 +80,30 @@ assert.equal(
   execution.permissionMode,
   provider === "acp-agy" ? "full" : "accept-edits",
 );
-assert.ok(last.data.providerCheckpointId && reply.includes(first), id);
+assert.ok(last.data.providerCheckpointId, id);
+assert.ok(reply.includes(first), id);
 tell(id, remember(second));
-assert.ok(finish(id).reply.includes(second));
+const next = finish(id);
+assert.ok(next.reply.includes(second));
+if (provider !== "acp-cursor-sdk") {
+  bb("thread", "stop", id);
+  tell(id, recall);
+  const resumed = finish(id);
+  assert.ok(
+    resumed.last.seq > next.last.seq &&
+      resumed.reply.includes(first) &&
+      resumed.reply.includes(second),
+    id,
+  );
+  console.log(
+    "Verified chat, model and resume",
+    provider,
+    model,
+    id,
+    first,
+    second,
+  );
+}
 const history = bb(
   "thread",
   "fork",
@@ -102,10 +130,9 @@ const response = await fetch(
 const side = (await response.json()).result.threadId;
 bb("thread", "wait", side, "--timeout", "140s");
 tell(side, recall);
-for (const branch of [side]) {
-  const { reply } = finish(branch);
-  assert.ok(reply.includes(first) && !reply.includes(second), branch);
-}
+const sideReply = finish(side).reply;
+assert.ok(sideReply.includes(first) && !sideReply.includes(second), side);
+console.log("Verified checkpoint and Side Chat", id, last.seq, history, side);
 tell(history, remember(extra));
 assert.ok(finish(history).reply.includes(extra));
 tell(side, recall);
@@ -126,36 +153,78 @@ for (const branch of [tip, id]) {
   );
 }
 if (provider === "acp-agy") {
-  const usage = bb("settings", "usage")[provider];
-  assert.equal(usage.status, "ok");
-  assert.ok(usage.windows.length > 0);
+  const fixture = process.argv.includes("--fixture");
+  if (!fixture) {
+    const usage = bb("settings", "usage")[provider];
+    assert.equal(usage.status, "ok");
+    assert.ok(usage.windows.length > 0);
+  }
   const marker = token();
+  const secondMarker = token();
   const before = log(id).at(-1).seq;
   tell(id, "Run sleep 12 in a shell and then reply DONE.");
-  await sleep(5000);
+  if (fixture) {
+    const deadline = Date.now() + 30000;
+    while (
+      !log(id).some(
+        (e) =>
+          e.seq > before &&
+          (e.type === "item/agentMessage/delta" ||
+            (e.type === "item/started" && e.data.item.type === "agentMessage")),
+      )
+    ) {
+      assert.ok(Date.now() < deadline, "Peer did not begin its reply");
+      await sleep(250);
+    }
+  } else await sleep(5000);
   assert.equal(
     tell(id, "Reply " + marker + " exactly once instead.", "steer").mode,
     "steer",
   );
+  assert.equal(
+    tell(
+      id,
+      "Also reply " + secondMarker + " after " + marker + " exactly once.",
+      "steer",
+    ).mode,
+    "steer",
+  );
   finish(id);
   const events = log(id).filter((e) => e.seq > before);
-  assert.equal(events.filter(turn).length, 1);
-  const sent = events.find(
+  assert.equal(events.filter((e) => e.type === "turn/completed").length, 1);
+  const sent = events.filter(
     (event) =>
       event.type === "client/turn/requested" &&
       event.data.target.kind === "steer",
   );
-  assert.equal(
-    events.filter(
-      (event) =>
-        event.type === "turn/input/delivery" &&
-        event.data.delivery === "steer" &&
-        event.data.clientRequestId === sent.data.requestId,
-    ).length,
-    1,
+  assert.equal(sent.length, 2);
+  for (const request of sent) {
+    assert.equal(
+      events.filter(
+        (event) =>
+          event.type === "turn/input/delivery" &&
+          event.data.delivery === "steer" &&
+          event.data.clientRequestId === request.data.requestId,
+      ).length,
+      1,
+    );
+  }
+  const combinedReply = replies(events).join("");
+  assert.equal(combinedReply.split(marker).length, 2);
+  assert.equal(combinedReply.split(secondMarker).length, 2);
+  assert.ok(
+    combinedReply.indexOf(marker) < combinedReply.indexOf(secondMarker),
+    "Consecutive steers must preserve FIFO order",
   );
-  assert.equal(replies(events).join("").split(marker).length, 2);
+  console.log(
+    "Verified consecutive same-turn steers",
+    id,
+    sent.map((request) => request.data.requestId).join(","),
+    marker,
+    secondMarker,
+  );
   const scheduled = token();
+  const scheduledAfter = events.at(-1).seq;
   bb(
     "automation",
     "create",
@@ -176,6 +245,13 @@ if (provider === "acp-agy") {
   );
   for (let n = 0; n < 30 && !replies(log(id)).at(-1)?.includes(scheduled); n++)
     await sleep(4000);
-  assert.ok(finish(id).reply.includes(scheduled));
+  finish(id);
+  const continuation = log(id).filter((e) => e.seq > scheduledAfter);
+  assert.equal(
+    continuation.filter((e) => e.type === "turn/completed").length,
+    1,
+  );
+  assert.equal(replies(continuation).join("").split(scheduled).length, 2);
+  console.log("Verified scheduled continuation", id, scheduled);
 }
 console.log("Verified", provider, model, id, history, side, tip);

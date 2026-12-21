@@ -1,10 +1,12 @@
 import { createPluginReleaseSelection } from "./plugin-release-selection.js";
+import { readPluginLocaleCatalog } from "./plugin-locales.js";
 import {
   capturePluginUse,
   forgetPluginRecommendation,
 } from "./plugin-use-telemetry.js";
 import { rpcResponseTags } from "@get-bb/plugin-sdk/internal/rpc-tags";
 import type {
+  PluginLocalesResponse,
   PluginRpcDiscoveryQuery,
   PublishedPluginRpcMethod,
 } from "@bb/server-contract";
@@ -303,6 +305,7 @@ export interface PluginService {
   listCodeOwners(): { location: string; owner: string }[];
   listInstalledRows(): InstalledPluginRow[];
   list(): InstalledPlugin[];
+  listLocales?(locale: string): Promise<PluginLocalesResponse>;
   shellSummary(): PluginShellSummaryResponse;
   getDisplayName(id: string): string;
   providerCatalog(): Array<{
@@ -1863,6 +1866,28 @@ export function createPluginService(deps: PluginServiceDeps): PluginService {
     listCodeOwners: listPluginCodeOwners,
 
     list,
+    async listLocales(locale) {
+      const plugins: PluginLocalesResponse["plugins"] = {};
+      const rootDirByPluginId = new Map<string, string>();
+      for (const bundled of bundledPlugins) {
+        rootDirByPluginId.set(bundled.pluginId, bundled.rootDir);
+      }
+      for (const row of installedRowsById()) {
+        rootDirByPluginId.set(
+          row.id,
+          loaded.get(row.id)?.manifest.rootDir ?? row.rootDir,
+        );
+      }
+      await Promise.all(
+        [...rootDirByPluginId.entries()].map(async ([pluginId, rootDir]) => {
+          const catalog = await readPluginLocaleCatalog(rootDir, locale);
+          if (catalog !== null) {
+            plugins[pluginId] = catalog;
+          }
+        }),
+      );
+      return { locale, plugins };
+    },
     shellSummary,
     getDisplayName(id) {
       return (

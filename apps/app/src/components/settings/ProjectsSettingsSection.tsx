@@ -7,6 +7,7 @@ import type { ProjectWithThreadsResponse } from "@bb/server-contract";
 import { Button } from "@bb/shared-ui/button";
 import "@bb/shared-ui/icon-extended";
 import { Icon } from "@bb/shared-ui/icon";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import {
   ResourceOverflowMenu,
@@ -40,6 +41,31 @@ import {
   useSortableSettingsRow,
 } from "./sortable-settings-rows";
 import { getSettingsTargetPath } from "@/components/settings/settings-sections";
+
+const projectsSettingsI18n = createAppI18n(
+  "components-settings-projects-settings-section",
+  {
+    en: {
+      notSetUp: "Not set up on any machine",
+      oneMachine: "1 machine",
+      someMachines: "{configured} of {total} machines",
+      openSettingsAria: "Open {name} settings",
+      needsSetupBadge: "needs setup",
+      offlineBadge: "offline",
+      noGitRemote: "No git remote",
+      oneThread: "{count} thread",
+      manyThreads: "{count} threads",
+      actionsAria: "{name} actions",
+      rename: "Rename",
+      deleteProject: "Delete project",
+      addProject: "Add a project",
+      loadFailed: "Couldn't load projects.",
+      loading: "Loading…",
+      empty:
+        "No projects yet. Add a project to start running threads in a repository.",
+    },
+  },
+);
 
 export function formatGitRemote(url: string): string {
   const sshMatch = /^[^@]+@([^:]+):(.+?)(?:\.git)?$/.exec(url);
@@ -106,10 +132,15 @@ function summarizeMachines(
   };
 }
 
-function machineLabel(summary: ProjectSummary): string {
-  if (summary.configuredMachineCount === 0) return "Not set up on any machine";
-  if (summary.totalMachineCount <= 1) return "1 machine";
-  return `${summary.configuredMachineCount} of ${summary.totalMachineCount} machines`;
+function machineLabel(summary: ProjectSummary, locale: string): string {
+  if (summary.configuredMachineCount === 0)
+    return projectsSettingsI18n.translate(locale, "notSetUp");
+  if (summary.totalMachineCount <= 1)
+    return projectsSettingsI18n.translate(locale, "oneMachine");
+  return projectsSettingsI18n.translate(locale, "someMachines", {
+    configured: summary.configuredMachineCount,
+    total: summary.totalMachineCount,
+  });
 }
 
 interface SortableProjectRowProps {
@@ -127,6 +158,7 @@ function SortableProjectRow({
   onRename,
   onDelete,
 }: SortableProjectRowProps) {
+  const { locale, t } = projectsSettingsI18n.useTranslate();
   const { setNodeRef, style, isDragging, handle } = useSortableSettingsRow({
     id: project.id,
     disabled: dragDisabled,
@@ -162,7 +194,7 @@ function SortableProjectRow({
       >
         <Link
           to={detailPath}
-          aria-label={`Open ${project.name} settings`}
+          aria-label={t("openSettingsAria", { name: project.name })}
           className="min-w-0 flex-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <div className="min-w-0 flex-1 space-y-0.5">
@@ -174,12 +206,16 @@ function SortableProjectRow({
               <span className="min-w-0 truncate text-sm font-medium text-foreground">
                 {project.name}
               </span>
-              {needsSetup ? <SettingsBadge>needs setup</SettingsBadge> : null}
-              {allOffline ? <SettingsBadge>offline</SettingsBadge> : null}
+              {needsSetup ? (
+                <SettingsBadge>{t("needsSetupBadge")}</SettingsBadge>
+              ) : null}
+              {allOffline ? (
+                <SettingsBadge>{t("offlineBadge")}</SettingsBadge>
+              ) : null}
             </div>
             <div className="min-w-0 space-y-0.5 text-xs text-subtle-foreground/75">
               {remoteLabel === null ? (
-                <div className="italic">No git remote</div>
+                <div className="italic">{t("noGitRemote")}</div>
               ) : (
                 <div className="truncate">{remoteLabel}</div>
               )}
@@ -187,10 +223,13 @@ function SortableProjectRow({
                 <span
                   className={cn("shrink-0", needsSetup && "text-warning-text")}
                 >
-                  {machineLabel(summary)}
+                  {machineLabel(summary, locale)}
                 </span>
                 <span className="shrink-0">
-                  {pluralize(project.threads.length, "thread")}
+                  {t(
+                    project.threads.length === 1 ? "oneThread" : "manyThreads",
+                    { count: project.threads.length },
+                  )}
                 </span>
               </div>
             </div>
@@ -198,11 +237,11 @@ function SortableProjectRow({
         </Link>
         <div className="flex shrink-0 items-center gap-1">
           <ResourceOverflowMenu
-            label={`${project.name} actions`}
+            label={t("actionsAria", { name: project.name })}
             items={[
-              { label: "Rename", icon: "Edit", onSelect: onRename },
+              { label: t("rename"), icon: "Edit", onSelect: onRename },
               {
-                label: "Delete project",
+                label: t("deleteProject"),
                 icon: "Trash2",
                 tone: "destructive",
                 onSelect: onDelete,
@@ -217,6 +256,7 @@ function SortableProjectRow({
 }
 
 export function ProjectsSettingsSection() {
+  const { t } = projectsSettingsI18n.useTranslate();
   const sidebarNavigationQuery = useSidebarNavigation();
   const hostsQuery = useHosts();
   const updateProject = useUpdateProject();
@@ -288,22 +328,19 @@ export function ProjectsSettingsSection() {
           onClick={quickCreateProject.openCreateDialog}
         >
           <Icon name="Plus" className="size-3.5" />
-          Add a project
+          {t("addProject")}
         </Button>
       }
     >
       <SettingsSection>
         {sidebarNavigationQuery.isError ? (
           <p className="text-sm text-destructive" role="alert">
-            Couldn't load projects.
+            {t("loadFailed")}
           </p>
         ) : projects === undefined ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <p className="text-sm text-muted-foreground">{t("loading")}</p>
         ) : projects.length === 0 ? (
-          <p className="text-sm text-subtle-foreground">
-            No projects yet. Add a project to start running threads in a
-            repository.
-          </p>
+          <p className="text-sm text-subtle-foreground">{t("empty")}</p>
         ) : (
           <SortableSettingsRowList
             ids={projectIds}

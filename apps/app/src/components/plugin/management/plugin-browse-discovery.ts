@@ -2,7 +2,12 @@ import {
   PLUGIN_CATALOG_CATEGORIES,
   type PluginMarketplaceCategory,
 } from "@bb/domain";
+import { getAppI18nLocale } from "@/lib/i18n/create-namespace";
 import type { PluginCatalogCollection } from "@bb/server-contract";
+import {
+  localizePluginShelfOrCategory,
+  pluginsI18n,
+} from "@/components/plugin/plugins-i18n";
 import type {
   PluginCatalogSearchEntry,
   PluginCatalogSearchData,
@@ -42,6 +47,7 @@ export function pluginCategoryFilterOptions(
   entries: readonly Pick<PluginCatalogSearchEntry, "categoryId" | "category">[],
   selected: readonly string[],
   categories: readonly PluginMarketplaceCategory[] = [],
+  locale: string = getAppI18nLocale(),
 ): PluginBrowseCategoryOption[] {
   const knownCategories = orderedCategories(categories);
   const labels = new Map<string, string>();
@@ -72,7 +78,12 @@ export function pluginCategoryFilterOptions(
   ];
   return orderedIds.map((id) => ({
     id,
-    label: labels.get(id) ?? id,
+    label: localizePluginShelfOrCategory(
+      id,
+      labels.get(id) ?? id,
+      undefined,
+      locale,
+    ).label,
     count: counts.get(id) ?? 0,
   }));
 }
@@ -107,7 +118,10 @@ export function pluginBrowseShelves({
   entries,
   collections,
   categories,
-}: PluginCatalogSearchData): PluginBrowseShelf[] {
+  locale = getAppI18nLocale(),
+}: PluginCatalogSearchData & {
+  locale?: string;
+}): PluginBrowseShelf[] {
   const knownCategories = orderedCategories(categories);
   const shelves: PluginBrowseShelf[] = collections.flatMap((collection) => {
     const shelfEntries = collectionEntries(entries, collection);
@@ -116,7 +130,12 @@ export function pluginBrowseShelves({
       : [
           {
             key: `collection:${collection.id}`,
-            label: collection.displayName,
+            label: localizePluginShelfOrCategory(
+              collection.id,
+              collection.displayName,
+              undefined,
+              locale,
+            ).label,
             entries: shelfEntries,
             kind: "collection" as const,
           },
@@ -146,16 +165,21 @@ export function pluginBrowseShelves({
     const shelfEntries = entriesByCategory.get(categoryId);
     if (shelfEntries === undefined || shelfEntries.length === 0) continue;
     const knownCategory = knownCategories.get(categoryId);
+    const localized = localizePluginShelfOrCategory(
+      categoryId,
+      knownCategory?.displayName ??
+        categoryLabels.get(categoryId) ??
+        categoryId,
+      knownCategory?.description,
+      locale,
+    );
     shelves.push({
       key: `category:${categoryId}`,
       categoryId,
-      label:
-        knownCategory?.displayName ??
-        categoryLabels.get(categoryId) ??
-        categoryId,
-      ...(knownCategory === undefined
+      label: localized.label,
+      ...(localized.description === undefined
         ? {}
-        : { description: knownCategory.description }),
+        : { description: localized.description }),
       entries: shelfEntries,
       kind: "category",
     });
@@ -165,7 +189,7 @@ export function pluginBrowseShelves({
     shelves.push({
       key: "category:uncategorized",
       categoryId: UNCATEGORIZED_PLUGIN_CATEGORY_ID,
-      label: "More plugins",
+      label: pluginsI18n.translate(locale, "morePluginsShelf"),
       entries: uncategorizedEntries,
       kind: "uncategorized",
     });

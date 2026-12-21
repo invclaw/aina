@@ -196,6 +196,41 @@ describe("general settings", () => {
     });
   });
 
+  it("persists locale and preserves it when older clients omit locale", async () => {
+    await withTestHarness(async (harness) => {
+      const put = (settings: object) =>
+        harness.app.request("/api/v1/settings/general", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(settings),
+        });
+
+      expect(getAppSettings(harness.db).locale).toBe("system");
+      expect(
+        (await put({ ...defaultAppSettings, locale: "zh-CN" })).status,
+      ).toBe(200);
+      expect(getAppSettings(harness.db).locale).toBe("zh-CN");
+
+      const { locale: omitted, ...legacyPayload } = defaultAppSettings;
+      expect(omitted).toBe("system");
+      expect(
+        (await put({ ...legacyPayload, showKeyboardHints: false })).status,
+      ).toBe(200);
+
+      const config = systemConfigResponseSchema.parse(
+        await readJson(await harness.app.request("/api/v1/system/config")),
+      );
+      expect(config.generalSettings.locale).toBe("zh-CN");
+      expect(config.generalSettings.showKeyboardHints).toBe(false);
+      expect(getAppSettings(harness.db).locale).toBe("zh-CN");
+
+      expect(
+        (await put({ ...defaultAppSettings, locale: "fr-FR" })).status,
+      ).toBe(400);
+      expect(getAppSettings(harness.db).locale).toBe("zh-CN");
+    });
+  });
+
   it("rejects payloads that are not the full general settings object", async () => {
     await withTestHarness(async (harness) => {
       const response = await harness.app.request("/api/v1/settings/general", {

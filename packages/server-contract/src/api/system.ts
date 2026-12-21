@@ -7,6 +7,7 @@ import {
   aiServiceStatusSchema,
   aiTaskSchema,
   aiTextTaskSchema,
+  appLocalePreferenceSchema,
   appSettingsSchema,
   appDefaultKeybindingsSchema,
   appKeybindingOverridesSchema,
@@ -589,6 +590,7 @@ export const systemConfigResponseSchema = z.object({
   serverAccess: serverAccessStatusSchema,
   generalSettings: appSettingsSchema.extend({
     showUnhandledProviderEvents: z.boolean().optional(),
+    locale: appLocalePreferenceSchema.default("system"),
   }),
   keybindings: appKeybindingsSchema,
   defaultKeybindings: appDefaultKeybindingsSchema,

@@ -19,6 +19,7 @@ export interface ChoiceDropdownOption {
 }
 
 export function ChoiceDropdownSetting({
+  anchor,
   label,
   description,
   triggerAriaLabel,
@@ -28,6 +29,7 @@ export function ChoiceDropdownSetting({
   disabled = false,
   children,
 }: {
+  anchor?: string;
   label: string;
   description: ReactNode;
   triggerAriaLabel: string;
@@ -38,7 +40,11 @@ export function ChoiceDropdownSetting({
   children?: ReactNode;
 }) {
   return (
-    <SettingsWithControl label={label} description={description}>
+    <SettingsWithControl
+      anchor={anchor}
+      label={label}
+      description={description}
+    >
       <div className="flex w-full min-w-0 items-center gap-2 @min-[36rem]/settings:w-auto">
         {children === undefined || children === null ? null : (
           <div className="order-last flex shrink-0 items-center gap-2 @min-[36rem]/settings:order-none">

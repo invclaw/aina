@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { enhancedBin } from "./src/enhanced.js";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -336,27 +335,6 @@ describe("the ACP plugin's capability probe", () => {
     expect(forkOf(host, "acp-omp")).toBe("tip");
   });
 
-  it("offers Antigravity fork until an agy without session/fork runs", async () => {
-    const probed: string[] = [];
-    const host = await loadPlugin({
-      probe: (command) => {
-        probed.push(command);
-        return { reachable: true, fork: false };
-      },
-    });
-    expect(forkOf(host, "acp-antigravity")).toBe("tip");
-
-    await host.harness.emitThreadEvent(
-      "thread.active",
-      activeThread("acp-antigravity"),
-    );
-
-    await vi.waitFor(() =>
-      expect(forkOf(host, "acp-antigravity")).toBe("none"),
-    );
-    expect(probed).toEqual(["agy"]);
-  });
-
   it("probes an agent once per host however often its threads run", async () => {
     const host = await loadPlugin({
       probe: () => ({ reachable: false, reason: "not installed" }),
@@ -481,19 +459,56 @@ describe("the ACP plugin's capability probe", () => {
 
     expect(forkOf(host, "acp-opencode")).toBe("tip");
   });
+
+  it("retries probing after a transient host RPC failure", async () => {
+    let attempts = 0;
+    const host = await loadPlugin({
+      probe: () => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw new Error("host temporarily unreachable");
+        }
+        return { reachable: true, fork: false };
+      },
+    });
+
+    await host.harness.emitThreadEvent(
+      "thread.active",
+      activeThread("acp-opencode"),
+    );
+    await vi.waitFor(() => expect(attempts).toBe(1));
+    expect(forkOf(host, "acp-opencode")).toBe("tip");
+
+    await host.harness.emitThreadEvent(
+      "thread.active",
+      activeThread("acp-opencode"),
+    );
+    await vi.waitFor(() => expect(forkOf(host, "acp-opencode")).toBe("none"));
+    expect(attempts).toBe(2);
+  });
 });
 
 describe("known agent logos", () => {
   it("declares every agent logo in the manifest", () => {
     for (const agent of KNOWN_ACP_AGENTS) {
-      if (agent.icon === undefined) continue;
+      expect(agent.icon, agent.id).toBeDefined();
       expect(agent.icon, agent.id).toMatch(
         new RegExp(`^${PLUGIN_ID}/[a-z0-9][a-z0-9-]*$`, "u"),
       );
       expect(DECLARED_ICON_NAMES, `${agent.id} icon ${agent.icon}`).toContain(
-        agent.icon.slice(PLUGIN_ID.length + 1),
+        agent.icon!.slice(PLUGIN_ID.length + 1),
       );
     }
+    const grokSvg = readFileSync(
+      new URL("./icons/grok-build.svg", import.meta.url),
+      "utf8",
+    );
+    const cursorSvg = readFileSync(
+      new URL("./icons/registry-cursor.svg", import.meta.url),
+      "utf8",
+    );
+    expect(grokSvg).not.toBe(cursorSvg);
+    expect(grokSvg).toContain("Grok Build");
   });
 });
 
@@ -785,81 +800,48 @@ it("leaves shared and custom IDs to enabled acp-extensions while serving other a
     },
   }));
   await acpProvidersPlugin(host.bb);
-  expect(registeredIds(host).sort()).toEqual(["acp-antigravity", "acp-fx"]);
+  expect(registeredIds(host).sort()).toEqual(["acp-fx"]);
 });
 
-it("switches a transferred AGY profile back to its custom command without changing Cursor SDK", async () => {
-  vi.mocked(enhancedBin).mockReturnValueOnce("/bin");
-  const host = createFakePluginHost({
-    pluginId: PLUGIN_ID,
-    experimental_declaredIconNames: DECLARED_ICON_NAMES,
-    settings: {
-      preferBundledAgy: true,
-      customAgents: customAgents({
-        id: "agy",
+it.each(["agy", "antigravity"])(
+  "keeps saved %s migration data inert while editing another agent",
+  async (id) => {
+    const legacy = {
+      id,
+      displayName: "Old account",
+      command: "agy",
+      env: { PROFILE: "work" },
+    };
+    const host = await loadPlugin({ customAgents: customAgents(legacy) });
+    expect(registeredIds(host)).not.toContain("acp-" + id);
+    await host.harness.setSettings({
+      customAgents: customAgents(legacy, {
+        id: "work",
         displayName: "Work",
-        command: "custom",
-        env: { PROFILE: "work" },
+        command: "work",
       }),
-    },
+    });
+    await vi.waitFor(() => expect(registeredIds(host)).toContain("acp-work"));
+    expect(registeredIds(host)).not.toContain("acp-" + id);
+  },
+);
+
+it("keeps bundled Cursor alongside a saved AGY launch", async () => {
+  vi.mocked(enhancedBin).mockReturnValueOnce("/bin");
+  const host = await loadPlugin({
+    customAgents: customAgents({
+      id: "agy",
+      displayName: "Work",
+      command: "custom",
+    }),
   });
-  host.harness.sdk.stub("plugins.list", async () => ({ plugins: [] }));
-  await acpProvidersPlugin(host.bb);
-  const launch = () =>
-    host.harness.registrations.providerRegistrations.find(
-      (p) => p.id === "acp-agy",
-    )?.experimental_bridgeOptions?.acpLaunchSpec;
-  expect(launch()).toMatchObject({
-    command: join("/bin", "bb-agy"),
-    env: { PROFILE: "work" },
-  });
-  await host.harness.setSettings({ preferBundledAgy: false });
-  await vi.waitFor(() => expect(launch()).toMatchObject({ command: "custom" }));
+  expect(registeredIds(host)).not.toContain("acp-agy");
   expect(registeredIds(host)).toContain("acp-cursor-sdk");
   expect(
     host.harness.registrations.providerRegistrations.find(
       (p) => p.id === "acp-cursor-sdk",
     )?.icon,
   ).toBe("provider-acp/registry-cursor");
-});
-
-it("keeps bundled AGY brand icon over migrated legacy Zap placeholder while honoring custom icons", async () => {
-  vi.mocked(enhancedBin).mockReturnValueOnce("/bin");
-  const host = createFakePluginHost({
-    pluginId: PLUGIN_ID,
-    experimental_declaredIconNames: DECLARED_ICON_NAMES,
-    settings: {
-      preferBundledAgy: true,
-      customAgents: customAgents({
-        id: "agy",
-        displayName: "Antigravity (AGY)",
-        command: "custom",
-        icon: "Zap",
-      }),
-    },
-  });
-  host.harness.sdk.stub("plugins.list", async () => ({ plugins: [] }));
-  await acpProvidersPlugin(host.bb);
-  const agyRegistration = () =>
-    host.harness.registrations.providerRegistrations.find(
-      (p) => p.id === "acp-agy",
-    );
-  expect(agyRegistration()?.icon).toBe("provider-acp/registry-antigravity-acp");
-  expect(agyRegistration()?.strings?.iconTint).toEqual({
-    light: "#3186FF",
-    dark: "#60A5FA",
-  });
-
-  await host.harness.setSettings({
-    customAgents: customAgents({
-      id: "agy",
-      displayName: "Antigravity (AGY)",
-      command: "custom",
-      icon: "Sparkles",
-    }),
-  });
-  await vi.waitFor(() => expect(agyRegistration()?.icon).toBe("Sparkles"));
-  expect(agyRegistration()?.strings?.iconTint).toBeUndefined();
 });
 
 it("passes the Cursor shortlist to model discovery and keeps Grok probe preferences", async () => {

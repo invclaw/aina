@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "branch-picker-primitives-locales",
+  "type": "registry:ui",
+  "title": "branch-picker-primitives-locales",
+  "description": "BB ui \"branch-picker-primitives-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/branch-picker-primitives-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": { searchBranches: \"搜索分支\" },\n  \"zh-TW\": { searchBranches: \"搜尋分支\" },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/branch-picker-primitives-locales.ts"
+    }
+  ]
+}

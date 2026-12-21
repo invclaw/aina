@@ -180,6 +180,11 @@
     "icon": "FolderGit"
   },
   {
+    "id": "bb--provider-antigravity",
+    "name": "Antigravity",
+    "icon": null
+  },
+  {
     "id": "provider-acp",
     "name": "ACP providers",
     "icon": null

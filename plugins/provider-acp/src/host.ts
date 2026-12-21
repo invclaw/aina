@@ -1,4 +1,3 @@
-import { withAgyUsage } from "./usage-bridge.js";
 import os from "node:os";
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk/host";
 import {
@@ -15,7 +14,7 @@ import { enhancedBin } from "./enhanced.js";
 import { withEnhancedMaintenance } from "./enhanced-maintenance.js";
 
 export const experimental_providerBridge = withEnhancedMaintenance(
-  withAgyUsage(experimental_steeringAcpProviderBridge),
+  experimental_steeringAcpProviderBridge,
   enhancedBin(),
 );
 

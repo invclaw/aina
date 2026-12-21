@@ -46,7 +46,7 @@ import {
 import { cn, formatHomePathForDisplay } from "@/lib/utils";
 import {
   formatAutomationTrigger,
-  formatDetailScheduleStatusLabel,
+  formatDetailScheduleStatusMetadata,
   formatScheduleRunTime,
   formatScheduleStatusLabel,
   getOneShotLifecycle,
@@ -55,6 +55,7 @@ import {
 } from "./lib/format-schedule";
 import { AutomationMetadataItem, automationErrorMessage } from "./metadata";
 import { AutomationActionsMenu } from "./actions-menu";
+import { automationsI18n, experimental_getLocale } from "./i18n.js";
 
 interface AutomationRunsViewState {
   runs: readonly AutomationRunResponse[];
@@ -169,24 +170,30 @@ export function automationIconName(automation: AutomationResponse): IconName {
 function automationDetailNextRun(
   automation: AutomationResponse,
 ): ReactNode | null {
-  const label = formatDetailScheduleStatusLabel(automation);
-  if (label === null) return null;
-  if (!label.startsWith("Next ")) return label;
+  const metadata = formatDetailScheduleStatusMetadata(automation);
+  if (metadata === null) return null;
+  if (!metadata.isNextRun) return metadata.text;
   return (
-    <AutomationMetadataItem icon="CalendarCheckOut02" iconLabel="Next run">
-      {label.slice("Next ".length)}
+    <AutomationMetadataItem
+      icon="CalendarCheckOut02"
+      iconLabel={automationsI18n.tFor(experimental_getLocale(), "nextRunLabel")}
+    >
+      {metadata.text}
     </AutomationMetadataItem>
   );
 }
 
 function automationBodyLabel(execution: AutomationExecution): string {
-  if (execution.mode === "agent") return "Prompt";
-  return "Script";
+  const locale = experimental_getLocale();
+  return execution.mode === "agent"
+    ? automationsI18n.tFor(locale, "promptBodyLabel")
+    : automationsI18n.tFor(locale, "scriptBodyLabel");
 }
 
 const SCRIPT_SCROLLBAR_IDLE_DELAY_MS = 600;
 
 export function AutomationScriptContent({ content }: { content: string }) {
+  const { t } = automationsI18n.useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollbarIdleTimeoutRef = useRef<number | null>(null);
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
@@ -237,7 +244,7 @@ export function AutomationScriptContent({ content }: { content: string }) {
       <div
         ref={scrollRef}
         role="region"
-        aria-label="Script contents"
+        aria-label={t("scriptContentsAria")}
         tabIndex={0}
         data-automation-script-scroll=""
         onScroll={handleScroll}
@@ -263,9 +270,12 @@ function AutomationEnvironmentVariables({
 }: {
   environment: Record<string, string>;
 }) {
+  const { t } = automationsI18n.useI18n();
   const names = Object.keys(environment).sort();
   if (names.length === 0) return null;
-  const label = `${names.length} env ${names.length === 1 ? "var" : "vars"}`;
+  const label = t(names.length === 1 ? "envVarOne" : "envVarMany", {
+    count: names.length,
+  });
 
   return (
     <TooltipProvider delayDuration={250}>
@@ -274,7 +284,10 @@ function AutomationEnvironmentVariables({
           <span
             className="inline-flex items-center gap-1.5"
             tabIndex={0}
-            aria-label={`${names.length} environment ${names.length === 1 ? "variable" : "variables"}: ${names.join(", ")}`}
+            aria-label={t(
+              names.length === 1 ? "envVarAriaOne" : "envVarAriaMany",
+              { count: names.length, names: names.join(", ") },
+            )}
           >
             <Icon name="Code" className="size-3.5" aria-hidden />
             {label}
@@ -291,27 +304,38 @@ function AutomationEnvironmentVariables({
 function automationEnvironmentLabel(
   execution: Extract<AutomationExecution, { mode: "agent" }>,
 ): string {
+  const locale = experimental_getLocale();
   const environment = execution.environment;
-  if (environment.type === "reuse") return "Reuse environment";
-  if (environment.type === "project-default") return "Project default";
-  if (environment.workspace.type === "managed-worktree") return "New worktree";
-  if (environment.workspace.type === "personal") return "Personal folder";
+  if (environment.type === "reuse")
+    return automationsI18n.tFor(locale, "reuseEnvironment");
+  if (environment.type === "project-default")
+    return automationsI18n.tFor(locale, "projectDefault");
+  if (environment.workspace.type === "managed-worktree")
+    return automationsI18n.tFor(locale, "newWorktree");
+  if (environment.workspace.type === "personal")
+    return automationsI18n.tFor(locale, "personalFolder");
   return environment.workspace.path == null
-    ? "Folder"
+    ? automationsI18n.tFor(locale, "folder")
     : formatHomePathForDisplay(environment.workspace.path);
 }
 
 function automationEnvironmentCompactLabel(
   execution: Extract<AutomationExecution, { mode: "agent" }>,
 ): string {
-  if (execution.targetThreadId !== undefined) return "Thread";
+  const locale = experimental_getLocale();
+  if (execution.targetThreadId !== undefined)
+    return automationsI18n.tFor(locale, "threadCompact");
   const environment = execution.environment;
-  if (environment.type === "reuse") return "Reuse environment";
-  if (environment.type === "project-default") return "Default";
-  if (environment.workspace.type === "managed-worktree") return "Worktree";
-  if (environment.workspace.type === "personal") return "Personal folder";
+  if (environment.type === "reuse")
+    return automationsI18n.tFor(locale, "reuseEnvironment");
+  if (environment.type === "project-default")
+    return automationsI18n.tFor(locale, "defaultCompact");
+  if (environment.workspace.type === "managed-worktree")
+    return automationsI18n.tFor(locale, "worktreeCompact");
+  if (environment.workspace.type === "personal")
+    return automationsI18n.tFor(locale, "personalFolder");
   return environment.workspace.path === null
-    ? "Folder"
+    ? automationsI18n.tFor(locale, "folder")
     : formatHomePathForDisplay(environment.workspace.path);
 }
 
@@ -365,28 +389,28 @@ function isSilentRun(run: AutomationRunResponse): boolean {
 const AUTOMATION_RUN_STATUS_VISUALS: Record<
   AutomationRunStatus,
   {
-    label: string;
+    labelKey: "running" | "failed" | "skipped" | "succeeded";
     icon: IconName;
     className: string;
   }
 > = {
   running: {
-    label: "Running",
+    labelKey: "running",
     icon: "Loading",
     className: "text-muted-foreground",
   },
   failed: {
-    label: "Failed",
+    labelKey: "failed",
     icon: "CircleX",
     className: "text-destructive",
   },
   skipped: {
-    label: "Skipped",
+    labelKey: "skipped",
     icon: "ArrowTurnForward",
     className: "text-subtle-foreground",
   },
   succeeded: {
-    label: "Succeeded",
+    labelKey: "succeeded",
     icon: "CircleCheck",
     className: "text-success",
   },
@@ -399,12 +423,14 @@ export function RunRow({
   run: AutomationRunResponse;
   onOpenThread: (threadId: string) => void;
 }) {
+  const { t } = automationsI18n.useI18n();
   const duration = formatRunDuration(run);
   const silent = isSilentRun(run);
   const showOutput =
     run.error !== null ||
     (run.runMode === "script" && (run.output !== null || silent));
   const visual = AUTOMATION_RUN_STATUS_VISUALS[run.status];
+  const visualLabel = t(visual.labelKey);
   const running = run.status === "running";
   const openable = run.runMode === "agent" && run.threadId !== null;
   const RowTag = openable ? "button" : "div";
@@ -427,7 +453,7 @@ export function RunRow({
         motion="shine"
         active={running}
         role="img"
-        aria-label={visual.label}
+        aria-label={visualLabel}
         className="inline-flex shrink-0"
       >
         <ActivityMotion
@@ -454,7 +480,7 @@ export function RunRow({
           running ? "text-muted-foreground" : "text-subtle-foreground",
         )}
       >
-        {running ? `${visual.label}\u2026` : (duration ?? "")}
+        {running ? `${visualLabel}\u2026` : (duration ?? "")}
         {run.skipReason ? `${duration ? " · " : ""}${run.skipReason}` : ""}
       </ActivityMotion>
       {openable ? (
@@ -480,10 +506,7 @@ export function RunRow({
             silent && "italic text-subtle-foreground",
           )}
         >
-          {run.error ??
-            (silent
-              ? "no output — silent gate, nothing surfaced"
-              : (run.output ?? ""))}
+          {run.error ?? (silent ? t("silentRunOutput") : (run.output ?? ""))}
         </pre>
       ) : null}
     </div>
@@ -509,6 +532,7 @@ export function AgentAutomationDefinition({
   onCancel: () => void;
   onUpdate: (update: AgentExecutionUpdate) => Promise<void>;
 }) {
+  const { t } = automationsI18n.useI18n();
   const [prompt, setPrompt] = useState(execution.prompt);
   const [providerModel, setProviderModel] = useState(() =>
     providerModelValue(execution),
@@ -546,7 +570,7 @@ export function AgentAutomationDefinition({
       <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
         {!personalProject ? (
           <OptionDisplay
-            label="Project"
+            label={t("projectLabel")}
             value={projectContextLabel}
             compactValue={projectContextLabel}
             leading={
@@ -556,10 +580,10 @@ export function AgentAutomationDefinition({
           />
         ) : null}
         <OptionDisplay
-          label="Environment"
+          label={t("environmentLabel")}
           value={
             execution.targetThreadId !== undefined
-              ? "Existing thread"
+              ? t("existingThread")
               : automationEnvironmentLabel(execution)
           }
           compactValue={automationEnvironmentCompactLabel(execution)}
@@ -607,7 +631,7 @@ export function AgentAutomationDefinition({
       <Textarea
         value={prompt}
         onChange={(event) => setPrompt(event.target.value)}
-        aria-label="Automation prompt"
+        aria-label={t("automationPromptAria")}
         disabled={pending}
         className="min-h-28 resize-none border-0 bg-transparent px-4 pb-1 pr-14 pt-3 text-sm leading-relaxed shadow-none focus-visible:ring-0"
       />
@@ -633,7 +657,7 @@ export function AgentAutomationDefinition({
           disabled={pending || dirty}
           onClick={onCancel}
         >
-          Cancel
+          {t("cancel")}
         </Button>
         <Button
           type="submit"
@@ -642,7 +666,7 @@ export function AgentAutomationDefinition({
           disabled={pending || !dirty || trimmedPrompt.length === 0}
         >
           <Icon name="Check" className="size-3.5" aria-hidden />
-          Save Prompt
+          {t("savePrompt")}
         </Button>
       </div>
       {promptFooter}
@@ -693,15 +717,16 @@ export function ScriptAutomationDefinition({
 }: {
   execution: Extract<AutomationDetailResponse["execution"], { mode: "script" }>;
 }) {
+  const { t } = automationsI18n.useI18n();
   const { resolvedWorkingDirectory } = execution;
   const workingDirectoryLabel =
     resolvedWorkingDirectory === null
-      ? "Working directory unavailable"
+      ? t("workingDirUnavailable")
       : formatHomePathForDisplay(resolvedWorkingDirectory);
   const workingDirectoryAriaLabel =
     resolvedWorkingDirectory === null
       ? workingDirectoryLabel
-      : `Working directory: ${workingDirectoryLabel}`;
+      : t("workingDirAria", { dir: workingDirectoryLabel });
   return (
     <ResourceDetailPanel
       surface="flat"
@@ -711,7 +736,7 @@ export function ScriptAutomationDefinition({
         <AutomationScriptContent content={execution.script} />
       ) : (
         <div className="px-3 py-3 text-xs text-muted-foreground">
-          Script content unavailable.
+          {t("scriptContentUnavailable")}
         </div>
       )}
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border bg-surface-recessed/55 px-3 py-2 text-xs text-muted-foreground">
@@ -721,7 +746,9 @@ export function ScriptAutomationDefinition({
         </span>
         <span className="inline-flex items-center gap-1.5">
           <Icon name="Clock" className="size-3.5" aria-hidden />
-          {Math.round(execution.timeoutMs / 1000)}s timeout
+          {t("timeoutSeconds", {
+            seconds: Math.round(execution.timeoutMs / 1000),
+          })}
         </span>
         <span
           className="inline-flex min-w-0 items-center gap-1.5"
@@ -754,6 +781,7 @@ export function AutomationDetailView({
   onOpenThread,
   footer,
 }: AutomationDetailViewProps) {
+  const { t } = automationsI18n.useI18n();
   const oneShotLifecycle = getOneShotLifecycle({
     enabled: automation.enabled,
     trigger: automation.trigger,
@@ -765,11 +793,11 @@ export function AutomationDetailView({
   const lifecycleLocked =
     requiresPrompt || !oneShotLifecycleAllowsToggle(oneShotLifecycle);
   const lifecycleDisabledReason = requiresPrompt
-    ? "Add a prompt before changing this automation."
+    ? t("addPromptBeforeChanging")
     : lifecycleLocked
       ? oneShotLifecycle === "expired"
-        ? "Missed its run time. Edit to reschedule."
-        : "Already ran. Edit to reschedule."
+        ? t("missedRunReschedule")
+        : t("alreadyRanReschedule")
       : undefined;
   const bodyLabel = automationBodyLabel(automation.execution);
   const execution = automation.execution;
@@ -795,14 +823,17 @@ export function AutomationDetailView({
                 icon="Folder"
                 iconLabel={
                   personalProject
-                    ? `Project: ${projectContextLabel}`
-                    : "Project"
+                    ? t("projectWithName", { name: projectContextLabel })
+                    : t("projectLabel")
                 }
                 title={projectContextLabel}
               >
                 {projectContextLabel}
               </AutomationMetadataItem>,
-              <AutomationMetadataItem icon="DateTime" iconLabel="Schedule">
+              <AutomationMetadataItem
+                icon="DateTime"
+                iconLabel={t("scheduleLabel")}
+              >
                 {formatAutomationTrigger(automation.trigger)}
               </AutomationMetadataItem>,
               automationDetailNextRun(automation),
@@ -835,14 +866,16 @@ export function AutomationDetailView({
           disabledReason={lifecycleDisabledReason}
           label={
             requiresPrompt
-              ? "Add a prompt before changing this automation"
+              ? t("addPromptBeforeChangingAria")
               : oneShotLifecycle === "expired"
-                ? "Expired automation; edit to reschedule"
+                ? t("expiredAutomationAria")
                 : lifecycleLocked
-                  ? `${formatScheduleStatusLabel(automation)} automation`
+                  ? t("statusAutomationAria", {
+                      status: formatScheduleStatusLabel(automation),
+                    })
                   : automation.enabled
-                    ? "Pause automation"
-                    : "Resume automation"
+                    ? t("pauseAutomationAria")
+                    : t("resumeAutomationAria")
           }
           onCheckedChange={onToggle}
         />
@@ -852,9 +885,7 @@ export function AutomationDetailView({
           name={automation.name}
           pending={actionPending}
           runDisabledReason={
-            requiresPrompt
-              ? "Add a prompt before running this automation."
-              : undefined
+            requiresPrompt ? t("addPromptBeforeRunning") : undefined
           }
           onRunNow={onRunNow}
           onDelete={onDelete}
@@ -867,10 +898,10 @@ export function AutomationDetailView({
           actions={
             <ResourceActionButton
               label={
-                execution.mode === "agent" ? "Edit prompt" : "Edit with chat"
+                execution.mode === "agent" ? t("editPrompt") : t("editWithChat")
               }
               tooltipLabel={
-                execution.mode === "agent" ? "Edit prompt" : "Edit with chat"
+                execution.mode === "agent" ? t("editPrompt") : t("editWithChat")
               }
               icon="Edit"
               disabled={editing}
@@ -894,7 +925,7 @@ export function AutomationDetailView({
           )}
         </ResourceDefinitionSection>
 
-        <ResourceActivitySection label="Runs">
+        <ResourceActivitySection label={t("runsSection")}>
           {runsState.error !== null ? (
             <ResourceDetailCollection>
               <div
@@ -902,7 +933,7 @@ export function AutomationDetailView({
                 className="flex min-w-0 items-center justify-between gap-3 px-2 py-1.5 text-left text-sm"
               >
                 <span className="py-1.5 text-muted-foreground">
-                  Runs unavailable.
+                  {t("runsUnavailable")}
                 </span>
                 <Button
                   type="button"
@@ -910,7 +941,7 @@ export function AutomationDetailView({
                   size="sm"
                   onClick={runsState.retry}
                 >
-                  Retry
+                  {t("retry")}
                 </Button>
               </div>
             </ResourceDetailCollection>
@@ -920,7 +951,7 @@ export function AutomationDetailView({
                 <div
                   data-automation-runs-state="loading"
                   role="status"
-                  aria-label="Loading runs"
+                  aria-label={t("loadingRuns")}
                   className="flex min-w-0 items-center gap-2.5 px-2 py-2.5"
                 >
                   <Skeleton className="size-3.5 shrink-0 rounded-full" />
@@ -935,7 +966,7 @@ export function AutomationDetailView({
                 data-automation-runs-state="empty"
                 className="flex min-w-0 flex-col items-center gap-2 px-2 py-3 text-center text-sm"
               >
-                <span className="text-muted-foreground">No runs yet.</span>
+                <span className="text-muted-foreground">{t("noRunsYet")}</span>
                 <Button
                   type="button"
                   variant="outline"
@@ -944,7 +975,7 @@ export function AutomationDetailView({
                   onClick={onRunNow}
                 >
                   <Icon name="Play" className="size-3.5" aria-hidden />
-                  Run now
+                  {t("runNow")}
                 </Button>
               </div>
             </ResourceDetailCollection>
@@ -964,7 +995,9 @@ export function AutomationDetailView({
                     disabled={runsState.loadingMore}
                     onClick={runsState.loadMore}
                   >
-                    {runsState.loadingMore ? "Loading…" : "Load more"}
+                    {runsState.loadingMore
+                      ? t("loadingEllipsis")
+                      : t("loadMore")}
                   </Button>
                 </div>
               ) : null}

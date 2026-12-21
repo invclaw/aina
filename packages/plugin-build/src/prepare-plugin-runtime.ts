@@ -20,7 +20,7 @@ import { buildPluginHost } from "./build-plugin-host.js";
 import { pathExists } from "./plugin-sdk-install.js";
 import type { PluginBuildToolchain } from "./toolchain.js";
 
-const RUNTIME_DIRS = ["dist", "skills"] as const;
+const RUNTIME_DIRS = ["dist", "skills", "locales"] as const;
 
 async function copyIfExists(from: string, to: string): Promise<void> {
   if (await pathExists(from)) {

@@ -128,6 +128,16 @@
       "source": "./src/application-link-approvals.ts",
       "types": "./src/application-link-approvals.ts",
       "default": "./src/application-link-approvals.ts"
+    },
+    "./plugin-i18n": {
+      "source": "./src/plugin-i18n.ts",
+      "types": "./src/plugin-i18n.ts",
+      "default": "./src/plugin-i18n.ts"
+    },
+    "./locale": {
+      "source": "./src/locale.ts",
+      "types": "./src/locale.ts",
+      "default": "./src/locale.ts"
     }
   },
   "types": "./src/index.ts",

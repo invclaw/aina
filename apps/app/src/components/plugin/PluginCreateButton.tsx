@@ -1,9 +1,7 @@
+import { useMemo } from "react";
 import { ResourceCreateButton } from "@bb/shared-ui/resource-list";
-import {
-  pluginCreateExamples,
-  pluginCreateTemplateGroups,
-} from "@bb/client-core";
 import { recordTelemetryEvent } from "@/components/onboarding/onboarding-telemetry";
+import { getLocalizedPluginCreateTemplates, pluginsI18n } from "./plugins-i18n";
 
 export function PluginCreateButton({
   onCreate,
@@ -12,15 +10,20 @@ export function PluginCreateButton({
   onCreate: (prompt?: string) => void;
   onInstallFromSource: () => void;
 }) {
+  const { locale, t } = pluginsI18n.useTranslate();
+  const { examples, groups } = useMemo(
+    () => getLocalizedPluginCreateTemplates(locale),
+    [locale],
+  );
   return (
     <ResourceCreateButton
-      templates={pluginCreateExamples}
-      templateGroups={pluginCreateTemplateGroups}
+      templates={examples}
+      templateGroups={groups}
       compactWhenNarrow
-      label="New plugin"
+      label={t("newPlugin")}
       menuActions={[
         {
-          label: "Install from source",
+          label: t("installFromSource"),
           icon: "Download",
           onSelect: onInstallFromSource,
         },

@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "GitHub",
+    "description": "在 BB 中浏览 GitHub Issue 与 Pull Request，并一键发送给智能体处理。"
+  },
+  "navPanels": {
+    "github": {
+      "title": "GitHub"
+    }
+  }
+}

@@ -22,7 +22,7 @@ Linux ships one `bb-<tag>-linux-<arch>.tar.gz` per architecture (x64 and arm64).
 
 ### 1. 先验证适配器版本
 
-- AGY 的[历史分叉](https://github.com/hxy91819/antigravity-acp/commit/b625b513151a20483748300a87708dadc9d2288f)和[模型绑定、Steer 及定时续办](https://github.com/hxy91819/antigravity-acp/commit/4a0fc08e68b49a300227f8692f172fa24a0ab7db)已在[增强适配器](https://github.com/hxy91819/antigravity-acp/commit/68c78e53a2f78341b525446180782dedaee5778e)合并，已更新[启动器](https://github.com/invclaw/bb-plugins/tree/main/tools/agy-launch)的依赖锁。历史分叉需要 AGY 1.5.28 或更高版本。现有手动配置模板关闭了分叉，不能直接照搬。
+- The [workspace adapter and hooks](../packages/antigravity-acp) ship with the [Antigravity plugin](../plugins/provider-antigravity). Authentication, probes, chat, usage, forks and hook management share one executable and account environment. See [CLI selection and capability checks](agy-acp.md).
 - Check login, model selection and chat with the [pinned Cursor SDK adapter](https://github.com/hxy91819/cursor-acp/tree/d1cbf7dd1a4d5d7fcf99ef87cb59a41e8910cd5d) and bundled runtime without cursor-agent.
 - 两个适配器和配套插件均按已验收的源码提交及依赖锁构建。发布记录列出对应版本，用户升级时无需自行匹配。
 
@@ -33,8 +33,8 @@ Linux ships one `bb-<tag>-linux-<arch>.tar.gz` per architecture (x64 and arm64).
 ### 3. 接入与配置
 
 - 复用 BB 的 Agent 发现、启停和模型选择入口。内置 `provider-acp` 和外置 `acp-extensions` 有重叠的提供方 ID。增强包只需注册增强接入，保留其他 ACP 提供方及其配置。
-- 单机使用外置 `acp-extensions` 并停用内置 `provider-acp` 时，由外置插件从当前发行包加载 AGY 和 Cursor SDK。保留手动配置和提供方 ID。已有 AGY 可通过 `preferBundledAgy` 切换启动器，原命令保留供恢复。外置接入与内置接入共用 Full access 展示和历史 Side Chat 规则。
-- 新装时避免在新会话选择器里重复展示 AGY。BB 的 `hiddenProviders` 可以隐藏原版入口，旧会话仍需保留其原提供方。已有用户选择优先。
+- The official `bb--provider-antigravity` plugin owns `acp-agy` even when `provider-acp` is disabled. Saved custom AGY commands cannot take over this ID. See [Antigravity setup](agy-acp.md).
+- BB migrates verified Antigravity conversations in place and preserves unresolved transcripts as read-only.
 - Cursor 登录可复用首次引导的终端。还要覆盖跳过引导和登录过期两种情况，提供可再次访问的登录入口与随包登录命令。
 - AGY 启动器和 Hook 必须能在没有系统 Bun 的环境中找到随包运行时。Hook 仅处理由增强版发起的任务，单独运行官方 CLI 时保持原有行为。
 
@@ -42,7 +42,7 @@ Linux ships one `bb-<tag>-linux-<arch>.tar.gz` per architecture (x64 and arm64).
 
 按实际探测结果提供功能。某一项不可用时，在对应 Agent 的状态中说明缺失的能力、原因和修复步骤。修复后重新检测，保留用户主动关闭的状态。
 
-- AGY 版本不支持历史分叉时，提示升级官方 CLI。保留已验证可用的对话和末尾分叉。不能将指定历史轮次的请求悄悄改成从最新轮次分叉。
+- AGY 显式可执行文件路径无效时直接报错并指出配置路径（不静默回退到 `PATH`）；未配置显式路径且 `PATH` 中缺失 `agy` 时报告未安装。版本低于 `1.5.28` 或 `agy acp` 未声明分叉支持时，说明缺失能力和升级步骤，保留已验证可用的对话和末尾分叉。不能将指定历史轮次的请求悄悄改成从最新轮次分叉。
 - Hook 安装或调用失败时，说明受影响的同轮 Steer 或定时续办功能，提供重新配置 Hook 的入口。普通对话和已验证可用的分叉仍可使用。
 - AGY 故障不影响 BB 启动或 Cursor 使用。Cursor 未登录或登录失效时，仅提示重新登录 Cursor。
 
@@ -77,7 +77,9 @@ See the [optional plugin list](../scripts/fork-release/enhanced/README.md#option
 
 ## 发布验证
 
-流水线检查唯一归档的名称、SHA256 和增强组件版本，解压启动后核对提供方。还会在关闭 Cursor 和设置自定义 AGY 后，换目录、复用原数据重启再检查。真机检查使用独立的测试实例、空项目和已登录账号，运行以下命令会创建会话并使用模型额度。将解压目录的 bin 放到 PATH 最前，清除宿主注入的 BB_CLI，设置 BB_SERVER_URL 为测试实例地址。分别使用对应提供方的模型 ID。
+See the [Antigravity conversation baseline and delivery evidence](antigravity-baseline.md) for offline fixtures, signed-in results, and the release evidence policy: releases containing Antigravity-affecting changes require fresh signed-in live evidence (recording artifact revision, host architecture, CLI version, and per-check results), while releases unaffected by Antigravity changes may reuse prior recorded evidence. See [release maintenance](fork-maintenance.md#antigravity-release-evidence).
+
+The archive smoke checks the checksum, adapter versions, CLI and SDK conversation continuity with ACP providers on and off, and independent disablement across relocation. For live checks, use an isolated instance, an empty project and a signed-in account. These commands consume model quota. Put the archive’s `bin` first on PATH, unset `BB_CLI`, set `BB_SERVER_URL` to the test instance and supply the appropriate model IDs.
 
 ```sh
 node scripts/fork-release/enhanced/live.mjs "$PROJECT" "$HOST" acp-agy "$AGY_MODEL"

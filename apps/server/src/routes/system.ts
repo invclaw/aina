@@ -354,6 +354,7 @@ export function registerSystemRoutes(
       confirmDesktopQuit:
         settings.confirmDesktopQuit ?? current.confirmDesktopQuit,
       earlyAdopter: settings.earlyAdopter ?? current.earlyAdopter,
+      locale: settings.locale ?? current.locale,
       onboardingCompletedAt:
         settings.onboardingCompletedAt === undefined
           ? current.onboardingCompletedAt

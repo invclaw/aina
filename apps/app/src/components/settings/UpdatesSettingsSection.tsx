@@ -131,6 +131,50 @@ import {
 } from "./release-notes-model";
 import { recordReleaseNotesOpened } from "./release-notes";
 import { ForkReleaseNotes, ReleaseNotesPanel } from "./ReleaseNotesPanel";
+import { createAppI18n, getAppI18nLocale } from "@/lib/i18n/create-namespace";
+
+const updatesSettingsI18n = createAppI18n(
+  "components-settings-updates-settings-section",
+  {
+    en: {
+      updatePreferencesTitle: "Update preferences",
+      autoUpdateDesc:
+        "Checks every hour and restarts bb into a new version once no thread has run for 15 minutes.",
+      showProviderClisLabel: "Show provider CLI updates in the sidebar",
+      showProviderClisDesc:
+        "Turn this off if your agent CLIs are updated outside bb. This page still lists their updates.",
+      autoUpdateServerLabel: "Restart and update the server automatically",
+      autoUpdateBbLabel: "Restart and update bb automatically",
+      providerClisTitle: "Provider CLIs",
+      noMachinesAvailable: "No machines available.",
+      serverTag: "Server",
+      thisMachineTag: "This machine",
+      desktopName: "Desktop",
+      mobileName: "Mobile",
+      pluginsTitle: "Plugins",
+      checkingForUpdates: "Checking for updates…",
+      noTrackedPlugins: "No installed plugins track updates.",
+      nothingToUpdateOnePlugin: "Nothing to update for 1 plugin.",
+      nothingToUpdateManyPlugins: "Nothing to update across {count} plugins.",
+      updateAll: "Update all",
+      retryAll: "Retry all",
+      updateButton: "Update",
+      blockedLabel: "Blocked",
+      hideMachines: "Hide machines",
+      hide: "Hide",
+      showMachines: "Show machines",
+      showAll: "Show all",
+      oneOtherMachineQuiet: "1 other machine has nothing to update",
+      manyOtherMachinesQuiet: "{count} other machines have nothing to update",
+      oneMachineOffline: "{name} is offline.",
+      allMachinesOffline: "All {count} machines are offline.",
+      nothingOnSingleHost: "Nothing to update on {name}.",
+      nothingOnAllMachines: "Nothing to update on all {count} machines.",
+      nothingOnSomeMachines:
+        "Nothing to update on {count} machines. {offline} offline.",
+    },
+  },
+);
 
 const BULK_RETRY_THRESHOLD = 1;
 
@@ -1605,13 +1649,18 @@ export function UpdatePreferencesSection({
   showProviderCliUpdates: boolean;
   onShowProviderCliUpdatesChange: (show: boolean) => void;
 }) {
+  const { t } = updatesSettingsI18n.useTranslate();
+  const showClisLabel = t("showProviderClisLabel");
   return (
-    <SettingsSection title="Update preferences">
+    <SettingsSection
+      anchor="Update preferences"
+      title={t("updatePreferencesTitle")}
+    >
       <div className="space-y-5">
         {autoAppUpdate === null ? null : (
           <SettingsWithControl
             label={autoAppUpdate.label}
-            description="Checks every hour and restarts bb into a new version once no thread has run for 15 minutes."
+            description={t("autoUpdateDesc")}
           >
             <Switch
               checked={autoAppUpdate.checked}
@@ -1621,13 +1670,14 @@ export function UpdatePreferencesSection({
           </SettingsWithControl>
         )}
         <SettingsWithControl
-          label={SHOW_PROVIDER_CLI_UPDATES_LABEL}
-          description="Turn this off if your agent CLIs are updated outside bb. This page still lists their updates."
+          anchor={SHOW_PROVIDER_CLI_UPDATES_LABEL}
+          label={showClisLabel}
+          description={t("showProviderClisDesc")}
         >
           <Switch
             checked={showProviderCliUpdates}
             onCheckedChange={onShowProviderCliUpdatesChange}
-            aria-label={SHOW_PROVIDER_CLI_UPDATES_LABEL}
+            aria-label={showClisLabel}
           />
         </SettingsWithControl>
       </div>
@@ -1728,7 +1778,10 @@ function pluralMachines(count: number): string {
   return `${count} machine${count === 1 ? "" : "s"}`;
 }
 
-function quietFleetSummary(machines: readonly UpdateInventoryMachine[]): {
+function quietFleetSummary(
+  machines: readonly UpdateInventoryMachine[],
+  locale: string = getAppI18nLocale(),
+): {
   message: string;
   checking: boolean;
 } {
@@ -1737,25 +1790,59 @@ function quietFleetSummary(machines: readonly UpdateInventoryMachine[]): {
   );
   const offline = machines.length - connected.length;
   if (connected.some((machine) => machine.statusPending)) {
-    return { message: "Checking for updates…", checking: true };
+    return {
+      message: updatesSettingsI18n.translate(locale, "checkingForUpdates"),
+      checking: true,
+    };
   }
   if (connected.length === 0) {
+    if (locale === "en") {
+      return {
+        message:
+          machines.length === 1
+            ? `${machines[0]?.host.name} is offline.`
+            : `All ${pluralMachines(machines.length)} are offline.`,
+        checking: false,
+      };
+    }
     return {
       message:
         machines.length === 1
-          ? `${machines[0]?.host.name} is offline.`
-          : `All ${pluralMachines(machines.length)} are offline.`,
+          ? updatesSettingsI18n.translate(locale, "oneMachineOffline", {
+              name: machines[0]?.host.name ?? "",
+            })
+          : updatesSettingsI18n.translate(locale, "allMachinesOffline", {
+              count: machines.length,
+            }),
       checking: false,
     };
   }
-  const scope =
-    machines.length === 1
-      ? `on ${connected[0]?.host.name}`
-      : offline === 0
-        ? `on all ${pluralMachines(connected.length)}`
-        : `on ${pluralMachines(connected.length)}`;
+  if (locale === "en") {
+    const scope =
+      machines.length === 1
+        ? `on ${connected[0]?.host.name}`
+        : offline === 0
+          ? `on all ${pluralMachines(connected.length)}`
+          : `on ${pluralMachines(connected.length)}`;
+    return {
+      message: `Nothing to update ${scope}.${offline === 0 ? "" : ` ${offline} offline.`}`,
+      checking: false,
+    };
+  }
   return {
-    message: `Nothing to update ${scope}.${offline === 0 ? "" : ` ${offline} offline.`}`,
+    message:
+      machines.length === 1
+        ? updatesSettingsI18n.translate(locale, "nothingOnSingleHost", {
+            name: connected[0]?.host.name ?? "",
+          })
+        : offline === 0
+          ? updatesSettingsI18n.translate(locale, "nothingOnAllMachines", {
+              count: connected.length,
+            })
+          : updatesSettingsI18n.translate(locale, "nothingOnSomeMachines", {
+              count: connected.length,
+              offline,
+            }),
     checking: false,
   };
 }
@@ -1821,6 +1908,7 @@ export function ProviderCliUpdatesSection({
   onRetryAllDaemonUpdates,
   onRecheckClis,
 }: ProviderCliUpdatesSectionProps) {
+  const { locale, t } = updatesSettingsI18n.useTranslate();
   const [expandedHostIds, setExpandedHostIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -1849,9 +1937,9 @@ export function ProviderCliUpdatesSection({
     remainingJobs === 0 && startable.length > 0 ? (
       <UpdateActionButton
         label={`Update all ${startable.length} CLI tool${startable.length === 1 ? "" : "s"}`}
-        tooltipLabel="Update all"
+        tooltipLabel={t("updateAll")}
         icon={UPDATE_ACTION_ICON}
-        visibleLabel="Update all"
+        visibleLabel={t("updateAll")}
         variant="default"
         onClick={() => {
           for (const { hostId, issue } of startable) {
@@ -1864,7 +1952,7 @@ export function ProviderCliUpdatesSection({
     stalledHostIds.length > BULK_RETRY_THRESHOLD ? (
       <UpdateActionButton
         label={`Update all ${stalledHostIds.length} machines now`}
-        visibleLabel="Retry all"
+        visibleLabel={t("retryAll")}
         icon="RotateCcw"
         iconPosition="end"
         variant="default"
@@ -1885,17 +1973,18 @@ export function ProviderCliUpdatesSection({
       </div>
     ) : null;
 
-  const summary = quietFleetSummary(quiet);
+  const summary = quietFleetSummary(quiet, locale);
   return (
     <div data-updates-domain="provider-clis" className="space-y-2">
       <SettingsSection
+        anchor="Provider CLIs"
         action={bulkActions}
         actionPlacement="inline"
         bodyClassName="overflow-hidden p-0"
-        title="Provider CLIs"
+        title={t("providerClisTitle")}
       >
         {machines.length === 0 ? (
-          <ResourceListState state="empty" message="No machines available." />
+          <ResourceListState state="empty" message={t("noMachinesAvailable")} />
         ) : listed.length === 0 ? (
           <div
             data-updates-summary
@@ -1918,9 +2007,9 @@ export function ProviderCliUpdatesSection({
             {listed.map((machine) => {
               const hostId = machine.host.id;
               const tags = [
-                hostId === serverHostId ? "Server" : null,
+                hostId === serverHostId ? t("serverTag") : null,
                 machines.length > 1 && hostId === localDaemonHostId
-                  ? "This machine"
+                  ? t("thisMachineTag")
                   : null,
               ].filter((tag): tag is string => tag !== null);
               return (
@@ -1957,8 +2046,8 @@ export function ProviderCliUpdatesSection({
           {attention.length === 0 ? null : (
             <span>
               {quiet.length === 1
-                ? "1 other machine has nothing to update"
-                : `${quiet.length} other machines have nothing to update`}
+                ? t("oneOtherMachineQuiet")
+                : t("manyOtherMachinesQuiet", { count: quiet.length })}
             </span>
           )}
           <button
@@ -1969,11 +2058,11 @@ export function ProviderCliUpdatesSection({
           >
             {showAll
               ? attention.length === 0
-                ? "Hide machines"
-                : "Hide"
+                ? t("hideMachines")
+                : t("hide")
               : attention.length === 0
-                ? "Show machines"
-                : "Show all"}
+                ? t("showMachines")
+                : t("showAll")}
           </button>
         </p>
       )}
@@ -2095,6 +2184,7 @@ export function PluginUpdatesSection({
   checking,
   onStartUpdates,
 }: PluginUpdatesSectionProps) {
+  const { t } = updatesSettingsI18n.useTranslate();
   const remainingJobs = updatingPluginIds.size;
   const startable = plugins.items
     .filter((item) => item.kind === "update")
@@ -2110,9 +2200,9 @@ export function PluginUpdatesSection({
         {remainingJobs > 0 ? null : (
           <UpdateActionButton
             label={`Update all ${startable.length} plugin${startable.length === 1 ? "" : "s"}`}
-            tooltipLabel="Update all"
+            tooltipLabel={t("updateAll")}
             icon={UPDATE_ACTION_ICON}
-            visibleLabel="Update all"
+            visibleLabel={t("updateAll")}
             variant="default"
             onClick={() => onStartUpdates(startable)}
           />
@@ -2122,10 +2212,11 @@ export function PluginUpdatesSection({
   return (
     <div data-updates-domain="plugins">
       <SettingsSection
+        anchor="Plugins"
         action={bulkActions}
         actionPlacement="inline"
         bodyClassName="overflow-hidden p-0"
-        title="Plugins"
+        title={t("pluginsTitle")}
       >
         {plugins.items.length === 0 ? (
           <div
@@ -2143,12 +2234,14 @@ export function PluginUpdatesSection({
               />
             </span>
             {checking
-              ? "Checking for updates…"
+              ? t("checkingForUpdates")
               : plugins.trackedCount === 0
-                ? "No installed plugins track updates."
+                ? t("noTrackedPlugins")
                 : plugins.trackedCount === 1
-                  ? "Nothing to update for 1 plugin."
-                  : `Nothing to update across ${plugins.trackedCount} plugins.`}
+                  ? t("nothingToUpdateOnePlugin")
+                  : t("nothingToUpdateManyPlugins", {
+                      count: plugins.trackedCount,
+                    })}
           </div>
         ) : (
           <div className="divide-y divide-border">
@@ -2217,6 +2310,7 @@ const RELEASE_NOTES_PANEL_IDS: Record<ReleaseNotesRow, string> = {
 };
 
 export function UpdatesSettingsSection() {
+  const { t } = updatesSettingsI18n.useTranslate();
   const queryClient = useQueryClient();
   const inventory = useUpdateInventory();
   const { localDaemonHostId } = useHostDaemon();
@@ -2411,7 +2505,7 @@ export function UpdatesSettingsSection() {
   }
   const serverAppRow = (
     <BbAppUpdateRows
-      name="Server"
+      name={t("serverTag")}
       systemVersion={inventory.systemVersion}
       appUpdate={
         useServerUpdate || desktopInfo === null ? appUpdate : undefined
@@ -2432,7 +2526,7 @@ export function UpdatesSettingsSection() {
   );
   const desktopClientRow = (
     <BbAppUpdateRows
-      name="Desktop"
+      name={t("desktopName")}
       systemVersion={undefined}
       desktopInfo={desktopInfo}
       isDesktop={isDesktop}
@@ -2517,8 +2611,8 @@ export function UpdatesSettingsSection() {
             appUpdate.desktopUpdateSupported === true)
             ? {
                 label: serverRunsSeparately
-                  ? "Restart and update the server automatically"
-                  : "Restart and update bb automatically",
+                  ? t("autoUpdateServerLabel")
+                  : t("autoUpdateBbLabel"),
                 checked: setAutoAppUpdate.isPending
                   ? (setAutoAppUpdate.variables ?? appUpdate.autoUpdate)
                   : appUpdate.autoUpdate,

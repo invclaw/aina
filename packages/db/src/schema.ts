@@ -887,6 +887,16 @@ export const threadRunStates = sqliteTable(
   ],
 );
 
+export const antigravityUpgrades = sqliteTable("antigravity_upgrades", {
+  threadId: text("thread_id")
+    .primaryKey()
+    .references(() => threads.id, { onDelete: "cascade" }),
+  hostId: text("host_id"),
+  nativeId: text("native_id"),
+  access: text("access", { enum: ["pending", "read-only", "full"] }).notNull(),
+  failure: text("failure"),
+});
+
 export const threadPluginMetadata = sqliteTable(
   "thread_plugin_metadata",
   {

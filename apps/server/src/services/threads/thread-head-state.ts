@@ -39,6 +39,8 @@ import {
 } from "./compaction-offer.js";
 import { decodeStoredEventRowCached } from "./stored-event-decode-cache.js";
 
+import { withAntigravityAccess } from "./antigravity-access.js";
+
 export interface ThreadHeadStateOptions {
   compactionOfferEnabled: boolean;
   extensionStateKinds: readonly string[];
@@ -204,6 +206,10 @@ export function readThreadHeadState(
     modelFallback: extractThreadTimelineModelFallback(fallbackEvents),
     pendingTodos: extractThreadTimelinePendingTodos(thread.status, todoEvents),
     providerCommands: extractThreadProviderCommands(stateEvents),
-    sessionOptions: extractThreadSessionOptions(stateEvents),
+    sessionOptions: withAntigravityAccess(
+      db,
+      thread,
+      extractThreadSessionOptions(stateEvents),
+    ),
   };
 }

@@ -1,3 +1,4 @@
+import { localeCatalogs } from "./inline-rename-locales.js";
 import {
   useCallback,
   useEffect,
@@ -10,6 +11,22 @@ import {
 } from "react";
 import { useIsCompactViewport } from "./hooks/use-compact-viewport";
 import { usePointerCoarse } from "./hooks/use-pointer-coarse";
+import {
+  createSharedTranslator,
+  getDocumentLocale,
+} from "../../lib/document-locale";
+
+const inlineRenameI18n = createSharedTranslator("shared-ui-inline-rename", {
+  en: {
+    sectionExists: "A section with this name already exists.",
+    itemMissing: "This item no longer exists.",
+    noPermission: "You do not have permission to rename this item.",
+    saveFailed: "Could not save the name. Try again.",
+    emptyName: "Name cannot be empty.",
+    maxLength: "Name must be {maxLength} characters or fewer.",
+  },
+  ...localeCatalogs,
+});
 
 export interface InlineRenameArgs {
   kind: "thread" | "project" | "section" | "environment" | "machine";
@@ -50,6 +67,7 @@ function readHttpError(error: unknown): HttpErrorShape | null {
 }
 
 export function renameError(error: unknown, kind: RenameSession["kind"]) {
+  const locale = getDocumentLocale();
   const http = readHttpError(error);
   if (http !== null) {
     if (
@@ -57,21 +75,27 @@ export function renameError(error: unknown, kind: RenameSession["kind"]) {
       (kind === "section" && http.status === 409)
     ) {
       return {
-        error: "A section with this name already exists.",
+        error: inlineRenameI18n.translate(locale, "sectionExists"),
         cannotRetry: false,
       };
     }
     if (http.status === 404 || http.status === 410) {
-      return { error: "This item no longer exists.", cannotRetry: true };
+      return {
+        error: inlineRenameI18n.translate(locale, "itemMissing"),
+        cannotRetry: true,
+      };
     }
     if (http.status === 401 || http.status === 403) {
       return {
-        error: "You do not have permission to rename this item.",
+        error: inlineRenameI18n.translate(locale, "noPermission"),
         cannotRetry: true,
       };
     }
   }
-  return { error: "Could not save the name. Try again.", cannotRetry: false };
+  return {
+    error: inlineRenameI18n.translate(locale, "saveFailed"),
+    cannotRetry: false,
+  };
 }
 
 export function useRenameController() {
@@ -104,12 +128,15 @@ export function useRenameController() {
       if (current.cannotRetry) return Promise.resolve(false);
       const value = current.draft.trim();
       const shouldClear = clear || (!value && Boolean(current.onClear));
+      const locale = getDocumentLocale();
       const error = shouldClear
         ? null
         : !value
-          ? "Name cannot be empty."
+          ? inlineRenameI18n.translate(locale, "emptyName")
           : current.maxLength && value.length > current.maxLength
-            ? `Name must be ${current.maxLength} characters or fewer.`
+            ? inlineRenameI18n.translate(locale, "maxLength", {
+                maxLength: current.maxLength,
+              })
             : null;
       if (error) {
         update({ ...current, error });

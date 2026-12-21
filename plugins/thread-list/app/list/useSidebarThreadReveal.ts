@@ -19,6 +19,7 @@ import {
   buildContributionGroupKey,
   type OrganizationMode as SidebarOrganizationMode,
 } from "../../shared/preferences.js";
+import { useAutomationThreadPartition } from "../model/automation-threads.js";
 import { useSidebarData } from "../model/use-sidebar-data.js";
 import {
   revealEnvironmentIdsAtom,
@@ -27,6 +28,7 @@ import {
   revealSidebarSectionIdsAtom,
   revealThreadSectionKeysAtom,
   sidebarOrganizationModeAtom,
+  sidebarSeparateAutomationThreadsAtom,
   revealContributionGroupKeysAtom,
 } from "../preferences/atoms.js";
 import { usePreferencesReady } from "../preferences/PreferencesSync.js";
@@ -83,14 +85,28 @@ export function useSidebarThreadReveal(): void {
   const { threadId: routedThreadId } = useBbContext();
   const { status, projects, personalProject } = useSidebarData();
   const preferencesReady = usePreferencesReady();
+  const separate = useAtomValue(sidebarSeparateAutomationThreadsAtom);
   const threads = useMemo<SidebarThread[]>(
     () => projects.flatMap((project) => project.threads),
     [projects],
   );
+  const { regular, automation, checkingAncestry } =
+    useAutomationThreadPartition(threads, separate);
+  const automationThreadIds = useMemo(
+    () => new Set(automation.map((thread) => thread.id)),
+    [automation],
+  );
+  const pendingSelectedAncestry =
+    separate &&
+    checkingAncestry &&
+    routedThreadId !== null &&
+    !regular.some((thread) => thread.id === routedThreadId) &&
+    !automationThreadIds.has(routedThreadId);
   useSidebarThreadRevealCore({
     selectedThreadId: routedThreadId ?? undefined,
     threads,
-    threadsReady: status === "ready",
+    automationThreadIds,
+    threadsReady: status === "ready" && !pendingSelectedAncestry,
     preferencesReady,
     personalProjectId: personalProject?.id ?? null,
   });
@@ -216,6 +232,7 @@ export function resolveThreadRevealExpansion({
 export interface SidebarThreadRevealInputs {
   selectedThreadId: string | undefined;
   threads: readonly SidebarThread[];
+  automationThreadIds?: ReadonlySet<string>;
   threadsReady: boolean;
   preferencesReady: boolean;
   personalProjectId: string | null;
@@ -224,6 +241,7 @@ export interface SidebarThreadRevealInputs {
 export function useSidebarThreadRevealCore({
   selectedThreadId,
   threads,
+  automationThreadIds,
   threadsReady,
   preferencesReady,
   personalProjectId,
@@ -300,6 +318,12 @@ export function useSidebarThreadRevealCore({
         threadId === step.navigationRevealId,
       );
       revealEnvironmentIds(environmentIdsToExpand);
+      if (automationThreadIds?.has(thread.id)) {
+        pendingGroupingReveal.current.delete(threadId);
+        if (threadId === navigationRevealId)
+          revealState.current.pendingNavigation = undefined;
+        continue;
+      }
       const isPinned = effectivePinnedThreadIds.has(thread.id);
       let awaitingGroup = providerKey !== null && !isPinned;
       if (providerKey && grouping && currentThread && !isPinned) {
@@ -346,6 +370,7 @@ export function useSidebarThreadRevealCore({
     grouping,
     revealContributionGroupKeys,
     threads,
+    automationThreadIds,
     threadById,
     effectivePinnedThreadIds,
     expandThreadAncestors,

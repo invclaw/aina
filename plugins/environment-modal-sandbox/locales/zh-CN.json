@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "Modal 云端沙盒 [Experimental]",
+    "description": "在按需创建的隔离云端沙盒中运行 bb 会话。"
+  }
+}

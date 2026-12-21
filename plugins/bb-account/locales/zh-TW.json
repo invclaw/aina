@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "bb 帳號",
+    "description": "將目前 bb 登入至你的 getbb.app 帳號，並保存用於遠端存取與代管服務的伺服器憑證。"
+  }
+}

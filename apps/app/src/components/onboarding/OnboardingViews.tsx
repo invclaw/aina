@@ -1,6 +1,7 @@
 import { ExpandableText } from "@bb/shared-ui/expandable-text";
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { useState, type ReactNode } from "react";
+import type { AppLocalePreference } from "@bb/domain";
 import type { ExperimentalProviderIconProps } from "@get-bb/plugin-sdk/app";
 import { Button } from "@bb/shared-ui/button";
 import { Checkbox } from "@bb/shared-ui/checkbox";
@@ -36,7 +37,17 @@ import {
   MACOS_WINDOW_DRAG_CLASS,
 } from "@/lib/bb-desktop";
 import {
+  useNamespaceI18n,
+  type TranslateFn,
+} from "@/lib/i18n/create-namespace";
+import {
+  onboardingI18n,
+  type OnboardingMessages,
+} from "@/lib/i18n/onboarding-messages";
+import { OnboardingStep1LanguageBar } from "./OnboardingLanguageControls";
+import {
   ONBOARDING_STEPS,
+  getOnboardingStepLabel,
   signInSiteName,
   type AgentSetupState,
   type AgentSignInView,
@@ -83,6 +94,7 @@ export function OnboardingLayout({
   onBack,
   onSelectStep,
 }: OnboardingLayoutProps) {
+  const { t } = useNamespaceI18n(onboardingI18n);
   const activeIndex = ONBOARDING_STEPS.findIndex((entry) => entry.id === step);
   return (
     <div
@@ -110,7 +122,7 @@ export function OnboardingLayout({
           className="h-5 w-6 shrink-0 select-none object-contain dark:invert"
         />
         <nav
-          aria-label="Setup steps"
+          aria-label={t("nav.ariaLabel")}
           className="col-start-2 row-start-1 flex min-w-0 items-center justify-center gap-1"
         >
           {ONBOARDING_STEPS.map((entry, index) => {
@@ -118,13 +130,18 @@ export function OnboardingLayout({
             const skipped = passed && (skippedSteps?.has(entry.id) ?? false);
             const done = passed && !skipped;
             const active = index === activeIndex;
+            const stepLabel = getOnboardingStepLabel(entry.id, t);
             return (
               <button
                 key={entry.id}
                 type="button"
                 disabled={!passed}
                 aria-current={active ? "step" : undefined}
-                aria-label={skipped ? `${entry.label} (skipped)` : entry.label}
+                aria-label={
+                  skipped
+                    ? t("nav.stepSkipped", { label: stepLabel })
+                    : stepLabel
+                }
                 onClick={() => onSelectStep(entry.id)}
                 className={cn(
                   "flex shrink-0 items-center gap-1.5 rounded-full px-1 py-1 text-xs font-medium transition-colors @xl/onboarding:px-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
@@ -156,7 +173,7 @@ export function OnboardingLayout({
                     !active && "sr-only @xl/onboarding:not-sr-only",
                   )}
                 >
-                  {entry.label}
+                  {stepLabel}
                 </span>
               </button>
             );
@@ -185,7 +202,7 @@ export function OnboardingLayout({
               {onBack ? (
                 <Button variant="ghost" size="sm" onClick={onBack}>
                   <Icon name="ArrowLeft" aria-hidden />
-                  Back
+                  {t("button.back")}
                 </Button>
               ) : null}
               <Button
@@ -223,33 +240,31 @@ export interface OnboardingAgent {
   expanded?: ReactNode;
 }
 
-const AGENT_STATUS_COPY = {
-  startingSignIn: "Starting sign in…",
-  signInFailed: "Sign-in didn't finish · try again",
-  updateNeeded: "Update needed",
-  unknown: "Couldn't check this agent",
-} as const;
-
 function installActionLabel(
   state: Extract<
     AgentSetupState,
     { status: "install" | "update" | "installFailed" | "installing" }
   >,
+  t: TranslateFn<OnboardingMessages>,
 ): string {
   return state.status === "installFailed"
-    ? "Retry"
+    ? t("agent.retry")
     : state.status === "update"
-      ? "Update"
-      : "Install";
+      ? t("agent.update")
+      : t("agent.install");
 }
 
-function terminalToggleLabel(terminalVisible: boolean): string {
-  return terminalVisible ? "Hide terminal" : "Show terminal";
+function terminalToggleLabel(
+  terminalVisible: boolean,
+  t: TranslateFn<OnboardingMessages>,
+): string {
+  return terminalVisible ? t("agent.hideTerminal") : t("agent.showTerminal");
 }
 
 function agentSubline(
   state: AgentSetupState,
   setup: "signIn" | "connect",
+  t: TranslateFn<OnboardingMessages>,
 ): string | null {
   switch (state.status) {
     case "ready":
@@ -257,20 +272,20 @@ function agentSubline(
     case "signIn":
       if (state.reason !== "failed") return null;
       return setup === "connect"
-        ? "Connecting didn't finish · try again"
-        : AGENT_STATUS_COPY.signInFailed;
+        ? t("agent.connectFailed")
+        : t("agent.signInFailed");
     case "update":
-      return state.detail ?? AGENT_STATUS_COPY.updateNeeded;
+      return state.detail ?? t("agent.updateNeeded");
     case "installFailed":
       return state.message;
     case "unknown":
-      return state.message ?? AGENT_STATUS_COPY.unknown;
+      return state.message ?? t("agent.unknownStatus");
     case "checkFailed":
       return state.message;
     case "signingIn":
       return setup === "connect"
-        ? "Choose a provider and sign in below."
-        : AGENT_STATUS_COPY.startingSignIn;
+        ? t("agent.chooseProviderBelow")
+        : t("agent.startingSignIn");
     case "install":
     case "installing":
       return null;
@@ -348,9 +363,11 @@ interface AgentRowHandlers {
 
 function RetryButton({
   retrying,
+  label,
   onClick,
 }: {
   retrying: boolean;
+  label: string;
   onClick: () => void;
 }) {
   return (
@@ -363,7 +380,7 @@ function RetryButton({
           aria-hidden
         />
       ) : null}
-      Retry
+      {label}
     </Button>
   );
 }
@@ -375,10 +392,11 @@ function AgentRow({
   onCancelSignIn,
   onRetryCheck,
 }: AgentRowHandlers & { agent: OnboardingAgent }) {
+  const { t } = useNamespaceI18n(onboardingI18n);
   const { state } = agent;
   const setup = agent.setup ?? "signIn";
   const hasSubline = agent.subline !== undefined && agent.subline !== null;
-  const statusSubline = hasSubline ? null : agentSubline(state, setup);
+  const statusSubline = hasSubline ? null : agentSubline(state, setup, t);
   const hasSubtitle = hasSubline || statusSubline !== null;
   const inProgress = state.status === "signingIn" && hasSubtitle;
   const errorLog = agentErrorLog(agent);
@@ -415,7 +433,7 @@ function AgentRow({
                 </span>
               ) : (
                 <ExpandableText
-                  expandLabel="Show details"
+                  expandLabel={t("agent.showDetails")}
                   className={cn(
                     "min-w-0 text-xs text-muted-foreground",
                     state.status === "ready" && "text-subtle-foreground",
@@ -430,7 +448,9 @@ function AgentRow({
                     expanded={detailsOpen}
                     onToggle={() => setDetailsOpen(!detailsOpen)}
                   >
-                    {detailsOpen ? "Hide details" : "Show details"}
+                    {detailsOpen
+                      ? t("agent.hideDetails")
+                      : t("agent.showDetails")}
                   </DisclosureToggle>
                 </span>
               )}
@@ -441,7 +461,7 @@ function AgentRow({
           {state.status === "ready" ? (
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Icon name="CircleCheck" aria-hidden className="size-3.5" />
-              Ready
+              {t("agent.ready")}
             </span>
           ) : null}
           {state.status === "signIn" && state.canSignIn ? (
@@ -455,7 +475,7 @@ function AgentRow({
                 provider={agent.provider}
                 className="size-4"
               />
-              Sign in
+              {t("agent.signIn")}
             </Button>
           ) : null}
           {state.status === "installing" ||
@@ -465,13 +485,13 @@ function AgentRow({
             state.canInstall) ? (
             <AgentActionButton
               agent={agent}
-              label={installActionLabel(state)}
+              label={installActionLabel(state, t)}
               busyLabel={
                 agent.installQueued === true
-                  ? "Waiting…"
+                  ? t("agent.waiting")
                   : state.status === "installing" && state.update
-                    ? "Updating…"
-                    : "Installing…"
+                    ? t("agent.updating")
+                    : t("agent.installing")
               }
               busy={state.status === "installing"}
               onClick={() => onInstall(agent.id)}
@@ -480,13 +500,14 @@ function AgentRow({
           {state.status === "checkFailed" ? (
             <RetryButton
               retrying={state.retrying}
+              label={t("agent.retry")}
               onClick={() => onRetryCheck(agent.id)}
             />
           ) : null}
           {state.status === "signingIn" ? (
             <RowDismissButton
-              label={`Cancel signing in to ${agent.name}`}
-              tooltip="Cancel"
+              label={t("agent.cancelSignInAria", { name: agent.name })}
+              tooltip={t("agent.cancel")}
               onClick={() => onCancelSignIn(agent.id)}
             />
           ) : null}
@@ -520,6 +541,8 @@ interface AgentStepProps extends AgentRowHandlers {
   agents: readonly (OnboardingAgent | AgentLoadingRow)[] | null;
   loadFailed: { message: string; retrying: boolean } | null;
   onRecheck: () => void;
+  showLanguageBar?: boolean;
+  onChangeLocalePreference?: (next: AppLocalePreference) => void;
 }
 
 export function AgentStep({
@@ -527,16 +550,24 @@ export function AgentStep({
   agents,
   loadFailed,
   onRecheck,
+  showLanguageBar = true,
+  onChangeLocalePreference,
   ...rowHandlers
 }: AgentStepProps) {
+  const { t } = useNamespaceI18n(onboardingI18n);
   return (
     <div className="flex flex-col gap-3">
+      {showLanguageBar ? (
+        <OnboardingStep1LanguageBar
+          onChangeLocalePreference={onChangeLocalePreference}
+        />
+      ) : null}
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Icon name="Laptop" aria-hidden className="size-3.5" />
         <span className="min-w-0 flex-1 truncate">
           {machineName === null
-            ? "Waiting for this computer to connect…"
-            : `On ${machineName}`}
+            ? t("agent.waitingForComputer")
+            : t("agent.onMachine", { machine: machineName })}
         </span>
       </div>
       {loadFailed !== null ? (
@@ -545,7 +576,11 @@ export function AgentStep({
             <span className="min-w-0 flex-1 text-xs text-muted-foreground">
               {loadFailed.message}
             </span>
-            <RetryButton retrying={loadFailed.retrying} onClick={onRecheck} />
+            <RetryButton
+              retrying={loadFailed.retrying}
+              label={t("agent.retry")}
+              onClick={onRecheck}
+            />
           </li>
         </ul>
       ) : agents === null ? (
@@ -565,10 +600,7 @@ export function AgentStep({
           )}
         </ul>
       )}
-      <p className="text-xs text-muted-foreground">
-        Don't see your agent? bb picks up other ACP agents once you have them
-        installed.
-      </p>
+      <p className="text-xs text-muted-foreground">{t("agent.acpHint")}</p>
     </div>
   );
 }
@@ -628,6 +660,7 @@ export function ProjectsStep({
   onAddFolder,
   onRetry,
 }: ProjectsStepProps) {
+  const { t } = useNamespaceI18n(onboardingI18n);
   if (status.kind === "scanning") {
     return (
       <div className="flex flex-col gap-3">
@@ -638,7 +671,7 @@ export function ProjectsStep({
             iconClassName="size-3.5"
             aria-hidden
           />
-          Looking for git repos you've touched recently…
+          {t("projects.scanning")}
         </div>
         <ul className={ONBOARDING_LIST_CLASS}>
           {[0, 1, 2, 3].map((index) => (
@@ -664,17 +697,17 @@ export function ProjectsStep({
           className="size-6 text-muted-foreground"
         />
         <p className="text-sm text-muted-foreground">
-          {status.kind === "error"
-            ? status.message
-            : "bb didn't find a git repo you've worked in over the last 30 days."}
+          {status.kind === "error" ? status.message : t("projects.empty")}
         </p>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" onClick={onRetry}>
-            {status.kind === "error" ? "Try again" : "Scan again"}
+            {status.kind === "error"
+              ? t("projects.tryAgain")
+              : t("projects.scanAgain")}
           </Button>
           <Button size="sm" variant="outline" onClick={onAddFolder}>
             <Icon name="FolderPlus" aria-hidden />
-            Choose a folder
+            {t("projects.chooseFolder")}
           </Button>
         </div>
       </div>
@@ -698,7 +731,9 @@ export function ProjectsStep({
           >
             <SelectAllCheckbox
               aria-label={
-                allSelected ? "Clear project selection" : "Select all projects"
+                allSelected
+                  ? t("projects.clearSelectionAria")
+                  : t("projects.selectAllAria")
               }
               checked={
                 allSelected ? true : selectedCount > 0 ? "indeterminate" : false
@@ -708,10 +743,10 @@ export function ProjectsStep({
                 allSelected ? onSelectNone() : onSelectAll()
               }
             />
-            Select all
+            {t("projects.selectAll")}
           </label>
           <span className="shrink-0 px-3 text-right tabular-nums">
-            Last active
+            {t("projects.lastActive")}
           </span>
         </li>
         {repos.map((repo) => (
@@ -745,7 +780,7 @@ export function ProjectsStep({
                 </span>
               </span>
               <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                {repo.added ? "Already added" : repo.lastActive}
+                {repo.added ? t("projects.alreadyAdded") : repo.lastActive}
               </span>
             </label>
           </li>
@@ -753,7 +788,7 @@ export function ProjectsStep({
       </ul>
       {status.truncated ? (
         <p className="text-xs text-muted-foreground">
-          The scan ran out of time, so some repos may be missing.
+          {t("projects.truncated")}
         </p>
       ) : null}
       <button
@@ -762,7 +797,7 @@ export function ProjectsStep({
         className="flex items-center gap-2 self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-state-hover hover:text-foreground"
       >
         <Icon name="FolderPlus" aria-hidden className="size-3.5" />
-        Add a folder that isn't listed
+        {t("projects.addUnlistedFolder")}
       </button>
     </div>
   );
@@ -825,7 +860,9 @@ export function OnboardingPluginCard({
   unavailableReason,
   onToggle,
 }: OnboardingPluginCardProps) {
+  const { t } = useNamespaceI18n(onboardingI18n);
   const disabled = unavailableReason !== null;
+  const authorLabel = t("plugins.officialAuthor");
   return (
     <PluginCard
       leading={
@@ -837,8 +874,8 @@ export function OnboardingPluginCard({
       density="compact"
       disabled={disabled}
       byline={
-        <PluginAuthorByline name="BB Official" github={null} official>
-          BB Official
+        <PluginAuthorByline name={authorLabel} github={null} official>
+          {authorLabel}
         </PluginAuthorByline>
       }
       footerAction={
@@ -852,11 +889,13 @@ export function OnboardingPluginCard({
             checked={enabled}
             disabled={disabled}
             onCheckedChange={onToggle}
-            aria-label={`Enable ${name}`}
+            aria-label={t("plugins.enableAria", { name })}
           />
         </label>
       }
-      openLabel={`${enabled ? "Turn off" : "Turn on"} ${name}`}
+      openLabel={
+        enabled ? t("plugins.turnOff", { name }) : t("plugins.turnOn", { name })
+      }
       onOpen={() => {
         if (!disabled) onToggle(!enabled);
       }}
@@ -897,14 +936,17 @@ export function AgentSignInInstruction({
   view: AgentSignInView;
   onOpenUrl: (url: string) => void;
 }) {
+  const { t } = useNamespaceI18n(onboardingI18n);
   const url = view.guide?.url ?? null;
   const userCode = view.guide?.userCode ?? null;
   const acceptsPastedCode = view.guide?.acceptsPastedCode ?? false;
   if (url === null) {
-    return view.terminalVisible ? (
-      <>Sign in to {agentName} in the terminal below.</>
-    ) : (
-      <>Sign in to {agentName} in the terminal.</>
+    return (
+      <>
+        {view.terminalVisible
+          ? t("agent.signInTerminalBelow", { name: agentName })
+          : t("agent.signInTerminal", { name: agentName })}
+      </>
     );
   }
   const siteName = signInSiteName(url);
@@ -916,17 +958,40 @@ export function AgentSignInInstruction({
         return true;
       }}
     >
-      {siteName ?? "your browser"}
+      {siteName ?? t("agent.yourBrowser")}
     </InlineTextLink>
   );
-  const place = siteName === null ? <>in {link}</> : <>on {link}</>;
   if (userCode !== null) {
-    return <>Enter this code {place}.</>;
+    return (
+      <>
+        {siteName === null
+          ? t("agent.enterCodeInPrefix")
+          : t("agent.enterCodeOnPrefix")}
+        {link}
+        {t("agent.enterCodeSuffix")}
+      </>
+    );
   }
   if (acceptsPastedCode) {
-    return <>Sign in {place}, then paste the code it shows you.</>;
+    return (
+      <>
+        {siteName === null
+          ? t("agent.pasteCodeInPrefix")
+          : t("agent.pasteCodeOnPrefix")}
+        {link}
+        {t("agent.pasteCodeSuffix")}
+      </>
+    );
   }
-  return <>Sign in {place}.</>;
+  return (
+    <>
+      {siteName === null
+        ? t("agent.signInInPrefix")
+        : t("agent.signInOnPrefix")}
+      {link}
+      {t("agent.signInSuffix")}
+    </>
+  );
 }
 
 interface AgentSignInPanelProps {
@@ -954,6 +1019,7 @@ export function AgentSignInPanel({
   onCopy,
   onToggleTerminal,
 }: AgentSignInPanelProps) {
+  const { t } = useNamespaceI18n(onboardingI18n);
   const url = view.guide?.url ?? null;
   const userCode = view.guide?.userCode ?? null;
   const acceptsPastedCode = view.guide?.acceptsPastedCode ?? false;
@@ -963,13 +1029,13 @@ export function AgentSignInPanel({
       ? {
           kind: "code",
           code: userCode,
-          label: `${agentName} sign-in code`,
+          label: t("agent.signInCodeLabel", { name: agentName }),
           onCopyCode: onCopy,
         }
       : url !== null && acceptsPastedCode
         ? {
             kind: "paste",
-            label: `${agentName} authorization code`,
+            label: t("agent.authCodeLabel", { name: agentName }),
             value: code,
             onChange: onCodeChange,
             onSubmit: onSubmitCode,
@@ -979,14 +1045,16 @@ export function AgentSignInPanel({
   return (
     <div className="mt-3">
       <SignInPanel
-        status={!connect && codeSubmitted ? "Finishing sign-in…" : undefined}
+        status={
+          !connect && codeSubmitted ? t("agent.finishingSignIn") : undefined
+        }
         variant={variant}
         toggles={
           <DisclosureToggle
             expanded={view.terminalVisible}
             onToggle={onToggleTerminal}
           >
-            {terminalToggleLabel(view.terminalVisible)}
+            {terminalToggleLabel(view.terminalVisible, t)}
           </DisclosureToggle>
         }
         expanded={
@@ -1012,26 +1080,34 @@ export function DevicesStep({
   onAddMachine: () => void;
   onCloseAddMachine: () => void;
 }) {
+  const { t } = useNamespaceI18n(onboardingI18n);
   const open = addMachinePanel !== null;
   return (
     <div className="flex flex-col gap-3">
       {connectSection === null ? null : (
-        <SetupOptionGroup label="Where you use bb" labelHidden={!showMachines}>
+        <SetupOptionGroup
+          label={t("devices.whereYouUseBb")}
+          labelHidden={!showMachines}
+        >
           {connectSection}
         </SetupOptionGroup>
       )}
       {showMachines ? (
-        <SetupOptionGroup label="Where agents run">
+        <SetupOptionGroup label={t("devices.whereAgentsRun")}>
           <SetupOptionRow
             icon="Laptop"
-            title="Add another machine"
-            description={`${hostName === null ? "This computer" : `This computer, ${hostName},`} is your bb server. Add laptops or cloud machines that connect to it and run agents. Manage machines anytime in Settings > Machines.`}
+            title={t("devices.addAnotherMachine")}
+            description={
+              hostName === null
+                ? t("devices.thisComputerDesc")
+                : t("devices.namedComputerDesc", { hostName })
+            }
             actionStaysInline={open}
             action={
               open ? (
                 <RowDismissButton
-                  label="Close adding a machine"
-                  tooltip="Close"
+                  label={t("devices.closeAddMachineAria")}
+                  tooltip={t("devices.closeTooltip")}
                   onClick={onCloseAddMachine}
                 />
               ) : (
@@ -1041,7 +1117,7 @@ export function DevicesStep({
                   variant="outline"
                   onClick={onAddMachine}
                 >
-                  Add a machine
+                  {t("devices.addMachineButton")}
                 </Button>
               )
             }

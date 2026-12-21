@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "name": "任务看板",
+    "description": "在 BB 中规划与追踪任务、委派给智能体执行，并保持任务上下文与执行会话联动。"
+  },
+  "commands": {
+    "new-task": {
+      "title": "新建任务"
+    }
+  },
+  "navPanels": {
+    "tasks": {
+      "title": "任务"
+    }
+  }
+}

@@ -21,8 +21,14 @@ import {
   RESERVED_ACP_PROVIDER_IDS,
 } from "./src/known-agents.js";
 
+const RESERVED_AND_MIGRATED_PROVIDER_IDS = new Set([
+  ...RESERVED_ACP_PROVIDER_IDS,
+  "acp-agy",
+  "acp-antigravity",
+]);
+
 const CUSTOM_AGENTS_SETTING_DESCRIPTION =
-  "A JSON array of ACP agents to add. Each entry needs id, displayName and command; see the guide for the optional fields.";
+  "A JSON array of ACP agents to add. Each entry needs id, displayName and command; see the guide for the optional fields. Legacy agy and antigravity profiles are inactive. Configure Antigravity in its own plugin.";
 
 const REGISTRY_PROVIDER_IDS_OF_SHIPPED_AGENTS = ["acp-grok-build"];
 
@@ -69,19 +75,12 @@ export default async function acpProvidersPlugin(
   const shippedAgents = [...KNOWN_ACP_AGENTS, ...extras];
   const host = bb.hosts.experimental_client({ contract: acpHostContract });
   const settings = bb.settings.define({
-    preferBundledAgy: {
-      type: "boolean",
-      label: "Use bundled AGY for an existing AGY profile",
-      description:
-        "Use the bundled Full access adapter while retaining the custom command for switching back.",
-      default: false,
-    },
     customAgents: {
       type: "string",
       label: "Custom agents",
       description: bin
         ? CUSTOM_AGENTS_SETTING_DESCRIPTION +
-          " Custom agy and cursor-sdk entries here or in acp-extensions take precedence. Remove the entry and restart BB to switch to the bundled adapter."
+          " Custom cursor-sdk entries take precedence. Remove the Cursor entry and restart BB to switch to the bundled adapter."
         : CUSTOM_AGENTS_SETTING_DESCRIPTION,
       experimental_multiline: true,
       experimental_schema: z.string().superRefine((value, context) => {
@@ -171,7 +170,6 @@ export default async function acpProvidersPlugin(
   type Settings = Awaited<ReturnType<typeof settings.get>>;
   async function resolveAndReconcile({
     customAgents: settingValue,
-    preferBundledAgy,
   }: Settings): Promise<void> {
     external = await externalProviderIds(bb);
     if (probeAbort.signal.aborted) return;
@@ -183,7 +181,7 @@ export default async function acpProvidersPlugin(
     }
     const resolved = resolveConfiguredAcpAgents({
       settingValue,
-      reservedProviderIds: RESERVED_ACP_PROVIDER_IDS,
+      reservedProviderIds: RESERVED_AND_MIGRATED_PROVIDER_IDS,
       shippedAgents: KNOWN_ACP_AGENTS,
     });
     for (const warning of resolved.warnings) {
@@ -198,31 +196,13 @@ export default async function acpProvidersPlugin(
         agent.icon === "Zap";
       agents.set(
         agent.id,
-        preferBundledAgy && bundled?.enhanced === "agy"
+        bundled?.enhanced !== undefined && useBundledIcon
           ? {
-              ...bundled,
-              displayName: agent.displayName,
-              icon: useBundledIcon ? bundled.icon : agent.icon,
-              iconTint:
-                agent.iconTint ??
-                (useBundledIcon ? bundled.iconTint : undefined),
-              launch: {
-                ...bundled.launch,
-                displayName: agent.displayName,
-                env: agent.launch.env,
-                ...(agent.launch.cwd ? { cwd: agent.launch.cwd } : {}),
-                nativeSkillRoots:
-                  agent.launch.nativeSkillRoots ??
-                  bundled.launch.nativeSkillRoots,
-              },
+              ...agent,
+              icon: bundled.icon,
+              iconTint: agent.iconTint ?? bundled.iconTint,
             }
-          : bundled?.enhanced !== undefined && useBundledIcon
-            ? {
-                ...agent,
-                icon: bundled.icon,
-                iconTint: agent.iconTint ?? bundled.iconTint,
-              }
-            : agent,
+          : agent,
       );
     }
     for (const id of external) agents.delete(id);
@@ -277,6 +257,7 @@ export default async function acpProvidersPlugin(
         { hostId, signal },
       );
     } catch (error) {
+      if (byLaunch.get(key) === null) byLaunch.delete(key);
       bb.log.debug(
         `Could not probe ${agent.id} on host ${hostId}: ${String(error)}`,
       );
@@ -311,6 +292,7 @@ export default async function acpProvidersPlugin(
         );
       return new Set([
         ...external,
+        ...RESERVED_AND_MIGRATED_PROVIDER_IDS,
         ...shippedAgents.map((agent) => agent.id),
         ...REGISTRY_PROVIDER_IDS_OF_SHIPPED_AGENTS,
       ]);
@@ -320,7 +302,7 @@ export default async function acpProvidersPlugin(
   let initial = await settings.get();
   const active = resolveOverlappingAcpAgents(
     initial.customAgents,
-    RESERVED_ACP_PROVIDER_IDS,
+    RESERVED_AND_MIGRATED_PROVIDER_IDS,
   );
   if (active !== undefined) {
     try {

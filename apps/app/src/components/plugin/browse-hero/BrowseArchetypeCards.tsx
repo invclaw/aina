@@ -1,24 +1,35 @@
+import { useMemo } from "react";
 import { TooltipProvider } from "@bb/shared-ui/tooltip";
 import { ShowcaseExampleCard } from "@/components/showcase-hero/ShowcaseArchetypeCards";
+import { briefPrompt } from "@bb/client-core";
 import {
-  BROWSE_ARCHETYPES,
-  UTILITY_EXAMPLES,
-  briefPrompt,
-} from "@bb/client-core";
+  getLocalizedBrowseArchetypes,
+  getLocalizedUtilityExamples,
+  pluginsI18n,
+} from "@/components/plugin/plugins-i18n";
 
 export function BrowseArchetypeCards({
   onCreate,
 }: {
   onCreate: (prompt: string) => void;
 }) {
+  const { locale, t } = pluginsI18n.useTranslate();
+  const archetypes = useMemo(
+    () => getLocalizedBrowseArchetypes(locale),
+    [locale],
+  );
+  const utilities = useMemo(
+    () => getLocalizedUtilityExamples(locale),
+    [locale],
+  );
   return (
     <TooltipProvider delayDuration={250}>
       <section>
         <h3 className="text-xs font-medium text-subtle-foreground">
-          Start from an example
+          {t("startFromExample")}
         </h3>
         <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-2">
-          {BROWSE_ARCHETYPES.map((archetype) => (
+          {archetypes.map((archetype) => (
             <ShowcaseExampleCard
               key={archetype.id}
               icon={archetype.icon}
@@ -30,15 +41,17 @@ export function BrowseArchetypeCards({
           ))}
         </div>
         <h4 className="mt-5 text-2xs font-medium text-subtle-foreground">
-          Explore plugin capabilities
+          {t("exploreCapabilities")}
         </h4>
         <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-2">
-          {UTILITY_EXAMPLES.map((example) => (
+          {utilities.map((example) => (
             <ShowcaseExampleCard
               key={example.id}
               icon={example.icon}
               title={example.label}
-              description={example.brief}
+              description={
+                "displayBrief" in example ? example.displayBrief : example.brief
+              }
               tooltip={briefPrompt(example)}
               onClick={() => onCreate(briefPrompt(example))}
             />

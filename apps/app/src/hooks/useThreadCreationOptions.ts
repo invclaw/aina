@@ -1,8 +1,4 @@
-import {
-  distinctProviderOptions,
-  selectReadyProvider,
-  showFixedPermission,
-} from "bb-plugin-provider-acp/enhanced-policy";
+import { showFixedPermission } from "bb-plugin-provider-acp/enhanced-policy";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   AvailableModel,
@@ -38,6 +34,8 @@ import {
 import { PERMISSION_MODE_OPTIONS } from "@/lib/permission-mode-options";
 import { useRootComposeReuseEnvironment } from "@/lib/root-compose-selection";
 import { getProviderIconInfo } from "@/lib/provider-icon";
+import { usePluginSlotKind } from "@/lib/plugin-slots";
+import { computeProviderProfileHues } from "@/components/pickers/provider-profile-tabs";
 import {
   DEFAULT_SERVICE_TIER,
   permissionModeRank,
@@ -452,7 +450,7 @@ export function useThreadCreationOptions(
         (provider) => provider.providerId,
       ).filter((provider) => provider.status === "ready")
     : [];
-  const queriedReadyProviderId = selectReadyProvider(readyProviders);
+  const queriedReadyProviderId = readyProviders[0]?.providerId;
   const readyProviderId =
     initialReadyProvider.status === "resolved"
       ? visibleProviderId(
@@ -489,20 +487,12 @@ export function useThreadCreationOptions(
   const hostsQuery = useHosts();
   const providers = executionOptionsQuery.data?.providers ?? EMPTY_PROVIDERS;
   const visibleProviders = useMemo(() => {
-    const visible = selectVisibleProviders(
+    return selectVisibleProviders(
       providers,
       hiddenProviderIds,
       (provider) => provider.id,
     );
-    return prefersVisibleProviderSelection
-      ? distinctProviderOptions(visible, rawSelectedProviderId)
-      : visible;
-  }, [
-    providers,
-    hiddenProviderIds,
-    prefersVisibleProviderSelection,
-    rawSelectedProviderId,
-  ]);
+  }, [providers, hiddenProviderIds]);
   const isLoadingModels =
     executionOptionsQueryEnabled &&
     (executionOptionsQuery.isLoading ||
@@ -599,24 +589,34 @@ export function useThreadCreationOptions(
     [effectiveProviderId, providers],
   );
 
+  const providerIconSlots = usePluginSlotKind("providerIcons");
+  const providerProfileHues = useMemo(() => {
+    const visibleIds = new Set(visibleProviders.map((p) => p.id));
+    return computeProviderProfileHues(providers, visibleIds, providerIconSlots);
+  }, [providerIconSlots, providers, visibleProviders]);
+
   const providerOptions = useMemo(
     (): ProviderPickerOption[] =>
-      visibleProviders.map((p) => ({
-        value: p.id,
-        label: p.displayName,
-        ...(p.pluginId === undefined ? {} : { pluginId: p.pluginId }),
-        icon: getProviderIconInfo("agent", p.id, p)?.icon,
-        ...(p.strings?.brandPrefix === undefined
-          ? {}
-          : { brandPrefix: p.strings.brandPrefix }),
-        ...(p.strings?.planModeCopy === undefined
-          ? {}
-          : { planModeCopy: p.strings.planModeCopy }),
-        ...(p.strings?.installUrl === undefined
-          ? {}
-          : { installUrl: p.strings.installUrl }),
-      })),
-    [visibleProviders],
+      visibleProviders.map((p) => {
+        const profileHue = providerProfileHues.get(p.id);
+        return {
+          value: p.id,
+          label: p.displayName,
+          ...(p.pluginId === undefined ? {} : { pluginId: p.pluginId }),
+          icon: getProviderIconInfo("agent", p.id, p)?.icon,
+          ...(profileHue === undefined ? {} : { profileHue }),
+          ...(p.strings?.brandPrefix === undefined
+            ? {}
+            : { brandPrefix: p.strings.brandPrefix }),
+          ...(p.strings?.planModeCopy === undefined
+            ? {}
+            : { planModeCopy: p.strings.planModeCopy }),
+          ...(p.strings?.installUrl === undefined
+            ? {}
+            : { installUrl: p.strings.installUrl }),
+        };
+      }),
+    [providerProfileHues, visibleProviders],
   );
 
   const baseCatalogSelection = useMemo(

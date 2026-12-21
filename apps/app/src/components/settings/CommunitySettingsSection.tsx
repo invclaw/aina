@@ -6,12 +6,15 @@ import {
   SettingsWithControl,
 } from "@bb/shared-ui/settings-section";
 import { BUG_REPORT_NEW_ISSUE_URL } from "@/lib/bug-report-url";
+import { useNamespaceI18n } from "@/lib/i18n/create-namespace";
+import { settingsI18n } from "@/lib/i18n/settings-messages";
 import { openUrlInExternalBrowser } from "@/lib/url-open-routing";
 
 const DISCORD_INVITE_URL = "https://discord.gg/kvBU6tJhcJ";
 const GITHUB_REPO_URL = "https://github.com/get-bb/bb";
 
 interface CommunityLinkRowProps {
+  anchor?: string;
   description: string;
   href: string;
   icon: IconName;
@@ -21,6 +24,7 @@ interface CommunityLinkRowProps {
 }
 
 function CommunityLinkRow({
+  anchor,
   description,
   href,
   icon,
@@ -29,7 +33,11 @@ function CommunityLinkRow({
   openLabel,
 }: CommunityLinkRowProps) {
   return (
-    <SettingsWithControl label={label} description={description}>
+    <SettingsWithControl
+      anchor={anchor}
+      label={label}
+      description={description}
+    >
       <Button
         type="button"
         variant="outline"
@@ -60,13 +68,15 @@ export function CommunitySettingsSection({
   onReplaySetupGuide,
   setupGuideDisabled,
 }: CommunitySettingsSectionProps) {
+  const { t } = useNamespaceI18n(settingsI18n);
   return (
     <>
-      <SettingsSection title="Help">
+      <SettingsSection anchor="Help" title={t("community.helpTitle")}>
         <div className="space-y-5">
           <SettingsWithControl
-            label="Setup guide"
-            description="Walk through connecting an agent, adding projects, plugins, and devices again."
+            anchor="Setup guide"
+            label={t("community.setupGuideLabel")}
+            description={t("community.setupGuideDescription")}
           >
             <Button
               type="button"
@@ -75,34 +85,37 @@ export function CommunitySettingsSection({
               disabled={setupGuideDisabled}
               onClick={onReplaySetupGuide}
             >
-              Show setup guide
+              {t("community.showSetupGuide")}
             </Button>
           </SettingsWithControl>
           <CommunityLinkRow
-            label="Report a bug"
-            description="Open a GitHub issue to report a bug or request a feature."
+            anchor="Report a bug"
+            label={t("community.reportBugLabel")}
+            description={t("community.reportBugDescription")}
             href={BUG_REPORT_NEW_ISSUE_URL}
             icon="Bug"
-            openLabel="Report a bug"
+            openLabel={t("community.reportBugLabel")}
           />
         </div>
       </SettingsSection>
-      <SettingsSection title="Community">
+      <SettingsSection anchor="Community" title={t("community.communityTitle")}>
         <div className="space-y-5">
           <CommunityLinkRow
+            anchor="Discord"
             label="Discord"
-            description="Join the server for support, feedback, and announcements."
+            description={t("community.discordDescription")}
             href={DISCORD_INVITE_URL}
             icon="DiscordLogo"
             iconClassName="text-brand-discord"
-            openLabel="Join Discord"
+            openLabel={t("community.joinDiscord")}
           />
           <CommunityLinkRow
+            anchor="GitHub"
             label="GitHub"
-            description="Source code, issues, and releases for the bb project."
+            description={t("community.githubDescription")}
             href={GITHUB_REPO_URL}
             icon="GithubLogo"
-            openLabel="View on GitHub"
+            openLabel={t("community.viewOnGithub")}
           />
         </div>
       </SettingsSection>

@@ -54,7 +54,19 @@ function Results({ threadId }: { threadId: string }) {
     if (enabled) return showSearchHighlights(threadId, query);
   }, [enabled, threadId, query]);
   const data = enabled ? result.data : undefined;
-  const total = data?.total ?? 0;
+  const [knownTotal, setKnownTotal] = useState<{
+    query: string;
+    total: number;
+  } | null>(null);
+  if (
+    data !== undefined &&
+    (knownTotal?.query !== query || knownTotal.total !== data.total)
+  ) {
+    setKnownTotal({ query, total: data.total });
+  }
+  const total =
+    data?.total ??
+    (enabled && knownTotal?.query === query ? knownTotal.total : 0);
   const select = useCallback(
     (index: number) => {
       if (index !== active) revealed.current = null;
@@ -81,6 +93,7 @@ function Results({ threadId }: { threadId: string }) {
   useEffect(() => {
     if (!visible) return;
     input.current?.focus();
+    input.current?.select();
   }, [visible]);
   useEffect(() => {
     if (!visible) return;

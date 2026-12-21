@@ -1,3 +1,4 @@
+import { localeCatalogs } from "./GitDiffToolbar-locales.js";
 import {
   DEFAULT_DIFF_FILE_FILTERS,
   hasDiffFileFilters,
@@ -42,12 +43,46 @@ import type {
   GitDiffDisplayMode,
   GitDiffDisplayModeChangeHandler,
 } from "./git-diff-view-preferences.js";
+import { experimental_createPluginI18n } from "@get-bb/plugin-sdk/app";
 import { cn } from "@bb/shared-ui/lib/utils";
 import type { GitDiffStats } from "@bb/shared-ui/git-diff/parsing";
 import { isNonImeKey } from "@/lib/ime-keyboard";
 import { useDiffToolbarLeading } from "./WorktreeSelector.js";
 
 const GIT_DIFF_SELECTOR_MENU_MIN_WIDTH = "20rem";
+
+const gitDiffToolbarI18n = experimental_createPluginI18n({
+  en: {
+    filterByPathAria: "Filter changed files by path",
+    filterPlaceholder: "Filter files, e.g. *.md, docs/**, !*.test.ts",
+    clearFileFilter: "Clear file filter",
+    expandAllFiles: "Expand all files",
+    collapseAllFiles: "Collapse all files",
+    noChanges: "No changes",
+    noFilesMatchFilter: "No files match filter",
+    truncatedOne: "{count}+ file",
+    truncatedMany: "{count}+ files",
+    filteredFiles: "{shown} of {total} files",
+    filteredFilesTitle: "{shown} of {total} changed files match the filter",
+    loadingChanges: "Loading changes",
+    shownPrefix: " · shown ",
+    searchFilenames: "Search filenames",
+    closeFilenameSearch: "Close filename search",
+    filterFiles: "Filter files",
+    fileExtensions: "File extensions",
+    allTypes: "All types",
+    noExtension: "No extension",
+    deletedFiles: "Deleted files",
+    viewedFiles: "Viewed files",
+    resetFilters: "Reset filters",
+    diffSettings: "Diff settings",
+    unified: "Unified",
+    split: "Split",
+    wrapLines: "Wrap lines",
+    hideWhitespace: "Hide whitespace",
+  },
+  ...localeCatalogs,
+});
 
 export interface GitDiffSelectionOption {
   value: string;
@@ -156,6 +191,7 @@ function GitDiffFileFilterInput({
   value,
   onChange,
 }: GitDiffFileFilterInputProps) {
+  const { t } = gitDiffToolbarI18n.useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const isPointerCoarse = usePointerCoarse();
 
@@ -172,14 +208,14 @@ function GitDiffFileFilterInput({
       </span>
       <Input
         ref={inputRef}
-        aria-label="Filter changed files by path"
+        aria-label={t("filterByPathAria")}
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
         className={cn(
           "h-8 rounded-lg border-border pl-12 pr-8 text-xs focus-visible:border-border focus-visible:ring-0 max-md:pointer-coarse:h-10 max-md:pointer-coarse:text-base",
         )}
-        placeholder="Filter files, e.g. *.md, docs/**, !*.test.ts"
+        placeholder={t("filterPlaceholder")}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
@@ -193,7 +229,7 @@ function GitDiffFileFilterInput({
         <button
           type="button"
           className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center text-muted-foreground hover:text-foreground"
-          aria-label="Clear file filter"
+          aria-label={t("clearFileFilter")}
           onClick={() => {
             onChange("");
             inputRef.current?.focus();
@@ -273,19 +309,33 @@ export function GitDiffToolbar({
   ignoreWhitespace,
   onIgnoreWhitespaceChange,
 }: GitDiffToolbarProps) {
+  const { locale, t } = gitDiffToolbarI18n.useI18n();
   const collapseAllLabel = areAllFilesCollapsed
-    ? "Expand all files"
-    : "Collapse all files";
+    ? t("expandAllFiles")
+    : t("collapseAllFiles");
+  const localizedCollapseDisabledReason =
+    collapseAllDisabledReason === "No changes"
+      ? t("noChanges")
+      : collapseAllDisabledReason === "No files match filter"
+        ? t("noFilesMatchFilter")
+        : null;
   const rootRef = useRef<HTMLDivElement>(null!);
   const rootWidth = useMeasuredValue(rootRef, readContentBoxWidth, 0);
   const leading = useDiffToolbarLeading();
   const changeTally = { ...stats, lineStatsComplete: true };
   const completeSummary = formatChangeSummary(changeTally);
-  const truncatedFilesLabel = `${stats.filesCount}+ file${stats.filesCount === 1 ? "" : "s"}`;
+  const truncatedFilesLabel = t(
+    stats.filesCount === 1 ? "truncatedOne" : "truncatedMany",
+    { count: stats.filesCount },
+  );
   const hasShownLineChanges = stats.insertions > 0 || stats.deletions > 0;
   const isFiltering =
     Boolean(fileFilter?.trim()) || hasDiffFileFilters(filters);
-  const filteredFilesLabel = `${stats.filesCount} of ${totalFilesCount}${isTruncated ? "+" : ""} files`;
+  const totalWithPlus = `${totalFilesCount}${isTruncated ? "+" : ""}`;
+  const filteredFilesLabel = t("filteredFiles", {
+    shown: stats.filesCount,
+    total: totalWithPlus,
+  });
 
   return (
     <div ref={rootRef} className="px-4 pb-3 pt-3">
@@ -325,16 +375,21 @@ export function GitDiffToolbar({
             data-testid="git-diff-toolbar-summary"
             title={
               isFiltering
-                ? `${stats.filesCount} of ${totalFilesCount}${isTruncated ? "+" : ""} changed files match the filter`
+                ? t("filteredFilesTitle", {
+                    shown: stats.filesCount,
+                    total: totalWithPlus,
+                  })
                 : isTruncated
-                  ? `Showing the first ${stats.filesCount} changed file${stats.filesCount === 1 ? "" : "s"}; shown slice: ${stats.insertions} insertion${stats.insertions === 1 ? "" : "s"}, ${stats.deletions} deletion${stats.deletions === 1 ? "" : "s"}`
+                  ? locale === "en"
+                    ? `Showing the first ${stats.filesCount} changed file${stats.filesCount === 1 ? "" : "s"}; shown slice: ${stats.insertions} insertion${stats.insertions === 1 ? "" : "s"}, ${stats.deletions} deletion${stats.deletions === 1 ? "" : "s"}`
+                    : `${truncatedFilesLabel} (+${stats.insertions} / -${stats.deletions})`
                   : completeSummary
             }
           >
             {isStatsLoading ? (
               <Skeleton
                 role="status"
-                aria-label="Loading changes"
+                aria-label={t("loadingChanges")}
                 className="inline-block h-3 w-24 rounded-sm align-middle"
               />
             ) : isFiltering ? (
@@ -355,7 +410,7 @@ export function GitDiffToolbar({
                 {truncatedFilesLabel}
                 {hasShownLineChanges ? (
                   <>
-                    {" · shown "}
+                    {t("shownPrefix")}
                     <DiffStatsTally
                       insertions={stats.insertions}
                       deletions={stats.deletions}
@@ -384,8 +439,8 @@ export function GitDiffToolbar({
               }
               aria-label={
                 fileFilter === null
-                  ? "Search filenames"
-                  : "Close filename search"
+                  ? t("searchFilenames")
+                  : t("closeFilenameSearch")
               }
               aria-pressed={fileFilter !== null}
             >
@@ -401,7 +456,7 @@ export function GitDiffToolbar({
                     COARSE_POINTER_COMPACT_ICON_BUTTON_CLASS,
                     "relative text-muted-foreground",
                   )}
-                  aria-label="Filter files"
+                  aria-label={t("filterFiles")}
                   aria-pressed={isFiltering}
                 >
                   <Icon name="Filter" />
@@ -414,7 +469,7 @@ export function GitDiffToolbar({
                 align="end"
                 className="max-h-80 overflow-y-auto min-w-48"
               >
-                <DropdownMenuLabel>File extensions</DropdownMenuLabel>
+                <DropdownMenuLabel>{t("fileExtensions")}</DropdownMenuLabel>
                 <DropdownMenuCheckboxItem
                   checked={filters.selectedExtensions.length === 0}
                   onSelect={(event) => event.preventDefault()}
@@ -422,7 +477,7 @@ export function GitDiffToolbar({
                     onFiltersChange({ ...filters, selectedExtensions: [] })
                   }
                 >
-                  All types
+                  {t("allTypes")}
                 </DropdownMenuCheckboxItem>
                 {extensionCounts.map(([extension, count]) => (
                   <DropdownMenuCheckboxItem
@@ -441,7 +496,7 @@ export function GitDiffToolbar({
                     }
                   >
                     <span className="flex w-full items-center justify-between gap-6">
-                      <span>{extension || "No extension"}</span>
+                      <span>{extension || t("noExtension")}</span>
                       <span className="rounded-full bg-muted px-1.5 text-muted-foreground tabular-nums">
                         {count}
                       </span>
@@ -456,7 +511,7 @@ export function GitDiffToolbar({
                     onFiltersChange({ ...filters, showDeleted })
                   }
                 >
-                  Deleted files
+                  {t("deletedFiles")}
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem
                   checked={filters.showViewed}
@@ -465,7 +520,7 @@ export function GitDiffToolbar({
                     onFiltersChange({ ...filters, showViewed })
                   }
                 >
-                  Viewed files
+                  {t("viewedFiles")}
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -475,7 +530,7 @@ export function GitDiffToolbar({
                     onFileFilterChange(fileFilter === null ? null : "");
                   }}
                 >
-                  Reset filters
+                  {t("resetFilters")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -487,7 +542,7 @@ export function GitDiffToolbar({
                     role={isCollapseAllDisabled ? "group" : undefined}
                     aria-label={
                       isCollapseAllDisabled
-                        ? (collapseAllDisabledReason ?? collapseAllLabel)
+                        ? (localizedCollapseDisabledReason ?? collapseAllLabel)
                         : undefined
                     }
                     tabIndex={isCollapseAllDisabled ? 0 : undefined}
@@ -513,7 +568,7 @@ export function GitDiffToolbar({
                   </span>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
-                  {collapseAllDisabledReason ?? collapseAllLabel}
+                  {localizedCollapseDisabledReason ?? collapseAllLabel}
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -527,7 +582,7 @@ export function GitDiffToolbar({
                     COARSE_POINTER_COMPACT_ICON_BUTTON_CLASS,
                     "text-muted-foreground",
                   )}
-                  aria-label="Diff settings"
+                  aria-label={t("diffSettings")}
                 >
                   <Icon name="Settings" />
                 </Button>
@@ -537,13 +592,13 @@ export function GitDiffToolbar({
                   checked={displayMode === "unified"}
                   onCheckedChange={() => onDisplayModeChange("unified")}
                 >
-                  Unified
+                  {t("unified")}
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem
                   checked={displayMode === "split"}
                   onCheckedChange={() => onDisplayModeChange("split")}
                 >
-                  Split
+                  {t("split")}
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuCheckboxItem
@@ -552,13 +607,13 @@ export function GitDiffToolbar({
                     onLineOverflowModeChange(checked ? "wrap" : "scroll")
                   }
                 >
-                  Wrap lines
+                  {t("wrapLines")}
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem
                   checked={ignoreWhitespace}
                   onCheckedChange={onIgnoreWhitespaceChange}
                 >
-                  Hide whitespace
+                  {t("hideWhitespace")}
                 </DropdownMenuCheckboxItem>
               </DropdownMenuContent>
             </DropdownMenu>

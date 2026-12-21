@@ -1,4 +1,6 @@
+import { localeCatalogs } from "./row-locales.js";
 import type { ReactNode } from "react";
+import { createSharedTranslator } from "../../../lib/document-locale";
 import { Button } from "../button";
 import { EmptyStatePanel } from "../empty-state";
 import {
@@ -19,6 +21,11 @@ import {
 } from "../tooltip";
 import { cn } from "../../../lib/utils";
 import { HOVER_REVEAL_NO_HOVER_VISIBLE_CLASS } from "../hover-reveal";
+
+const messages = createSharedTranslator("shared-ui-resource-row", {
+  en: { retry: "Retry" },
+  ...localeCatalogs,
+});
 
 export function targetsResourceAction(event: {
   currentTarget: Element;
@@ -372,6 +379,7 @@ export function ResourceListState({
   layout?: "list" | "detail";
   maxWidthClassName?: string;
 }) {
+  const { t } = messages.useTranslate();
   const frame = (children: ReactNode) =>
     layout === "detail" ? (
       <div
@@ -417,7 +425,7 @@ export function ResourceListState({
         <span>{message}</span>
         {state === "error" && onRetry ? (
           <Button variant="outline" size="sm" onClick={onRetry}>
-            Retry
+            {t("retry")}
           </Button>
         ) : null}
       </div>

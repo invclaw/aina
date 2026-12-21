@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "Git 工作树",
+    "description": "在已注册设备的全新独立 Git 工作树中运行会话。"
+  }
+}

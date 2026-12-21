@@ -33,6 +33,32 @@ import { sdk } from "@/lib/sdk";
 import { getMutationErrorMessage } from "@/lib/mutation-errors";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
+import { createAppI18n, getAppI18nLocale } from "@/lib/i18n/create-namespace";
+
+const remotePathBrowserI18n = createAppI18n(
+  "components-dialogs-remote-path-browser",
+  {
+    en: {
+      enterFolderName: "Enter a folder name.",
+      noSlashes: "Folder names can't contain slashes.",
+      createFailed: "Couldn't create that folder.",
+      readFailed: "Couldn't read this folder.",
+      loading: "Loading…",
+      emptyFolder: "This folder is empty.",
+      projectPathAria: "Project path",
+      goToPathAria: "Go to path",
+      parentFolderAria: "Go to parent folder",
+      driveTitle: "Drive",
+      newFolderAria: "New folder",
+      editPathAria: "Edit path",
+      createNewFolderAria: "Create new folder",
+      newFolderNameAria: "New folder name",
+      folderNamePlaceholder: "Folder name",
+      createFolderAria: "Create folder",
+      cancelNewFolderAria: "Cancel new folder",
+    },
+  },
+);
 
 interface Crumb {
   label: string;
@@ -54,10 +80,16 @@ export function toBreadcrumb(directory: string): Crumb[] {
   return crumbs;
 }
 
-export function getFolderNameValidationMessage(name: string): string | null {
-  if (!name) return "Enter a folder name.";
-  if (name === "." || name === "..") return "Enter a folder name.";
-  if (/[\\/]/.test(name)) return "Folder names can't contain slashes.";
+export function getFolderNameValidationMessage(
+  name: string,
+  locale: string = getAppI18nLocale(),
+): string | null {
+  if (!name || name === "." || name === "..") {
+    return remotePathBrowserI18n.translate(locale, "enterFolderName");
+  }
+  if (/[\\/]/.test(name)) {
+    return remotePathBrowserI18n.translate(locale, "noSlashes");
+  }
   return null;
 }
 
@@ -82,6 +114,7 @@ export function RemotePathBrowser({
   onDirectoryChange,
   disabled = false,
 }: RemotePathBrowserProps) {
+  const { locale, t } = remotePathBrowserI18n.useTranslate();
   const [currentPath, setCurrentPath] = useState<string | null>(initialPath);
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState("");
@@ -172,7 +205,7 @@ export function RemotePathBrowser({
       setNewFolderError(
         getMutationErrorMessage({
           error: mutationError,
-          fallbackMessage: "Couldn't create that folder.",
+          fallbackMessage: t("createFailed"),
         }),
       );
     },
@@ -189,7 +222,7 @@ export function RemotePathBrowser({
       return;
     }
     const name = newFolderName.trim();
-    const message = getFolderNameValidationMessage(name);
+    const message = getFolderNameValidationMessage(name, locale);
     if (message) {
       setNewFolderError(message);
       return;
@@ -238,7 +271,7 @@ export function RemotePathBrowser({
         icon="AlertCircle"
         message={getMutationErrorMessage({
           error,
-          fallbackMessage: "Couldn't read this folder.",
+          fallbackMessage: t("readFailed"),
         })}
         messageClassName="text-destructive"
         className="px-2 py-3"
@@ -249,12 +282,12 @@ export function RemotePathBrowser({
       <EmptyState
         icon="Spinner"
         iconMotion="spin"
-        message="Loading…"
+        message={t("loading")}
         className="px-2 py-3"
       />
     );
   } else if (entries.length === 0) {
-    body = <EmptyState message="This folder is empty." className="px-2 py-3" />;
+    body = <EmptyState message={t("emptyFolder")} className="px-2 py-3" />;
   } else {
     body = (
       <ul className="relative" style={{ height: entriesTotalSize }}>
@@ -317,7 +350,7 @@ export function RemotePathBrowser({
           <>
             <Input
               ref={editInputRef}
-              aria-label="Project path"
+              aria-label={t("projectPathAria")}
               className="h-7 flex-1 text-xs"
               value={editValue}
               disabled={disabled}
@@ -338,7 +371,7 @@ export function RemotePathBrowser({
               variant="ghost"
               size="icon"
               className="size-7 shrink-0"
-              aria-label="Go to path"
+              aria-label={t("goToPathAria")}
               disabled={disabled}
               onClick={commitEditor}
             >
@@ -352,7 +385,7 @@ export function RemotePathBrowser({
               variant="ghost"
               size="icon"
               className="size-7 shrink-0"
-              aria-label="Go to parent folder"
+              aria-label={t("parentFolderAria")}
               disabled={interactionDisabled || !data?.parent}
               onClick={() => {
                 if (data?.parent) navigateTo(data.parent);
@@ -392,7 +425,7 @@ export function RemotePathBrowser({
                       </DropdownMenuTrigger>
                       <DropdownMenuContent
                         align="start"
-                        mobileTitle="Drive"
+                        mobileTitle={t("driveTitle")}
                         className="max-h-72 overflow-y-auto"
                       >
                         {roots.map((root) => (
@@ -428,7 +461,7 @@ export function RemotePathBrowser({
                 variant="ghost"
                 size="icon"
                 className="size-7 shrink-0"
-                aria-label="New folder"
+                aria-label={t("newFolderAria")}
                 disabled={!canCreateFolderHere}
                 onClick={startCreatingFolder}
               >
@@ -440,7 +473,7 @@ export function RemotePathBrowser({
               variant="ghost"
               size="icon"
               className="size-7 shrink-0"
-              aria-label="Edit path"
+              aria-label={t("editPathAria")}
               disabled={interactionDisabled}
               onClick={openEditor}
             >
@@ -460,7 +493,7 @@ export function RemotePathBrowser({
         {isCreatingFolder ? (
           <div
             role="group"
-            aria-label="Create new folder"
+            aria-label={t("createNewFolderAria")}
             className="mb-1 flex flex-col gap-1"
           >
             <div className="flex items-center gap-2 px-2">
@@ -470,11 +503,11 @@ export function RemotePathBrowser({
               />
               <Input
                 ref={newFolderInputRef}
-                aria-label="New folder name"
+                aria-label={t("newFolderNameAria")}
                 className="-ml-1 h-7 min-w-0 flex-1 px-1 text-sm"
                 value={newFolderName}
                 disabled={interactionDisabled}
-                placeholder="Folder name"
+                placeholder={t("folderNamePlaceholder")}
                 onChange={(event) => {
                   setNewFolderName(event.target.value);
                   setNewFolderError(null);
@@ -495,7 +528,7 @@ export function RemotePathBrowser({
                   variant="ghost"
                   size="icon"
                   className="size-7 shrink-0"
-                  aria-label="Create folder"
+                  aria-label={t("createFolderAria")}
                   disabled={interactionDisabled}
                   onClick={commitNewFolder}
                 >
@@ -510,7 +543,7 @@ export function RemotePathBrowser({
                   variant="ghost"
                   size="icon"
                   className="size-7 shrink-0"
-                  aria-label="Cancel new folder"
+                  aria-label={t("cancelNewFolderAria")}
                   disabled={interactionDisabled}
                   onClick={cancelCreatingFolder}
                 >

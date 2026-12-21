@@ -6,6 +6,7 @@ import type { SystemMachineProvider } from "@bb/server-contract";
 import type { HostPlatform } from "@bb/host-daemon-contract";
 import { Button } from "@bb/shared-ui/button";
 import { Icon } from "@bb/shared-ui/icon";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import {
   ResourceOverflowMenu,
@@ -67,6 +68,46 @@ const PLATFORM_LABELS: Record<HostPlatform, string | null> = {
   unknown: null,
 };
 
+const machinesSettingsI18n = createAppI18n(
+  "components-settings-machines-settings-section",
+  {
+    en: {
+      oneProject: "{count} project",
+      manyProjects: "{count} projects",
+      openHostAria: "Open {name}",
+      thisMachineBadge: "this machine",
+      serverBadge: "server",
+      viaRoute: "via {route}",
+      actionsAria: "{name} actions",
+      permAcceptEdits: "Accept Edits",
+      permAuto: "Approve for me",
+      permFull: "Full Access",
+      retryUpdateToast: "Update retry requested for {name}",
+      suspendedToast: "{name} suspended",
+      resumedToast: "{name} resumed",
+      cleanupRetriedToast: "Cleanup retried for {name}",
+      addMachine: "Add a machine",
+      manyOfflineBanner: "{count} machines are offline",
+      manyAttentionBanner: "{count} machines need attention",
+      offline: "Offline",
+      cleanupFailed: "Cleanup failed",
+      cleanupFailedWithReason: "Cleanup failed: {reason}",
+      aboutServerAria: "About the bb server",
+      howMachinesConnectTitle: "How machines connect",
+      howMachinesConnectBody:
+        "All your machines connect to one central bb server, where your threads and settings are stored. Choose a machine that can stay awake and online to run the server.",
+      moveServerNotePrefix:
+        "To change which machine runs the server, open the ⋯ menu on another machine below and choose",
+      moveServerNoteHighlight: "Move server here",
+      loading: "Loading…",
+      empty: "No machines yet.",
+      showFewerMachines: "Show fewer machines",
+      showAllMachines: "Show all machines",
+      renameFailed: "Couldn't rename the machine.",
+    },
+  },
+);
+
 interface MachineRowProps {
   host: Host;
   isPrimary: boolean;
@@ -112,11 +153,20 @@ export function MachineRowContent({
   retryUpdatePending,
   machineProvider,
 }: MachineRowProps) {
+  const { locale, t } = machinesSettingsI18n.useTranslate();
   const navigate = useNavigate();
   const detailPath = getSettingsTargetPath({ machineId: host.id });
   const permission = PERMISSION_MODE_PRESENTATION[host.maxPermissionMode];
-  const projectLabel = `${projectCount} ${projectCount === 1 ? "project" : "projects"}`;
-  const connectionLabel = machineStatusLabel({ host, now });
+  const permissionLabel =
+    host.maxPermissionMode === "accept-edits"
+      ? t("permAcceptEdits")
+      : host.maxPermissionMode === "auto"
+        ? t("permAuto")
+        : t("permFull");
+  const projectLabel = t(projectCount === 1 ? "oneProject" : "manyProjects", {
+    count: projectCount,
+  });
+  const connectionLabel = machineStatusLabel({ host, now, locale });
 
   return (
     <SettingsRow>
@@ -131,7 +181,7 @@ export function MachineRowContent({
         >
           <Link
             to={getSettingsTargetPath({ machineId: host.id })}
-            aria-label={`Open ${host.name}`}
+            aria-label={t("openHostAria", { name: host.name })}
             className="flex min-w-0 flex-1 items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <div className="min-w-0 flex-1 space-y-1">
@@ -142,9 +192,11 @@ export function MachineRowContent({
                   nameClassName="text-sm font-medium text-foreground"
                 />
                 {isThisMachine ? (
-                  <SettingsBadge>this machine</SettingsBadge>
+                  <SettingsBadge>{t("thisMachineBadge")}</SettingsBadge>
                 ) : null}
-                {showServerBadge ? <SettingsBadge>server</SettingsBadge> : null}
+                {showServerBadge ? (
+                  <SettingsBadge>{t("serverBadge")}</SettingsBadge>
+                ) : null}
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-subtle-foreground/75">
                 <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -152,7 +204,9 @@ export function MachineRowContent({
                   <span className="min-w-0 truncate">{connectionLabel}</span>
                 </span>
                 {host.status === "connected" && host.route !== null ? (
-                  <span className="truncate">via {host.route.displayName}</span>
+                  <span className="truncate">
+                    {t("viaRoute", { route: host.route.displayName })}
+                  </span>
                 ) : null}
                 {platformLabel === null ? null : (
                   <span className="truncate">{platformLabel}</span>
@@ -164,14 +218,14 @@ export function MachineRowContent({
                     permission.tone === "warning" && "text-warning-text",
                   )}
                 >
-                  {permission.label}
+                  {permissionLabel}
                 </span>
               </div>
             </div>
           </Link>
           <div className="flex shrink-0 items-center gap-1">
             <ResourceOverflowMenu
-              label={`${host.name} actions`}
+              label={t("actionsAria", { name: host.name })}
               items={machineActions({
                 host,
                 machineProvider,
@@ -180,6 +234,7 @@ export function MachineRowContent({
                 serverMoveEnabled,
                 lifecycleActionPending,
                 retryUpdatePending,
+                locale,
                 onRename,
                 onReconnect,
                 onRetryUpdate,
@@ -203,6 +258,7 @@ export function MachinesSettingsSection({
 }: {
   children?: ReactNode;
 }) {
+  const { t } = machinesSettingsI18n.useTranslate();
   const systemConfig = useSystemConfig();
   const [openedAt] = useState(Date.now);
   const hostsQuery = useHosts({ includeCreating: true });
@@ -299,7 +355,7 @@ export function MachinesSettingsSection({
           onRetryUpdate={() =>
             retryHostUpdate.mutate(host.id, {
               onSuccess: () => {
-                appToast.success(`Update retry requested for ${host.name}`);
+                appToast.success(t("retryUpdateToast", { name: host.name }));
               },
             })
           }
@@ -308,18 +364,20 @@ export function MachinesSettingsSection({
           }
           onSuspend={() =>
             suspendHost.mutate(host.id, {
-              onSuccess: () => appToast.success(`${host.name} suspended`),
+              onSuccess: () =>
+                appToast.success(t("suspendedToast", { name: host.name })),
             })
           }
           onResume={() =>
             resumeHost.mutate(host.id, {
-              onSuccess: () => appToast.success(`${host.name} resumed`),
+              onSuccess: () =>
+                appToast.success(t("resumedToast", { name: host.name })),
             })
           }
           onRetryCleanup={() =>
             retryHostCleanup.mutate(host.id, {
               onSuccess: () =>
-                appToast.success(`Cleanup retried for ${host.name}`),
+                appToast.success(t("cleanupRetriedToast", { name: host.name })),
             })
           }
           canMoveServerHere={
@@ -359,7 +417,7 @@ export function MachinesSettingsSection({
           onClick={() => setAddDialogOpen(true)}
         >
           <Icon name="Plus" className="size-3.5" />
-          Add a machine
+          {t("addMachine")}
         </Button>
       }
     >
@@ -370,8 +428,8 @@ export function MachinesSettingsSection({
               singleAttentionHost !== undefined
                 ? singleAttentionHost.issue.label
                 : allAttentionHostsOffline
-                  ? `${attentionHosts.length} machines are offline`
-                  : `${attentionHosts.length} machines need attention`
+                  ? t("manyOfflineBanner", { count: attentionHosts.length })
+                  : t("manyAttentionBanner", { count: attentionHosts.length })
             }
           >
             {singleAttentionHost !== undefined ? (
@@ -389,10 +447,12 @@ export function MachinesSettingsSection({
                     {allAttentionHostsOffline ? null : (
                       <p className="line-clamp-2 whitespace-pre-wrap text-xs text-muted-foreground">
                         {issue.offline
-                          ? "Offline"
+                          ? t("offline")
                           : host.lifecycle.message === null
-                            ? "Cleanup failed"
-                            : `Cleanup failed: ${host.lifecycle.message}`}
+                            ? t("cleanupFailed")
+                            : t("cleanupFailedWithReason", {
+                                reason: host.lifecycle.message,
+                              })}
                       </p>
                     )}
                   </li>
@@ -402,20 +462,15 @@ export function MachinesSettingsSection({
           </AttentionBanner>
         ) : null}
         <SettingsInfoNote
-          ariaLabel="About the bb server"
-          title="How machines connect"
+          ariaLabel={t("aboutServerAria")}
+          title={t("howMachinesConnectTitle")}
         >
-          <p>
-            All your machines connect to one central bb server, where your
-            threads and settings are stored. Choose a machine that can stay
-            awake and online to run the server.
-          </p>
+          <p>{t("howMachinesConnectBody")}</p>
           {serverMoveEnabled ? (
             <p>
-              To change which machine runs the server, open the ⋯ menu on
-              another machine below and choose{" "}
+              {t("moveServerNotePrefix")}{" "}
               <span className="font-medium text-foreground">
-                Move server here
+                {t("moveServerNoteHighlight")}
               </span>
               .
             </p>
@@ -428,9 +483,9 @@ export function MachinesSettingsSection({
           )}
         >
           {hosts === undefined ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <p className="text-sm text-muted-foreground">{t("loading")}</p>
           ) : visibleHosts.length === 0 ? (
-            <p className="text-sm text-subtle-foreground">No machines yet.</p>
+            <p className="text-sm text-subtle-foreground">{t("empty")}</p>
           ) : (
             renderMachineRows(visibleHosts)
           )}
@@ -450,7 +505,9 @@ export function MachinesSettingsSection({
                 aria-hidden
               />
               <span>
-                {showAllMachines ? "Show fewer machines" : "Show all machines"}
+                {showAllMachines
+                  ? t("showFewerMachines")
+                  : t("showAllMachines")}
               </span>
             </button>
           ) : null}
@@ -467,7 +524,7 @@ export function MachinesSettingsSection({
           renameHost.isError
             ? getMutationErrorMessage({
                 error: renameHost.error,
-                fallbackMessage: "Couldn't rename the machine.",
+                fallbackMessage: t("renameFailed"),
               })
             : null
         }

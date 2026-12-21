@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ANTIGRAVITY_ACP_DIALECT,
+  AGY_ACP_DIALECT,
   CODEBUDDY_ACP_DIALECT,
   GENERIC_ACP_DIALECT,
   GROK_ACP_DIALECT,
@@ -38,7 +38,13 @@ describe("resolveAcpDialect", () => {
       OPENCODE_ACP_DIALECT,
     );
     expect(resolveAcpDialect({ command: "/Users/me/.local/bin/agy" })).toBe(
-      ANTIGRAVITY_ACP_DIALECT,
+      GENERIC_ACP_DIALECT,
+    );
+    expect(resolveAcpDialect({ command: "/opt/bb/bin/bb-agy" })).toBe(
+      AGY_ACP_DIALECT,
+    );
+    expect(resolveAcpDialect({ dialectId: "agy", command: "node" })).toBe(
+      AGY_ACP_DIALECT,
     );
   });
 

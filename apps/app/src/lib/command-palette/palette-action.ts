@@ -14,6 +14,7 @@ export interface PaletteAction {
   bucket: PaletteActionBucket;
   group: string;
   title: string;
+  aliases?: readonly string[];
   shortcut: AppShortcutPresentation | null;
   run: () => void;
 }

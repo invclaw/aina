@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { RenameDialog, useNameValidation } from "@/components/ui/rename-dialog";
+import { threadListI18n } from "../i18n.js";
 
 interface ThreadSectionCreateDialogProps {
   errorMessage?: string | null;
@@ -53,13 +54,14 @@ function ThreadSectionDialogContent({
   onSubmit,
   inputRef,
 }: ThreadSectionDialogContentProps) {
+  const { t } = threadListI18n.useI18n();
   const inputId = useId();
   const [name, setName] = useState("");
   const [hiddenErrorMessage, setHiddenErrorMessage] = useState<string | null>(
     null,
   );
   const { validationMessage, validate, clearMessage } = useNameValidation({
-    emptyMessage: "Section name cannot be empty.",
+    emptyMessage: t("sectionEmpty"),
   });
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -79,15 +81,15 @@ function ThreadSectionDialogContent({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>New section</DialogTitle>
-        <DialogDescription>Create a section for threads.</DialogDescription>
+        <DialogTitle>{t("newSection")}</DialogTitle>
+        <DialogDescription>{t("newSectionDesc")}</DialogDescription>
       </DialogHeader>
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div className="space-y-2">
           <Input
             ref={inputRef}
             id={inputId}
-            aria-label="Section name"
+            aria-label={t("sectionName")}
             value={name}
             autoCapitalize="sentences"
             autoCorrect="off"
@@ -105,7 +107,7 @@ function ThreadSectionDialogContent({
         </div>
         <DialogFooter>
           <Button type="submit" disabled={pending}>
-            Create section
+            {t("createSection")}
           </Button>
         </DialogFooter>
       </form>

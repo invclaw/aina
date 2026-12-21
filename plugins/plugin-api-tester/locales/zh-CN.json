@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "插件 API 测试器",
+    "description": "在开发过程中调试并检查 bb 插件各类扩展槽位与接口。"
+  },
+  "navPanels": {
+    "plugin-api-tester": {
+      "title": "插件 API 测试器"
+    }
+  }
+}

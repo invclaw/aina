@@ -37,6 +37,7 @@ import {
   allPluginCatalogSearchQueryKeyPrefix,
   allPluginContributionsQueryKeyPrefix,
   allPluginListQueryKeyPrefix,
+  allPluginLocalesQueryKeyPrefix,
   allPluginSettingsQueryKeyPrefix,
   allPluginSettingsViewQueryKeyPrefix,
   allPluginSourceQueryKeyPrefix,
@@ -1304,6 +1305,7 @@ function dirtyPluginManagementQueries({
   markPluginShellSummaryChanged(queryClient);
   return [
     allPluginListQueryKeyPrefix(),
+    allPluginLocalesQueryKeyPrefix(),
     allPluginSettingsViewQueryKeyPrefix(),
     allPluginSettingsQueryKeyPrefix(),
     allPluginSourceQueryKeyPrefix(),

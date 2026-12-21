@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "並行限制",
+    "description": "控制 bb 中同時執行的並行對話數量。"
+  }
+}

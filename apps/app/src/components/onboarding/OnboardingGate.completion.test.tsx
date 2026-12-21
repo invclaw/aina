@@ -279,4 +279,28 @@ describe("OnboardingGate completion against the settings cache", () => {
       },
     });
   });
+
+  it("omits locale when completing onboarding against an older server whose config lacks locale", async () => {
+    const queryClient = createTestQueryClient();
+    const { locale: _omitted, ...legacySettings } = storedSettings();
+    queryClient.setQueryData(
+      systemConfigQueryKey(),
+      makeSystemConfig({
+        generalSettings: legacySettings as AppSettings,
+      }),
+    );
+    renderGate(queryClient);
+    await screen.findByText("Start using bb");
+
+    await closeGuide();
+    expect(sdk.system.updateGeneralSettings).toHaveBeenCalledTimes(1);
+    const sentPayload =
+      vi.mocked(sdk.system.updateGeneralSettings).mock.calls[0]?.[0] ?? {};
+    expect(Object.hasOwn(sentPayload, "locale")).toBe(false);
+    expect(typeof sentPayload.onboardingCompletedAt).toBe("string");
+
+    await settle(server.saveReplies);
+    await settle(server.configReplies);
+    expect(server.completedAt).not.toBeNull();
+  });
 });

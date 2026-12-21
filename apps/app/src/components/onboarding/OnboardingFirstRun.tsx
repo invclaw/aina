@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { SystemConfigResponse } from "@bb/server-contract";
 import { TooltipProvider } from "@bb/shared-ui/tooltip";
 import { ScreenPaintSignal } from "@/components/ScreenPaintSignal";
+import { getLocalePreference } from "@/hooks/useAppLocale";
 import { useUpdateGeneralSettings } from "@/hooks/mutations/settings-mutations";
 import { OnboardingErrorTelemetry } from "./OnboardingErrorTelemetry";
 import { OnboardingFlow } from "./OnboardingFlow";
@@ -51,6 +52,9 @@ export function OnboardingFirstRun({
               updateSettings.mutate(
                 {
                   ...settings,
+                  ...(Object.hasOwn(settings, "locale")
+                    ? { locale: getLocalePreference() }
+                    : {}),
                   onboardingCompletedAt: new Date().toISOString(),
                 },
                 {

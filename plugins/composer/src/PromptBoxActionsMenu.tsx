@@ -17,6 +17,7 @@ import {
 import { Icon, type IconName } from "@/components/ui/icon";
 import { COARSE_POINTER_PROMPT_ICON_ACTION_BUTTON_CLASS } from "@/components/ui/coarse-pointer-sizing";
 import { CHROME_SUBTLE_ICON_BUTTON_FOREGROUND_CLASS } from "@/components/ui/chrome-style-tokens";
+import { composerPluginI18n } from "./i18n.js";
 
 type PromptBoxActionKind = PromptBoxAction["kind"];
 
@@ -38,23 +39,11 @@ export function ComposerPlusMenuSlot(
   return <PromptBoxActionsMenu {...props} plugins={plugins} />;
 }
 
-const PROMPT_ACTION_PRESENTATION = {
-  skills: {
-    label: "Skills",
-    icon: "Zap",
-  },
-  plan: {
-    label: "Plan",
-    icon: "ListTodo",
-  },
-  goal: {
-    label: "Goal",
-    icon: "Target",
-  },
-} as const satisfies Record<
-  PromptBoxActionKind,
-  { label: string; icon: IconName }
->;
+const PROMPT_ACTION_ICONS: Record<PromptBoxActionKind, IconName> = {
+  skills: "Zap",
+  plan: "ListTodo",
+  goal: "Target",
+};
 
 const PROMPT_ACTION_ORDER: readonly PromptBoxActionKind[] = [
   "skills",
@@ -78,6 +67,8 @@ export function PromptBoxActionsMenu({
   onAction,
   plugins,
 }: PromptBoxActionsMenuProps) {
+  const { t } = composerPluginI18n.useI18n();
+  const promptActionsLabel = t("promptActions");
   const pluginItems = plugins?.plusMenuItems ?? [];
   const selectedItemRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -133,7 +124,7 @@ export function PromptBoxActionsMenu({
           type="button"
           size="icon"
           variant="ghost"
-          aria-label="Prompt actions"
+          aria-label={promptActionsLabel}
           className={cn(
             COARSE_POINTER_PROMPT_ICON_ACTION_BUTTON_CLASS,
             CHROME_SUBTLE_ICON_BUTTON_FOREGROUND_CLASS,
@@ -144,12 +135,12 @@ export function PromptBoxActionsMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        aria-label="Prompt actions"
+        aria-label={promptActionsLabel}
         align="start"
         side="bottom"
         sideOffset={4}
         className="w-36"
-        mobileTitle="Prompt actions"
+        mobileTitle={promptActionsLabel}
         onCloseAutoFocus={(event) => {
           if (selectedItemRef.current) {
             event.preventDefault();
@@ -173,13 +164,13 @@ export function PromptBoxActionsMenu({
                 className="size-4 text-muted-foreground"
                 aria-hidden
               />
-              Attach files
+              {t("attachFiles")}
             </DropdownMenuItem>
             {visibleActions.length > 0 ? <DropdownMenuSeparator /> : null}
           </>
         ) : null}
         {visibleActions.map((action) => {
-          const presentation = PROMPT_ACTION_PRESENTATION[action.kind];
+          const icon = PROMPT_ACTION_ICONS[action.kind];
           return (
             <DropdownMenuItem
               key={action.kind}
@@ -189,11 +180,11 @@ export function PromptBoxActionsMenu({
               }}
             >
               <Icon
-                name={presentation.icon}
+                name={icon}
                 className="size-4 text-muted-foreground"
                 aria-hidden
               />
-              {presentation.label}
+              {t(action.kind)}
             </DropdownMenuItem>
           );
         })}

@@ -968,18 +968,11 @@ function mapToolWithCallsTitle(
 
 export const RUNNING_IN_BACKGROUND_LABEL = "Running in background:";
 
-/**
- * A call that went on as a background script: its row reads as running in
- * the background until the script ends, then as the call would have read
- * had it waited, with the script's own end and outcome.
- */
 function mapBackgroundScriptCallTitle(
   row: TimelineViewDelegationWorkRow,
   script: NonNullable<TimelineViewDelegationWorkRow["backgroundScript"]>,
 ): TimelineTitle {
   if (script.status === "pending") {
-    // A presenter that says everything in its label has no title: the label
-    // is then what the script is about.
     const about =
       row.presentation === undefined
         ? (row.description ?? row.toolName)
@@ -1742,13 +1735,6 @@ function mapSystemTitle(row: TimelineSystemViewRow): TimelineTitle {
     row.systemKind === "operation" && row.operationKind === "reasoning";
   const isCompaction =
     row.systemKind === "operation" && row.operationKind === "compaction";
-  const titleText = isReasoning
-    ? row.status === "pending"
-      ? (extractThinkingStatusLine(row.detail) ?? "Thinking…")
-      : "Thought"
-    : isCompaction && row.status === "pending"
-      ? `${row.title}…`
-      : row.title;
   const decorations: TimelineTitleDecoration[] = hasError
     ? [statusDecoration("error", null, { emphasis: true })]
     : isReasoning ||
@@ -1756,6 +1742,26 @@ function mapSystemTitle(row: TimelineSystemViewRow): TimelineTitle {
           (row.status === "pending" || row.status === "completed"))
       ? filterNull([durationDecoration(row.startedAt, row.completedAt)])
       : [];
+  if (isReasoning && row.status === "pending") {
+    const statusLine = extractThinkingStatusLine(row.detail);
+    return makeTitle({
+      segments:
+        statusLine !== null
+          ? [
+              segment("Thinking", { shimmer: true }),
+              segment("·", { accent: "subtle" }),
+              segment(statusLine, { truncate: true }),
+            ]
+          : [segment("Thinking…", { shimmer: true, truncate: true })],
+      decorations,
+      tone: "default",
+    });
+  }
+  const titleText = isReasoning
+    ? "Thought"
+    : isCompaction && row.status === "pending"
+      ? `${row.title}…`
+      : row.title;
   const shimmer = row.status === "pending";
   const isWarning =
     row.systemKind === "operation" &&

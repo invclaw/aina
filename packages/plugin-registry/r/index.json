@@ -50,6 +50,10 @@
       "type": "registry:ui"
     },
     {
+      "name": "branch-picker-primitives-locales",
+      "type": "registry:ui"
+    },
+    {
       "name": "breadcrumb",
       "type": "registry:ui"
     },
@@ -102,6 +106,10 @@
       "type": "registry:ui"
     },
     {
+      "name": "confirm-delete-dialog-locales",
+      "type": "registry:ui"
+    },
+    {
       "name": "context-menu",
       "type": "registry:ui"
     },
@@ -120,6 +128,10 @@
     {
       "name": "dialog",
       "type": "registry:ui"
+    },
+    {
+      "name": "document-locale",
+      "type": "registry:lib"
     },
     {
       "name": "drawer",
@@ -171,6 +183,14 @@
     },
     {
       "name": "inline-rename-editor",
+      "type": "registry:ui"
+    },
+    {
+      "name": "inline-rename-editor-locales",
+      "type": "registry:ui"
+    },
+    {
+      "name": "inline-rename-locales",
       "type": "registry:ui"
     },
     {
@@ -302,6 +322,10 @@
       "type": "registry:ui"
     },
     {
+      "name": "rename-session-dialog-locales",
+      "type": "registry:ui"
+    },
+    {
       "name": "resizable",
       "type": "registry:ui"
     },
@@ -311,6 +335,10 @@
     },
     {
       "name": "resource-collection",
+      "type": "registry:ui"
+    },
+    {
+      "name": "resource-collection-locales",
       "type": "registry:ui"
     },
     {
@@ -338,7 +366,15 @@
       "type": "registry:ui"
     },
     {
+      "name": "resource-row-locales",
+      "type": "registry:ui"
+    },
+    {
       "name": "resource-toolbar",
+      "type": "registry:ui"
+    },
+    {
+      "name": "resource-toolbar-locales",
       "type": "registry:ui"
     },
     {
@@ -356,6 +392,14 @@
     {
       "name": "schedule-time-fields",
       "type": "registry:ui"
+    },
+    {
+      "name": "schedule-time-fields-locales",
+      "type": "registry:ui"
+    },
+    {
+      "name": "schedule-time-locales",
+      "type": "registry:lib"
     },
     {
       "name": "scroll-area",
@@ -394,6 +438,10 @@
       "type": "registry:ui"
     },
     {
+      "name": "sidebar-customize-panel-locales",
+      "type": "registry:ui"
+    },
+    {
       "name": "sidebar-hover-actions",
       "type": "registry:ui"
     },
@@ -403,6 +451,10 @@
     },
     {
       "name": "sidebar-visibility-customize",
+      "type": "registry:ui"
+    },
+    {
+      "name": "sidebar-visibility-customize-locales",
       "type": "registry:ui"
     },
     {
@@ -442,11 +494,19 @@
       "type": "registry:ui"
     },
     {
+      "name": "thread-list-empty-state-locales",
+      "type": "registry:ui"
+    },
+    {
       "name": "thread-storage-tree",
       "type": "registry:ui"
     },
     {
       "name": "thread-unarchive-button",
+      "type": "registry:ui"
+    },
+    {
+      "name": "thread-unarchive-button-locales",
       "type": "registry:ui"
     },
     {

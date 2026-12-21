@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "bb-local-ci",
+  "tag": "node22",
+  "baseImage": "node:22.22.0-bookworm-slim",
+  "baseDigest": "sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94",
+  "nodeVersion": "22.22.0",
+  "pnpmVersion": "12.26.0",
+  "bunVersion": "1.3.14",
+  "platforms": ["linux/amd64", "linux/arm64"],
+  "published": null,
+  "notes": [
+    "published is { ref, digest } once the multi-arch image is built with docker buildx and pushed.",
+    "Local execution records the resolved image ID so a floating tag cannot change mid-run.",
+    "Update the base digest and this file together; ci-image.mjs rejects a Dockerfile/base mismatch."
+  ]
+}

@@ -387,6 +387,7 @@ function formatConversationRequestLabel(
     return null;
   }
   if (row.turnRequest.status === "pending") return "steer pending";
+  if (row.turnRequest.status === "unconfirmed") return "delivery unknown";
   if (row.turnRequest.status === "rejected") return "steer failed";
   if (row.turnRequest.delivery === "interrupted") {
     return "interrupted and sent";

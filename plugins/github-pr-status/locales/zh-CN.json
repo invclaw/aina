@@ -1,0 +1,12 @@
+{
+  "manifest": {
+    "name": "GitHub PR 状态",
+    "description": "展示每个环境当前分支对应的 GitHub Pull Request 状态与快捷操作。"
+  },
+  "settings": {
+    "showPullRequest": {
+      "label": "在输入框上方显示 Pull Request",
+      "description": "在输入框上方展示 PR 状态、标记就绪与合并操作。"
+    }
+  }
+}

@@ -53,11 +53,9 @@ import {
 } from "./lib/format-schedule.js";
 import { AutomationMetadataItem, automationErrorMessage } from "./metadata.js";
 import { AutomationActionsMenu } from "./actions-menu.js";
+import { automationsI18n, experimental_getLocale } from "./i18n.js";
 
-const AUTOMATION_STATUS_FILTER_OPTIONS = [
-  { id: "active", label: "Active" },
-  { id: "paused", label: "Paused" },
-] as const;
+const AUTOMATION_STATUS_FILTER_IDS = ["active", "paused"] as const;
 
 export const AUTOMATION_CREATE_TEMPLATES = [
   {
@@ -90,6 +88,31 @@ export const AUTOMATION_CREATE_TEMPLATES = [
   },
 ] as const;
 
+function getLocalizedAutomationTemplates(locale: string) {
+  return [
+    {
+      ...AUTOMATION_CREATE_TEMPLATES[0],
+      label: automationsI18n.tFor(locale, "tplCiFailureLabel"),
+      description: automationsI18n.tFor(locale, "tplCiFailureDesc"),
+    },
+    {
+      ...AUTOMATION_CREATE_TEMPLATES[1],
+      label: automationsI18n.tFor(locale, "tplDepDriftLabel"),
+      description: automationsI18n.tFor(locale, "tplDepDriftDesc"),
+    },
+    {
+      ...AUTOMATION_CREATE_TEMPLATES[2],
+      label: automationsI18n.tFor(locale, "tplReleaseReadyLabel"),
+      description: automationsI18n.tFor(locale, "tplReleaseReadyDesc"),
+    },
+    {
+      ...AUTOMATION_CREATE_TEMPLATES[3],
+      label: automationsI18n.tFor(locale, "tplStaleWorktreesLabel"),
+      description: automationsI18n.tFor(locale, "tplStaleWorktreesDesc"),
+    },
+  ];
+}
+
 type OverviewEntry = AutomationsOverviewResponse["automations"][number];
 type AutomationProjectFilter = `project:${string}`;
 type AutomationSortMode = "project" | "alpha";
@@ -119,6 +142,7 @@ function AutomationRowLeading({
 }: {
   automation: AutomationResponse;
 }) {
+  const { t } = automationsI18n.useI18n();
   if (automationErrorMessage(automation) !== null) {
     return (
       <Icon
@@ -127,7 +151,7 @@ function AutomationRowLeading({
           "text-destructive",
           COARSE_POINTER_ICON_SIZE_SHRINK_CLASS,
         )}
-        aria-label="Failed"
+        aria-label={t("failed")}
       />
     );
   }
@@ -140,7 +164,7 @@ function AutomationRowLeading({
           "text-muted-foreground/50",
           COARSE_POINTER_ICON_SIZE_SHRINK_CLASS,
         )}
-        aria-label="Running"
+        aria-label={t("running")}
       />
     );
   }
@@ -178,7 +202,7 @@ function isAutomationProjectFilter(
 function isAutomationStatusFilter(
   value: string,
 ): value is AutomationStatusFilter {
-  return AUTOMATION_STATUS_FILTER_OPTIONS.some((option) => option.id === value);
+  return (AUTOMATION_STATUS_FILTER_IDS as readonly string[]).includes(value);
 }
 
 function applyAutomationSortDirection(
@@ -208,6 +232,7 @@ function AutomationRowMetadata({
   automation: ReadableOverviewAutomation | null;
   project: OverviewEntry["project"];
 }) {
+  const { t } = automationsI18n.useI18n();
   const projectLabel = automationProjectLabel(project);
   const personalProject = project.id === PERSONAL_PROJECT_ID;
   const scheduleMetadata =
@@ -227,20 +252,29 @@ function AutomationRowMetadata({
       items={[
         <AutomationMetadataItem
           icon="Folder"
-          iconLabel={personalProject ? `Project: ${projectLabel}` : "Project"}
+          iconLabel={
+            personalProject
+              ? t("projectWithName", { name: projectLabel })
+              : t("projectLabel")
+          }
           title={projectLabel}
         >
           {projectLabel}
         </AutomationMetadataItem>,
         automation !== null ? (
-          <AutomationMetadataItem icon="DateTime" iconLabel="Schedule">
+          <AutomationMetadataItem
+            icon="DateTime"
+            iconLabel={t("scheduleLabel")}
+          >
             {formatAutomationTrigger(automation.trigger)}
           </AutomationMetadataItem>
         ) : null,
         automation !== null && scheduleMetadata !== null ? (
           <AutomationMetadataItem
             icon={scheduleMetadata.isNextRun ? "CalendarCheckOut02" : undefined}
-            iconLabel={scheduleMetadata.isNextRun ? "Next run" : undefined}
+            iconLabel={
+              scheduleMetadata.isNextRun ? t("nextRunLabel") : undefined
+            }
           >
             {scheduleMetadata.text}
           </AutomationMetadataItem>
@@ -254,7 +288,7 @@ function AutomationRowMetadata({
             {errorMessage}
           </span>
         ) : null,
-        automation === null ? "The stored configuration cannot be read." : null,
+        automation === null ? t("storedConfigUnreadable") : null,
       ]}
     />
   );
@@ -278,6 +312,7 @@ export function OverviewRow({
   onRunNow: (route: AutomationDetailRoute) => Promise<void>;
   onDelete: (route: AutomationDetailRoute, name: string) => void;
 }) {
+  const { t } = automationsI18n.useI18n();
   const [togglePending, setTogglePending] = useState(false);
   const [runPending, setRunPending] = useState(false);
   const route = routeOf(automation);
@@ -317,11 +352,15 @@ export function OverviewRow({
           disabledReason={
             lifecycleLocked
               ? oneShotLifecycle === "expired"
-                ? "Missed its run time. Edit to reschedule."
-                : "Already ran. Edit to reschedule."
+                ? t("missedRunReschedule")
+                : t("alreadyRanReschedule")
               : undefined
           }
-          label={`${automation.enabled ? "Disable" : "Enable"} ${automation.name}`}
+          label={
+            automation.enabled
+              ? t("disableNamed", { name: automation.name })
+              : t("enableNamed", { name: automation.name })
+          }
           onCheckedChange={(enabled) => {
             setTogglePending(true);
             void onEnabledChange(enabled, route).finally(() =>
@@ -349,6 +388,7 @@ function AutomationProblemRow({
   ) => void;
   onDelete: (route: AutomationDetailRoute, name: string) => void;
 }) {
+  const { t } = automationsI18n.useI18n();
   const repairTarget =
     automation.problem === "missing-agent-prompt" ? automation : null;
   const problemLabel = automationProblemLabel(automation);
@@ -391,8 +431,8 @@ function AutomationProblemRow({
           pending={false}
           runDisabledReason={
             repairTarget !== null
-              ? "Add a prompt before running this automation."
-              : "The stored configuration cannot be read."
+              ? t("addPromptBeforeRunning")
+              : t("storedConfigUnreadable")
           }
           onRunNow={() => {}}
           onDelete={() => onDelete(route, automation.name)}
@@ -407,7 +447,7 @@ function AutomationProblemRow({
             variant="outline"
             onClick={() => onNavigate(route, { editing: true })}
           >
-            Edit
+            {t("edit")}
           </Button>
         ) : undefined
       }
@@ -418,9 +458,10 @@ function AutomationProblemRow({
 export function automationProblemLabel(
   automation: AutomationReadProblem,
 ): string {
+  const locale = experimental_getLocale();
   return automation.problem === "missing-agent-prompt"
-    ? "Prompt required"
-    : "Invalid data";
+    ? automationsI18n.tFor(locale, "promptRequired")
+    : automationsI18n.tFor(locale, "invalidData");
 }
 
 function automationProblemSearchText(
@@ -484,6 +525,18 @@ export function AutomationOverviewView({
   activeMode: AutomationCollectionMode;
   onModeChange: (mode: AutomationCollectionMode) => void;
 }) {
+  const { locale, t } = automationsI18n.useI18n();
+  const localizedTemplates = useMemo(
+    () => getLocalizedAutomationTemplates(locale),
+    [locale],
+  );
+  const statusFilterOptions = useMemo(
+    () => [
+      { id: "active" as const, label: t("active") },
+      { id: "paused" as const, label: t("paused") },
+    ],
+    [t],
+  );
   const [query, setQuery] = useState("");
   const [projectFilters, setProjectFilters] = useState<
     AutomationProjectFilter[]
@@ -606,19 +659,19 @@ export function AutomationOverviewView({
     body = (
       <ResourceListState
         state="error"
-        message="Couldn't load automations."
+        message={t("couldntLoadAutomations")}
         onRetry={onRetry}
       />
     );
   } else if (entries === null) {
     body = (
       <DelayedLoading>
-        <ResourceListState state="loading" message="Loading automations" />
+        <ResourceListState state="loading" message={t("loadingAutomations")} />
       </DelayedLoading>
     );
   } else if (entries.length === 0) {
     body = (
-      <ResourceListState state="empty" message="No automations installed." />
+      <ResourceListState state="empty" message={t("noAutomationsInstalled")} />
     );
   } else if (visibleEntries.length === 0) {
     body = (
@@ -626,10 +679,10 @@ export function AutomationOverviewView({
         state="empty"
         message={
           normalizedQuery === ""
-            ? "No automations match these filters."
+            ? t("noAutomationsMatchFilters")
             : projectFilters.length > 0 || statusFilters.length > 0
-              ? `No automations match "${query}" with these filters.`
-              : `No automations match "${query}"`
+              ? t("noAutomationsMatchQueryWithFilters", { query })
+              : t("noAutomationsMatchQuery", { query })
         }
       />
     );
@@ -665,23 +718,23 @@ export function AutomationOverviewView({
   return (
     <ResourceCollectionPage
       id="automations-collection"
-      description="Manage scheduled bb work across projects and folders. Automations run recurring or one-time tasks without manual prompting."
+      description={t("collectionDescription")}
       modes={[
         {
           id: "installed",
-          label: "Installed",
+          label: t("installed"),
           count: entries?.length ?? "pending",
         },
-        { id: "browse", label: "Browse" },
+        { id: "browse", label: t("browse") },
       ]}
       activeMode={activeMode}
       onModeChange={onModeChange}
       actions={
         <ResourceCreateButton
-          label="New automation"
-          shortLabel="New"
+          label={t("newAutomation")}
+          shortLabel={t("newShort")}
           icon="Repeat"
-          templates={AUTOMATION_CREATE_TEMPLATES}
+          templates={localizedTemplates}
           onCreate={onCreateViaChat}
         />
       }
@@ -689,9 +742,9 @@ export function AutomationOverviewView({
       {activeMode === "browse" ? (
         <ResourceCollectionViewport contentClassName="space-y-3">
           <ResourceBrowseGrid>
-            {AUTOMATION_CREATE_TEMPLATES.map((template) => (
+            {localizedTemplates.map((template) => (
               <ResourceTemplateBrowseCard
-                key={template.label}
+                key={template.prompt}
                 title={template.label}
                 description={template.description}
                 onUse={() => onCreateViaChat(template.prompt)}
@@ -706,7 +759,7 @@ export function AutomationOverviewView({
           toolbar={
             <ResourceToolbar
               searchValue={query}
-              searchPlaceholder="Search automations"
+              searchPlaceholder={t("searchAutomations")}
               onSearchChange={setQuery}
               controls={
                 <>
@@ -715,7 +768,7 @@ export function AutomationOverviewView({
                     groups={[
                       {
                         id: "projects",
-                        label: "Projects",
+                        label: t("projectsFilter"),
                         options: projectOptions,
                         selectedValues: projectFilters,
                         onChange: (values) =>
@@ -725,8 +778,8 @@ export function AutomationOverviewView({
                       },
                       {
                         id: "status",
-                        label: "Status",
-                        options: AUTOMATION_STATUS_FILTER_OPTIONS,
+                        label: t("statusFilter"),
+                        options: statusFilterOptions,
                         selectedValues: statusFilters,
                         onChange: (values) =>
                           setStatusFilters(
@@ -742,10 +795,10 @@ export function AutomationOverviewView({
                     options={[
                       {
                         id: "project",
-                        label: "Project",
+                        label: t("projectLabel"),
                         disabled: projectBucketCount <= 1,
                       },
-                      { id: "alpha", label: "Automation name" },
+                      { id: "alpha", label: t("sortAutomationName") },
                     ]}
                     onChange={handleSortChange}
                   />

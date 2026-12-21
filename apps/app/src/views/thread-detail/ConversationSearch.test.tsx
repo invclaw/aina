@@ -161,3 +161,81 @@ it("renders SearchButton using shared header icon button chrome tokens", () => {
     view.unmount();
   }
 });
+
+it("selects existing query text when reactivated and preserves total across page fetches", async () => {
+  let resolvePage2!: (value: {
+    total: number;
+    matches: {
+      sourceKind: "user_message";
+      sourceSeq: number;
+      text: string;
+      timestamp: number;
+      highlightRanges: { start: number; end: number }[];
+    }[];
+  }) => void;
+  const search = vi
+    .spyOn(sdk.threads, "experimental_searchMessages")
+    .mockImplementation(({ offset }) => {
+      if (offset === 25) {
+        return new Promise((resolve) => {
+          resolvePage2 = resolve;
+        });
+      }
+      return Promise.resolve({
+        total: 30,
+        matches: [
+          {
+            sourceKind: "user_message",
+            sourceSeq: 100,
+            text: "hello world",
+            timestamp: 1000,
+            highlightRanges: [{ start: 0, end: 5 }],
+          },
+        ],
+      });
+    });
+  const client = new QueryClient();
+  const tree = (visible: boolean) => (
+    <QueryClientProvider client={client}>
+      <TabVisibleContext.Provider value={visible}>
+        <ConversationSearch threadId="thr_a" />
+      </TabVisibleContext.Provider>
+    </QueryClientProvider>
+  );
+  const view = render(tree(true));
+  try {
+    const field = view.getByRole("searchbox") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "hello" } });
+    await view.findByText("1–25 of 30");
+
+    view.rerender(tree(false));
+    const selectSpy = vi.spyOn(field, "select");
+    view.rerender(tree(true));
+    expect(selectSpy).toHaveBeenCalled();
+
+    fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
+    await waitFor(() => expect(resolvePage2).toBeTypeOf("function"));
+    fireEvent.keyDown(field, { key: "Enter" });
+    resolvePage2({
+      total: 30,
+      matches: [
+        {
+          sourceKind: "user_message",
+          sourceSeq: 50,
+          text: "hello page 2",
+          timestamp: 2000,
+          highlightRanges: [{ start: 0, end: 5 }],
+        },
+      ],
+    });
+    await waitFor(() =>
+      expect(search).toHaveBeenLastCalledWith(
+        expect.objectContaining({ query: "hello", offset: 0, limit: 25 }),
+      ),
+    );
+  } finally {
+    view.unmount();
+    client.clear();
+    search.mockRestore();
+  }
+});

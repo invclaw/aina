@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "inline-rename-locales",
+  "type": "registry:ui",
+  "title": "inline-rename-locales",
+  "description": "BB ui \"inline-rename-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/inline-rename-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": {\n    sectionExists: \"已存在同名分组。\",\n    itemMissing: \"该项已不存在。\",\n    noPermission: \"没有重命名该项的权限。\",\n    saveFailed: \"保存名称失败，请重试。\",\n    emptyName: \"名称不能为空。\",\n    maxLength: \"名称不能超过 {maxLength} 个字符。\",\n  },\n  \"zh-TW\": {\n    sectionExists: \"已存在同名分組。\",\n    itemMissing: \"此項目已不存在。\",\n    noPermission: \"沒有重新命名此項目的權限。\",\n    saveFailed: \"儲存名稱失敗，請重試。\",\n    emptyName: \"名稱不能為空。\",\n    maxLength: \"名稱不能超過 {maxLength} 個字元。\",\n  },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/inline-rename-locales.ts"
+    }
+  ]
+}

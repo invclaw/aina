@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import type { AppCommandId } from "@bb/domain";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { Button } from "@bb/shared-ui/button";
 import { Icon, type IconName } from "@bb/shared-ui/icon";
@@ -12,6 +13,10 @@ import {
 import { COARSE_POINTER_HEADER_ICON_BUTTON_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
 import { useAppCommandShortcut } from "@/components/commands/AppCommandProvider";
 import { useRouteStateHistoryNavigation } from "@/lib/app-route-history";
+
+const sidebarHistoryNavI18n = createAppI18n("sidebar-history-nav", {
+  en: { goBack: "Go back", goForward: "Go forward" },
+});
 
 interface SidebarHistoryNavigationControlsProps {
   onNavigate?: () => void;
@@ -76,6 +81,7 @@ export function SidebarHistoryNavigationControls({
   onNavigate,
   className,
 }: SidebarHistoryNavigationControlsProps) {
+  const { t } = sidebarHistoryNavI18n.useTranslate();
   const { canGoBack, canGoForward, goBack, goForward } =
     useRouteStateHistoryNavigation();
 
@@ -104,14 +110,14 @@ export function SidebarHistoryNavigationControls({
         <SidebarHistoryNavButton
           command="history.back"
           icon="ChevronLeft"
-          label="Go back"
+          label={t("goBack")}
           disabled={!canGoBack}
           onClick={handleBack}
         />
         <SidebarHistoryNavButton
           command="history.forward"
           icon="ChevronRight"
-          label="Go forward"
+          label={t("goForward")}
           disabled={!canGoForward}
           onClick={handleForward}
         />

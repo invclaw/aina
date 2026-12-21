@@ -3,9 +3,10 @@ import { useId } from "react";
 import { Skeleton } from "@bb/shared-ui/skeleton";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { defineSplit, SplitLoadFailure } from "@/lib/define-split";
+import { commandPaletteI18n } from "@/lib/command-palette/palette-i18n";
 import type { CommandPaletteBodyProps } from "./CommandPaletteBody";
 import {
-  COMMAND_PALETTE_INPUT,
+  getCommandPaletteInput,
   PALETTE_INPUT_CLASS,
   PaletteInputBand,
 } from "./PaletteInputBand";
@@ -30,6 +31,8 @@ function CommandPaletteBodyPlaceholder({
   onQueryChange,
   retry,
 }: CommandPaletteBodyProps & { retry?: () => void }) {
+  const { locale, t } = commandPaletteI18n.useTranslate();
+  const inputCopy = getCommandPaletteInput(locale);
   const descriptionId = useId();
   const isCompact = useIsCompactViewport();
   return (
@@ -37,17 +40,17 @@ function CommandPaletteBodyPlaceholder({
       <PaletteInputBand>
         <input
           autoFocus
-          aria-label={COMMAND_PALETTE_INPUT.label}
+          aria-label={inputCopy.label}
           aria-describedby={descriptionId}
           autoComplete="off"
           spellCheck={false}
           className={cn(PALETTE_INPUT_CLASS, isCompact && "text-base")}
-          placeholder={COMMAND_PALETTE_INPUT.placeholder}
+          placeholder={inputCopy.placeholder}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
         />
         <span id={descriptionId} className="sr-only">
-          {COMMAND_PALETTE_INPUT.description}
+          {inputCopy.description}
         </span>
       </PaletteInputBand>
       <div className="min-h-0 overflow-hidden rounded-b-[inherit] bg-background">
@@ -56,7 +59,7 @@ function CommandPaletteBodyPlaceholder({
         ) : (
           <div
             role="status"
-            aria-label="Loading commands"
+            aria-label={t("loadingCommands")}
             className="h-[min(24rem,50dvh)] overflow-hidden p-1"
           >
             {SKELETON_ROW_WIDTHS.map((width, index) => (

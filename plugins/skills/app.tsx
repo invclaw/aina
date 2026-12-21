@@ -9,19 +9,23 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { MY_SKILLS, PANEL_PATH, parseSkillsPage } from "./routes";
 import { useSkillsPageTitle } from "./page-title";
+import { skillsI18n } from "./i18n";
 
 const SkillsPanel = experimental_lazy(() => import("./panel"));
 
 function SkillsSidebar({ subPath }: PluginNavPanelProps) {
+  const { t } = skillsI18n.useI18n();
   const { kind } = parseSkillsPage(subPath);
   const pages = [
     {
-      label: "Browse skills",
+      id: "browse",
+      label: t("browseSkills"),
       subPath: "",
       active: kind === "browse" || kind === "registry",
     },
     {
-      label: "My skills",
+      id: "my-skills",
+      label: t("mySkills"),
       subPath: "/" + MY_SKILLS,
       active: kind === "library" || kind === "skill",
     },
@@ -31,7 +35,7 @@ function SkillsSidebar({ subPath }: PluginNavPanelProps) {
       {pages.map((page) => (
         <Button
           asChild
-          key={page.label}
+          key={page.id}
           variant="ghost"
           size="sm"
           className={cn(

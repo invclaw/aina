@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "bb harness",
+    "description": "专为 bb 调优的内置智能体运行时（基于 pi-durable），直接在 bb 服务端内运行，无需独立主机。"
+  }
+}

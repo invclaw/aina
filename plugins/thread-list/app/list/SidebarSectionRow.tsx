@@ -43,6 +43,7 @@ import {
   useThreadGroupSplitIndicator,
 } from "./groupRollups.js";
 import { SplitPaneMiniMap } from "@/components/ui/split-pane-mini-map";
+import { threadListI18n } from "../i18n.js";
 
 function stopActionsClick(event: MouseEvent<HTMLElement>) {
   event.stopPropagation();
@@ -87,6 +88,7 @@ function SidebarSectionRowComponent({
   onRemove,
   stickyLevel,
 }: SidebarSectionRowProps) {
+  const { t } = threadListI18n.useI18n();
   const [isActionsOpen, setIsActionsOpen] = useState(false);
   const collapsedSplitIndicator = useThreadGroupSplitIndicator(
     collapsedThreads,
@@ -108,7 +110,7 @@ function SidebarSectionRowComponent({
     collapsedSplitIndicator.miniMap ? (
       <SplitPaneMiniMap
         slots={collapsedSplitIndicator.miniMap}
-        label={`${label} — contains a thread open in split`}
+        label={t("containsSplitThread", { label })}
         isWorking={rollup.isWorking}
       />
     ) : (
@@ -171,8 +173,8 @@ function SidebarSectionRowComponent({
           disabled={Boolean(labelEditor)}
           className={labelEditor ? "hidden" : undefined}
           isCollapsed={isCollapsed}
-          expandLabel={`Expand ${label} section`}
-          collapseLabel={`Collapse ${label} section`}
+          expandLabel={t("expandSection", { label })}
+          collapseLabel={t("collapseSection", { label })}
           onToggle={onToggleCollapsed}
         />
       </span>
@@ -217,7 +219,7 @@ function SidebarSectionRowComponent({
             onClick={stopActionsClick}
           >
             <SidebarHeaderControls
-              label={`${label} section`}
+              label={t("sectionLabel", { label })}
               sectionId={sectionId}
               onNewThread={onCreateThread}
               onOpenChange={setIsActionsOpen}

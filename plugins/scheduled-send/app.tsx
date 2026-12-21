@@ -1,3 +1,4 @@
+import { localeCatalogs } from "./app-locales.js";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,10 @@ import {
   useComposer,
   type ComposerSendMenuItem,
   type PluginComposerApi,
+} from "@get-bb/plugin-sdk/app";
+import {
+  experimental_createPluginI18n,
+  experimental_getLocale,
 } from "@get-bb/plugin-sdk/app";
 import {
   DEFAULT_SCHEDULE_PRESET_ID,
@@ -112,7 +117,25 @@ function rememberScheduleSelection(
   } catch {}
 }
 
+const sendLaterI18n = experimental_createPluginI18n({
+  en: {
+    timeJustPassed: "That time has just passed. Pick another.",
+    sendingWhen: "Sending {when}",
+    sendLaterTitle: "Send later",
+    newThreadDesc:
+      "Choose when this thread should start. It will use the model and environment selected in the composer.",
+    messageDesc: "Choose when this message should send.",
+    cancel: "Cancel",
+    scheduling: "Scheduling…",
+    scheduleSend: "Schedule send",
+    nothingToSchedule: "Nothing to schedule",
+    nothingToScheduleDesc: "Type a message first, then choose Send later.",
+  },
+  ...localeCatalogs,
+});
+
 function SendLaterPicker() {
+  const { t } = sendLaterI18n.useI18n();
   const composer = useComposer();
   const isEmpty = composer.isEmpty;
   const isOpen = useSendLaterOpen(composer.key);
@@ -144,7 +167,7 @@ function SendLaterPicker() {
 
   async function schedule(at: number): Promise<void> {
     if (at <= Date.now()) {
-      setError("That time has just passed. Pick another.");
+      setError(t("timeJustPassed"));
       return;
     }
     setBusy(true);
@@ -155,7 +178,9 @@ function SendLaterPicker() {
         sendAt: at,
       });
       closeSendLater();
-      toast.success(`Sending ${formatScheduleTime(at, Date.now())}`);
+      toast.success(
+        t("sendingWhen", { when: formatScheduleTime(at, Date.now()) }),
+      );
     } catch (scheduleError: unknown) {
       setError(errorMessage(scheduleError));
     } finally {
@@ -183,11 +208,11 @@ function SendLaterPicker() {
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Send later</DialogTitle>
+          <DialogTitle>{t("sendLaterTitle")}</DialogTitle>
           <DialogDescription>
             {composer.scope.kind === "new-thread"
-              ? "Choose when this thread should start. It will use the model and environment selected in the composer."
-              : "Choose when this message should send."}
+              ? t("newThreadDesc")
+              : t("messageDesc")}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -222,10 +247,10 @@ function SendLaterPicker() {
               type="button"
               variant="outline"
             >
-              Cancel
+              {t("cancel")}
             </Button>
             <Button disabled={busy || !preview.ok} type="submit">
-              {busy ? "Scheduling…" : "Schedule send"}
+              {busy ? t("scheduling") : t("scheduleSend")}
             </Button>
           </div>
         </form>
@@ -242,8 +267,9 @@ const sendLater: ComposerSendMenuItem = {
   disabled: (composer) => composer.isSubmittingBlocked,
   run: ({ composer }) => {
     if (!openSendLater(composer)) {
-      toast.error("Nothing to schedule", {
-        description: "Type a message first, then choose Send later.",
+      const locale = experimental_getLocale();
+      toast.error(sendLaterI18n.tFor(locale, "nothingToSchedule"), {
+        description: sendLaterI18n.tFor(locale, "nothingToScheduleDesc"),
       });
     }
   },

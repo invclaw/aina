@@ -8,9 +8,22 @@ import {
   DialogTitle,
 } from "@bb/shared-ui/dialog";
 import { Input } from "@bb/shared-ui/input";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { RenameDialog } from "@bb/shared-ui/rename-dialog";
 
 const HOST_NAME_MAX_LENGTH = 100;
+
+const machineRenameI18n = createAppI18n(
+  "components-settings-machine-rename-dialog",
+  {
+    en: {
+      title: "Rename machine",
+      description: "Choose a new name for {name}.",
+      machineNameAria: "Machine name",
+      submit: "Rename machine",
+    },
+  },
+);
 
 interface MachineRenameDialogProps {
   target: Host | null;
@@ -58,6 +71,7 @@ function MachineRenameDialogContent({
   onRename: (host: Host, name: string) => void;
   inputRef: RefObject<HTMLInputElement | null>;
 }) {
+  const { t } = machineRenameI18n.useTranslate();
   const [nextName, setNextName] = useState(target.name);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -71,16 +85,16 @@ function MachineRenameDialogContent({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Rename machine</DialogTitle>
+        <DialogTitle>{t("title")}</DialogTitle>
         <DialogDescription>
-          Choose a new name for {target.name}.
+          {t("description", { name: target.name })}
         </DialogDescription>
       </DialogHeader>
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div className="space-y-2">
           <Input
             ref={inputRef}
-            aria-label="Machine name"
+            aria-label={t("machineNameAria")}
             value={nextName}
             maxLength={HOST_NAME_MAX_LENGTH}
             autoCorrect="off"
@@ -97,7 +111,7 @@ function MachineRenameDialogContent({
             type="submit"
             disabled={pending || nextName.trim().length === 0}
           >
-            Rename machine
+            {t("submit")}
           </Button>
         </DialogFooter>
       </form>

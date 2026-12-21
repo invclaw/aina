@@ -16,6 +16,7 @@ export const THREAD_FILE_FORMAT_VERSION = 1;
 export const THREAD_FILE_TABLES = [
   "threads",
   "thread_plugin_metadata",
+  "antigravity_upgrades",
   "thread_tabs",
   "prompt_history_entries",
   "thread_search_segments",

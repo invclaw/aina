@@ -1,5 +1,6 @@
 import { machineRemovalLabels } from "./machine-removal-display";
-import type { Host } from "@bb/domain";
+import { DEFAULT_LOCALE, type Host } from "@bb/domain";
+import { createAppI18n, getAppI18nLocale } from "@/lib/i18n/create-namespace";
 import type {
   EnvironmentDisplayInfo,
   EnvironmentDisplayProviderLookup,
@@ -86,16 +87,103 @@ export function findEnvironmentDisplayProvider(
   };
 }
 
+const envDisplayI18n = createAppI18n("lib-environment-workspace-display", {
+  en: {
+    projectCheckoutName: "Project checkout",
+    projectCheckoutDesc: "Work in a project checkout on this machine.",
+    gitWorktreeName: "Worktree",
+    gitWorktreeDesc: "Create an isolated Git worktree for your changes.",
+    personalWorkspaceName: "Personal folder",
+    personalWorkspaceDesc: "Create a personal directory without a project.",
+    notInstalled: "{id} (not installed)",
+    provisioning: "Provisioning",
+    machineRemoved: "Unavailable — machine removed",
+    envUnavailable: "Environment unavailable",
+    remote: "Remote",
+    local: "Local",
+  },
+});
+
+export function localizeSystemEnvironmentProviderName(
+  provider: Pick<SystemEnvironmentProvider, "id" | "displayName">,
+  locale: string = getAppI18nLocale(),
+): string {
+  if (locale === DEFAULT_LOCALE) return provider.displayName;
+  if (provider.id === "project-checkout") {
+    return envDisplayI18n.translate(locale, "projectCheckoutName");
+  }
+  if (provider.id === "git-worktree") {
+    return envDisplayI18n.translate(locale, "gitWorktreeName");
+  }
+  if (provider.id === "personal-workspace") {
+    return envDisplayI18n.translate(locale, "personalWorkspaceName");
+  }
+  return provider.displayName;
+}
+
+export function localizeSystemEnvironmentProviderDescription(
+  provider: Pick<SystemEnvironmentProvider, "id" | "description">,
+  locale: string = getAppI18nLocale(),
+): string | undefined {
+  if (locale === DEFAULT_LOCALE) return provider.description ?? undefined;
+  if (provider.id === "project-checkout") {
+    return envDisplayI18n.translate(locale, "projectCheckoutDesc");
+  }
+  if (provider.id === "git-worktree") {
+    return envDisplayI18n.translate(locale, "gitWorktreeDesc");
+  }
+  if (provider.id === "personal-workspace") {
+    return envDisplayI18n.translate(locale, "personalWorkspaceDesc");
+  }
+  return provider.description ?? undefined;
+}
+
+export function formatLocalizedEnvironmentDisplayLabel(
+  environment: {
+    label: string;
+    environmentProviderId?: string | null;
+  },
+  locale: string = getAppI18nLocale(),
+): string {
+  if (locale === DEFAULT_LOCALE) return environment.label;
+  if (
+    environment.label === "Project checkout" ||
+    (environment.environmentProviderId === "project-checkout" &&
+      environment.label === "Project checkout")
+  ) {
+    return envDisplayI18n.translate(locale, "projectCheckoutName");
+  }
+  if (environment.label === "Worktree") {
+    return envDisplayI18n.translate(locale, "gitWorktreeName");
+  }
+  if (environment.label === "Personal folder") {
+    return envDisplayI18n.translate(locale, "personalWorkspaceName");
+  }
+  if (environment.label === "Provisioning") {
+    return envDisplayI18n.translate(locale, "provisioning");
+  }
+  if (environment.label === "Environment unavailable") {
+    return envDisplayI18n.translate(locale, "envUnavailable");
+  }
+  return environment.label;
+}
+
 export function getEnvironmentProviderDisplayName(
   providerLookup: EnvironmentWorkspaceDisplayProviderLookup,
+  locale: string = getAppI18nLocale(),
 ): string | null {
   if (providerLookup.status === "loading") return null;
   if (providerLookup.provider !== null) {
-    return providerLookup.provider.displayName;
+    return localizeSystemEnvironmentProviderName(
+      providerLookup.provider,
+      locale,
+    );
   }
   return providerLookup.environmentProviderId === null
     ? null
-    : `${providerLookup.environmentProviderId} (not installed)`;
+    : envDisplayI18n.translate(locale, "notInstalled", {
+        id: providerLookup.environmentProviderId,
+      });
 }
 
 function getEnvironmentWorkspaceLabel({
@@ -103,17 +191,26 @@ function getEnvironmentWorkspaceLabel({
   providerLookup,
   locality,
 }: EnvironmentWorkspaceLabelWithLocalityArgs): string {
-  if (display.lifecycle === "provisioning") return "Provisioning";
-  if (display.lifecycle === "removed") return "Unavailable — machine removed";
+  const locale = getAppI18nLocale();
+  if (display.lifecycle === "provisioning") {
+    return envDisplayI18n.translate(locale, "provisioning");
+  }
+  if (display.lifecycle === "removed") {
+    return envDisplayI18n.translate(locale, "machineRemoved");
+  }
   if (
     display.lifecycle === "removing" ||
     display.lifecycle === "cleanup-failed"
   )
     return machineRemovalLabels[display.lifecycle];
-  if (display.lifecycle === "destroyed") return "Environment unavailable";
+  if (display.lifecycle === "destroyed") {
+    return envDisplayI18n.translate(locale, "envUnavailable");
+  }
   return (
-    getEnvironmentProviderDisplayName(providerLookup) ??
-    (locality === "remote" ? "Remote" : "Local")
+    getEnvironmentProviderDisplayName(providerLookup, locale) ??
+    (locality === "remote"
+      ? envDisplayI18n.translate(locale, "remote")
+      : envDisplayI18n.translate(locale, "local"))
   );
 }
 
@@ -126,9 +223,10 @@ export function getEnvironmentWorkspaceSummaryDisplay({
   hostName,
 }: EnvironmentWorkspaceSummaryDisplayArgs): EnvironmentWorkspaceSummaryDisplay | null {
   if (display.lifecycle === "provisioning") {
+    const label = envDisplayI18n.translate(getAppI18nLocale(), "provisioning");
     return {
-      label: "Provisioning",
-      compactLabel: "Provisioning",
+      label,
+      compactLabel: label,
       icon: "Loading",
       providerName: null,
     };

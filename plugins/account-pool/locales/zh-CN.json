@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "账号池 [Experimental]",
+    "description": "在多个服务商账号池之间路由 Claude 与 Codex API 流量。"
+  }
+}

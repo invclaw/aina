@@ -1,0 +1,32 @@
+{
+  "manifest": {
+    "name": "BB 指南",
+    "description": "管理 BB 入門引導與內建代理程式技能。"
+  },
+  "settings": {
+    "introduction": {
+      "label": "傳送 BB 簡介",
+      "description": "向 Agent 介紹 BB CLI、工作階段與可點擊連結，對新啟動的 Agent 工作階段生效。"
+    },
+    "skills": {
+      "label": "啟用內建技能",
+      "description": "向 Agent 提供所選的 BB 指南內建技能。"
+    },
+    "bbCli": {
+      "label": "BB CLI 技能",
+      "description": "透過 CLI 檢查與管理 BB。"
+    },
+    "pluginAuthoring": {
+      "label": "外掛開發技能",
+      "description": "建立與修改 BB 外掛及 SDK 擴充功能。"
+    },
+    "skillCreator": {
+      "label": "技能創作技能",
+      "description": "建立並改進 BB 技能。"
+    },
+    "submitPlugin": {
+      "label": "外掛發布技能",
+      "description": "將 BB 外掛上架至公開外掛市集。"
+    }
+  }
+}

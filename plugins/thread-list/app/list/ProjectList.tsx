@@ -1,5 +1,6 @@
 import { AutomationThreadsSection } from "./AutomationThreadsSection.js";
 import { useAutomationThreadPartition } from "../model/automation-threads.js";
+import { useSidebarThreadRevealCore } from "./useSidebarThreadReveal.js";
 import { sidebarSeparateAutomationThreadsAtom } from "../preferences/atoms.js";
 import { SidebarDayProvider, AutomationRows } from "../rows/sidebar-day.js";
 import { ThreadListRowContext } from "./ThreadListRowContext.js";
@@ -11,6 +12,8 @@ import {
   type ThreadListVisibilityGroup,
 } from "./ThreadListVisibility.js";
 import { SidebarDraftPresenceSync } from "./sidebarDraftPresence.js";
+import { experimental_getLocale } from "@get-bb/plugin-sdk/app";
+import { threadListI18n } from "../i18n.js";
 import {
   memo,
   useCallback,
@@ -27,6 +30,7 @@ import { toast } from "sonner";
 import type { SidebarThread } from "../model/sidebar-thread.js";
 import {
   experimental_useProviders,
+  useBbContext,
   useBbNavigate,
   useSdk,
   experimental_useThreadListContributions,
@@ -142,6 +146,7 @@ import {
 export interface ProjectListProps {
   activeThreadId: string | null;
   onProjectSelect?: () => void;
+  revealOnRoute?: boolean;
 }
 
 interface ProjectListShellProps {
@@ -345,17 +350,15 @@ function getSectionMutationErrorMessage(
   fallbackMessage: string,
 ): string {
   if (getErrorCode(error) === "section_name_conflict") {
-    return "Section name already exists.";
+    return threadListI18n.tFor(experimental_getLocale(), "sectionExists");
   }
   return getMutationErrorMessage({ error, fallbackMessage });
 }
 
 export function ProjectListNavigationLoadingState() {
+  const { t } = threadListI18n.useI18n();
   return (
-    <div
-      aria-label="Loading sidebar navigation"
-      className="space-y-1.5 px-2 pt-1"
-    >
+    <div aria-label={t("loadingSidebarNav")} className="space-y-1.5 px-2 pt-1">
       <ProjectListNavigationLoadingRow textWidthClassName="w-2/3" />
       <ProjectListNavigationLoadingRow textWidthClassName="w-1/2" />
     </div>
@@ -549,6 +552,7 @@ function ProjectModeSections({
   threads,
   threadsSection,
 }: ProjectModeSectionsProps) {
+  const { locale, t } = threadListI18n.useI18n();
   const groupThreadsByEnvironment = useAtomValue(
     sidebarGroupThreadsByEnvironmentAtom,
   );
@@ -710,7 +714,7 @@ function ProjectModeSections({
   const visibilityGroups: ThreadListVisibilityGroup[] = [
     {
       id: "threads",
-      title: "Threads",
+      title: t("threads"),
       threads: personalThreads,
       onNewThread:
         personalProjectId === null
@@ -772,7 +776,7 @@ function ProjectModeSections({
       groups={visibilityGroups}
       order={persistedOrder}
       onOrderChange={onOrderChange}
-      label="Projects"
+      kind="projects"
       selectedThreadId={selectedThreadId}
     >
       <ReorderableSidebarSectionOrderList order={order} threadDnd={threadDnd}>
@@ -972,13 +976,14 @@ function MachineSidebarSection({
   canRename: boolean;
   renderActions: MachineModeSectionsProps["renderSectionDisplayOptions"];
 }) {
+  const { t } = threadListI18n.useI18n();
   const sdk = useSdk();
   const rename = useSidebarRename({
     kind: "machine",
     id: hostId,
     ownerKey: `machine:${hostId}`,
     name: props.label,
-    label: "Machine name",
+    label: t("machineName"),
     maxLength: 100,
     onSave: (name) => sdk.hosts.update({ hostId, name }),
   });
@@ -1027,6 +1032,7 @@ export function MachineModeSections({
   threads,
   threadsSection,
 }: MachineModeSectionsProps) {
+  const { locale, t } = threadListI18n.useI18n();
   const groupThreadsByEnvironment = useAtomValue(
     sidebarGroupThreadsByEnvironmentAtom,
   );
@@ -1062,15 +1068,17 @@ export function MachineModeSections({
   });
   const machineSections = useMemo(
     () =>
-      buildMachineThreadGroups(nonPinnedThreads, hosts).map((group) => ({
-        key: group.key,
-        label: group.label,
-        threadListState: {
-          status: "ready",
-          threads: group.threads,
-        } satisfies ProjectThreadListState,
-      })),
-    [hosts, nonPinnedThreads],
+      buildMachineThreadGroups(nonPinnedThreads, hosts, locale).map(
+        (group) => ({
+          key: group.key,
+          label: group.label,
+          threadListState: {
+            status: "ready",
+            threads: group.threads,
+          } satisfies ProjectThreadListState,
+        }),
+      ),
+    [hosts, locale, nonPinnedThreads],
   );
   const machineSectionIds = useMemo(
     () =>
@@ -1178,7 +1186,7 @@ export function MachineModeSections({
   const visibilityGroups: ThreadListVisibilityGroup[] = [
     {
       id: "threads",
-      title: "Threads",
+      title: t("threads"),
       threads: nonPinnedThreads,
       onNewThread: onCreateThread,
       renderContent: (close: () => void) => (
@@ -1231,7 +1239,7 @@ export function MachineModeSections({
       groups={visibilityGroups}
       order={persistedOrder}
       onOrderChange={onOrderChange}
-      label="Machines"
+      kind="machines"
       selectedThreadId={selectedThreadId}
     >
       <ReorderableSidebarSectionOrderList order={order} threadDnd={threadDnd}>
@@ -1450,9 +1458,51 @@ function toThreadListStatus(
   return status === "error" ? "unavailable" : status;
 }
 
+function ProjectListThreadReveal({
+  threads,
+  regular,
+  automation,
+  separate,
+  checkingAncestry,
+  threadsReady,
+  preferencesReady,
+  personalProjectId,
+}: {
+  threads: readonly SidebarThread[];
+  regular: readonly SidebarThread[];
+  automation: readonly SidebarThread[];
+  separate: boolean;
+  checkingAncestry: boolean;
+  threadsReady: boolean;
+  preferencesReady: boolean;
+  personalProjectId: string | null;
+}) {
+  const { threadId: routedThreadId } = useBbContext();
+  const automationThreadIds = useMemo(
+    () => new Set(automation.map((thread) => thread.id)),
+    [automation],
+  );
+  const pendingSelectedAncestry =
+    separate &&
+    checkingAncestry &&
+    routedThreadId !== null &&
+    !regular.some((thread) => thread.id === routedThreadId) &&
+    !automationThreadIds.has(routedThreadId);
+  useSidebarThreadRevealCore({
+    selectedThreadId: routedThreadId ?? undefined,
+    threads,
+    automationThreadIds,
+    threadsReady: threadsReady && !pendingSelectedAncestry,
+    preferencesReady,
+    personalProjectId,
+  });
+  return null;
+}
+
 function ProjectListComponent({
   activeThreadId,
   onProjectSelect,
+  revealOnRoute = false,
 }: ProjectListProps) {
   const sdk = useSdk();
   const navigate = useBbNavigate();
@@ -1492,6 +1542,7 @@ function ProjectListComponent({
   const [isPinnedReorderPending, setIsPinnedReorderPending] = useState(false);
   const [isCreateThreadSectionPending, setIsCreateThreadSectionPending] =
     useState(false);
+  const { locale, t } = threadListI18n.useI18n();
   const [isDeleteThreadSectionPending, setIsDeleteThreadSectionPending] =
     useState(false);
   const handleReorderPinnedRoot = useCallback<
@@ -1509,7 +1560,10 @@ function ProjectListComponent({
           toast.error(
             getMutationErrorMessage({
               error,
-              fallbackMessage: "Failed to reorder pinned thread.",
+              fallbackMessage: threadListI18n.tFor(
+                experimental_getLocale(),
+                "failedReorderPinned",
+              ),
             }),
           );
         })
@@ -1628,7 +1682,13 @@ function ProjectListComponent({
         })
         .catch((error: unknown) =>
           setSectionCreateErrorMessage(
-            getSectionMutationErrorMessage(error, "Failed to create section."),
+            getSectionMutationErrorMessage(
+              error,
+              threadListI18n.tFor(
+                experimental_getLocale(),
+                "failedCreateSection",
+              ),
+            ),
           ),
         )
         .finally(() => setIsCreateThreadSectionPending(false));
@@ -1653,7 +1713,13 @@ function ProjectListComponent({
       .then(() => sectionDeleteDialog.onClose())
       .catch((error: unknown) => {
         toast.error(
-          getSectionMutationErrorMessage(error, "Failed to remove section."),
+          getSectionMutationErrorMessage(
+            error,
+            threadListI18n.tFor(
+              experimental_getLocale(),
+              "failedRemoveSection",
+            ),
+          ),
         );
       })
       .finally(() => setIsDeleteThreadSectionPending(false));
@@ -1882,16 +1948,18 @@ function ProjectListComponent({
       pinnedSidebarState.effectivePinnedThreadIds.has(thread.id) &&
       isSidebarProjectThread(thread),
   );
+  const pinnedLabel = t("pinned");
+  const threadsLabel = t("threads");
   const pinnedSection: BuiltInSidebarSectionOptions = {
     collapsedThreads: pinnedSectionThreads,
-    label: "Pinned",
+    label: pinnedLabel,
     content: pinnedSectionContent,
-    actions: renderSectionDisplayOptions("pinned", "Pinned"),
+    actions: renderSectionDisplayOptions("pinned", pinnedLabel),
     actionsOpen: isSectionDisplayOptionsOpen("pinned"),
   };
   const threadsSection = {
-    label: "Threads",
-    actions: renderSectionDisplayOptions("threads", "Threads"),
+    label: threadsLabel,
+    actions: renderSectionDisplayOptions("threads", threadsLabel),
     actionsOpen: isSectionDisplayOptionsOpen("threads"),
   } satisfies Omit<BuiltInSidebarSectionOptions, "content">;
   const sectionCreateDialog = (
@@ -1910,9 +1978,9 @@ function ProjectListComponent({
     >
       {sectionDeleteDialog.target ? (
         <ConfirmDeleteDialogContent
-          title="Remove section?"
-          description="Threads in this section will move back to Threads."
-          confirmLabel="Remove section"
+          title={t("removeSectionTitle")}
+          description={t("removeSectionDesc")}
+          confirmLabel={t("removeSectionConfirm")}
           pending={isDeleteThreadSectionPending}
           onConfirm={handleConfirmRemoveThreadSection}
           onCancel={sectionDeleteDialog.onClose}
@@ -1921,11 +1989,27 @@ function ProjectListComponent({
     </ConfirmDeleteDialog>
   );
 
+  const routeReveal = revealOnRoute ? (
+    <ProjectListThreadReveal
+      threads={loaded}
+      regular={regular}
+      automation={automation}
+      separate={separate}
+      checkingAncestry={checkingAncestry}
+      threadsReady={status === "ready"}
+      preferencesReady={preferencesReady}
+      personalProjectId={personalProjectId}
+    />
+  ) : null;
+
   if (threadListStatus === "loading" || !preferencesReady) {
     return (
-      <ProjectListShell>
-        <ProjectListNavigationLoadingState />
-      </ProjectListShell>
+      <>
+        {routeReveal}
+        <ProjectListShell>
+          <ProjectListNavigationLoadingState />
+        </ProjectListShell>
+      </>
     );
   }
 
@@ -1958,7 +2042,7 @@ function ProjectListComponent({
               role="status"
               className="pl-2 py-1 text-2xs text-muted-foreground"
             >
-              Checking thread ancestry…
+              {t("checkingThreadAncestry")}
             </div>
           )}
           {providerKey && !contributedProjection ? (
@@ -1966,7 +2050,7 @@ function ProjectListComponent({
               role="status"
               className="pl-2 py-1 text-2xs text-muted-foreground"
             >
-              Grouping unavailable; showing Custom. Your selection is saved.
+              {t("groupingUnavailableShowingCustom")}
             </div>
           ) : null}
           <ActiveSidebarModeSections
@@ -2099,23 +2183,22 @@ function ProjectListComponent({
               size="sm"
               disabled={page.isFetchingNextPage}
               onClick={() => void page.fetchNextPage()}
-              aria-label="Load more threads"
+              aria-label={t("loadMoreThreads")}
             >
               {page.isFetchingNextPage
-                ? "Loading…"
+                ? t("loading")
                 : page.isFetchNextPageError
-                  ? "Retry loading"
-                  : "Show more"}
+                  ? t("retryLoading")
+                  : t("showMore")}
             </Button>
           )}
-
           {archived !== null && (
             <>
               {status === "ready" && archived.status !== "ready" && (
                 <div role="status">
                   {archived.status === "error"
-                    ? "Archived threads unavailable"
-                    : "Loading archived threads…"}
+                    ? t("archivedUnavailable")
+                    : t("loadingArchived")}
                 </div>
               )}
               {archived.hasNextPage && (
@@ -2124,13 +2207,13 @@ function ProjectListComponent({
                   size="sm"
                   disabled={archived.isFetchingNextPage}
                   onClick={() => void archived.fetchNextPage()}
-                  aria-label="Load more archived threads"
+                  aria-label={t("loadMoreArchivedThreads")}
                 >
                   {archived.isFetchingNextPage
-                    ? "Loading…"
+                    ? t("loading")
                     : archived.isFetchNextPageError
-                      ? "Retry loading"
-                      : "Show more"}
+                      ? t("retryLoading")
+                      : t("showMore")}
                 </Button>
               )}
             </>
@@ -2142,13 +2225,16 @@ function ProjectListComponent({
     </ThreadListRowContext.Provider>
   );
   return (
-    <SidebarDayProvider>
-      <SidebarProjectNamesContext.Provider value={projectNamesById}>
-        <SidebarProvidersContext.Provider value={providers}>
-          {content}
-        </SidebarProvidersContext.Provider>
-      </SidebarProjectNamesContext.Provider>
-    </SidebarDayProvider>
+    <>
+      {routeReveal}
+      <SidebarDayProvider>
+        <SidebarProjectNamesContext.Provider value={projectNamesById}>
+          <SidebarProvidersContext.Provider value={providers}>
+            {content}
+          </SidebarProvidersContext.Provider>
+        </SidebarProjectNamesContext.Provider>
+      </SidebarDayProvider>
+    </>
   );
 }
 

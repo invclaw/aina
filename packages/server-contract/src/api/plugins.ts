@@ -1,6 +1,7 @@
 import {
   jsonValueSchema,
   pluginCatalogCategoryIdSchema,
+  pluginLocaleCatalogSchema,
   pluginMarketplaceCategorySchema,
   pluginMarketplaceCollectionIdSchema,
   pluginMarketplaceCollectionPluginIdSchema,
@@ -870,3 +871,9 @@ export type PublishedPluginRpcMethod = z.infer<
 export const pluginRpcDiscoveryResponseSchema = z.array(
   publishedPluginRpcMethodSchema,
 );
+
+export const pluginLocalesResponseSchema = z.object({
+  locale: z.string(),
+  plugins: z.record(z.string(), pluginLocaleCatalogSchema),
+});
+export type PluginLocalesResponse = z.infer<typeof pluginLocalesResponseSchema>;

@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "name": "Codex 供應商",
+    "description": "使用 Codex 執行 bb 對話。"
+  },
+  "settings": {
+    "memoryEnabled": {
+      "label": "Codex 記憶",
+      "description": "允許 Codex 從 bb 對話中回憶既有記憶並產生新記憶。"
+    },
+    "subagentsDisabled": {
+      "label": "停用供應商原生子 Agent",
+      "description": "阻止 Codex 啟動原生子 Agent，改為統一由 bb 委派工作。"
+    }
+  }
+}

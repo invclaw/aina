@@ -11,6 +11,7 @@ import { Icon, type IconName } from "./icon";
 interface SettingsSectionProps {
   action?: ReactNode;
   actionPlacement?: "inline" | "responsive";
+  anchor?: string;
   banner?: ReactNode;
   children: ReactNode;
   description?: string;
@@ -21,6 +22,7 @@ interface SettingsSectionProps {
 export function SettingsSection({
   action,
   actionPlacement = "responsive",
+  anchor,
   banner,
   children,
   description,
@@ -31,7 +33,9 @@ export function SettingsSection({
     title !== undefined || description !== undefined || action !== undefined;
   return (
     <section
-      data-settings-anchor={typeof title === "string" ? title : undefined}
+      data-settings-anchor={
+        anchor ?? (typeof title === "string" ? title : undefined)
+      }
       className="@container/settings scroll-mt-4 space-y-3"
     >
       {hasHeader ? (
@@ -132,6 +136,7 @@ export function SettingsDetailRow({
 export type SettingsControlPlacement = "inline" | "below" | "trailing";
 
 interface SettingsWithControlProps {
+  anchor?: string;
   label: string;
   labelBadge?: string;
   description?: ReactNode;
@@ -148,6 +153,7 @@ export function SettingsBadge({ children }: { children: ReactNode }) {
 }
 
 export function SettingsWithControl({
+  anchor,
   label,
   labelBadge,
   description,
@@ -158,7 +164,7 @@ export function SettingsWithControl({
   const trailing = controlPlacement === "trailing";
   return (
     <div
-      data-settings-anchor={label}
+      data-settings-anchor={anchor ?? label}
       className="@container/settings w-full min-w-0"
     >
       <div

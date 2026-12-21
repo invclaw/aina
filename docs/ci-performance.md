@@ -16,3 +16,202 @@ Choose **Actions → CI → Run workflow** on the branch to verify, or run `gh w
 Record the head SHA, run URL and attempt for each workflow on a representative PR. Use `gh run view RUN_ID --json createdAt,startedAt,updatedAt,jobs` and the job step timestamps. Report queue delay separately. Sum job execution durations for runner-minutes. For feedback time, follow the longest dependency chain of required jobs and sum execution durations, excluding waits for runners. Count jobs that install dependencies, compile, package or run suites, excluding no-op contexts. Keep retries and canceled work separate.
 
 The primary CI run for [#78](https://github.com/invclaw/bb/actions/runs/49962631429) took 53 minutes including waits and 184 successful runner-minutes. The new targets exclude queues. Aim for 1–2 heavy jobs in 1–3 minutes for prose, 2–4 in 3–5 minutes for maintenance, and 4–8 in 5–10 minutes for a localized change. Local plans predict selected jobs only. Report hosted timings separately and investigate misses before changing coverage.
+
+## Staged verification and rollout
+
+Local CI and Actions use fast selection by default for PRs. The Linux scheduler
+uses incremental checks from the last green main SHA and full checks nightly.
+Keep Required PR checks, safari, both version checks, bb box, domain review and
+stable plugin compatibility evidence. Skipping a hook never exempts a PR.
+Use `--stage incremental` to compare broader coverage locally. To roll back the
+PR policy, restore the incremental default in `scripts/lib/ci-stage.mjs`.
+Compare plans from a clean, installed checkout with a pinned ancestor in BASE.
+
+```sh
+BASE=$(git merge-base origin/main HEAD)
+node scripts/local-ci.mjs --base "$BASE" --stage fast --dry-run --json
+node scripts/local-ci.mjs --base "$BASE" --stage incremental --dry-run --json
+node scripts/local-ci.mjs --base "$BASE" --stage full --dry-run --json
+node scripts/verify-ci-inputs.mjs
+```
+
+Remove `--dry-run --json` and add `--report-file /absolute/path/run.json`
+for execution. Run Local CI directly so its queue can admit Docker and native checks. Scheduled runs supplement Docker with native package smoke (including AppImage lifecycle under Xvfb) and fork maintenance whenever selected. Full regression retains ordinary
+integration tests and recorded provider fixtures. It does not exercise live models. The input probe uses the Git index and real Turbo dry runs.
+Fast selection limits standalone tests and ordinary client or plugin leaf edits
+to their owner. Helpers, shared packages, mixed edits and risk paths retain
+affected coverage. Missing evidence expands coverage or stops planning.
+When all changed files have matching Vitest tests in one workspace, the test
+command passes those files to Turbo and clears the Vitest shard. Otherwise
+the owner suite retains its normal Actions shards. Turbo keys include test
+arguments and `BB_CI_TEST_SHARD`.
+
+### Optional live provider checks
+
+When a change warrants live verification, for example before shipping a provider
+change, run the following separately on the candidate revision with configured
+providers. Release and nightly verification do not require this run.
+
+```sh
+VITEST_MAX_WORKERS=1 scripts/run-resource-isolated --profile package -- \
+  pnpm exec turbo run test:integration --filter=@bb/integration-tests --concurrency=2 --force
+```
+
+This includes the agent runtime provider tests. Record the revision, provider and
+outcome separately. A green nightly report makes no claim about live providers.
+The optional `live_provider_probe` input on a manual GitHub CI run only checks
+Claude Code model listing when credentials are available.
+
+### Designated Linux host
+
+Use a persistent checkout of merged main with origin pointing at the fork,
+a user systemd manager, and pnpm and Node on its PATH. No contributor install enables the timer.
+From that checkout run the following one-shot checks before activation.
+
+```sh
+scripts/ci-schedule incremental
+scripts/ci-schedule incremental
+scripts/ci-schedule full
+scripts/ci-schedule status
+```
+
+After verification use `scripts/ci-schedule enable` to install and start the
+user timer. Use `scripts/ci-schedule disable` to prevent future starts while
+allowing the current run to finish. Refresh the persistent checkout when
+upgrading the scheduler. Inspect `journalctl --user -u bb-ci-regression.service`
+and `${XDG_STATE_HOME:-$HOME/.local/state}/bb-ci/linux`. Keep this state outside
+any checkout. The disposable clone lives in the system temporary directory.
+Use a temporary path that the non-root Docker user can traverse inside the
+container (normally `/tmp`) so Git can read its worktree metadata.
+Each attempt records its range, candidate commit subjects, plan,
+results and prior green SHA. A running record without a live job indicates an
+interruption. Inspect failed step tails and retries in the report. A missing
+poll for over an hour or a missing Shanghai nightly slot appears in status.
+A failed setup may leave only the attempt record and journal.
+
+The half-hourly timer fetches main, pins a disposable clone and drains changes
+arriving during a pass. An unchanged green revision skips incremental execution.
+Absent or divergent history requires a full baseline. The first tick after
+02:00 Asia/Shanghai catches up a missed nightly, including after initial setup.
+Sunday slots set TURBO_FORCE=true. Manual full runs leave the nightly slot due.
+A lock prevents concurrent batches. The scheduler uses idle I/O, lower host priority and the shared Local CI queue. A failed reservation leaves the batch pending. Local CI retries a failed check once and records the first
+failure. Incomplete results cannot advance green. To rebuild coverage after
+state loss, run incremental again.
+
+Only a matching Linux SHA and completed scope count locally. A successful
+nightly also covers incremental through that SHA. GitHub's scheduled workflow
+retains Windows, macOS, Linux and Node compatibility checks. It can reuse its
+own successful full run on the same SHA. Local evidence cannot replace those
+jobs, so Linux overlap remains during rollout. Release verification must still
+run for the exact release SHA on every required platform.
+
+### Measurement fixtures
+
+Use one commit per case on each benchmark revision. Append prose to
+`docs/ROADMAP.md`, add a test to `packages/text-utils/test/utf16.test.ts`,
+change `apps/app/src/views/root-compose-initial-prompt.ts`, and exercise a stable API change in
+`packages/plugin-sdk/src` as a blocking control. Include the GitHub issue and
+PR templates for the mixed documentation case. From each checkout run the
+staged hook before committing, then feed the outgoing range to the push hook.
+
+```sh
+git hook run pre-commit
+printf 'refs/heads/topic %s refs/heads/topic %s\n' "$(git rev-parse HEAD)" "$BASE" | node scripts/safari/push.mjs
+```
+
+Record setup and hosted runs separately. Use an empty TURBO_CACHE_DIR for cold
+runs and share that directory only across matching warm trials. Repeat warm
+trials at least three times in the same and a second worktree. Report median,
+range, platform, SHA, worker limits, wall and execution times, queue delay,
+cache summaries, selections, actual checks and failures. Record the shared queue wait from the report. Record refusals separately. Check the
+10 s commit, 30 s push and 180 s PR targets against actual successful runs.
+
+## Local CI parity and adaptive scheduling
+
+Local CI and GitHub Actions share one logical check definition in
+`scripts/lib/ci-checks.mjs`. Local execution resolves it directly; workflows run
+it through `scripts/ci-check-runner.mjs` after their own checkout, setup, cache,
+artifact and matrix steps. `scripts/ci-parity.mjs --verify` runs in CI and fails
+when a workflow omits a check, invokes an unknown one, or removes a job from the
+required aggregation. Platform-only and host-only definitions stay explicit and
+are reported as unverified locally instead of silently skipped.
+
+Preview scope and scheduling before a long run:
+
+```sh
+node scripts/local-ci.mjs --base origin/main --dry-run
+node scripts/local-ci.mjs --base origin/main --dry-run --json
+```
+
+The preview shows selection reasons, Docker mode and image identity, the
+effective CPU/memory budget, queue position and reusable receipts. It never
+acquires a queue slot or starts a container.
+
+Docker is the default Linux execution mode. It uses the image built from the
+shared `docker/local-ci/Dockerfile` and its digest-pinned base, runs as the host
+non-root UID/GID (`1000:1000` on a root host) with a clean HOME, a controlled
+environment, bounded CPU/memory/swap/PIDs and isolated outputs, while sharing
+pnpm and Turbo caches. Local builds are fully identical only when
+`docker/local-ci/image.json` records a published image digest; without one they
+share the Dockerfile and base digest, and receipts bind the locally built image
+ID. `--native-diagnostics` runs on the host for investigation and is
+reported separately; it is not equivalent coverage. `docker/local-ci/README.md`
+documents the reproducible build and shared-digest update process.
+
+Local CI reserves capacity through `scripts/ci-queue.mjs`, a host-wide queue
+shared by all worktrees. A capable host may admit two heavy Docker verification
+jobs. Small hosts start with one heavy slot. Native verification is exclusive
+and waits for the fixed `bb-local-verification` scope. Package runs serialize
+with each other and with heavy checks.
+
+For a lightweight documentation or maintenance plan, Docker installs only root
+dependencies with install scripts disabled. Safari, the provider ratchet,
+repository rules, fixtures, formatting, lint and the other mandatory checks still
+run. If any check requires broader dependencies, the plan keeps its heavy or
+package reservation. A light run needs one CPU and 1 GiB and can share a host
+with Docker packaging when both fit. A waiting job that fits goes first. One
+that cannot fit may be bypassed at most twice, and a waiting exclusive native
+job reserves the next slot. The preview uses the same admission rules.
+Capacity comes from
+effective CPU, memory and ancestor limits and never treats an unknown limit as
+unlimited. Cancellation and crashed owners release reservations; a surviving
+container keeps its reservation until it exits. `node scripts/ci-queue.mjs
+status` shows the queue and measured reservations.
+
+Use the current wrapper in every worktree. Admission waits for an already
+populated legacy native scope. An older wrapper that starts later cannot see
+Docker reservations and can overlap them. Check the scope during measurements
+and record any overlap before attributing changes to concurrency.
+
+Retries reuse validated stage receipts only for checks marked resumable
+(for example fork checks and MCP gateway conformance). Receipts
+bind the revision, base, tree, lockfile, image, execution mode, check definition,
+effective worker configuration and declared outputs. Turbo remains the first
+recovery mechanism for its own tasks; receipts do not duplicate it. A dirty
+checkout cannot produce reusable clean evidence, and changed inputs or missing or
+modified outputs invalidate the receipt. `--no-resume` forces execution.
+
+Report selection reasons, execution mode, image identity, revisions, logical
+coverage, queue and run durations, measured resource peaks when the container
+cgroup exposes them, and reused stages. A local
+Docker pass does not establish that GitHub-hosted execution passed; record real
+Actions runs separately when they are available. Tune concurrency from measured
+queue wait and peak usage, not from a fixed assumption about the host.
+
+### Docker build measurements
+
+On a 32-CPU, 62 GiB Linux host at `2beaa96002`, one warm-up and six measured
+`--full --docker --only build --no-resume` requests passed. Each used a private
+cache seeded with the pnpm store and executed 73 of 79 Turbo tasks. We cleared
+Turbo caches between batches and sampled container memory every 200 ms.
+
+| Submissions | Concurrent builds | Wall (s) | Builds/min | Mean latency (s) | Longest wait (s) | Peak GiB including install |
+| ----------- | ----------------- | -------- | ---------- | ---------------- | ---------------- | -------------------------- |
+| 1           | 1                 | 213.9    | 0.280      | 213.9            | 0.075            | 9.56                       |
+| 2           | 2                 | 274.0    | 0.438      | 273.3            | 0.074            | 12.71                      |
+| 3           | 2                 | 815.6    | 0.221      | 453.5            | 582.675          | 13.48                      |
+
+The queue capped simultaneous builds at two. Legacy native tasks overlapped
+nearly the entire two-build phase and delayed the third admission. These single
+batches support keeping the two-slot ceiling on this host. Repeat on an idle
+host before estimating the speedup or raising the ceiling.

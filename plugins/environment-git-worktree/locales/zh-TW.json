@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "Git 工作樹",
+    "description": "在已註冊裝置的全新獨立 Git 工作樹中執行對話。"
+  }
+}

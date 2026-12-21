@@ -31,7 +31,7 @@ export interface AcpAgentDefinition {
   reasoningProbePriorityModelIds?: readonly string[];
   permissionModes?: readonly ("accept-edits" | "auto" | "full")[];
   supportsServiceTier?: boolean;
-  enhanced?: "agy" | "cursor";
+  enhanced?: "cursor";
   reasoningLevels?: readonly PluginProviderReasoningLevel[];
   providerUsage?: boolean;
   providerInstallation?: boolean;
@@ -114,7 +114,10 @@ export function customAcpAgentDefinition(
     displayName: agent.displayName,
     icon: agent.icon?.startsWith("acp-extensions/")
       ? (shipped?.icon ?? CUSTOM_AGENT_GLYPH)
-      : (agent.icon ?? registryAgentIcon(agent.id) ?? CUSTOM_AGENT_GLYPH),
+      : (agent.icon ??
+        shipped?.icon ??
+        registryAgentIcon(agent.id) ??
+        CUSTOM_AGENT_GLYPH),
     launch: {
       displayName: agent.displayName,
       command: agent.command,
@@ -144,7 +147,11 @@ export function customAcpAgentDefinition(
       : {}),
     visibility: "always",
     fork: agent.fork,
-    iconTint: agent.iconTint,
+    iconTint:
+      agent.iconTint ??
+      (agent.icon === undefined || agent.icon.startsWith("acp-extensions/")
+        ? shipped?.iconTint
+        : undefined),
     permissionModes: agent.permissionModes,
     reasoningLevels: agent.reasoningLevels,
     supportsServiceTier: agent.supportsServiceTier,

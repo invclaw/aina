@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "技能",
+    "description": "從 skills.sh 瀏覽並管理可供 bb 代理程式呼叫的技能。"
+  },
+  "navPanels": {
+    "library": {
+      "title": "技能"
+    }
+  }
+}

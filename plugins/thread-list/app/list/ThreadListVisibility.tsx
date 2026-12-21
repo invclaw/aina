@@ -41,6 +41,9 @@ import {
   type ThreadRowActionsCustomizing,
 } from "./customizeRowActionsContext.js";
 import { useFinishRowActionsOnOutsideClick } from "./ThreadRowActionsCustomize.js";
+import { threadListI18n } from "../i18n.js";
+
+export type ThreadListVisibilityKind = "projects" | "machines" | "sections";
 
 export interface ThreadListVisibilityGroup extends SidebarVisibilityItem {
   id: SidebarSectionId;
@@ -54,7 +57,8 @@ interface ThreadListVisibilityState {
   hide: (id: string) => void;
   restore: (id: string) => void;
   customize: () => void;
-  label: string;
+  kind?: ThreadListVisibilityKind;
+  label?: string;
   selectedThreadId?: string;
 }
 
@@ -65,6 +69,7 @@ export function ThreadListVisibility({
   groups,
   order,
   onOrderChange,
+  kind,
   label,
   selectedThreadId,
   children,
@@ -72,10 +77,12 @@ export function ThreadListVisibility({
   groups: readonly ThreadListVisibilityGroup[];
   order: readonly SidebarSectionId[];
   onOrderChange: (order: SidebarSectionId[]) => void;
-  label: string;
+  kind?: ThreadListVisibilityKind;
+  label?: string;
   selectedThreadId?: string;
   children: ReactNode;
 }) {
+  const { t } = threadListI18n.useI18n();
   const [hidden, setHidden] = useAtom(sidebarHiddenGroupsAtom);
   const [customizing, setCustomizing] = useState<"list" | null>(null);
   const [rowActionsThreadId, setRowActionsThreadId] = useState<string | null>(
@@ -171,6 +178,7 @@ export function ThreadListVisibility({
   );
   const value: ThreadListVisibilityState = {
     hiddenGroups: orderedGroups.filter((group) => hiddenIds.has(group.id)),
+    kind,
     label,
     selectedThreadId,
     customize: () => {
@@ -215,8 +223,8 @@ export function ThreadListVisibility({
                   focusTarget.current = "more";
                   setCustomizing(null);
                 }}
-                title="Customize list"
-                listLabel={label}
+                title={t("customizeList")}
+                listLabel={kind ? t(kind) : (label ?? t("sections"))}
                 variant={compact ? "compact" : "card"}
                 testIdPrefix="sidebar-thread-list"
               />
@@ -253,6 +261,7 @@ export function ThreadListVisibilityMenuItems({
   surface?: "dropdown" | "context";
   leadingSeparator?: boolean;
 }) {
+  const { t } = threadListI18n.useI18n();
   const state = useContext(VisibilityContext);
   const id = useContext(GroupContext);
   if (!state) return null;
@@ -262,11 +271,11 @@ export function ThreadListVisibilityMenuItems({
       {leadingSeparator && <ActionMenuSeparator surface={surface} />}
       {id !== null && (
         <Item onSelect={() => state.hide(id)}>
-          <SidebarVisibilityActionContent visible label="Hide from list" />
+          <SidebarVisibilityActionContent visible label={t("hideFromList")} />
         </Item>
       )}
       <Item onSelect={state.customize}>
-        <SidebarCustomizeActionContent label="Customize list" />
+        <SidebarCustomizeActionContent label={t("customizeList")} />
       </Item>
     </>
   );
@@ -308,6 +317,7 @@ function HiddenGroup({
 }
 
 export function ThreadListMore() {
+  const { locale, t } = threadListI18n.useI18n();
   const state = useContext(VisibilityContext);
   if (!state || state.hiddenGroups.length === 0) return null;
   const groups = state.hiddenGroups;
@@ -321,12 +331,40 @@ export function ThreadListMore() {
         .map((thread) => [thread.id, thread]),
     ).values(),
   ];
+  const customLabel =
+    state.label !== undefined
+      ? locale === "en"
+        ? state.label.toLowerCase()
+        : state.label
+      : null;
+  const ariaLabel = state.kind
+    ? t(
+        state.kind === "projects"
+          ? "moreProjects"
+          : state.kind === "machines"
+            ? "moreMachines"
+            : "moreSections",
+      )
+    : customLabel !== null
+      ? t("moreCustomLabel", { label: customLabel })
+      : t("moreSections");
+  const listLabel = state.kind
+    ? t(
+        state.kind === "projects"
+          ? "hiddenProjects"
+          : state.kind === "machines"
+            ? "hiddenMachines"
+            : "hiddenSections",
+      )
+    : customLabel !== null
+      ? t("hiddenCustomLabel", { label: customLabel })
+      : t("hiddenSections");
   return (
     <div className="mt-4">
       <SidebarMore
-        ariaLabel={`More ${state.label.toLowerCase()}`}
-        listLabel={`Hidden ${state.label.toLowerCase()}`}
-        customizeLabel="Customize list"
+        ariaLabel={ariaLabel}
+        listLabel={listLabel}
+        customizeLabel={t("customizeList")}
         onCustomize={state.customize}
         selected={selectedGroupId !== undefined}
         activity={<GroupActivity threads={threads} />}

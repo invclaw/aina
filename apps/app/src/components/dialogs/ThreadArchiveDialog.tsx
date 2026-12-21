@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import type { Thread } from "@bb/domain";
 import { Button } from "@bb/shared-ui/button";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import {
   Dialog,
   DialogContent,
@@ -9,7 +10,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@bb/shared-ui/dialog";
-import { formatChildThreadCount } from "@/lib/child-thread-copy";
+import { useFormatChildThreadCount } from "@/lib/child-thread-copy";
+
+const CHILD_THREADS_PLACEHOLDER = "{childThreads}";
+
+const threadArchiveDialogI18n = createAppI18n("thread-archive-dialog", {
+  en: {
+    archiveOneTitle: "Archive thread?",
+    archiveManyTitle: "Archive {count} threads?",
+    stopsRunningWork: "This will stop current work. ",
+    childThreadsSingle:
+      "Its {childThreads} will be archived too. Archived threads stay available and can be unarchived.",
+    childThreadsMany:
+      "Their {childThreads} will be archived too. Archived threads stay available and can be unarchived.",
+    cancel: "Cancel",
+    archive: "Archive",
+  },
+});
 
 export interface ThreadArchiveDialogTarget {
   threads: readonly Thread[];
@@ -75,6 +92,8 @@ export function ThreadArchiveDialogContent<
   onOpenChange,
   onArchive,
 }: ThreadArchiveDialogContentProps<Target>) {
+  const { t } = threadArchiveDialogI18n.useTranslate();
+  const formatChildCount = useFormatChildThreadCount();
   const { childThreadCount, threads, stopsRunningWork } = target;
   const single = threads.length === 1;
 
@@ -90,16 +109,29 @@ export function ThreadArchiveDialogContent<
     >
       <DialogHeader>
         <DialogTitle>
-          {single ? "Archive thread?" : `Archive ${threads.length} threads?`}
+          {single
+            ? t("archiveOneTitle")
+            : t("archiveManyTitle", { count: threads.length })}
         </DialogTitle>
         <DialogDescription>
-          {stopsRunningWork ? "This will stop current work. " : null}
-          {single ? "Its" : "Their"}{" "}
-          <span className="font-semibold">
-            {formatChildThreadCount(childThreadCount)}
-          </span>{" "}
-          will be archived too. Archived threads stay available and can be
-          unarchived.
+          {stopsRunningWork ? t("stopsRunningWork") : null}
+          {(() => {
+            const template = t(
+              single ? "childThreadsSingle" : "childThreadsMany",
+            );
+            const [before, after = ""] = template.split(
+              CHILD_THREADS_PLACEHOLDER,
+            );
+            return (
+              <>
+                {before}
+                <span className="font-semibold">
+                  {formatChildCount(childThreadCount)}
+                </span>
+                {after}
+              </>
+            );
+          })()}
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
@@ -109,10 +141,10 @@ export function ThreadArchiveDialogContent<
           disabled={pending}
           onClick={() => onOpenChange(false)}
         >
-          Cancel
+          {t("cancel")}
         </Button>
         <Button type="submit" disabled={pending}>
-          Archive
+          {t("archive")}
         </Button>
       </DialogFooter>
     </form>

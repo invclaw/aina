@@ -332,6 +332,107 @@ await ModelReasoningMenu.preload();
 
 describe("ModelReasoningPicker", () => {
   it.each([false, true])(
+    "renders icon-only provider tabs with full hover titles and profile tints when icons are present (compact=%s)",
+    async (compact) => {
+      const SampleIcon = ({ className }: { className?: string }) => (
+        <svg data-testid="provider-tab-svg" className={className} />
+      );
+      await vi.mocked(sdk.system.executionOptions).withImplementation(
+        async () =>
+          executionOptions({
+            models: [
+              availableModel({
+                value: "bound-model",
+                label: "Bound model",
+                isDefault: true,
+              }),
+            ],
+          }),
+        async () => {
+          const { onSelectedProviderChange } = renderPicker({
+            compact,
+            selectedProviderId: "acp-agy",
+            pickerProviderOptions: [
+              {
+                value: "acp-agy",
+                label: "Antigravity",
+                pluginId: "bb--provider-antigravity",
+                icon: SampleIcon,
+              },
+              {
+                value: "acp-cursor-sdk",
+                label: "Cursor SDK",
+                pluginId: "provider-acp",
+                icon: SampleIcon,
+              },
+              {
+                value: "codex-work",
+                label: "Codex · Work",
+                pluginId: "provider-codex",
+                icon: SampleIcon,
+                profileHue: 120,
+              },
+              {
+                value: "codex-personal",
+                label: "Codex · Personal",
+                pluginId: "provider-codex",
+                icon: SampleIcon,
+                profileHue: 260,
+              },
+            ],
+          });
+          const trigger = screen.getByRole("button", {
+            name: "Provider, model and reasoning",
+          });
+          expect(
+            trigger.querySelector('[title^="Antigravity: "]'),
+          ).not.toBeNull();
+          fireEvent.click(trigger);
+
+          const agyTab = await screen.findByRole("button", {
+            name: "Antigravity",
+          });
+          const workTab = screen.getByRole("button", {
+            name: "Codex · Work",
+          });
+          const personalTab = screen.getByRole("button", {
+            name: "Codex · Personal",
+          });
+
+          expect(agyTab.textContent).toBe("");
+          expect(workTab.textContent).toBe("");
+          expect(personalTab.textContent).toBe("");
+          expect(agyTab.querySelector('[title="Antigravity"]')).not.toBeNull();
+          expect(
+            agyTab.querySelector("[data-provider-profile-hue]"),
+          ).toBeNull();
+
+          const workTint = workTab.querySelector(
+            '[data-provider-profile-hue="120"]',
+          ) as HTMLElement | null;
+          const personalTint = personalTab.querySelector(
+            '[data-provider-profile-hue="260"]',
+          ) as HTMLElement | null;
+          expect(workTint?.classList.contains("bb-tint")).toBe(true);
+          expect(workTint?.style.getPropertyValue("--bb-tint-light")).toBe(
+            "oklch(0.48 0.17 120)",
+          );
+          expect(workTint?.style.getPropertyValue("--bb-tint-dark")).toBe(
+            "oklch(0.78 0.14 120)",
+          );
+          expect(personalTint?.style.getPropertyValue("--bb-tint-light")).toBe(
+            "oklch(0.48 0.17 260)",
+          );
+
+          fireEvent.click(workTab);
+          expect(onSelectedProviderChange).toHaveBeenCalledWith("codex-work");
+          await act(async () => {});
+        },
+      );
+    },
+  );
+
+  it.each([false, true])(
     "shows selectable names for multiple providers from one plugin (compact=%s)",
     async (compact) => {
       await vi.mocked(sdk.system.executionOptions).withImplementation(

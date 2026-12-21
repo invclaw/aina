@@ -1232,8 +1232,77 @@ it("renders compact right-aligned project badges consistently on parent and plai
     );
     expect(compactBadge?.className).toContain("max-w-20");
     compactSlot.unmount();
+
+    store.set(sidebarOrganizationModeAtom, "adapter/unavailable");
+    const fallbackSlot = renderThreadRow({
+      thread: createThread({ id: "thr_fallback", projectId: "proj_test" }),
+      projects,
+    });
+    expect(
+      fallbackSlot.container.querySelector("[data-sidebar-thread-project-name]")
+        ?.textContent,
+    ).toBe("SaiensCreditSystemRails");
+    fallbackSlot.unmount();
+
+    store.set(sidebarOrganizationModeAtom, "project");
+    const projectSlot = renderThreadRow({
+      thread: createThread({ id: "thr_project", projectId: "proj_test" }),
+      projects,
+    });
+    expect(
+      projectSlot.container
+        .querySelector(".bb-thread-title")
+        ?.classList.contains("truncate"),
+    ).toBe(false);
+    projectSlot.unmount();
   } finally {
     store.set(sidebarOrganizationModeAtom, prevMode);
+  }
+});
+
+it("suppresses quick archive on active parent rows with children while keeping other quick actions", () => {
+  const store = getDefaultStore();
+  const prevActions = store.get(preferenceValueAtom("rowActions"));
+  store.set(preferenceValueAtom("rowActions"), [
+    "bb--core/pin",
+    "bb--core/copyLink",
+    "bb--core/archive",
+  ]);
+  try {
+    const parentSlot = renderThreadRow({
+      options: {
+        kind: "parent",
+        depth: 0,
+        isCompact: false,
+        isCollapsed: true,
+        childCount: 1,
+        hiddenThreads: [
+          createThread({ id: "thr_child", parentThreadId: "thr_test" }),
+        ],
+        onToggleCollapsed: vi.fn(),
+      },
+    });
+    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Pin" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
+    parentSlot.unmount();
+
+    const archivedParentSlot = renderThreadRow({
+      thread: createThread({ archivedAt: 1, isArchived: true }),
+      options: {
+        kind: "parent",
+        depth: 0,
+        isCompact: false,
+        isCollapsed: true,
+        childCount: 1,
+        hiddenThreads: [],
+        onToggleCollapsed: vi.fn(),
+      },
+    });
+    expect(screen.getByRole("button", { name: "Unarchive" })).toBeTruthy();
+    archivedParentSlot.unmount();
+  } finally {
+    store.set(preferenceValueAtom("rowActions"), prevActions);
   }
 });
 

@@ -379,11 +379,6 @@ function isDelegationLifecycleChildRow(row: TimelineRow): boolean {
   );
 }
 
-/**
- * The background script a call went on as: the script's task hangs under
- * the call, and the call's row stands for it, so the task has no row of
- * its own there.
- */
 function findBackgroundScriptOfCall(
   projection: EventProjection,
 ): TimelineWorkflowMessage | null {
@@ -1075,7 +1070,8 @@ export function buildPendingSteerMessagesFromEvents(
         ...parseRejectedUsersFromClientRequest({
           decoded: event,
           requestMeta: meta,
-          meta: rejectedMeta,
+          meta: rejectedMeta.meta,
+          reason: rejectedMeta.reason,
           options,
         }),
       );

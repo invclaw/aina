@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   type ExperimentalThreadInfoProps,
   type PluginSidebarThread,
@@ -22,36 +22,69 @@ import { Icon, type IconName } from "@bb/shared-ui/icon";
 import { InfoListRow, InfoRowTime } from "@bb/shared-ui/info-list-row";
 import { OptionPicker } from "@bb/shared-ui/option-picker";
 import { ThreadUnarchiveButton } from "@bb/shared-ui/thread-unarchive-button";
+import {
+  createSharedTranslator,
+  getDocumentLocale,
+} from "@bb/shared-ui/lib/document-locale";
 import DirectoryRow from "../thread-info/directory-row";
 import EnvironmentRow from "../thread-info/environment-row";
 import ParentRow from "../thread-info/parent-row";
 import ThreadStorageSection from "../thread-info/thread-storage-section";
 
-const PARENT_NOTIFICATIONS_OPTIONS = [
+const threadInfoI18n = createSharedTranslator(
+  "core-contributions-thread-info-entries",
   {
-    value: "auto",
-    label: "Auto",
-    description: "Every finished turn, failure, and blocker",
+    en: {
+      autoLabel: "Auto",
+      autoDesc: "Every finished turn, failure, and blocker",
+      stuckLabel: "When stuck",
+      stuckDesc: "Only failures, interruptions, and blockers",
+      offLabel: "Off",
+      offDesc: "Never",
+      notifyParent: "Notify parent",
+      failedParentNotifications: "Failed to change parent notifications.",
+      project: "Project",
+      environment: "Environment",
+      notCreated: "Not created",
+      provisioningFailed: "· provisioning failed",
+      failedToUnarchive: "Failed to unarchive thread.",
+      archived: "Archived",
+      threadFallback: "Thread {id}",
+      childThreads: "Child threads",
+      forks: "Forks",
+    },
   },
-  {
-    value: "stuck",
-    label: "When stuck",
-    description: "Only failures, interruptions, and blockers",
-  },
-  { value: "off", label: "Off", description: "Never" },
-] as const;
+);
 
 function ParentNotificationsRow({ threadId }: ExperimentalThreadInfoProps) {
+  const { t } = threadInfoI18n.useTranslate();
   const { thread } = useThread(threadId);
   const sdk = useSdk();
   const [isPending, setIsPending] = useState(false);
+  const options = useMemo(
+    () =>
+      [
+        {
+          value: "auto",
+          label: t("autoLabel"),
+          description: t("autoDesc"),
+        },
+        {
+          value: "stuck",
+          label: t("stuckLabel"),
+          description: t("stuckDesc"),
+        },
+        { value: "off", label: t("offLabel"), description: t("offDesc") },
+      ] as const,
+    [t],
+  );
   if (thread === null || thread.parentThreadId === null) return null;
   return (
-    <DetailRow icon="Megaphone02" label="Notify parent">
+    <DetailRow icon="Megaphone02" label={t("notifyParent")}>
       <OptionPicker
-        label="Notify parent"
+        label={t("notifyParent")}
         value={thread.parentNotifications}
-        options={PARENT_NOTIFICATIONS_OPTIONS}
+        options={options}
         className="-mx-1 h-5 rounded-sm font-normal text-foreground hover:bg-state-hover data-[state=open]:bg-state-hover"
         caretClassName="size-3"
         disabled={isPending}
@@ -63,7 +96,7 @@ function ParentNotificationsRow({ threadId }: ExperimentalThreadInfoProps) {
             .catch((error: unknown) => {
               showErrorToast({
                 error,
-                fallbackMessage: "Failed to change parent notifications.",
+                fallbackMessage: t("failedParentNotifications"),
               });
             })
             .finally(() => setIsPending(false));
@@ -74,6 +107,7 @@ function ParentNotificationsRow({ threadId }: ExperimentalThreadInfoProps) {
 }
 
 function ProjectRow({ projectId }: ExperimentalThreadInfoProps) {
+  const { t } = threadInfoI18n.useTranslate();
   const { projects } = useSidebarThreads({
     experimental_paginateActive: true,
   });
@@ -82,7 +116,7 @@ function ProjectRow({ projectId }: ExperimentalThreadInfoProps) {
   )?.name;
   if (!projectName) return null;
   return (
-    <DetailRow icon="Folder" label="Project">
+    <DetailRow icon="Folder" label={t("project")}>
       <span className="block min-w-0 truncate" title={projectName}>
         {projectName}
       </span>
@@ -93,6 +127,7 @@ function ProjectRow({ projectId }: ExperimentalThreadInfoProps) {
 function EnvironmentProvisioningFailureRow({
   threadId,
 }: ExperimentalThreadInfoProps) {
+  const { t } = threadInfoI18n.useTranslate();
   const { thread } = useThread(threadId);
   if (
     thread === null ||
@@ -102,11 +137,11 @@ function EnvironmentProvisioningFailureRow({
     return null;
   }
   return (
-    <DetailRow icon="AlertTriangle" label="Environment">
+    <DetailRow icon="AlertTriangle" label={t("environment")}>
       <span className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 truncate">Not created</span>
+        <span className="min-w-0 truncate">{t("notCreated")}</span>
         <span className="shrink-0 text-muted-foreground">
-          · provisioning failed
+          {t("provisioningFailed")}
         </span>
       </span>
     </DetailRow>
@@ -114,6 +149,7 @@ function EnvironmentProvisioningFailureRow({
 }
 
 function ArchivedRow({ threadId }: ExperimentalThreadInfoProps) {
+  const { t } = threadInfoI18n.useTranslate();
   const { thread } = useThread(threadId);
   const sdk = useSdk();
   const [isPending, setIsPending] = useState(false);
@@ -124,14 +160,14 @@ function ArchivedRow({ threadId }: ExperimentalThreadInfoProps) {
       .catch((error: unknown) => {
         showErrorToast({
           error,
-          fallbackMessage: "Failed to unarchive thread.",
+          fallbackMessage: t("failedToUnarchive"),
         });
       })
       .finally(() => setIsPending(false));
-  }, [sdk, threadId]);
+  }, [sdk, t, threadId]);
   if (thread === null || thread.archivedAt === null) return null;
   return (
-    <DetailRow icon="Archive" label="Archived">
+    <DetailRow icon="Archive" label={t("archived")}>
       <span className="block truncate">
         <ThreadUnarchiveButton
           isPending={isPending}
@@ -176,7 +212,9 @@ function rawDisplayTitle(thread: PluginSidebarThread): string {
   if (thread.titleFallback && thread.titleFallback.trim().length > 0) {
     return thread.titleFallback;
   }
-  return `Thread ${thread.id.slice(0, 8)}`;
+  return threadInfoI18n.translate(getDocumentLocale(), "threadFallback", {
+    id: thread.id.slice(0, 8),
+  });
 }
 
 function RelatedThreadsSection({
@@ -233,6 +271,7 @@ function ChildThreadsSection({
   projectId,
   threadId,
 }: ExperimentalThreadInfoProps) {
+  const { t } = threadInfoI18n.useTranslate();
   const { threads } = useSidebarThreads({
     experimental_projectFilter: { projectId, parentThreadId: threadId },
   });
@@ -241,7 +280,7 @@ function ChildThreadsSection({
   );
   return (
     <RelatedThreadsSection
-      label="Child threads"
+      label={t("childThreads")}
       threads={children}
       idleIcon="ChildThread"
     />
@@ -249,6 +288,7 @@ function ChildThreadsSection({
 }
 
 function ForksSection({ projectId, threadId }: ExperimentalThreadInfoProps) {
+  const { t } = threadInfoI18n.useTranslate();
   const { threads } = useSidebarThreads({
     experimental_projectFilter: { projectId, sourceThreadId: threadId },
   });
@@ -256,7 +296,7 @@ function ForksSection({ projectId, threadId }: ExperimentalThreadInfoProps) {
     (thread) => thread.originKind === "fork" && !thread.isHidden,
   );
   return (
-    <RelatedThreadsSection label="Forks" threads={forks} idleIcon={null} />
+    <RelatedThreadsSection label={t("forks")} threads={forks} idleIcon={null} />
   );
 }
 

@@ -45,6 +45,7 @@ import {
 import { TabPill } from "@/components/ui/tab-pill";
 import { useDragClickSuppression } from "@bb/shared-ui/use-drag-click-suppression";
 import { observeSharedResize } from "@bb/shared-ui/lib/shared-resize-observer";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import {
   MACOS_APP_REGION_NO_DRAG_CLASS,
@@ -57,6 +58,21 @@ import {
 } from "./secondaryPanelTab";
 
 const CHEVRON_SCROLL_STEP_PX = 140;
+
+const panelTabStripI18n = createAppI18n(
+  "components-secondary-panel-secondary-panel-tab-strip",
+  {
+    en: {
+      tabActions: "{label} tab actions",
+      closeTab: "Close tab",
+      closeOtherTabs: "Close other tabs",
+      closeTabsToRight: "Close tabs to the right",
+      scrollLeft: "Scroll tabs left",
+      scrollRight: "Scroll tabs right",
+      closeLabel: "Close {label}",
+    },
+  },
+);
 
 const TAB_STRIP_SCROLL_BUTTON_CLASS =
   "h-7 w-5 rounded-md p-0 [&_[data-icon-root]]:size-3.5 max-md:pointer-coarse:h-9 max-md:pointer-coarse:w-9 max-md:pointer-coarse:[&_[data-icon-root]]:size-5";
@@ -509,6 +525,7 @@ function SortablePanelTab({
   tab,
   tabs,
 }: SortablePanelTabProps) {
+  const { t } = panelTabStripI18n.useTranslate();
   const { isDragging, listeners, setNodeRef, transform, transition } =
     useSortable({
       id: tab.tab.id,
@@ -562,25 +579,25 @@ function SortablePanelTab({
           <PanelTab tab={tab} isActive={isActive} />
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent aria-label={`${tab.label} tab actions`}>
+      <ContextMenuContent aria-label={t("tabActions", { label: tab.label })}>
         <ContextMenuItem
           disabled={!canCloseSelf}
           onSelect={() => onCloseTabs(tabId, "self")}
         >
-          Close tab
+          {t("closeTab")}
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem
           disabled={!canCloseOthers}
           onSelect={() => onCloseTabs(tabId, "others")}
         >
-          Close other tabs
+          {t("closeOtherTabs")}
         </ContextMenuItem>
         <ContextMenuItem
           disabled={!canCloseRight}
           onSelect={() => onCloseTabs(tabId, "right")}
         >
-          Close tabs to the right
+          {t("closeTabsToRight")}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
@@ -602,7 +619,8 @@ function TabStripScrollButton({
   className,
   onClick,
 }: TabStripScrollButtonProps) {
-  const label = direction === "left" ? "Scroll tabs left" : "Scroll tabs right";
+  const { t } = panelTabStripI18n.useTranslate();
+  const label = direction === "left" ? t("scrollLeft") : t("scrollRight");
   return (
     <Button
       ref={buttonRef}
@@ -637,6 +655,7 @@ function PanelTab({
   tab: SecondaryPanelRenderableTab;
   isActive: boolean;
 }) {
+  const { t } = panelTabStripI18n.useTranslate();
   const title =
     tab.statusLabel === null ? tab.label : `${tab.label} (${tab.statusLabel})`;
   return (
@@ -659,7 +678,7 @@ function PanelTab({
           ? null
           : {
               onClose: tab.onClose,
-              closeLabel: `Close ${tab.label}`,
+              closeLabel: t("closeLabel", { label: tab.label }),
             }
       }
     />

@@ -215,7 +215,7 @@ bb uses whichever providers you have configured. Common providers:
 | `opencode`     | Install [opencode](https://opencode.ai/) and authenticate per its docs.                                                                                                                                                         |
 | `grok`         | Install [Grok Build](https://grok.com/product/build) (`curl -fsSL https://x.ai/cli/install.sh \| bash`, or `cursor-agent update --channel grok` from the Cursor CLI) and sign in with `grok login`.                             |
 | `hermes-agent` | Install [Hermes Agent](https://hermes-agent.nousresearch.com/docs/getting-started/installation), configure credentials with `hermes model`, then verify ACP with `hermes acp --check`.                                          |
-| `antigravity`  | Install the [Antigravity CLI](https://antigravity.google/docs/cli) (`agy`, 1.5 or newer) and sign in with `agy acp --login`.                                                                                                    |
+| `acp-agy`      | On enhanced Linux, install the [Antigravity CLI](https://antigravity.google/docs/cli) and run `agy login`. Version 1.5.28 is the full-support baseline.                                                                         |
 | `fx`           | Install [fx](https://fx.sh/docs) and sign in with `fx login`.                                                                                                                                                                   |
 
 BB indexes the documented native skill roots for Codex, Claude Code, Pi,

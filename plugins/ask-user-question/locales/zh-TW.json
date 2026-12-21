@@ -1,0 +1,21 @@
+{
+  "manifest": {
+    "name": "向使用者提問",
+    "description": "讓任意供應商都能像 Claude Code 原生 AskUserQuestion 一樣向使用者發起多選題提問。"
+  },
+  "settings": {
+    "questionTimeout": {
+      "label": "提問逾時時間",
+      "description": "提問卡片保持開啟、等待你回覆的最長時間。",
+      "optionLabels": {
+        "30 minutes": "30 分鐘",
+        "1 hour": "1 小時",
+        "4 hours": "4 小時",
+        "8 hours": "8 小時",
+        "24 hours": "24 小時",
+        "3 days": "3 天",
+        "7 days": "7 天"
+      }
+    }
+  }
+}

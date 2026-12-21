@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "协作文档",
+    "description": "与智能体协同内联编辑 Markdown 文档：支持在会话内直接编辑、审批智能体修改建议以及撤销/重做。"
+  },
+  "navPanels": {
+    "docs": {
+      "title": "文档"
+    }
+  }
+}

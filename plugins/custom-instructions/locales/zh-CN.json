@@ -1,0 +1,12 @@
+{
+  "manifest": {
+    "name": "自定义指令",
+    "description": "为当前 bb 主机上的智能体任务附加持久化自定义指令。"
+  },
+  "settings": {
+    "instructions": {
+      "label": "自定义指令",
+      "description": "为这台 bb 主机上的 Agent 任务补充全局指令与背景信息。"
+    }
+  }
+}

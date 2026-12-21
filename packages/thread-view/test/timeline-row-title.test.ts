@@ -915,7 +915,12 @@ describe("buildTimelineRowTitle reasoning rows", () => {
       },
       DEFAULT_OPTIONS,
     );
-    expect(pendingWithHeading.plain).toBe("Step two");
+    expect(pendingWithHeading.plain).toBe("Thinking · Step two");
+    expect(pendingWithHeading.segments).toMatchObject([
+      { text: "Thinking", shimmer: true, truncate: false },
+      { text: "·", shimmer: false, truncate: false, accent: "subtle" },
+      { text: "Step two", shimmer: false, truncate: true },
+    ]);
 
     const pendingEmpty = buildTimelineRowTitle(
       {

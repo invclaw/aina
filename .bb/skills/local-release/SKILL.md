@@ -1,0 +1,40 @@
+---
+name: local-release
+description: Build, smoke-verify, optionally install locally, or publish a host-native BB fork release via scripts/local-release.mjs.
+disable-model-invocation: true
+---
+
+# Local adaptive release
+
+Run this manually on a developer or server machine when GitHub Actions is unavailable or when building a host-native release package directly from `origin/main`.
+
+Each machine builds only its own native platform artifact (`linux-x64`, `linux-arm64`, `macos-arm64`, or `windows-x64`), plus the universal Plugin SDK tarball by default on Linux. Multiple machines can upload their verified native artifacts into the same GitHub Release tag without clobbering one another.
+
+## Steps
+
+1. **Sync `origin/main` and preview the plan**:
+   - Run `git fetch origin` in the repository root (keep the root checkout on `main`; the script builds inside a clean detached worktree and removes it afterward).
+   - Preview the adaptive target, auto-incremented tag, and step list:
+     ```sh
+     node scripts/local-release.mjs --dry-run
+     ```
+2. **Build and smoke-verify**:
+   - Build artifacts into `.local/releases/<tag>` (no service replacement or remote publish yet):
+     ```sh
+     node scripts/local-release.mjs
+     ```
+   - Pass `--tag fork-vX.Y.Z-YYYYMMDD.N` to target a specific tag (required when appending a second machine's native build to an existing release).
+   - On Linux, pass `--no-sdk` to skip the universal Plugin SDK tarball if only upgrading the local host runtime.
+3. **Install onto the local Linux service (when requested/authorized)**:
+   - Confirm `bb settings show --json` has `generalSettings.resumeThreadsAfterRestart == true` before scheduling a cutover from inside a BB thread.
+   - Run with `--install` to extract to `~/.local/opt/bb/bb-<tag>-linux-<arch>`, validate via `scripts/fork-cutover.mjs` and `scripts/fork-machine-cli.mjs check`, and schedule an independent `systemd-run` cutover with automatic rollback:
+     ```sh
+     node scripts/local-release.mjs --install
+     ```
+   - After BB restarts and resumes this thread, inspect the cutover result JSON, `/health`, `/api/v1/system/version`, clean-env `bb --version`, `bb status`, and `bb plugin list`, then remove the completed transient systemd unit and cutover script (see the `local-aggregate-deploy` skill for post-cutover checks).
+4. **Publish to GitHub Releases (when requested/authorized)**:
+   - Run with `--publish` (optionally `--draft` while assembling assets across Linux, macOS, and Windows machines):
+     ```sh
+     node scripts/local-release.mjs --tag <fork-tag> --publish
+     ```
+   - `--publish` pushes the tag idempotently, verifies commit SHA parity if the release already exists, uploads this host's verified checksums and artifacts, and updates `fork-desktop-latest` only when Windows desktop artifacts were built on a Windows host.

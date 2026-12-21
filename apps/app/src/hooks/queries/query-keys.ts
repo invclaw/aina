@@ -89,6 +89,7 @@ const PLUGIN_CATALOG_SEARCH_QUERY_KEY = "plugin-catalog-search";
 const PLUGIN_CATALOG_INSTALL_PLAN_QUERY_KEY = "plugin-catalog-install-plan";
 const PLUGIN_MARKETPLACES_QUERY_KEY = "plugin-marketplaces";
 const PLUGIN_INSTALL_JOBS_QUERY_KEY = "plugin-install-jobs";
+const PLUGIN_LOCALES_QUERY_KEY = "plugin-locales";
 export interface ThreadListQueryFilters {
   projectId?: string;
   hostId?: string;
@@ -1299,4 +1300,12 @@ export function systemProviderCatalogQueryKey() {
 
 export function pluginUpdateJobsQueryKey() {
   return ["plugin-update-jobs"] as const;
+}
+
+export function pluginLocalesQueryKey(locale: string) {
+  return [PLUGIN_LOCALES_QUERY_KEY, locale] as const;
+}
+
+export function allPluginLocalesQueryKeyPrefix() {
+  return [PLUGIN_LOCALES_QUERY_KEY] as const;
 }

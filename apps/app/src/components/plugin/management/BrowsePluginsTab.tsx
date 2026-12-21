@@ -27,7 +27,8 @@ import { PluginCardGrid, PluginCardSkeleton } from "./PluginCard";
 import { Skeleton } from "@bb/shared-ui/skeleton";
 import { PluginCollectionToolbar } from "@bb/shared-ui/plugin-browse-controls";
 import { PluginCreateButton } from "../PluginCreateButton";
-import { PLUGINS_BROWSE_DESCRIPTION } from "../plugins-collection-copy";
+import { getPluginsBrowseDescription } from "../plugins-collection-copy";
+import { pluginsI18n } from "../plugins-i18n";
 import {
   pluginBrowseShelves,
   pluginCategoryFilterId,
@@ -50,6 +51,7 @@ export function BrowsePluginsTab({
   onOpenPlugin: (pluginId: string, trigger: HTMLButtonElement) => void;
   onInstallFromSource: () => void;
 }) {
+  const { locale, t } = pluginsI18n.useTranslate();
   const isCompact = useIsCompactViewport();
   const {
     searchParams,
@@ -91,10 +93,10 @@ export function BrowsePluginsTab({
   const notifiedSavedResultsError = useRef(false);
   useEffect(() => {
     if (savedResultsError && !notifiedSavedResultsError.current) {
-      appToast.warning("Couldn’t refresh plugins.");
+      appToast.warning(t("couldntRefreshPlugins"));
     }
     notifiedSavedResultsError.current = savedResultsError;
-  }, [savedResultsError]);
+  }, [savedResultsError, t]);
   const selectedShelf = useMemo(
     () =>
       shelfKey === null
@@ -103,8 +105,9 @@ export function BrowsePluginsTab({
             entries,
             collections: catalog.collections,
             categories: catalog.categories,
+            locale,
           }).find((shelf) => shelf.key === shelfKey),
-    [catalog.categories, catalog.collections, entries, shelfKey],
+    [catalog.categories, catalog.collections, entries, locale, shelfKey],
   );
   const shelfEntries = useMemo(
     () => (shelfKey === null ? entries : (selectedShelf?.entries ?? [])),
@@ -119,8 +122,9 @@ export function BrowsePluginsTab({
         shelfEntries,
         selectedCategories,
         catalog.categories,
+        locale,
       ),
-    [catalog.categories, shelfEntries, selectedCategories],
+    [catalog.categories, locale, shelfEntries, selectedCategories],
   );
   const searchEntries = searchQuery.data?.entries;
   const filteredEntries = useMemo(() => {
@@ -151,9 +155,10 @@ export function BrowsePluginsTab({
             ),
             collections: catalogQuery.data?.collections ?? [],
             categories: catalogQuery.data?.categories ?? [],
+            locale,
           })
         : [],
-    [catalogQuery.data, shelvesMode],
+    [catalogQuery.data, locale, shelvesMode],
   );
   const flatEntries = useMemo(
     () =>
@@ -215,7 +220,7 @@ export function BrowsePluginsTab({
               className="-ml-1 inline-flex items-center gap-1 rounded-sm px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <Icon name="ChevronLeft" className="size-3" aria-hidden />
-              Browse plugins
+              {t("browsePlugins")}
             </Link>
             {selectedShelf === undefined ? null : (
               <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-foreground">
@@ -230,7 +235,9 @@ export function BrowsePluginsTab({
                 </span>{" "}
                 <span className="rounded-md bg-muted px-2 py-1 text-2xs font-medium tabular-nums text-subtle-foreground">
                   {selectedShelf.entries.length.toLocaleString()}{" "}
-                  {selectedShelf.entries.length === 1 ? "plugin" : "plugins"}
+                  {selectedShelf.entries.length === 1
+                    ? t("pluginSingular")
+                    : t("pluginPlural")}
                 </span>
               </h1>
             )}
@@ -239,7 +246,7 @@ export function BrowsePluginsTab({
           <>
             {isCompact ? (
               <ResourceTabDescription>
-                {PLUGINS_BROWSE_DESCRIPTION}
+                {getPluginsBrowseDescription(locale)}
               </ResourceTabDescription>
             ) : (
               <div className="flex items-center justify-between gap-3">
@@ -283,26 +290,26 @@ export function BrowsePluginsTab({
             ) : activeQuery.isError && entries.length === 0 ? (
               <ResourceListState
                 state="error"
-                message="The plugin catalog is not available."
+                message={t("catalogUnavailable")}
                 onRetry={() => void activeQuery.refetch()}
               />
             ) : shelfKey !== null && selectedShelf === undefined ? (
-              <ResourceListState state="empty" message="Shelf not found." />
+              <ResourceListState state="empty" message={t("shelfNotFound")} />
             ) : entries.length === 0 ? (
               <ResourceListState
                 state="empty"
-                message="No plugins match this search."
+                message={t("noPluginsMatchSearch")}
               />
             ) : searchQuery.isError && searchQuery.data === undefined ? (
               <ResourceListState
                 state="error"
-                message="The plugin search is not available."
+                message={t("searchUnavailable")}
                 onRetry={() => void searchQuery.refetch()}
               />
             ) : filteredEntries.length === 0 ? (
               <ResourceListState
                 state="empty"
-                message="No plugins match these category filters."
+                message={t("noPluginsMatchCategoryFilters")}
               />
             ) : shelvesMode && trimmedQuery === "" ? null : (
               <PluginCatalogGrid
@@ -340,12 +347,13 @@ export function BrowsePluginsTab({
 const LOADING_SHELF_COUNT = 2;
 
 function PluginCatalogLoading({ shelves }: { shelves: boolean }) {
+  const { t } = pluginsI18n.useTranslate();
   const cards = Array.from({ length: SHELF_ENTRY_LIMIT }, (_, index) => (
     <PluginCardSkeleton key={index} />
   ));
   return (
     <div role="status" aria-busy="true">
-      <span className="sr-only">Loading plugins</span>
+      <span className="sr-only">{t("loadingPlugins")}</span>
       {shelves ? (
         <div className="space-y-8">
           {Array.from({ length: LOADING_SHELF_COUNT }, (_, index) => (
@@ -382,6 +390,7 @@ function BrowseShelf({
   onUninstall?: (entry: PluginCatalogSearchEntry) => void;
   onOpenPlugin: (pluginId: string, trigger: HTMLButtonElement) => void;
 }) {
+  const { t } = pluginsI18n.useTranslate();
   const [searchParams] = useSearchParams();
   const shelfParams = new URLSearchParams(searchParams);
   shelfParams.set("shelf", shelf.key);
@@ -422,9 +431,9 @@ function BrowseShelf({
                 pathname: getPluginsRoutePath(),
                 search: shelfParams.toString(),
               }}
-              aria-label={`View all ${shelf.label}`}
+              aria-label={t("viewAllShelf", { shelf: shelf.label })}
             >
-              View all
+              {t("viewAll")}
             </Link>
           </ResourceShelfAction>
         ) : undefined

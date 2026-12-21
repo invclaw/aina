@@ -1,12 +1,15 @@
+import { useMemo } from "react";
 import type { IconName } from "@bb/shared-ui/icon";
-import { PLUGINS_BROWSE_DESCRIPTION } from "@/components/plugin/plugins-collection-copy";
 import { CREATE_PLUGIN_PROMPT } from "@bb/client-core";
 import {
   ShowcaseHeroCarousel,
   type ShowcaseHeroComposerConfig,
   type ShowcaseHeroCopy,
 } from "@/components/showcase-hero/ShowcaseHeroCarousel";
-import { BROWSE_ARCHETYPES } from "@bb/client-core";
+import {
+  getLocalizedBrowseArchetypes,
+  pluginsI18n,
+} from "@/components/plugin/plugins-i18n";
 import { MINI_APP_SCENES } from "./MiniAppScenes";
 
 const PLUGIN_RAIL: readonly IconName[] = [
@@ -14,22 +17,6 @@ const PLUGIN_RAIL: readonly IconName[] = [
   "Folder",
   "ListTodo",
 ];
-
-const PLUGIN_HERO_COPY: ShowcaseHeroCopy = {
-  ariaLabel: "What you can build with bb plugins",
-  headlineLead: "Turn bb into",
-  composingNoun: "whatever you need",
-  description: PLUGINS_BROWSE_DESCRIPTION,
-  tablistLabel: "Plugin examples",
-  frameTitlePrefix: "bb — ",
-  frameBadge: "Plugin",
-};
-
-const PLUGIN_HERO_COMPOSER: ShowcaseHeroComposerConfig = {
-  promptPrefix: CREATE_PLUGIN_PROMPT,
-  placeholder: "Describe the plugin you want to build…",
-  draftKey: "plugins-browse-hero",
-};
 
 interface BrowseHeroCarouselProps {
   initialIndex?: number;
@@ -48,12 +35,37 @@ export function BrowseHeroCarousel({
   openRequest = null,
   onComposingChange,
 }: BrowseHeroCarouselProps) {
+  const { locale, t } = pluginsI18n.useTranslate();
+  const archetypes = useMemo(
+    () => getLocalizedBrowseArchetypes(locale),
+    [locale],
+  );
+  const copy = useMemo<ShowcaseHeroCopy>(
+    () => ({
+      ariaLabel: t("heroAriaLabel"),
+      headlineLead: t("heroHeadlineLead"),
+      composingNoun: t("heroComposingNoun"),
+      description: t("browseDescription"),
+      tablistLabel: t("heroTablistLabel"),
+      frameTitlePrefix: "bb — ",
+      frameBadge: t("heroFrameBadge"),
+    }),
+    [t],
+  );
+  const composer = useMemo<ShowcaseHeroComposerConfig>(
+    () => ({
+      promptPrefix: CREATE_PLUGIN_PROMPT,
+      placeholder: t("heroComposerPlaceholder"),
+      draftKey: "plugins-browse-hero",
+    }),
+    [t],
+  );
   return (
     <ShowcaseHeroCarousel
-      archetypes={BROWSE_ARCHETYPES}
+      archetypes={archetypes}
       scenes={MINI_APP_SCENES}
-      copy={PLUGIN_HERO_COPY}
-      composer={PLUGIN_HERO_COMPOSER}
+      copy={copy}
+      composer={composer}
       rail={PLUGIN_RAIL}
       initialIndex={initialIndex}
       autoplay={autoplay}

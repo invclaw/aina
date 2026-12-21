@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "schedule-time-fields-locales",
+  "type": "registry:ui",
+  "title": "schedule-time-fields-locales",
+  "description": "BB ui \"schedule-time-fields-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/schedule-time-fields-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": {\n    when: \"发送时间\",\n    whenToSend: \"发送时间\",\n    customDateAndTime: \"自定义日期和时间\",\n    date: \"日期\",\n    time: \"时间\",\n    sendsWhen: \"将于 {when} 发送\",\n  },\n  \"zh-TW\": {\n    when: \"傳送時間\",\n    whenToSend: \"傳送時間\",\n    customDateAndTime: \"自訂日期與時間\",\n    date: \"日期\",\n    time: \"時間\",\n    sendsWhen: \"將於 {when} 傳送\",\n  },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/schedule-time-fields-locales.ts"
+    }
+  ]
+}

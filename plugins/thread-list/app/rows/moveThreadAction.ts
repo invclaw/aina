@@ -20,6 +20,8 @@ import {
   usePreferencesReady,
   usePreferencesSync,
 } from "../preferences/PreferencesSync.js";
+import { experimental_getLocale } from "@get-bb/plugin-sdk/app";
+import { threadListI18n } from "../i18n.js";
 
 export interface ThreadSectionMoveDestination {
   label: string;
@@ -55,6 +57,7 @@ function choiceId(sectionId: string | null): string {
 export function useMoveDestinations():
   | readonly ThreadSectionMoveDestination[]
   | null {
+  const { t } = threadListI18n.useI18n();
   usePreferencesSync();
   const mode = useAtomValue(sidebarOrganizationModeAtom);
   const storedOrder = useAtomValue(sidebarManualSectionOrderAtom);
@@ -72,7 +75,9 @@ export function useMoveDestinations():
           legacyEntityAnchor: "sections",
           hasPinnedSection: true,
         }).flatMap<ThreadSectionMoveDestination>((id) => {
-          if (id === "threads") return [{ label: "Threads", sectionId: null }];
+          if (id === "threads") {
+            return [{ label: t("threads"), sectionId: null }];
+          }
           const section = sections.find(
             (candidate) =>
               buildSidebarEntitySectionId("section", candidate.id) === id,
@@ -112,8 +117,9 @@ export const moveThreadAction: PluginThreadActionRegistration<
     if (destinations.every((destination) => isCurrent(destination.sectionId))) {
       return null;
     }
+    const locale = experimental_getLocale();
     return {
-      label: "Move to section",
+      label: threadListI18n.tFor(locale, "moveToSection"),
       icon: "SectionMove",
       choices: {
         items: destinations.map((destination) => ({
@@ -124,6 +130,7 @@ export const moveThreadAction: PluginThreadActionRegistration<
         })),
       },
       run: ({ value }) => {
+        const currentLocale = experimental_getLocale();
         const destination = destinations.find(
           (candidate) => choiceId(candidate.sectionId) === value,
         );
@@ -133,7 +140,7 @@ export const moveThreadAction: PluginThreadActionRegistration<
         if (thread.pinnedAt !== null) {
           if (thread.sectionId === sectionId) {
             void sdk.threads.unpin({ threadId }).catch(() => {
-              toast.error("Failed to unpin thread.");
+              toast.error(threadListI18n.tFor(currentLocale, "failedUnpin"));
             });
             return;
           }
@@ -141,13 +148,15 @@ export const moveThreadAction: PluginThreadActionRegistration<
             sdk.threads.unpin({ threadId }),
             sdk.threads.update({ threadId, sectionId }),
           ]).catch(() => {
-            toast.error("Failed to unpin and move thread.");
+            toast.error(
+              threadListI18n.tFor(currentLocale, "failedUnpinAndMove"),
+            );
           });
           return;
         }
         if (thread.sectionId === sectionId) return;
         void sdk.threads.update({ threadId, sectionId }).catch(() => {
-          toast.error("Failed to move thread.");
+          toast.error(threadListI18n.tFor(currentLocale, "failedMove"));
         });
       },
     };
@@ -161,8 +170,9 @@ export const moveThreadAction: PluginThreadActionRegistration<
           thread.parentThreadId === null &&
           thread.sectionId === sectionId,
       );
+    const locale = experimental_getLocale();
     return {
-      label: "Move to section",
+      label: threadListI18n.tFor(locale, "moveToSection"),
       icon: "SectionMove",
       choices: {
         items: destinations.map((destination) => ({
@@ -173,6 +183,7 @@ export const moveThreadAction: PluginThreadActionRegistration<
         })),
       },
       run: async ({ value }) => {
+        const currentLocale = experimental_getLocale();
         const destination = destinations.find(
           (candidate) => choiceId(candidate.sectionId) === value,
         );
@@ -180,7 +191,7 @@ export const moveThreadAction: PluginThreadActionRegistration<
         const { sectionId } = destination;
         const roots = await selectedRoots(sdk, threads).catch(() => null);
         if (roots === null) {
-          toast.error("Failed to move threads.");
+          toast.error(threadListI18n.tFor(currentLocale, "failedMoveMany"));
           return;
         }
         const results = await Promise.allSettled(
@@ -203,7 +214,7 @@ export const moveThreadAction: PluginThreadActionRegistration<
           }),
         );
         if (results.some((result) => result.status === "rejected")) {
-          toast.error("Failed to move threads.");
+          toast.error(threadListI18n.tFor(currentLocale, "failedMoveMany"));
         }
       },
     };

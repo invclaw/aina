@@ -81,16 +81,19 @@ export function detectResources({
     .find((line) => line.startsWith("0::"))
     ?.slice(3);
   if (relative === undefined) throw new Error("cgroup v2 is required");
-  let dir = path.join("/sys/fs/cgroup", relative);
+  let dir = path.normalize(`/sys/fs/cgroup/${relative.replace(/^\/+/u, "")}`);
+  if (dir.length > 1) dir = dir.replace(/\/+$/u, "");
   let cpus = effectiveCpus;
   let cgroupHeadroomBytes = Infinity;
   const ancestors = [];
-  while (dir !== "/sys/fs/cgroup") {
+  for (;;) {
+    const isRoot = dir === "/sys/fs/cgroup";
     const controllerRead = (file, controller) => {
       try {
         return read(path.join(dir, file)).trim();
       } catch (error) {
         if (error.code !== "ENOENT") throw error;
+        if (isRoot) return null;
         read(path.join(dir, "cgroup.events"));
         const enabled = read(
           path.join(path.dirname(dir), "cgroup.subtree_control"),
@@ -143,7 +146,7 @@ export function detectResources({
       entry[file] = text;
     }
     ancestors.push(entry);
-    if (dir === "/sys/fs/cgroup") break;
+    if (isRoot) break;
     dir = path.dirname(dir);
   }
   return {

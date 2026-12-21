@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "name": "Conductor 版面配置",
+    "description": "依專案與工作區組織的側邊欄：每個環境佔一行，集中顯示分支、PR 與程式碼變更行數。"
+  },
+  "commands": {
+    "run": {
+      "title": "執行工作區指令碼"
+    }
+  },
+  "navPanels": {
+    "new-chat": {
+      "title": "新增對話"
+    }
+  }
+}

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/bb-ci/linux"
+unit=bb-ci-regression
+units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+case "${1:-}" in
+  enable)
+    mkdir -p "$units"
+    cat > "$units/$unit.service" <<SERVICE
+[Unit]
+Description=Verify pinned bb main on Linux
+[Service]
+Type=oneshot
+WorkingDirectory=$PWD
+Environment="PATH=$PATH"
+ExecStart=/bin/bash scripts/ci-schedule tick
+Nice=15
+IOSchedulingClass=idle
+SERVICE
+    cat > "$units/$unit.timer" <<TIMER
+[Unit]
+Description=Half-hourly bb main and 02:00 Shanghai regression
+[Timer]
+OnCalendar=*-*-* *:00,30:00 Asia/Shanghai
+Persistent=true
+[Install]
+WantedBy=timers.target
+TIMER
+    systemctl --user daemon-reload
+    systemctl --user enable --now "$unit.timer"
+    ;;
+  disable) systemctl --user disable --now "$unit.timer" ;;
+  status)
+    systemctl --user list-timers --all "$unit.timer"
+    node scripts/ci-schedule.mjs "$state" status
+    ;;
+  tick|incremental|full)
+    mkdir -p "$state"
+    exec flock -n "$state/lock" nice -n 15 ionice -c 3 node scripts/ci-schedule.mjs "$state" "$1"
+    ;;
+  *) echo "Usage: $0 enable|disable|status|tick|incremental|full" >&2; exit 2 ;;
+esac

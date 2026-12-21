@@ -1,0 +1,69 @@
+# Antigravity conversation baseline and delivery evidence
+
+Save stdout with the archive revision. Compare marker relationships and delivery counts across runs. Thread IDs and markers are unique per run.
+
+## Release evidence policy
+
+- **AGY-changing releases**: Any release that changes `packages/antigravity-acp`, `plugins/provider-antigravity`, Antigravity migration or access handling, shared ACP steering/fork behavior affecting `acp-agy`, or enhanced Linux packaging (`scripts/fork-release/enhanced/`) MUST collect fresh signed-in real-host evidence from the packaged artifact on an isolated instance before release. Record the artifact revision, archive SHA-256, host architecture, official `agy` CLI version, selected model, and per-check results below.
+- **Unaffected releases**: Releases with no Antigravity-affecting changes may reuse the most recent recorded live evidence for the unchanged Antigravity revision.
+
+## Offline Linux check
+
+Run on the archive's architecture with its adjacent `.sha256` file. The command checks the checksum, unpacks a disposable copy, uses a temporary home and starts BB on isolated loopback ports. It needs no account or system Bun.
+
+```sh
+node scripts/fork-release/smoke-runtime.mjs "$ARCHIVE"
+node scripts/fork-release/smoke-runtime.mjs "$ARCHIVE" --agy-baseline
+```
+
+1. `smoke-runtime.mjs "$ARCHIVE"` verifies the archive checksum, bundled Bun architecture, license notices, single `acp-agy` registration (`bb--provider-antigravity`), Cursor SDK and Codex preservation, packaged CLI/SDK conversations with `provider-acp` enabled and disabled, hook recovery and stale private binary rejection, relocation, and Linux update startup-failure rollback/retry.
+2. `smoke-runtime.mjs "$ARCHIVE" --agy-baseline` first runs the packaged `bb-agy` against a fixture CLI (1.5.24 degraded hooks -> 1.5.28 repair -> stale private CLI ignored -> disabled/missing hook steering loss with checkpoints retained), then substitutes the deterministic [ACP peer](../scripts/fork-release/enhanced/agy-peer.mjs) to exercise BB discovery, model selection, checkpoint forks, Side Chat, branch independence, steering, and Automations offline.
+
+## Signed-in check
+
+Use an isolated test instance (`--data-dir`, free loopback ports, isolated `HOME` with the signed-in `agy` OAuth token), an empty project, the signed-in official `agy` CLI, and the [real-host setup](enhanced-distribution.md). Clear inherited `BB_*` session variables including `BB_CLI`, put the extracted `bin` first on `PATH` without system `bun`, and set `BB_SERVER_URL` to the test server. These commands create threads and consume quota. Use an available non-default model ID for Antigravity.
+
+```sh
+node scripts/fork-release/enhanced/live.mjs "$PROJECT" "$HOST" acp-agy "$AGY_MODEL"
+```
+
+The live run verifies clean-home hook installation/repair, real model discovery and selection, multi-turn chat with stop/resume recall, account quota usage, checkpoint fork and Side Chat with distinct pre/post-checkpoint markers, branch independence, tip fork, consecutive mid-turn corrections verified against conversation history for same-turn receipt, FIFO order and uniqueness, and a one-shot scheduled continuation delivered once to the original thread (per [#129](https://github.com/invclaw/bb/issues/129)).
+
+## Recorded delivery evidence
+
+### 2026-12-20 · Consolidated single-provider verification (#129 / #142)
+
+- **Artifact revision**: `f73de4b6e25191757291cae73dceae25c14f868a` (`fork-v0.52.0-20261220.142`)
+- **Archive (`linux-x64`)**: `bb-fork-v0.52.0-20261220.142-linux-x64.tar.gz` (`sha256: d01e92dff9310e37612ce7bfc5585cbffd4f3248ca989bbc688f3492acc51b5a`)
+- **Host architecture**: `linux-x64` (`x86_64`, no system `bun` on `PATH` in test environments)
+- **Official CLI version**: `agy 1.6.1` (signed-in isolated `HOME`)
+- **Selected model (live)**: `claude-sonnet-5-5` (non-default; reasoning `low`; permission mode `full`)
+
+#### Packaged Linux x64 checks
+
+| Check                                                                                              | Status     | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enhanced launch unit tests (`launch.test.mjs`)                                                     | Pass       | 6/6 passed: bundled Bun without system Bun, invalid explicit path refusal, stale private `bin/agy` ignored, offline quota read.                                                                                                                                                                                                                                                                                                                         |
+| Standalone runtime smoke (`smoke-runtime.mjs`)                                                     | Pass       | Checksum, bundled Bun `x64`, license notices, single `acp-agy` (`bb--provider-antigravity`), Cursor/Codex unaffected, packaged CLI/SDK conversations with `provider-acp` on (`thr_xv638b3nrm`, `thr_zzngvyivp3`) and off (`thr_tk86xfx9r7`, `thr_v94gtihjgn`), recovery (`1.5.24` -> `1.5.28` -> stale private ignored -> disabled/missing hooks), relocation, startup-failure rollback, retry and restart passed.                                      |
+| AGY offline baseline (`smoke-runtime.mjs --agy-baseline`)                                          | Pass       | `thr_u5ay2na3pf` recalled `97B11B33CB` and `B6446C9615` on `selected`; checkpoint fork `thr_277zb3rbc2` and Side Chat `thr_7s4r37gv2g` at seq 16 excluded the post-checkpoint token; consecutive steers `creq_j4rwgpy3u7,creq_ujwqe3fnvc` delivered `90F5ABE2C2` then `2ED8233691` in FIFO order in one turn; scheduled continuation delivered `8895D9317A` once.                                                                                       |
+| Real upgrade from current released fork (`fork-v0.52.0-20261217.3`), relocation and repeat upgrade | Pass       | Pre-upgrade `0.52.0-fork.20261217.3` exposed dual entries (`acp-antigravity`, `acp-agy`). Upgrading to `0.52.0-fork.20261220.142`, restarting from a relocated directory, and repeating the upgrade to a fresh unpacked copy all preserved a single `acp-agy` (`bb--provider-antigravity`), absent `acp-antigravity`, migrated `stateDir`, disabled `acp-cursor-sdk`, unrelated custom agent `acp-work`, and Codex permission modes without system Bun. |
+| Linux ARM64 package build and smoke                                                                | Unverified | This host is `x86_64` with no `qemu-aarch64` binfmt or connected ARM64 host, and `.github/workflows/fork-release.yml` gates the `ubuntu-22.04-arm` runtime job to `refs/heads/main`. Verify on `ubuntu-22.04-arm` when releasing from `main` or on an ARM64 Linux host.                                                                                                                                                                                 |
+
+#### Isolated signed-in real-host checks (`linux-x64`, `agy 1.6.1`, `claude-sonnet-5-5`)
+
+| Check                                                                   | Status | Evidence                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Clean-home diagnostics and hook repair                                  | Pass   | `bb antigravity status` detected `agy 1.6.1` with missing `agy-acp-steer` (`steering`/`scheduling` unavailable, `chat`/`tipFork`/`checkpointFork` available). `bb antigravity repair` installed the bundled hook using bundled Bun (no system `bun` on `PATH`); all five capabilities became `available: true`.                                                                                        |
+| Single provider registration                                            | Pass   | `bb provider list --all --json` returned exactly one Antigravity entry (`acp-agy`, `bb--provider-antigravity`, `Antigravity`).                                                                                                                                                                                                                                                                         |
+| Account quota usage (`bb settings usage`)                               | Pass   | `acp-agy` returned `status: "ok"` with 4 live quota windows (Gemini weekly/5h and Claude/GPT weekly/5h).                                                                                                                                                                                                                                                                                               |
+| Real model discovery, multi-turn chat, stop and resume                  | Pass   | Discovered 8 grouped models from `agy models`; spawned `thr_rcxrjzhttw` on `claude-sonnet-5-5` (`permissionMode: "full"`, `providerCheckpointId: "step-1"`). Turn 1 stored `8CAFCAEA8F`, Turn 2 stored `FCF8731BCB`, runtime stopped and resumed; recalled both tokens.                                                                                                                                |
+| Checkpoint fork and Side Chat                                           | Pass   | From `thr_rcxrjzhttw` seq 18: checkpoint fork `thr_hvu9zt9khz` and Side Chat `thr_3mrgd6hwzt` both recalled `8CAFCAEA8F` and excluded `FCF8731BCB`.                                                                                                                                                                                                                                                    |
+| Branch independence and tip fork                                        | Pass   | Writing `6BFDD90ECC` to `thr_hvu9zt9khz` left Side Chat `thr_3mrgd6hwzt` with `8CAFCAEA8F` only, and left tip fork `thr_7rz5yu57kj` and original `thr_rcxrjzhttw` with `8CAFCAEA8F` + `FCF8731BCB` only.                                                                                                                                                                                               |
+| Consecutive mid-turn corrections (same-turn receipt, order, uniqueness) | Pass   | During active `sleep 12` shell execution (`sawActiveWork: true`), two consecutive steers `creq_xybgs8etnk` (`748602BF2F`, seq 49) and `creq_cp6t947eem` (`0026B27B7F`, seq 50) both confirmed `turn/input/delivery` with `delivery: "steer"` (seqs 52, 54), `warnings: []`, `completedTurnCount: 1`, and a single reply `"748602BF2F\n0026B27B7F"` (`m1Count: 1`, `m2Count: 1`, FIFO order preserved). |
+| Scheduled continuation                                                  | Pass   | One-shot automation `auto_me79wfp6tj4` (`arun_co1g1hkdmgi`, `status: "succeeded"`, `runsCount: 1`) delivered `2FB7CC3EE5` once in 1 completed turn on the original thread `thr_rcxrjzhttw`.                                                                                                                                                                                                            |
+
+### Historical observations
+
+- Pre-consolidation baseline (#130, Linux x64 repack of `fork-v0.52.0-20261218.1` at `10b21a274e`, external adapter `328fae6a65`, offline peers only): verified baseline marker recall, checkpoint fork, Side Chat, steer, and scheduled continuation before importing the adapter into the BB workspace.
+- Fixed in [#133](https://github.com/invclaw/bb/issues/133): a private `antigravity-acp/bin/agy` at 1.5.24 previously took precedence over the explicit 1.5.28 fixture and hid both checkpoint and steering after healthy initialization. Private CLI download and private `bin/agy` lookup paths are now removed; `verifyRecovery` and `prepareBaseline` assert that a stale `antigravity-acp/bin/agy` cannot override the selected CLI and both checkpoint and steering remain enabled.
+- An actual `agy acp` 1.6.1 native initialize request in an empty home returned `fork: {}` and no top-level `_meta.midTurnSteering`. The official `acp-agy` plugin therefore runs through the bundled workspace adapter (`packages/antigravity-acp`) and BB-owned `agy-acp-steer` hooks while invoking the resolved official `agy` CLI.

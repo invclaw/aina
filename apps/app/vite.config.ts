@@ -7,6 +7,7 @@ import { bundleStats } from "./vite-bundle-stats.js";
 import { splitPrefetch } from "./vite-split-prefetch.js";
 import { routeModulePreload } from "./vite-route-modulepreload.js";
 import { fontPreload } from "./vite-font-preload.js";
+import { localeBoot } from "./vite-locale-boot.js";
 import { sharedUiEnvSeam } from "./vite-shared-ui-seam.js";
 import { cachedReactCompiler } from "./vite-react-compiler.js";
 import { journeyChunkGroups } from "./vite-journey-chunks.js";
@@ -31,6 +32,7 @@ export const sharedViteConfig = {
     cachedReactCompiler(),
     tailwindcss(),
     bundleStats(),
+    localeBoot(),
     fontPreload(),
     routeModulePreload("src/views/SplitWorkspaceRoute.tsx"),
     splitPrefetch({

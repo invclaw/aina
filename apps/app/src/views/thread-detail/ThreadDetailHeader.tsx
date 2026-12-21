@@ -36,6 +36,7 @@ import {
 } from "@/lib/bb-desktop";
 import { useIsSidebarFramed } from "@/components/ui/sidebar.js";
 import { cn } from "@bb/shared-ui/lib/utils";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import {
   useAppCommandHandler,
   useAppCommandShortcut,
@@ -130,6 +131,18 @@ interface ThreadDetailHeaderProps {
   workspaceOpenButton?: ReactNode;
 }
 
+const threadDetailHeaderI18n = createAppI18n(
+  "views-thread-detail-thread-detail-header",
+  {
+    en: {
+      threadName: "Thread name",
+      hideRightPanel: "Hide right panel",
+      showRightPanel: "Show right panel",
+      closePane: "Close pane",
+    },
+  },
+);
+
 export function ThreadDetailHeader({
   actionsMenu,
   environmentId,
@@ -142,6 +155,7 @@ export function ThreadDetailHeader({
   workspaceOpenButton,
   contextCardButton,
 }: ThreadDetailHeaderProps) {
+  const { t } = threadDetailHeaderI18n.useTranslate();
   const isCompactViewport = useIsCompactViewport();
   const threadId = thread.id;
   const headerActions = useThreadHeaderActionEntries(thread);
@@ -165,7 +179,7 @@ export function ThreadDetailHeader({
     kind: "thread",
     id: threadId,
     name: threadTitle,
-    label: "Thread name",
+    label: t("threadName"),
     onSave: handleRename,
   });
   const [desktopInfo] = useState(getBbDesktopInfo);
@@ -232,8 +246,8 @@ export function ThreadDetailHeader({
     mountRightPanelToggle && (!isSecondaryPanelOpen || isCompactViewport);
   const rightPanelLabel =
     isSecondaryPanelOpen && showRightPanelToggle
-      ? "Hide right panel"
-      : "Show right panel";
+      ? t("hideRightPanel")
+      : t("showRightPanel");
 
   const center = (
     <>
@@ -374,7 +388,7 @@ export function ThreadDetailHeader({
               HEADER_PANE_ACTION_ICON_BUTTON_CLASS,
               CHROME_SUBTLE_ICON_BUTTON_FOREGROUND_CLASS,
             )}
-            aria-label="Close pane"
+            aria-label={t("closePane")}
             onClick={onClosePane}
           >
             <Icon name="CloseThreadPane" />

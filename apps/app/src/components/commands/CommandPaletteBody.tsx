@@ -1,5 +1,9 @@
 import { useServerChoices } from "@/hooks/useServerChoices";
 import {
+  commandPaletteI18n,
+  localizePaletteBucket,
+} from "@/lib/command-palette/palette-i18n";
+import {
   useCallback,
   useEffect,
   useId,
@@ -20,6 +24,7 @@ import {
   rankPaletteActions,
   type RankedPaletteAction,
 } from "@/lib/command-palette/palette-ranking";
+import { usePluginLocalesMap } from "@/lib/plugin-locales";
 import { usePluginSlotKind } from "@/lib/plugin-slots";
 import { buildSettingsPaletteActions } from "@/lib/command-palette/palette-settings-actions";
 import { buildPluginPagePaletteActions } from "@/lib/command-palette/palette-plugin-page-actions";
@@ -33,7 +38,7 @@ import {
   PaletteShell,
   PaletteShortcut,
 } from "./PaletteShell";
-import { COMMAND_PALETTE_INPUT } from "./PaletteInputBand";
+import { getCommandPaletteInput } from "./PaletteInputBand";
 import { isImeComposing, isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
 
 const THREAD_SEARCH_ACTION_ID = paletteActionIdForCommand("thread.search");
@@ -55,12 +60,15 @@ export function CommandPaletteBody({
   onQueryChange,
   onChoose,
 }: CommandPaletteBodyProps) {
+  const { locale, t } = commandPaletteI18n.useTranslate();
+  const inputCopy = getCommandPaletteInput(locale);
   const navigate = useNavigate();
   const isCompactViewport = useIsCompactViewport();
   const listId = useId();
   const optionIdPrefix = useId();
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const navPanels = usePluginSlotKind("navPanels");
+  const pluginLocales = usePluginLocalesMap();
   const pluginSettingsSections = usePluginSlotKind("settingsSections");
   const settingsSections = useSettingsNavSections();
   const pluginSettingsEntries = useMemo(
@@ -77,16 +85,19 @@ export function CommandPaletteBody({
         navigate: (path) => void navigate(path),
         pluginEntries: pluginSettingsEntries,
         sections: settingsSections,
+        locale,
       }),
-    [navigate, pluginSettingsEntries, settingsSections],
+    [locale, navigate, pluginSettingsEntries, settingsSections],
   );
   const pluginPageActions = useMemo(
     () =>
       buildPluginPagePaletteActions({
         navigate: (path) => void navigate(path),
         panels: navPanels,
+        locale,
+        pluginLocales,
       }),
-    [navigate, navPanels],
+    [locale, navigate, navPanels, pluginLocales],
   );
 
   const serverChoices = useServerChoices();
@@ -98,13 +109,14 @@ export function CommandPaletteBody({
             .filter((server) => !server.active)
             .map((server) => ({
               id: `server:${server.id}`,
-              title: `Switch to ${server.name}`,
+              title: t("switchToServer", { name: server.name }),
               bucket: "Actions",
-              group: "Servers",
+              group: t("serversGroup"),
+              aliases: [`Switch to ${server.name}`, "Servers"],
               shortcut: null,
               run: () => serverChoices.switchTo(server.id),
             })),
-    [serverChoices],
+    [serverChoices, t],
   );
 
   const availableActions = useMemo<readonly PaletteAction[]>(
@@ -206,10 +218,10 @@ export function CommandPaletteBody({
       activeDescendantId={
         activeIndex === -1 ? undefined : `${optionIdPrefix}-${activeIndex}`
       }
-      inputDescription={COMMAND_PALETTE_INPUT.description}
-      inputLabel={COMMAND_PALETTE_INPUT.label}
+      inputDescription={inputCopy.description}
+      inputLabel={inputCopy.label}
       listId={listId}
-      listLabel="Commands"
+      listLabel={t("commandsListLabel")}
       listRef={listRef}
       onInputChange={(value) => {
         onQueryChange(value);
@@ -217,12 +229,12 @@ export function CommandPaletteBody({
         if (listRef.current !== null) listRef.current.scrollTop = 0;
       }}
       onInputKeyDown={handleKeyDown}
-      placeholder={COMMAND_PALETTE_INPUT.placeholder}
+      placeholder={inputCopy.placeholder}
       value={query}
     >
       {!isGroupedRoot && visibleEntries.length === 0 ? (
         <p className="px-3 py-4 text-center text-sm text-muted-foreground">
-          No matching commands
+          {t("noMatchingCommands")}
         </p>
       ) : isGroupedRoot ? (
         rootGroups.map((group) => {
@@ -235,7 +247,7 @@ export function CommandPaletteBody({
               data-palette-bucket={group.bucket}
             >
               <div id={labelId} className={PALETTE_SECTION_LABEL_CLASS}>
-                {group.bucket}
+                {localizePaletteBucket(group.bucket, locale)}
               </div>
               {group.entries.map((entry, index) => {
                 const visibleIndex = group.startIndex + index;
@@ -294,8 +306,11 @@ function PaletteRow({
   onActivate: () => void;
   onSelect: () => void;
 }) {
+  const { t } = commandPaletteI18n.useTranslate();
   const metadataGroup =
-    entry.action.group === "Browser" || entry.action.id.startsWith("plugin:")
+    entry.action.group === "Browser" ||
+    entry.action.id.startsWith("app:browser.") ||
+    entry.action.id.startsWith("plugin:")
       ? entry.action.group
       : null;
   const title = isDrillIn ? `${entry.action.title}…` : entry.action.title;
@@ -328,7 +343,7 @@ function PaletteRow({
             <PaletteShortcut>{shortcut.label}</PaletteShortcut>
           )}
           {isDrillIn ? (
-            <span className="sr-only">Opens a search view</span>
+            <span className="sr-only">{t("opensSearchView")}</span>
           ) : null}
         </span>
       ) : null}

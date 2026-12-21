@@ -25,12 +25,18 @@ const THREAD_COUNT = Number(process.env.BB_SIDEBAR_BENCH_THREADS ?? 3000);
 const ITERATIONS = 5;
 
 function rejectingSdk(path = "sdk"): unknown {
-  return new Proxy(function sdkStub() {}, {
+  const target = Object.assign(
+    function sdkStub() {},
+    path === "sdk" ? { subscribe: () => () => {} } : {},
+  );
+  return new Proxy(target, {
     apply: () => Promise.reject(new Error(`bench: ${path} is offline`)),
-    get: (_target, key) =>
-      typeof key === "string" && key !== "then"
+    get: (obj, key) => {
+      if (key in obj) return Reflect.get(obj, key);
+      return typeof key === "string" && key !== "then"
         ? rejectingSdk(`${path}.${key}`)
-        : undefined,
+        : undefined;
+    },
   });
 }
 

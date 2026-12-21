@@ -801,19 +801,15 @@ bb plugin config provider-acp set customAgents '[
 ]'
 ```
 
-The Linux x64 and ARM64 enhanced archives also bundle `agy` and `cursor-sdk`.
-Custom entries with these ids take precedence, including entries in an enabled
-`acp-extensions` plugin. Remove the matching entry and restart to switch.
-Use `bin/bb-cursor login` for SDK login. For AGY, install and sign in to the
-official CLI. Set `AGY_BIN` to its absolute executable path if needed.
-Check `bin/bb-agy status` and use `bin/bb-agy repair` to reinstall the hook.
-AGY uses Full access.
+The enhanced Linux archives include Cursor SDK. A custom `cursor-sdk` entry takes precedence. Remove it and restart to switch to the bundled adapter. Sign in with `bin/bb-cursor login`.
+
+The independent [Antigravity plugin](agy-acp.md) reserves `agy`. Configure the execution host CLI in its settings. BB migrates recognized older launch settings during upgrade.
 
 Each entry needs `id` (lowercase letters, digits, and dashes), `displayName`,
 and `command`. bb derives the provider id `acp-<id>`, which never changes once
-a thread has used it. `grok` is reserved; an entry with an id bb lists only
+a thread has used it. An entry with an id bb lists only
 where the agent is installed (`opencode`, `omp`, `hermes-agent`,
-`antigravity`, `fx`)
+`fx`)
 replaces the shipped agent and keeps its `nativeSkillRoots` unless it sets its
 own. Optional fields: `args`, `env`, `cwd`, `modelCli` (CLI model listing and
 selection), `reasoningCli` (launch-time reasoning flags), `nativeReasoning`
@@ -822,7 +818,7 @@ selection), `reasoningCli` (launch-time reasoning flags), `nativeReasoning`
 `{"path": ..., "recursive": true, "ancestors": true}`), `permissionCli`
 (permission-mode launch flags, see below), `supportsManualCompaction` (bb hides
 `/compact` otherwise), `providerUsage`, and `dialect` (`grok`, `opencode`,
-`omp`, `fx`, or `antigravity`).
+`omp`, or `fx`).
 
 `permissionCli` sets the launch flags for each permission mode: `full` for the
 `full` mode and `workspaceWrite` for the `accept-edits` mode. bb puts the flags
@@ -855,7 +851,7 @@ all `args`.
 Changes apply immediately, with no restart. A custom agent's command is local
 code execution and only works with a co-located daemon. The `customAcpAgents`
 key in `config.json` is no longer read. Known agents, OpenCode launch settings,
-OpenCode Go usage, and Antigravity usage are covered by the `acp-provider` skill.
+and OpenCode Go usage are covered by the `acp-provider` skill.
 
 Every ACP agent, shipped or custom, also receives the MCP servers declared in
 the thread folder's `.mcp.json` at session start, next to bb's own `bb-bridge`

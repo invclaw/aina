@@ -104,3 +104,10 @@ export function extractThinkingStatusLine(
 
   return latestHeading ?? firstLine;
 }
+
+export function formatThinkingStatusLabel(
+  statusLine: string | null | undefined,
+): string {
+  const trimmed = statusLine?.trim() ?? "";
+  return trimmed.length > 0 ? `Thinking · ${trimmed}` : "Thinking…";
+}

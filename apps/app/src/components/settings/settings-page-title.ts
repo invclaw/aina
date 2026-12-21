@@ -1,9 +1,15 @@
 import { matchPath } from "react-router-dom";
 import type { ExperimentalPageTitle } from "@get-bb/plugin-sdk/app";
 import { splitPluginDisplayName } from "@bb/domain/plugin-display-name";
+import {
+  localizePluginDisplayName,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
 import { useHosts } from "@/hooks/queries/host-queries";
 import { usePluginShellSummary } from "@/hooks/queries/plugin-shell-summary-queries";
 import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
+import { useNamespaceI18n } from "@/lib/i18n/create-namespace";
+import { settingsI18n } from "@/lib/i18n/settings-messages";
 import {
   SETTINGS_MACHINE_ROUTE_PATH,
   SETTINGS_PLUGIN_ROUTE_PATH,
@@ -14,6 +20,7 @@ import { resolveSettingsRoute } from "./settings-nav";
 import {
   getSettingsSectionLabel,
   getSettingsTargetPath,
+  type SettingsSectionId,
 } from "./settings-sections";
 
 interface SettingsCrumb {
@@ -25,6 +32,8 @@ export interface SettingsPageTitleNames {
   machineName: (hostId: string) => string | undefined;
   pluginName: (pluginId: string) => string | undefined;
   projectName: (projectId: string) => string | undefined;
+  rootLabel?: string;
+  sectionLabel?: (id: SettingsSectionId) => string;
 }
 
 function isSettingsPath(pathname: string): boolean {
@@ -34,11 +43,14 @@ function isSettingsPath(pathname: string): boolean {
   );
 }
 
-function settingsTitle(trail: readonly SettingsCrumb[]): ExperimentalPageTitle {
+function settingsTitle(
+  trail: readonly SettingsCrumb[],
+  rootLabel = "Settings",
+): ExperimentalPageTitle {
   const leaf = trail.at(-1)?.label;
   return {
-    breadcrumbs: [{ label: "Settings", to: SETTINGS_ROUTE_PATH }, ...trail],
-    windowTitle: leaf === undefined ? "Settings" : `${leaf} · Settings`,
+    breadcrumbs: [{ label: rootLabel, to: SETTINGS_ROUTE_PATH }, ...trail],
+    windowTitle: leaf === undefined ? rootLabel : `${leaf} · ${rootLabel}`,
   };
 }
 
@@ -55,17 +67,20 @@ export function resolveSettingsPageTitle(
   names: SettingsPageTitleNames,
 ): ExperimentalPageTitle | null {
   if (!isSettingsPath(pathname)) return null;
+  const rootLabel = names.rootLabel ?? "Settings";
+  const labelForSection = names.sectionLabel ?? getSettingsSectionLabel;
   const projectId = matchPath(SETTINGS_PROJECT_ROUTE_PATH, pathname)?.params
     .projectId;
   if (projectId !== undefined) {
     return settingsTitle(
       withLeaf(
         {
-          label: getSettingsSectionLabel("projects"),
+          label: labelForSection("projects"),
           to: getSettingsTargetPath({ section: "projects" }),
         },
         names.projectName(projectId),
       ),
+      rootLabel,
     );
   }
   const hostId = matchPath(SETTINGS_MACHINE_ROUTE_PATH, pathname)?.params
@@ -74,11 +89,12 @@ export function resolveSettingsPageTitle(
     return settingsTitle(
       withLeaf(
         {
-          label: getSettingsSectionLabel("machines"),
+          label: labelForSection("machines"),
           to: getSettingsTargetPath({ section: "machines" }),
         },
         names.machineName(hostId),
       ),
+      rootLabel,
     );
   }
   const { activePluginId, activeSection } = resolveSettingsRoute({
@@ -86,9 +102,10 @@ export function resolveSettingsPageTitle(
     search,
   });
   if (activePluginId !== null) {
-    return settingsTitle([
-      { label: names.pluginName(activePluginId) ?? activePluginId },
-    ]);
+    return settingsTitle(
+      [{ label: names.pluginName(activePluginId) ?? activePluginId }],
+      rootLabel,
+    );
   }
   const installedPluginId =
     activeSection === "plugins"
@@ -98,17 +115,17 @@ export function resolveSettingsPageTitle(
     return settingsTitle(
       withLeaf(
         {
-          label: getSettingsSectionLabel("plugins"),
+          label: labelForSection("plugins"),
           to: getSettingsTargetPath({ section: "plugins" }),
         },
         names.pluginName(installedPluginId) ?? installedPluginId,
       ),
+      rootLabel,
     );
   }
   return settingsTitle(
-    activeSection === null
-      ? []
-      : [{ label: getSettingsSectionLabel(activeSection) }],
+    activeSection === null ? [] : [{ label: labelForSection(activeSection) }],
+    rootLabel,
   );
 }
 
@@ -117,17 +134,24 @@ export function useSettingsPageTitle(
   search: string,
 ): ExperimentalPageTitle | null {
   const onSettings = isSettingsPath(pathname);
+  const { t } = useNamespaceI18n(settingsI18n);
+  const pluginLocales = usePluginLocalesMap();
   const onMachine =
     onSettings && matchPath(SETTINGS_MACHINE_ROUTE_PATH, pathname) !== null;
   const projects = useSidebarNavigation({ enabled: onSettings }).data?.projects;
   const hosts = useHosts({ enabled: onMachine }).data;
   const plugins = usePluginShellSummary({ enabled: onSettings }).data;
   return resolveSettingsPageTitle(pathname, search, {
+    rootLabel: t("header.title"),
+    sectionLabel: (id) => t(`nav.${id}`),
     machineName: (hostId) => hosts?.find((host) => host.id === hostId)?.name,
     pluginName: (pluginId) => {
       const plugin = plugins?.find((entry) => entry.id === pluginId);
       if (plugin === undefined) return undefined;
-      return splitPluginDisplayName(plugin.name ?? plugin.id).name;
+      const rawName = plugin.name ?? plugin.id;
+      return splitPluginDisplayName(
+        localizePluginDisplayName(plugin.id, rawName, pluginLocales),
+      ).name;
     },
     projectName: (projectId) =>
       projects?.find((project) => project.id === projectId)?.name,

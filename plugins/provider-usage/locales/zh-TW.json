@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "name": "供應商用量",
+    "description": "在外掛設定及可選的側邊欄底部卡片中檢視各供應商額度用量。"
+  },
+  "sidebarFooter": {
+    "usage": {
+      "label": "供應商額度"
+    }
+  }
+}

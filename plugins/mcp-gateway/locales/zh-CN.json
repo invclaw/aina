@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "MCP 连接网关 [抢先体验]",
+    "description": "将外部 MCP 服务接入 bb 一次，即可在所有智能体中共享使用。"
+  }
+}

@@ -37,6 +37,7 @@ import {
   getFileNameFromPath,
   resolveRightPanelFileIconName,
 } from "@bb/shared-ui/right-panel-file-visuals";
+import { createAppI18n, getAppI18nLocale } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { AppCommandShortcutHint } from "@/components/commands/AppCommandShortcutHint";
 import { useAppCommandShortcut } from "@/components/commands/AppCommandProvider";
@@ -157,16 +158,54 @@ const FILE_SEARCH_SECTION_ORDER: readonly FileSearchSectionKind[] = [
   "recent",
 ];
 
-const FILE_SEARCH_SECTION_LABELS = {
-  actions: "Actions",
-  files: "Files",
-  recent: "Recent",
-} satisfies Record<FileSearchSectionKind, string>;
+const newTabFileSearchI18n = createAppI18n(
+  "components-secondary-panel-new-tab-file-search",
+  {
+    en: {
+      sectionActions: "Actions",
+      sectionFiles: "Files",
+      sectionRecent: "Recent",
+      sourceWorkspace: "Folder",
+      sourceThreadStorage: "Thread storage",
+      showLess: "Show less",
+      showMore: "Show {count} more",
+      searchFilesAndActions: "Search files and actions",
+      searchFiles: "Search files",
+      noSearchableSource: "No searchable source",
+      noSearchableSourceAvailable: "No searchable source is available.",
+      noResultsMatch: "No results match your search.",
+      typeToSearchFiles: "Type to search files.",
+      searchFailed: "Search failed.",
+      searchingFiles: "Searching files...",
+      noFilesMatch: "No files match your search.",
+      searchResults: "Search results",
+      recentEmptyHint: "Plans, mockups, and files you open will show up here.",
+    },
+  },
+);
 
-const FILE_SEARCH_SOURCE_LABELS = {
-  workspace: "Folder",
-  "thread-storage": "Thread storage",
-} satisfies Record<FileSearchSource, string>;
+function getFileSearchSectionLabel(
+  kind: FileSearchSectionKind,
+  locale: string,
+): string {
+  switch (kind) {
+    case "actions":
+      return newTabFileSearchI18n.translate(locale, "sectionActions");
+    case "files":
+      return newTabFileSearchI18n.translate(locale, "sectionFiles");
+    case "recent":
+      return newTabFileSearchI18n.translate(locale, "sectionRecent");
+  }
+}
+
+function getFileSearchSourceLabel(
+  source: FileSearchSource,
+  locale: string,
+): string {
+  return source === "workspace"
+    ? newTabFileSearchI18n.translate(locale, "sourceWorkspace")
+    : newTabFileSearchI18n.translate(locale, "sourceThreadStorage");
+}
 
 const RECENT_ENTRY_ID_PREFIX = "file-search-result-recent";
 
@@ -194,7 +233,7 @@ function getFileSearchEntryId(entry: FileSearchSectionEntry): string {
 function getFileSearchResultTitle(
   suggestion: FilePathSearchSuggestion,
 ): string {
-  return `${FILE_SEARCH_SOURCE_LABELS[suggestion.source]}: ${suggestion.path}`;
+  return `${getFileSearchSourceLabel(suggestion.source, getAppI18nLocale())}: ${suggestion.path}`;
 }
 
 const HOME_PATH_PREFIX = "~/";
@@ -507,6 +546,7 @@ function ShowMoreToggle({
   onToggle,
   showMoreCount,
 }: ShowMoreToggleProps) {
+  const { t } = newTabFileSearchI18n.useTranslate();
   return (
     <button
       type="button"
@@ -527,7 +567,9 @@ function ShowMoreToggle({
         )}
         aria-hidden
       />
-      <span>{isExpanded ? "Show less" : `Show ${showMoreCount} more`}</span>
+      <span>
+        {isExpanded ? t("showLess") : t("showMore", { count: showMoreCount })}
+      </span>
     </button>
   );
 }
@@ -546,6 +588,7 @@ export function NewTabFileSearch({
   recentItemsThreadId,
   showFileSearch = true,
 }: NewTabFileSearchProps) {
+  const { t } = newTabFileSearchI18n.useTranslate();
   const quickOpenShortcut = useAppCommandShortcut("file.quickOpen");
   const inputRef = useRef<HTMLInputElement>(null);
   const focusFrameRef = useRef<number | null>(null);
@@ -756,7 +799,7 @@ export function NewTabFileSearch({
     : undefined;
   const hasListbox = !isUnavailable && navigableEntries.length > 0;
   const searchLabel =
-    actions.length > 0 ? "Search files and actions" : "Search files";
+    actions.length > 0 ? t("searchFilesAndActions") : t("searchFiles");
 
   const idleActions = <NewTabActions actions={actions} />;
 
@@ -792,7 +835,7 @@ export function NewTabFileSearch({
           aria-expanded={hasListbox}
           aria-controls={hasListbox ? listboxId : undefined}
           aria-activedescendant={hasListbox ? activeEntryId : undefined}
-          placeholder={isUnavailable ? "No searchable source" : searchLabel}
+          placeholder={isUnavailable ? t("noSearchableSource") : searchLabel}
           className={cn(
             "h-8 pl-8 pr-8 focus-visible:border-input focus-visible:ring-0 max-md:pointer-coarse:h-10",
             COARSE_POINTER_TEXT_SM_CLASS,
@@ -811,7 +854,7 @@ export function NewTabFileSearch({
       {isUnavailable ? (
         <FileSearchMessage
           iconName="FileQuestion"
-          message="No searchable source is available."
+          message={t("noSearchableSourceAvailable")}
         />
       ) : (
         <NewTabResults
@@ -883,6 +926,7 @@ function NewTabResults({
   recent,
   sections,
 }: NewTabResultsProps) {
+  const { locale, t } = newTabFileSearchI18n.useTranslate();
   const showFilesSection = sections.some((section) => section.kind === "files");
   const showLoading = isLoading && !showFilesSection;
   const showError = searchError && !showFilesSection && !showLoading;
@@ -900,9 +944,7 @@ function NewTabResults({
     return (
       <FileSearchMessage
         iconName={hasQuery ? "FileQuestion" : "File"}
-        message={
-          hasQuery ? "No results match your search." : "Type to search files."
-        }
+        message={hasQuery ? t("noResultsMatch") : t("typeToSearchFiles")}
       />
     );
   }
@@ -915,10 +957,10 @@ function NewTabResults({
       spinning={showLoading}
       message={
         showError
-          ? "Search failed."
+          ? t("searchFailed")
           : showLoading
-            ? "Searching files..."
-            : "No files match your search."
+            ? t("searchingFiles")
+            : t("noFilesMatch")
       }
     />
   ) : null;
@@ -928,18 +970,22 @@ function NewTabResults({
       {hasQuery ? null : searchMessage}
 
       {sections.length > 0 ? (
-        <div id={listboxId} role="listbox" aria-label="Search results">
+        <div id={listboxId} role="listbox" aria-label={t("searchResults")}>
           {sections.map((section, sectionIndex) => {
             const spaced = sectionIndex > 0 || hasRecentSectionPredecessor;
+            const sectionLabel = getFileSearchSectionLabel(
+              section.kind,
+              locale,
+            );
             return (
               <section
                 key={section.kind}
                 role="group"
-                aria-label={FILE_SEARCH_SECTION_LABELS[section.kind]}
+                aria-label={sectionLabel}
                 className={cn(spaced && "mt-3")}
               >
                 <LauncherSectionHeader
-                  label={FILE_SEARCH_SECTION_LABELS[section.kind]}
+                  label={sectionLabel}
                   count={
                     section.kind === "recent" && recent.count > 0
                       ? recent.count
@@ -1013,12 +1059,12 @@ function NewTabResults({
       {recent.emptyHintVisible ? (
         <section className={cn(hasRecentSectionPredecessor && "mt-3")}>
           <LauncherSectionHeader
-            label={FILE_SEARCH_SECTION_LABELS.recent}
+            label={getFileSearchSectionLabel("recent", locale)}
             sticky
             className={hasRecentSectionPredecessor ? "pt-2" : undefined}
           />
           <EmptyStatePanel className={cn("py-4", COARSE_POINTER_TEXT_SM_CLASS)}>
-            Plans, mockups, and files you open will show up here.
+            {t("recentEmptyHint")}
           </EmptyStatePanel>
         </section>
       ) : null}

@@ -8,6 +8,7 @@ import {
 } from "@bb/shared-ui/dropdown-menu";
 import { Icon } from "@bb/shared-ui/icon";
 import { SettingsWithControl } from "@bb/shared-ui/settings-section";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { useAtom } from "jotai";
 import { COARSE_POINTER_ICON_SIZE_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
@@ -17,29 +18,35 @@ import {
   SETTINGS_DROPDOWN_TRIGGER_CLASS,
 } from "./settings-dropdown";
 
-const PROVIDER_ICON_COLOR_LABEL = "Provider icons";
+const PROVIDER_ICON_COLOR_ANCHOR = "Provider icons";
 
-const PROVIDER_ICON_COLOR_OPTIONS: readonly {
-  value: ProviderIconColorPreference;
-  label: string;
-}[] = [
-  { value: "color", label: "Color" },
-  { value: "monochrome", label: "Monochrome" },
+const PROVIDER_ICON_COLOR_VALUES: readonly ProviderIconColorPreference[] = [
+  "color",
+  "monochrome",
 ];
 
-const PROVIDER_ICON_COLOR_LABELS: Record<ProviderIconColorPreference, string> =
+const providerIconColorI18n = createAppI18n(
+  "components-settings-provider-icon-color-setting",
   {
-    color: "Color",
-    monochrome: "Monochrome",
-  };
+    en: {
+      label: "Provider icons",
+      description: "Show provider logos in brand colors or monochrome.",
+      color: "Color",
+      monochrome: "Monochrome",
+    },
+  },
+);
 
 export function ProviderIconColorSetting() {
+  const { t } = providerIconColorI18n.useTranslate();
   const [mode, setMode] = useAtom(providerIconColorAtom);
+  const label = t("label");
 
   return (
     <SettingsWithControl
-      label={PROVIDER_ICON_COLOR_LABEL}
-      description="Show provider logos in brand colors or monochrome."
+      anchor={PROVIDER_ICON_COLOR_ANCHOR}
+      label={label}
+      description={t("description")}
     >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -47,11 +54,9 @@ export function ProviderIconColorSetting() {
             variant="outline"
             size="sm"
             className={SETTINGS_DROPDOWN_TRIGGER_CLASS}
-            aria-label={PROVIDER_ICON_COLOR_LABEL}
+            aria-label={label}
           >
-            <span className="min-w-0 truncate">
-              {PROVIDER_ICON_COLOR_LABELS[mode]}
-            </span>
+            <span className="min-w-0 truncate">{t(mode)}</span>
             <Icon
               name="ChevronDown"
               className="size-3.5 text-muted-foreground"
@@ -62,17 +67,14 @@ export function ProviderIconColorSetting() {
           align="end"
           className={SETTINGS_DROPDOWN_CONTENT_CLASS}
         >
-          {PROVIDER_ICON_COLOR_OPTIONS.map((option) => (
-            <DropdownMenuItem
-              key={option.value}
-              onSelect={() => setMode(option.value)}
-            >
-              {option.label}
+          {PROVIDER_ICON_COLOR_VALUES.map((value) => (
+            <DropdownMenuItem key={value} onSelect={() => setMode(value)}>
+              {t(value)}
               <Icon
                 name="Check"
                 className={cn(
                   "ml-auto",
-                  mode !== option.value && "opacity-0",
+                  mode !== value && "opacity-0",
                   COARSE_POINTER_ICON_SIZE_CLASS,
                 )}
               />

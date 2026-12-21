@@ -1,113 +1,56 @@
-# AGY 在 BB 中的可复用配置
+# Antigravity in BB
 
-在 BB 中使用 [bb-plugins 的 AGY 启动器](https://github.com/invclaw/bb-plugins/tree/main/tools/agy-launch)及其锁定的 antigravity-acp。调用链是 `BB → Bun → tools/agy-launch/agy-entry.mjs → antigravity-acp → agy -p`。模型预热和执行使用同一个 AGY，登录状态由执行机提供。原生 `agy acp` 有独立的模型发现与轮次行为。
+## 1. Prepare the execution host
 
-Keep the [template](../config/agy-acp.example.json) on main. Use the collection lockfile for installation and updates.
-
-## 1. 准备执行机器
-
-以下命令适用于 Linux/macOS，在 BB host daemon 所在机器、以其运行用户执行。该用户需要能运行 `bb`、`agy`、Bun、Git、npm 和 Python 3，并已完成 AGY 登录。
+Install and sign in to the [official AGY CLI](https://antigravity.google/docs/cli) as the user running the BB host daemon. Linux x64 and ARM64 archives include the [workspace adapter and hooks](../packages/antigravity-acp), Bun and the [official plugin](../plugins/provider-antigravity). The plugin uses BB's shared ACP bridge. Set `AGY_BIN` to select an explicit executable. Invalid selections fail without falling back to `PATH`. Otherwise BB resolves `agy` on the execution host. Authentication, probes, model discovery, chat, usage, forks and hooks share that executable and account environment. BB ignores private CLI copies. Version 1.5.28 is the full-support baseline. Historical forks also require `agy acp` to advertise `sessionCapabilities.fork`.
 
 ```sh
-bb status --json
 agy --version
+agy login
 agy models
-bun --version
-bb plugin list --json
+bin/bb-agy status
 ```
 
-`acp-extensions` 由 [bb-plugins 集合](https://github.com/invclaw/bb-plugins)的 `acp` 成员提供。尚未安装时执行以下命令；已有插件时保留其来源及配置，按其安装方式更新，不要为了改启动项删除插件。
+BB indexes user skills under `~/.gemini/config/skills`, `~/.gemini/skills`, `~/.agents/skills`, and enabled plugins under `~/.gemini/config/plugins` and `~/.gemini/plugins`. It also discovers project ancestor skills under `.agents/skills` and `.agent/skills`, and enabled project plugins under `.agents/plugins` and `.agent/plugins`. Run `bin/bb-agy repair` to reinstall the bundled hook.
+
+## 2. Diagnose and repair Antigravity
+
+Use the official provider surface to inspect the execution host and recover a
+broken installation without editing launcher files.
 
 ```sh
-bb plugin install git:https://github.com/invclaw/bb-plugins --plugin acp --yes
+bb antigravity status --json
+bb antigravity redetect --json
+bb antigravity repair --json
+bb antigravity path /absolute/path/to/agy --json
 ```
 
-从 `bb-plugins` checkout 安装启动器依赖和配套 hook。更新已有 checkout 前先检查分支与未提交改动。以下命令在执行机运行。
+Settings → Plugins → Antigravity and the SDK plugin RPC expose the same status and actions. Settings → Providers currently controls the provider's availability and default order only because the SDK has no provider-detail settings slot.
+Clear the path in Settings, or pass an empty value to `path`, to return to
+`agy` on the host PATH. The result reports the effective executable, version,
+sign-in state, Full access permission, and independent capability reasons.
+
+## 3. Choose Antigravity
+
+Select **Antigravity** in Settings → Providers and in the new thread composer. Open Settings → Plugins → Antigravity for diagnostics and repair. It supports **Full access** only. The official plugin owns `acp-agy` independently of `provider-acp`. The first enhanced upgrade adopts recognized `bb-agy` and Bun `agy-entry.mjs` profiles, including explicit CLI, account home and history paths, and preserves unrelated agents. Profiles with additional environment variables stay in ACP settings for reference. The official launcher does not inherit arbitrary command flags. The official plugin's saved paths take precedence. An existing provider disablement carries over to `acp-agy`.
+
+### Continue an existing thread
+
+Open the original thread. If its previous access was restricted or unknown, choose **Grant Full access** or **Keep read-only** under **Antigravity history** in thread options. For the CLI, use `bb thread options <id> --set antigravity-access=full` or `--set antigravity-access=read-only`. The SDK equivalent is `bb.threads.update({threadId, sessionOptions: {"antigravity-access": "full"}})`.
+
+BB keeps the transcript and thread ID. On resume, the adapter checks the original execution host's conversation database before importing a native `acp-antigravity` identity. An unavailable or conflicting history cannot start a replacement session. Restore the original host, account and history paths before retrying. The plugin sets `acpLaunchSpec.requireRestore` so the shared ACP bridge reports restore errors without issuing `session/new`.
 
 ```sh
-mkdir -p "$HOME/.local/share"
-git clone https://github.com/invclaw/bb-plugins.git "$HOME/.local/share/bb-plugins"
-git -C "$HOME/.local/share/bb-plugins" checkout --detach bbd12ab6dd0aedb54f8532f53b87c2bc8b802cd5
-agy_launcher="$HOME/.local/share/bb-plugins/tools/agy-launch"
-npm ci --prefix "$agy_launcher" --ignore-scripts
-agy plugin install "$agy_launcher/node_modules/antigravity-acp/plugin"
-agy plugin list --json
+bb plugin enable bb--provider-antigravity
+bb provider enable acp-agy
+bb provider list --all --json
+bb thread spawn --project "$PROJECT" --machine "$HOST" --provider acp-agy --model "$MODEL" --prompt "Remember the word orchid."
+bb thread tell "$THREAD" "What word did I ask you to remember?"
 ```
 
-应看到已启用的 `agy-acp-steer`。切换到新版 checkout 后，重装锁定的依赖，再运行 `agy plugin install` 更新主机上的 hook。这个 hook 同时负责同轮 steer 和定时续办的引导。
+Use `bb provider disable acp-agy` to hide the provider or `bb plugin disable bb--provider-antigravity` to unload the plugin. These choices survive restarts and leave Cursor and other agents unchanged. With the BB SDK, use `bb.providers.setEnabled({ providerId: "acp-agy", enabled: false })` or `bb.plugins.disable({ pluginId: "bb--provider-antigravity" })`. Create and continue threads with `bb.threads.spawn` and `bb.threads.send`.
 
-AGY 通过 PATH 查找 hook 使用的 `bun`。若 Bun 不在 daemon 的 PATH 中，可在 PATH 已包含的目录中建立软链。例如：
-
-```sh
-ln -s "$HOME/.bun/bin/bun" "$HOME/.local/bin/bun"
-bun --version
-```
-
-缺少 PATH 配置时，日志可能出现 `sh: 1: bun: not found`。若日志报 `$HOME is not defined`，在 `agy` 条目的 `env` 中填入执行用户的主目录绝对路径。
-
-用 `--ignore-scripts` 跳过依赖的 AGY 下载脚本。启动器预热时使用 `AGY_BIN`。桥会优先使用依赖目录中的 `bin/agy`，复用旧目录时应核实该位置是否存在旧 binary，确保预热与执行使用同一版本。
-
-## 2. 注册完整配置，保留其他 provider
-
-The [template](../config/agy-acp.example.json) provides defaults for new agy entries. Run the script from the BB checkout with the installed launcher directory as its second argument. It updates only the launcher path and binary configuration of an existing agy entry.
-
-```sh
-python3 - config/agy-acp.example.json "$HOME/.local/share/bb-plugins/tools/agy-launch" <<'PY'
-import json
-from pathlib import Path
-import shutil
-import subprocess
-import sys
-
-template = json.loads(Path(sys.argv[1]).read_text())
-launcher = Path(sys.argv[2]).expanduser().resolve(strict=True)
-if not (launcher / "agy-entry.mjs").is_file():
-    raise SystemExit("AGY launcher entry not found")
-if not (launcher / "node_modules/antigravity-acp/index.ts").is_file():
-    raise SystemExit("Install the AGY launcher dependencies first")
-
-bun = shutil.which("bun")
-agy = shutil.which("agy")
-if not bun or not agy:
-    raise SystemExit("bun and agy must be on PATH")
-
-result = subprocess.run(
-    ["bb", "plugin", "config", "acp-extensions", "--json"],
-    check=True, capture_output=True, text=True,
-)
-raw = json.loads(result.stdout)["values"].get("customAgents", "[]")
-agents = json.loads(raw) if isinstance(raw, str) and raw.strip() else (raw or [])
-if not isinstance(agents, list) or any(not isinstance(item, dict) for item in agents):
-    raise SystemExit("customAgents must be an array of objects")
-
-entry = next((item for item in agents if item.get("id") == "agy"), None)
-if entry is None:
-    entry = template[0]
-    agents.append(entry)
-
-entry["command"] = str(Path(bun).absolute())
-entry["args"] = [str(launcher / "agy-entry.mjs")]
-entry["env"] = {
-    **(entry.get("env") or {}),
-    "AGY_BIN": str(Path(agy).absolute()),
-    "AGY_SKIP_DOWNLOAD": "1",
-}
-subprocess.run(
-    ["bb", "plugin", "config", "acp-extensions", "set", "customAgents",
-     json.dumps(agents, ensure_ascii=False)],
-    check=True, stdout=subprocess.DEVNULL,
-)
-print("Updated the AGY launch configuration")
-PY
-```
-
-启动路径须在执行该 provider 的机器上有效。ACP 进程使用启动时加载的版本。等当前任务结束后，可用 `bb thread stop "$thread_id"` 释放空闲线程的旧进程，下一轮会用新版启动器。
-
-`dialect: "agy"` 与 `providerUsage: true` 启用 AGY 额度采集。`permissionModes: ["full"]` 对应桥的 Full Access。`reasoningLevels: ["medium"]` 用于 BB 兼容，实际推理档位由模型 ID 表达。`AGY_EXTRA_ARGS` 用于已有的额外启动参数。若设置了 `--print-timeout 2h`，它是整轮的时间上限。
-
-`nativeSkillRoots` 声明用户技能位置，但不会创建目录或软链。要复用已有共享技能，可将 AGY 的 `~/.gemini/config/skills` 和 `~/.gemini/config/AGENTS.md` 分别链接到 `~/.agents/skills` 和 `~/.agents/AGENTS.md`；已有目标先核实，不要覆盖。项目技能是否生效仍取决于 AGY 自身的发现规则。
-
-## 3. 验收模型目录和实际执行
+## 4. Verify model discovery and execution
 
 ```sh
 agy models
@@ -115,39 +58,41 @@ bb provider list --json
 bb provider models acp-agy --json
 ```
 
-BB 连接多台机器时，为后两条命令添加 `--machine <目标机器ID>`。比较模型 ID，以目标账号的当前目录为准。选一个模型实发“只回复 OK”，需要 Claude 时也验证一次实际推理。
+When BB connects to several machines, add `--machine <host-id>` to the latter two commands. Compare model IDs on the target account and execution directory. Send a real request such as “reply only OK”, and verify a Claude request too when that model is required.
 
-在有界的运行中发送一条带图 steer，确认 AGY 通过执行机本地文件读取图片、原轮正常结束。Linux 上已用 AGY `1.5.17` 验证这条路径。错过最后一个 hook 且尚未被领取的 steer 沿用原会话续跑。保持 BB 的默认 steering 配置，让共享 ACP 桥在无法同轮插入时等待当前 prompt 完成，再按顺序发送。缺少插入回执时检查会话告警。
+In a bounded run, send an image steer and confirm that AGY reads the image on the execution host and the original turn completes. A steer that misses the final hook continues in the same conversation once the queue claims it. Keep BB's default steering configuration so the shared ACP bridge waits for the current prompt when same-turn insertion is unavailable, then sends inputs in order. Check the session warning when an insertion receipt is missing.
 
-入口会在 `~/.agy-acp/models.json`（或 `AGY_ACP_STATE_DIR/models.json`）缺失或为空时，用 `agy models` 预填缓存，避免 BB 在 `session/new` 后立刻查询却只拿到 `Agent default`。桥还会在后台重新发现并更新目录。换账号、升级后若旧目录不刷新，先保留缓存用于对比，并在没有活跃 AGY 请求时将它改名备份，再新建会话触发预热；不要把旧机器的模型缓存复制过来当成账号权限目录。
+`models.json` under `~/.agy-acp/` (or `AGY_ACP_STATE_DIR`) is scoped to the execution context (resolved CLI path, CLI version, account home, and account auth fingerprint). Switching accounts or upgrading the CLI automatically refreshes from `agy models`; cached entries are used only for speed or temporary non-auth outages, and signed-out states clear the cache and report authentication required. Do not copy another host's cache across accounts.
 
-### 显式模型强制契约（Fail-Fast）与状态隔离
+Models with multiple effort variants (`low`, `medium`, `high`, `xhigh`) expose per-model `thought_level` reasoning controls that resolve to the concrete `agy --model` variant on execution; models without effort variants (such as Orchestrator) omit reasoning controls. Manual compaction (`/compact`) runs through the resolved `agy acp` binary (`session/resume` + `/compact`) rather than `agy -p`, and fails cleanly if the conversation has not started or the CLI lacks ACP `session/resume`. Account quota usage uses `agy usage --json` with a fallback to `agy --print /usage` on older CLIs. Full access is the only permission mode; Fast service tier, audio prompt input, and ACP-injected MCP proxy tools remain intentionally omitted.
+
+### Explicit model binding and state isolation
 
 - BB sends the selected model on creation, resume and fork. If a requested model is unavailable, rejected or mismatched, BB reports the error and stops.
-- **状态隔离与回读**：`antigravity-acp` 在 `newSession`/`loadSession`/`resumeSession`/`prompt` 均保持显式模型绑定，缺模型时直接拒绝执行，并支持 `AGY_ACP_STATE_DIR` 隔离缓存目录。每轮结束后按优先级从 `transcript.jsonl` 的 `PLANNER_RESPONSE.model`、`~/.gemini/antigravity-cli/conversations/<cid>.db` 的 `steps.metadata` 模型枚举、以及完整小数点匹配的 `Model Selection` 回读实际执行模型；若与请求模型发生漂移，通过 `provider.modelFallback` 上报。
-- **反向验收**：可保留 `~/.gemini/antigravity-cli/settings.json` 指向另一默认模型（例如旧 Flash 模型），分别验证两件事：（1）在 BB 选择目标模型时，会话状态与 transcript/SQLite 确认以所选模型执行；（2）传入不存在的模型 ID 时立即 Fail-Fast 报错且不产生新对话。
+- `antigravity-acp` keeps the selected model bound during `newSession`, `loadSession`, `resumeSession`, and `prompt`. A missing model is rejected immediately. `AGY_ACP_STATE_DIR` isolates the cache directory. After each turn, BB reads the executed model from the transcript and conversation database and reports drift through `provider.modelFallback`.
+- Keep a different default model in `~/.gemini/antigravity-cli/settings.json` to verify that a BB-selected model is used in the session and transcript. Passing an unknown model ID must fail before creating a conversation.
 
-## 4. 定时续办与 Working 卡住
+## 5. Schedule continuations and recover a stuck Working card
 
-在 BB 内需要到点自动续跑时，创建指向当前线程的 **agent automation**。下方的 `project_id`、`thread_id` 和 `model_id` 分别使用实际项目、线程和目标机器模型 ID。
+To continue work at a later time, create an **agent automation** targeting the current thread. Replace `project_id`, `thread_id`, and `model_id` with the actual project, thread, and target-host model IDs.
 
 ```sh
-bb automation create --project "$project_id" --name "定时续办" \
+bb automation create --project "$project_id" --name "scheduled continuation" \
   --in 10m --target-thread "$thread_id" \
   --provider acp-agy --model "$model_id" \
-  --prompt "检查额度和原任务进度，条件满足时继续推进。" --json
+  --prompt "Check quota and task progress, then continue when the conditions are met." --json
 ```
 
-只执行 `echo` 的 script automation 会把提醒写入运行记录。需要让原线程继续工作时，使用上面的 agent 方式。创建后用 `bb automation show <自动化ID> --project <项目ID>` 核对触发时间和目标线程。
+A script automation that only runs `echo` writes a reminder to the run record. Use the agent form above when the original thread must continue. After creation, run `bb automation show <automation-id> --project <project-id>` to verify the trigger and target thread.
 
-BB 启动器设置进程内标记 `AGY_ACP_USE_BB_AUTOMATIONS=1`。配套的 `PreToolUse` hook 仅匹配 `schedule`，在 AGY 创建原生定时器前拦截，并提示 agent 使用 BB agent automation。对照实测中，普通回复后 AGY 约 1 秒退出。创建 30 秒原生定时器时，AGY 在回复后等了约 30 秒才退出，BB 也会一直等这轮结算。升级后在测试会话验证 `schedule` 被拦截，检查 BB 日志是否记录 `turn/completed` 以及队列是否继续推进。
+With `AGY_ACP_USE_BB_AUTOMATIONS=1`, the `PreToolUse` hook intercepts `schedule` before AGY can start a native timer. It creates an unconditional one-shot [BB Automation targeting the original thread](../packages/antigravity-acp/README.md#scheduled-continuations). The denial reason includes the automation ID on success. Verify that `turn/completed` arrives without waiting for the timer and that the queue advances.
 
-旧版本出现这类卡顿时，先核对 AGY 是否已写完回复且仍有原生定时任务处于 `RUNNING`。确认后可停止旧轮次并查看队列。若队列仍待派发，按原顺序用 `bb thread queue send "$thread_id" "$message_id" --mode auto` 推进。
+When an older version leaves a card stuck, check whether AGY finished its reply and still has a native timer in `RUNNING`. Inspect the queue after the old turn is resolved. If a message is still pending, continue it in order with `bb thread queue send "$thread_id" "$message_id" --mode auto`.
 
-## 5. 另一环境只显示 Gemini 时
+## 6. Diagnose a host that only shows Gemini
 
-先比较两个环境的 `agy --version` 和 `customAgents` 中的 `command`、`args`、`AGY_BIN`；配置输出可能带其他 provider 的凭据，对外只摘录 AGY 所需字段。
+Compare `agy --version`, the execution user, the configured executable and `bin/bb-agy status` on each host.
 
-若启动的是 `agy acp`，其 `server.go` 日志显示 `Advertising available models ... count=6`，只能说明它广播六个模型，数量本身不能说明模型种类。应检查真实 ACP 返回的 ID。若 CLI 可执行某 Claude ID，而同一账号、同一 binary 的原生 ACP 在 `session/set_model` 拒绝该 ID，可定位到原生 ACP 暴露或接收的目录与 CLI 不一致；仍需比对版本、启动参数、运行用户及登录目录，才能判断具体原因。
+If `agy acp` logs `Advertising available models ... count=6`, the count only proves that six models were advertised. Inspect the actual IDs returned by ACP. If the CLI runs a Claude ID but native ACP rejects it in `session/set_model`, compare the executable version, arguments, user, account home, and working directory before identifying a directory mismatch.
 
-使用本文的桥时，以目标环境的 `agy models`、BB 模型目录和真实请求结果为准。不同账号实测过不同的 Claude 模型 ID。
+With the BB bridge, use `agy models`, the BB model catalog, and a real request on the target host as the source of truth. Model IDs can differ between accounts.

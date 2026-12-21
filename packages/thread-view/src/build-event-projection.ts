@@ -676,6 +676,7 @@ function foldProjectionEvent(
       for (const rejectedMessage of parseRejectedUsersFromClientRequest({
         decoded: clientRequest.event,
         requestMeta: clientRequest.meta,
+        reason: decoded.reason,
         meta,
         options: options,
       })) {

@@ -1,4 +1,6 @@
+import { localeCatalogs } from "./confirm-delete-dialog-locales.js";
 import type { ReactNode } from "react";
+import { createSharedTranslator } from "../../lib/document-locale";
 import { Button, type ButtonProps } from "./button";
 import {
   Dialog,
@@ -8,6 +10,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "./dialog";
+
+const messages = createSharedTranslator("shared-ui-confirm-delete-dialog", {
+  en: { cancel: "Cancel" },
+  ...localeCatalogs,
+});
 
 interface ConfirmDeleteDialogContentProps {
   title: string;
@@ -30,6 +37,7 @@ export function ConfirmDeleteDialogContent({
   onConfirm,
   onCancel,
 }: ConfirmDeleteDialogContentProps) {
+  const { t } = messages.useTranslate();
   return (
     <>
       <DialogHeader>
@@ -45,7 +53,7 @@ export function ConfirmDeleteDialogContent({
             disabled={pending}
             onClick={onCancel}
           >
-            Cancel
+            {t("cancel")}
           </Button>
         ) : null}
         <Button

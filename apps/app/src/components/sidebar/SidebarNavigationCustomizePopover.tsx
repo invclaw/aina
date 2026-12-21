@@ -1,7 +1,15 @@
 import type { RefObject } from "react";
 import type { ExperimentalSidebarNavigationPlacement } from "@get-bb/plugin-sdk";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { PopoverContent } from "@bb/shared-ui/popover";
 import { defineSplit } from "@/lib/define-split";
+
+const sidebarNavigationCustomizePopoverI18n = createAppI18n(
+  "sidebar-navigation-customize-popover",
+  {
+    en: { customizeNavigation: "Customize navigation" },
+  },
+);
 
 const CUSTOMIZE_SIDE_OFFSET = 12;
 
@@ -30,7 +38,8 @@ export function SidebarNavigationCustomizePopoverContent({
   focusReturnRef: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
-  const title = "Customize navigation";
+  const { t } = sidebarNavigationCustomizePopoverI18n.useTranslate();
+  const title = t("customizeNavigation");
   return (
     <PopoverContent
       side="right"

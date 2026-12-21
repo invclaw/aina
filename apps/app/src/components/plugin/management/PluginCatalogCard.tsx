@@ -26,6 +26,12 @@ import {
   CatalogEntryIconChip,
   pluginInstallCountPresentation,
 } from "./plugin-ui";
+import { pluginsI18n } from "../plugins-i18n";
+import {
+  localizePluginDescription,
+  localizePluginDisplayName,
+  usePluginLocalesMap,
+} from "@/lib/plugin-locales";
 
 export function PluginCatalogGrid({
   entries,
@@ -73,13 +79,18 @@ function PluginCatalogEnabledSwitch({
   plugin: PluginListItem;
   displayName: string;
 }) {
+  const { t } = pluginsI18n.useTranslate();
   const { toggle, enabled } = usePluginEnabledMutation(plugin);
   return (
     <Switch
       checked={enabled}
       disabled={toggle.isPending}
       onCheckedChange={(next) => toggle.mutate(next)}
-      aria-label={`${enabled ? "Disable" : "Enable"} ${displayName}`}
+      aria-label={
+        enabled
+          ? t("disablePluginAria", { name: displayName })
+          : t("enablePluginAria", { name: displayName })
+      }
     />
   );
 }
@@ -95,6 +106,19 @@ export function PluginCatalogCard({
   onUninstall?: (entry: PluginCatalogSearchEntry) => void;
   onOpenPlugin: (pluginId: string, trigger: HTMLButtonElement) => void;
 }) {
+  const { t } = pluginsI18n.useTranslate();
+  const pluginLocales = usePluginLocalesMap();
+  const displayTitle = localizePluginDisplayName(
+    entry.pluginId,
+    entry.displayName,
+    pluginLocales,
+  );
+  const displayDescription =
+    localizePluginDescription(
+      entry.pluginId,
+      entry.description,
+      pluginLocales,
+    ) || undefined;
   const count = pluginInstallCountPresentation(entry);
   const installBlocker = catalogEntryInstallBlocker(entry);
   const installJob = useCatalogEntryInstallJob(entry);
@@ -105,19 +129,19 @@ export function PluginCatalogCard({
   return (
     <PluginCard
       leading={<CatalogEntryIconChip entry={entry} compact />}
-      title={entry.displayName}
+      title={displayTitle}
       titleDetail={
         entry.listings.length > 1 ? (
           <PluginMarketplaceBadges entry={entry} />
         ) : undefined
       }
-      description={entry.description || undefined}
+      description={displayDescription}
       byline={<PluginCardAuthor entry={entry} />}
       footerAction={
         entry.installed ? (
           <span className="flex items-center gap-2">
             <PluginCatalogInstallControl
-              displayName={entry.displayName}
+              displayName={displayTitle}
               installed
               subtle
               included={entry.source.startsWith("builtin:")}
@@ -129,13 +153,13 @@ export function PluginCatalogCard({
             {installedPlugin === undefined ? null : (
               <PluginCatalogEnabledSwitch
                 plugin={installedPlugin}
-                displayName={entry.displayName}
+                displayName={displayTitle}
               />
             )}
           </span>
         ) : (
           <PluginCatalogInstallControl
-            displayName={entry.displayName}
+            displayName={displayTitle}
             installed={false}
             subtle
             disabled={installBlocker !== null}
@@ -147,7 +171,7 @@ export function PluginCatalogCard({
           />
         )
       }
-      openLabel={`Open ${entry.displayName} details`}
+      openLabel={t("openCatalogDetailsAria", { name: entry.displayName })}
       onOpen={(trigger) => onOpenPlugin(catalogEntryDetailKey(entry), trigger)}
     />
   );

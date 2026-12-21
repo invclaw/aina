@@ -1,0 +1,6 @@
+{
+  "manifest": {
+    "name": "bb 账号",
+    "description": "将当前 bb 登录至你的 getbb.app 账号，并保存用于远程访问与托管服务的服务端凭据。"
+  }
+}

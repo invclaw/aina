@@ -156,4 +156,93 @@ describe("AGY usage collection", () => {
       });
     });
   });
+  it("prefers structured agy usage --json with model and window kind metadata and handles signed-out state", async () => {
+    const structured = {
+      status: "SUCCESS",
+      command: {
+        name: "usage",
+        data: {
+          groups: [
+            {
+              name: "Gemini Models",
+              buckets: [
+                {
+                  name: "Weekly Limit Remaining",
+                  window: "weekly",
+                  remaining_fraction: 0.625,
+                  reset_time: "2026-11-28T16:27:36Z",
+                },
+                {
+                  name: "Five Hour Limit Remaining",
+                  window: "5h",
+                  remaining_fraction: 0.2,
+                  reset_time: "1970-01-01T00:00:00Z",
+                },
+              ],
+            },
+            {
+              name: "Claude and GPT models",
+              buckets: [
+                {
+                  name: "Weekly Limit Remaining",
+                  window: "weekly",
+                  remaining_fraction: 0.9,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    };
+    await executable(
+      `if (JSON.stringify(process.argv.slice(2)) === '["usage","--json"]') {
+        console.log(${JSON.stringify(JSON.stringify(structured))});
+        process.exit(0);
+      }
+      process.exit(2);`,
+      async (file) => {
+        expect(await readAgyUsage(file)).toEqual({
+          supported: true,
+          usage: {
+            status: "ok",
+            accountKey: null,
+            accountEmail: null,
+            planLabel: null,
+            windows: [
+              {
+                label: "Gemini Models: Weekly Limit",
+                model: "Gemini",
+                kind: "weekly",
+                usedPercent: 37.5,
+                resetsAt: "2026-11-28T16:27:36Z",
+              },
+              {
+                label: "Gemini Models: Five Hour Limit",
+                model: "Gemini",
+                kind: "five-hour",
+                usedPercent: 80,
+                resetsAt: null,
+              },
+              {
+                label: "Claude and GPT models: Weekly Limit",
+                model: "Claude and GPT",
+                kind: "weekly",
+                usedPercent: 10,
+                resetsAt: null,
+              },
+            ],
+          },
+        });
+      },
+    );
+    await executable(
+      `console.error("Error: Please sign in to view account usage."); process.exit(1);`,
+      async (file) => {
+        expect(await readAgyUsage(file)).toEqual({
+          supported: true,
+          usage: { status: "unauthenticated" },
+        });
+      },
+    );
+  });
 });
