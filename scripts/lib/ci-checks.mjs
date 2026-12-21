@@ -180,11 +180,19 @@ function testShardEnv(ctx, shard, includeShard = false) {
   const server =
     /(?:^|\s)--filter[= ]@bb\/server(?:\s|$)/u.test(shard.filter) ||
     shard.shard === "integration";
+  const app =
+    ctx.mode === "local" &&
+    /(?:^|\s)--filter[= ]@bb\/app(?:\s|$)/u.test(shard.filter);
   const memory = ctx.budget?.memoryMaxBytes;
   const serverWorkers =
     Number.isFinite(memory) && memory < 16 * 1024 ** 3 ? 2 : 4;
+  const workerLimit = server
+    ? serverWorkers
+    : app
+      ? Math.min(ctx.budget?.vitestWorkers ?? 2, 8)
+      : 2;
   env.VITEST_MAX_WORKERS = String(
-    Math.min(ctx.budget?.vitestWorkers ?? Infinity, server ? serverWorkers : 2),
+    Math.min(ctx.budget?.vitestWorkers ?? Infinity, workerLimit),
   );
   return env;
 }

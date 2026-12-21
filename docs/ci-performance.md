@@ -198,6 +198,31 @@ Docker pass does not establish that GitHub-hosted execution passed; record real
 Actions runs separately when they are available. Tune concurrency from measured
 queue wait and peak usage, not from a fixed assumption about the host.
 
+### App test worker scaling
+
+On a 32-CPU, 62 GiB Linux host at `32bf978876`, the grouped `@bb/app` check ran
+cold (`TURBO_FORCE=true`) under the verification budget (1600% CPU,
+19.8–22.1 GiB) at 4, 6 and 8 Vitest workers. Only
+`BB_RESOURCE_VITEST_WORKERS` changed between trials; the app source and test
+command were the same.
+
+| Workers | Check duration | Peak memory | Average cores | Result |
+| ------- | -------------- | ----------- | ------------- | ------ |
+| 4       | 7m48s          | 2.92 GiB    | 4.68          | passed |
+| 6       | 6m10s          | 3.07 GiB    | 6.16          | passed |
+| 8       | 5m32s          | 4.08 GiB    | 7.32          | passed |
+
+The two-worker reference from #155 (a different branch) was 12m37s. Eight
+workers cut the check to 5m32s; peak memory stayed below 4.1 GiB and sampled CPU
+use stayed below the 1600% quota. A warm follow-up hit the Turbo cache in 4.0s
+at both 8 and 4 workers because `VITEST_MAX_WORKERS` is a pass-through variable
+and does not change the task hash, so cold comparisons use `TURBO_FORCE=true`.
+
+The verification budget now allocates one Vitest worker per two CPU cores,
+still bounded by the 2 GiB-per-worker memory floor. Local app tests use the
+allocated budget up to eight workers. Actions shards keep two workers, server
+tests four, and render invariants one.
+
 ### Docker build measurements
 
 On a 32-CPU, 62 GiB Linux host at `2beaa96002`, one warm-up and six measured
