@@ -25,7 +25,7 @@ Write a review naming the exact head SHA, relevant rules, evidence for each answ
 In dry-run mode return that text only. Otherwise verify the active GitHub identity belongs to the invoking maintainer and recheck the PR head before posting. If it moved, reassess first. Submit a COMMENT review under that identity, including for the maintainer's own PR. With the review in `body`, run
 
 ```sh
-gh api --method POST "repos/invclaw/bb/pulls/$pr/reviews" \
+gh api --method POST "repos/invclaw/aina/pulls/$pr/reviews" \
   -f commit_id="$head" -f event=COMMENT -f body="$body" --jq .html_url
 ```
 

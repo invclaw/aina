@@ -241,11 +241,11 @@ queue wait and peak usage, not from a fixed assumption about the host.
 
 ### App test worker scaling
 
-On a 32-CPU, 62 GiB Linux host at `32bf978876`, the grouped `@bb/app` check ran
+On a 32-CPU, 62 GiB Linux host with app sources from `32bf978876`, the grouped `@bb/app` check ran
 cold (`TURBO_FORCE=true`) under the verification budget (1600% CPU,
-19.8–22.1 GiB) at 4, 6 and 8 Vitest workers. Only
-`BB_RESOURCE_VITEST_WORKERS` changed between trials; the app source and test
-command were the same.
+19.8–22.1 GiB). The four-worker trial used `78a4055170`. The six- and
+eight-worker trials used `7341c812ad`, which also changed the pre-push hook
+and its tests. The app source and test command stayed the same.
 
 | Workers | Check duration | Peak memory | Average cores | Result |
 | ------- | -------------- | ----------- | ------------- | ------ |
@@ -256,13 +256,14 @@ command were the same.
 The two-worker reference from #155 (a different branch) was 12m37s. Eight
 workers cut the check to 5m32s; peak memory stayed below 4.1 GiB and sampled CPU
 use stayed below the 1600% quota. A warm follow-up hit the Turbo cache in 4.0s
-at both 8 and 4 workers because `VITEST_MAX_WORKERS` is a pass-through variable
+at eight workers and 4.2s at four workers because `VITEST_MAX_WORKERS` is a pass-through variable
 and does not change the task hash, so cold comparisons use `TURBO_FORCE=true`.
 
 The verification budget now allocates one Vitest worker per two CPU cores,
 still bounded by the 2 GiB-per-worker memory floor. Local app tests use the
-allocated budget up to eight workers. Actions shards keep two workers, server
-tests four, and render invariants one.
+allocated budget up to eight workers. The disabled Actions app matrix uses
+two workers per shard. Server and integration tests cap workers at two below
+16 GiB and four otherwise, subject to the available worker budget.
 
 ### Docker build measurements
 

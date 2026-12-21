@@ -3,7 +3,7 @@
 Start with the behavior that needs to change. For an installed plugin, check its ID, source and version with `bb plugin list --json`. An older installation may still load a third-party copy. See the [ownership glossary](../GLOSSARY.md), [placement rules](DEVELOPMENT.md#decide-where-behavior-belongs), [domain review rubric](../.bb/skills/domain-review/SKILL.md) and [migration decisions](migration/capability-disposition.md) when deciding where a capability belongs.
 
 - **Core (`apps/`, `packages/`)**: Workspace essentials, shared lifecycles, and native UI that cannot be cleanly layered over DOM injection.
-- **Official plugins (`plugins/`)**: Built-in product features and first-party providers maintained in `invclaw/bb` on public contracts.
+- **Official plugins (`plugins/`)**: Built-in product features and first-party providers maintained in `invclaw/aina` on public contracts.
 - **Third-party plugins (`bb-plugins` and other repos)**: Independently released workflows, private adapters, optional branding overrides for custom agents, and excluded shared-instance features ([ADR 0005](adr/0005-personal-workspace.md)).
 
 ## Official plugins in this repository

@@ -1,6 +1,6 @@
 # Developing bb
 
-[invclaw/bb](https://github.com/invclaw/bb) sets its own [direction](VISION.md), [priorities](ROADMAP.md) and release cadence. Users should be able to upgrade bb and keep using their plugins. See the [glossary](../GLOSSARY.md) for ownership and compatibility terms.
+[invclaw/aina](https://github.com/invclaw/aina) sets its own [direction](VISION.md), [priorities](ROADMAP.md) and release cadence. Users should be able to upgrade bb and keep using their plugins. See the [glossary](../GLOSSARY.md) for ownership and compatibility terms.
 
 ## Integrate early on one mainline
 
@@ -16,7 +16,7 @@ A checkout of `main` should build the complete product. Follow [Contributing](..
 Use the [feature maintenance index](feature-index.md) and [glossary](../GLOSSARY.md) to check current ownership across the three layers:
 
 - **Core** (`apps/`, `packages/`): Shared workspace behavior, domain object lifecycles, and native shell/editor rendering that must work even when optional plugins are disabled.
-- **Official plugins** (`plugins/`): Product capabilities isolated behind public plugin contracts and maintained, tested, and released with `invclaw/bb` (including built-in providers such as `provider-codex`, `provider-claude-code`, `provider-pi`, and `provider-acp`, plus `thread-list`, `composer`, and `bookmarks`).
+- **Official plugins** (`plugins/`): Product capabilities isolated behind public plugin contracts and maintained, tested, and released with `invclaw/aina` (including built-in providers such as `provider-codex`, `provider-claude-code`, `provider-pi`, and `provider-acp`, plus `thread-list`, `composer`, and `bookmarks`).
 - **Third-party plugins** (external repos such as `bb-plugins`): Personal workflows, private protocol adapters, optional integrations, and shared-instance tooling ([ADR 0005](adr/0005-personal-workspace.md)) that evolve independently over the public SDK.
 
 Prefer public extension points for independently useful customizations. Integrate enhancements into the existing implementation, preserving upstream behavior, plugin IDs, preferences and data. Check upgrades for duplicate activation.
@@ -41,4 +41,4 @@ Use [upstream review](../.bb/skills/upstream-review/SKILL.md) to assess stable r
 - When designs diverge, clarify the problem before choosing a partial port, keeping local behavior or deferring. Retain attribution and licenses.
 - Where upstream covers local work, compare behavior and regressions before removing duplicates. Verify existing users and plugins retain their workflows.
 
-Direct contributions to [invclaw/bb](https://github.com/invclaw/bb/issues). Do not open, update or reopen upstream PRs or maintain submission branches.
+Direct contributions to [invclaw/aina](https://github.com/invclaw/aina/issues). Do not open, update or reopen upstream PRs or maintain submission branches.

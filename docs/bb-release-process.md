@@ -1,5 +1,10 @@
 # Releasing bb
 
+Aina keeps hosted release workflows disabled. See [Aina PR verification](ci-performance.md#aina-pr-verification)
+for merge checks and [local release](../.bb/skills/local-release/SKILL.md) for host-native builds.
+
+## Original fork release workflow
+
 Use [Release bb from main](fork-maintenance.md) for invclaw/bb. Dispatch the release workflow on main and record its event SHA. Both enhanced Linux archives, Windows x64 updates and the universal SDK use this revision. Retry the same run after an interruption. Verify the public assets and the installed version separately.
 
 ## Upstream npm and desktop channels

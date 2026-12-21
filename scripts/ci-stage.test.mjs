@@ -238,7 +238,12 @@ await test(
     writeFileSync(join(cwd, "packages/value/src/value.test.ts"), "");
     writeFileSync(
       join(cwd, "scripts/run-resource-isolated"),
-      '#!/bin/sh\necho "$@"\ncase "$*" in *"run test"*) exit 3;; esac\n',
+      '#!/bin/sh\necho scope-start\nshift\nexec "$@"\n',
+      { mode: 0o755 },
+    );
+    writeFileSync(
+      join(cwd, "pnpm"),
+      '#!/bin/sh\necho "$@"\nif [ "$4" = test ]; then exit 3; fi\n',
       { mode: 0o755 },
     );
     git("add", ".");
@@ -250,13 +255,13 @@ await test(
     });
     const result = spawnSync(".git/hooks/pre-push", [], {
       cwd,
+      env: { ...process.env, PATH: `${cwd}:${process.env.PATH}` },
       input: `refs/heads/main ${sha} refs/heads/main ${base}\n`,
       encoding: "utf8",
     });
     assert.notEqual(result.status, 0);
     assert.equal(
-      result.stdout.split("\n").filter((line) => line.startsWith("-- bash -c "))
-        .length,
+      result.stdout.split("\n").filter((line) => line === "scope-start").length,
       1,
       "all owner checks share one resource scope",
     );

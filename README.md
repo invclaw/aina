@@ -8,7 +8,7 @@
 
 # bb
 
-[Releases](https://github.com/invclaw/bb/releases) · [Vision](docs/VISION.md) · [路线图 / Roadmap](docs/ROADMAP.md) · [开发原则 / Development](docs/DEVELOPMENT.md) · [Issues](https://github.com/invclaw/bb/issues)
+[Releases](https://github.com/invclaw/bb/releases) · [Vision](docs/VISION.md) · [路线图 / Roadmap](docs/ROADMAP.md) · [开发原则 / Development](docs/DEVELOPMENT.md) · [Issues](https://github.com/invclaw/aina/issues)
 
 **invclaw/bb** is an independently maintained fork of [get-bb/bb](https://github.com/get-bb/bb).
 We keep the **bb** name and aim to keep existing bb plugins working as we develop
@@ -259,8 +259,8 @@ These reset commands prompt for confirmation before deleting anything.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 The [Git hooks](scripts/safari/README.md) installed by pnpm check staged
 formatting, lint, repository rules and Safari before commit. Before push,
-they run scoped type checks and related tests. See [staged CI](docs/ci-performance.md#staged-verification-and-rollout)
-for fast PR checks and opt-in Linux regression.
+they run scoped type checks and related tests. See [Aina PR verification](docs/ci-performance.md#aina-pr-verification)
+for hosted quick checks and local Docker verification.
 
 ## Troubleshooting
 

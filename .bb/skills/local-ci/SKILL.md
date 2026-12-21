@@ -6,9 +6,7 @@ disable-model-invocation: true
 
 # Local equivalent CI
 
-Run this manually when GitHub Actions is unavailable or when running full PR-equivalent verification locally before merging into `invclaw/aina:main`.
-
-Local CI executes the logical checks defined once in `scripts/lib/ci-checks.mjs`. GitHub Actions runs the same definitions through `scripts/ci-check-runner.mjs`; `scripts/ci-parity.mjs` fails when either side stops covering a check, changes its command or weakens the required gate. The normal path is a non-root Docker container built from `docker/local-ci/Dockerfile`.
+Use this for [Aina PR verification](../../../docs/ci-performance.md#aina-pr-verification) before merging into `invclaw/aina:main`. The hosted quick checks run a subset of the checks defined in `scripts/lib/ci-checks.mjs`. The parity check compares definitions in the repository, including disabled workflows. Verify the actual hosted run separately.
 
 ## Steps
 
@@ -42,11 +40,7 @@ Local CI executes the logical checks defined once in `scripts/lib/ci-checks.mjs`
 
 4. **Merge (when requested/authorized)**:
    - Report any `Unverified Platform Coverage` items (Windows or macOS native checks and host-only checks that cannot run on Linux) clearly before merging platform-touching changes.
-   - When Actions is unavailable and merging the user's own verified PR is requested, merge using the repository admin bypass instead of disabling branch protection:
-     ```sh
-     gh pr merge <pr-number> -R invclaw/aina --squash --admin --delete-branch
-     ```
-   - After merge, fast-forward the root checkout on `main`, remove the temporary worktree with `git worktree remove` (without `--force`), and prune the merged local branch.
+   - Use the repository's normal merge method and pin the reviewed revision with `--match-head-commit <sha>`. The full hosted workflow is intentionally disabled. If GitHub blocks a merge, inspect the unmet requirements before proceeding.
 
 ## Image and queue operations
 
