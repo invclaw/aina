@@ -234,6 +234,9 @@ export function ProviderTabStrip({
     }
     const handleWheel = (event: WheelEvent) => {
       if (
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
         event.deltaY === 0 ||
         Math.abs(event.deltaX) >= Math.abs(event.deltaY)
       ) {

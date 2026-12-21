@@ -336,6 +336,22 @@ describe("ProviderTabStrip", () => {
     const viewport = screen.getByRole("group", { name: "Providers" });
     stubScrollMetrics(viewport, { clientWidth: 160, scrollWidth: 360 });
 
+    for (const modifiers of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { shiftKey: true },
+    ]) {
+      const wheel = new WheelEvent("wheel", {
+        bubbles: true,
+        cancelable: true,
+        deltaY: 60,
+        ...modifiers,
+      });
+      viewport.dispatchEvent(wheel);
+      expect(wheel.defaultPrevented).toBe(false);
+      expect(viewport.scrollLeft).toBe(0);
+    }
+
     const scrollRightWheel = new WheelEvent("wheel", {
       bubbles: true,
       cancelable: true,

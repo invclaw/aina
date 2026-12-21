@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createPortal } from "react-dom";
 import { buildMessageClipboardHtml } from "@/lib/message-clipboard";
 
 import { focusPaneComposer } from "@/lib/pane-composer-focus";
@@ -711,6 +712,30 @@ describe("suppressPromptEditorAnchorActivation", () => {
     expect(editor.getText()).toBe("Retained draft");
     outside.remove();
   });
+});
+
+it("leaves portaled scrollbars alone while focusing the editor from form whitespace", async () => {
+  renderPromptBox("draft", {
+    props: {
+      executionControls: createPortal(
+        <div>
+          <input aria-label="Search models" />
+          <div role="group" aria-label="Providers" />
+        </div>,
+        document.body,
+      ),
+    },
+  });
+  const search = screen.getByLabelText("Search models");
+  const providers = screen.getByRole("group", { name: "Providers" });
+  act(() => search.focus());
+  expect(fireEvent.mouseDown(providers)).toBe(true);
+  expect(document.activeElement).toBe(search);
+
+  const form = getPromptEditorElement().closest("form");
+  if (!form) throw new Error("Missing composer form");
+  fireEvent.mouseDown(form);
+  await waitForPromptFocus();
 });
 
 describe("ComposerBox composer popups", () => {
