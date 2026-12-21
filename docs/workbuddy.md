@@ -12,6 +12,8 @@ The official provider-acp plugin owns [WorkBuddy](../plugins/provider-acp/src/di
 
 Core owns transport, session reconstruction, staging and cleanup of forks, cross-turn task state and pending interactions. A dialect can probe a private fork method when standard fork is missing. A source-owned fork uses the live connection or loads the source temporarily, then loads the new session on its own connection. Failed loads discard the staged fork. Checkpoints use root turn identity. The server owns thread history and policy. The standard app, SDK and CLI surfaces consume the existing events. Disabling provider-acp removes its registrations. Other ACP providers can continue using the bridge.
 
+SDK 0.6.260 adds the experimental ACP dialect lifecycle types, native reasoning, tool presentation and question payload helpers used by the official plugin. The plugin declares that minimum SDK version. Older plugins can omit the new hooks.
+
 ## Migration and rollback
 
 Back up the complete provider-acp customAgents setting. Upgrade the runtime and its bundled plugin together. Modify only the selected entry in the latest list. Preserve its ID, environment, display preferences and any intentional capability limits. For a legacy acp-codebuddy proxy launch, select dialect workbuddy, replace node and the runner arguments with codebuddy and ["--acp"], and remove the wrapper-specific permissionCli.insertAfterArgs. Remove a legacy fork cap of none only if enabling forks. Keep explicit skill roots or omit them to use the dialect defaults. Keep a copy of the old runner for rollback. DSH and other proxy users remain unchanged.
