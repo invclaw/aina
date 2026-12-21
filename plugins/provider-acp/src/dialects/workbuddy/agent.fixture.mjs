@@ -19,6 +19,9 @@ for await (const line of createInterface({ input: process.stdin })) {
       caps = params.clientCapabilities._meta?.["codebuddy.ai"];
       reply({ protocolVersion: 1, agentCapabilities: { loadSession: true } });
       break;
+    case "_codebuddy.ai/getUserInfo":
+      reply({ userInfo: { token: "fixture" } });
+      break;
     case "session/new":
       reply({ sessionId: "source" });
       break;

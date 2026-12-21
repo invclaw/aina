@@ -1,3 +1,4 @@
+import { waitForThreadStatus } from "../helpers/assertions.js";
 import { randomUUID } from "node:crypto";
 import { it, expect } from "vitest";
 import { getThreadEvents, sendTextMessage } from "../helpers/api.js";
@@ -72,26 +73,21 @@ it.skipIf(process.env.BB_TEST_WORKBUDDY !== "1")(
       async function ask(id: string, text: string, expected: string) {
         const seq = (await getThreadEvents(harness.api, id)).at(-1)?.seq ?? 0;
         await sendTextMessage(harness.api, id, { execution, text });
-        await expect
-          .poll(
-            async () => {
-              const events = (await getThreadEvents(harness.api, id)).filter(
-                (e) => e.seq > seq,
-              );
-              const done = events.find((e) => e.type === "turn/completed");
-              if (!done) return "";
-              return events
-                .flatMap((e) =>
-                  e.type === "item/completed" &&
-                  e.data.item.type === "agentMessage"
-                    ? [e.data.item.text]
-                    : [],
-                )
-                .join("");
-            },
-            { timeout: 90000, interval: 300 },
+        await waitForThreadStatus(harness.api, id, "idle", 90000);
+        const events = (await getThreadEvents(harness.api, id)).filter(
+          (e) => e.seq > seq,
+        );
+        expect(
+          events.find((e) => e.type === "turn/completed")?.data.status,
+        ).toBe("completed");
+        const reply = events
+          .flatMap((e) =>
+            e.type === "item/completed" && e.data.item.type === "agentMessage"
+              ? [e.data.item.text]
+              : [],
           )
-          .toContain(expected);
+          .join("");
+        expect(reply).toContain(expected);
       }
       const later = randomUUID().slice(0, 8);
       await ask(
@@ -113,6 +109,12 @@ it.skipIf(process.env.BB_TEST_WORKBUDDY !== "1")(
       });
       expect(response.status, await response.clone().text()).toBe(201);
       const child = threadResponseSchema.parse(await response.json());
+      await waitForThreadStatus(harness.api, child.id, "idle", 90000);
+      const history = JSON.stringify(
+        await getThreadEvents(harness.api, child.id),
+      );
+      expect(history).toContain(token);
+      expect(history).not.toContain(later);
       const recall = "Without tools, reply only with the current code.";
       await ask(child.id, recall, token);
       await ask(thread.id, recall, later);
