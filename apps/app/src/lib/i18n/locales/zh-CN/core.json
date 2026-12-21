@@ -239,6 +239,8 @@
     "pickerAria": "提供商、模型与推理强度",
     "providersAria": "模型提供商",
     "reasoningSuffix": " · 推理强度：{label}",
+    "scrollProvidersLeft": "向左滚动提供商",
+    "scrollProvidersRight": "向右滚动提供商",
     "searchModels": "搜索模型",
     "selectModel": "选择模型",
     "tierModeSuffix": "（{label}模式）"

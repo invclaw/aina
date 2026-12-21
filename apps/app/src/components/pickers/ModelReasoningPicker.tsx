@@ -21,6 +21,7 @@ import {
   type ProviderPickerOption,
 } from "./model-brand-prefix";
 import { createProviderProfileTintStyle } from "./provider-profile-tabs";
+import { ProviderTabStrip } from "./ProviderTabStrip";
 import { Button } from "@bb/shared-ui/button";
 import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { Icon } from "@bb/shared-ui/icon";
@@ -137,6 +138,8 @@ const modelPickerI18n = createAppI18n(
       handoffTitle: "Handoff to new thread",
       modelTitle: "Model",
       providersAria: "Providers",
+      scrollProvidersLeft: "Scroll providers left",
+      scrollProvidersRight: "Scroll providers right",
       currentThreadSuffix: "{label} (current thread)",
       exitHandoff: "Exit handoff",
       searchModels: "Search models",
@@ -1196,10 +1199,12 @@ export function ModelReasoningPicker({
         <ResetBrowseStateOnContentUnmount onReset={resetBrowseState} />
         {handoffMode ? <HandoffModeHeader onBack={exitHandoffMode} /> : null}
         {showProviderTabs ? (
-          <div
-            role="group"
-            aria-label={t("providersAria")}
-            className="flex shrink-0 items-center gap-0.5 overflow-x-auto overscroll-x-contain border-b border-border bg-background px-2.5 pt-1"
+          <ProviderTabStrip
+            ariaLabel={t("providersAria")}
+            scrollLeftLabel={t("scrollProvidersLeft")}
+            scrollRightLabel={t("scrollProvidersRight")}
+            activeKey={activeProviderId}
+            itemCount={providerOptions.length}
           >
             {providerOptions.map((provider) => {
               const TabIcon = provider.icon;
@@ -1278,7 +1283,7 @@ export function ModelReasoningPicker({
                 </button>
               );
             })}
-          </div>
+          </ProviderTabStrip>
         ) : null}
 
         {showSearchInput ? (
