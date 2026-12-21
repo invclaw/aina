@@ -52,11 +52,11 @@ const remember = (t) =>
   "Remember token " + t + ". Reply only " + t + ". No tools.";
 const recall =
   "List only the exact tokens you were asked to remember. No tools.";
-assert.ok(
-  bb("provider", "models", provider, "--machine", machine).some(
-    (entry) => entry.model === model,
-  ),
-);
+const providerModels = bb("provider", "models", provider, "--machine", machine);
+if (!providerModels.some((entry) => entry.model === model)) {
+  console.error("Provider models:", JSON.stringify(providerModels));
+}
+assert.ok(providerModels.some((entry) => entry.model === model));
 const { id } = bb(
   "thread",
   "spawn",
@@ -225,33 +225,60 @@ if (provider === "acp-agy") {
   );
   const scheduled = token();
   const scheduledAfter = events.at(-1).seq;
-  bb(
-    "automation",
-    "create",
-    "--project",
-    project,
-    "--target-thread",
-    id,
-    "--provider",
-    provider,
-    "--model",
-    model,
-    "--name",
-    "Enhanced QA",
-    "--in",
-    "30s",
-    "--prompt",
-    "Reply only " + scheduled + ". No tools.",
-  );
-  for (let n = 0; n < 30 && !replies(log(id)).at(-1)?.includes(scheduled); n++)
-    await sleep(4000);
-  finish(id);
-  const continuation = log(id).filter((e) => e.seq > scheduledAfter);
-  assert.equal(
-    continuation.filter((e) => e.type === "turn/completed").length,
-    1,
-  );
-  assert.equal(replies(continuation).join("").split(scheduled).length, 2);
-  console.log("Verified scheduled continuation", id, scheduled);
+  if (process.env.BB_LIVE_SCHEDULE_TOOL === "1") {
+    tell(
+      id,
+      `Call the schedule tool now with DurationSeconds 30 and Prompt "Reply only ${scheduled}. No tools." Do not call any other tool.`,
+    );
+    finish(id);
+    const scheduleTurnEnd = log(id).at(-1).seq;
+    for (
+      let n = 0;
+      n < 40 && !replies(log(id)).join("").includes(scheduled);
+      n++
+    )
+      await sleep(3000);
+    finish(id);
+    const continuation = log(id).filter((e) => e.seq > scheduleTurnEnd);
+    assert.equal(
+      continuation.filter((e) => e.type === "turn/completed").length,
+      1,
+    );
+    assert.equal(replies(continuation).join("").split(scheduled).length, 2);
+    console.log("Verified schedule tool hook", id, scheduled);
+  } else {
+    bb(
+      "automation",
+      "create",
+      "--project",
+      project,
+      "--target-thread",
+      id,
+      "--provider",
+      provider,
+      "--model",
+      model,
+      "--name",
+      "Enhanced QA",
+      "--in",
+      "30s",
+      "--prompt",
+      "Reply only " + scheduled + ". No tools.",
+    );
+    for (
+      let n = 0;
+      n < 30 && !replies(log(id)).at(-1)?.includes(scheduled);
+      n++
+    )
+      await sleep(4000);
+    finish(id);
+    const continuation = log(id).filter((e) => e.seq > scheduledAfter);
+    assert.equal(
+      continuation.filter((e) => e.type === "turn/completed").length,
+      1,
+    );
+    assert.equal(replies(continuation).join("").split(scheduled).length, 2);
+    console.log("Verified scheduled continuation", id, scheduled);
+  }
 }
 console.log("Verified", provider, model, id, history, side, tip);

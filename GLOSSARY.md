@@ -12,7 +12,7 @@ The project distinguishes ownership of a capability from how people install and 
 
 **Optional plugin**: A plugin that users can choose independently of the distribution and its **agent enhancements**. It may be an **official plugin** or a **third-party plugin**.
 
-**Enhanced distribution**: The default Linux x64 and ARM64 distribution, including bb, built-in plugins, the AGY and Cursor SDK adapters, and their runtimes.
+**Enhanced distribution**: The default Linux x64 and ARM64 distribution, including bb, built-in plugins, the Cursor SDK adapter, and the AGY adapter running on BB's Node runtime. It ships no separate AGY runtime.
 
 **Agent enhancement**: Additional capabilities for a specific agent. Users can enable AGY and Cursor enhancements independently.
 

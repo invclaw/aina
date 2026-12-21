@@ -1,6 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
-import { useRpc, useSettings } from "@get-bb/plugin-sdk/app";
+import {
+  experimental_createPluginI18n,
+  useRpc,
+  useSettings,
+} from "@get-bb/plugin-sdk/app";
 import { antigravityRpcContract, type AgyDiagnostic } from "./src/rpc.js";
+import {
+  formatAdapterRuntime,
+  formatAdapterSqlite,
+} from "./src/runtime-format.js";
+
+const antigravityI18n = experimental_createPluginI18n({
+  en: {
+    adapter: "Adapter",
+    unavailable: "Unavailable",
+    adapterFix: "Adapter fix",
+  },
+});
 
 function capabilityLabel(
   diagnostic: AgyDiagnostic,
@@ -11,6 +27,7 @@ function capabilityLabel(
 }
 
 export function AntigravitySettings() {
+  const { t } = antigravityI18n.useI18n();
   const rpc = useRpc<typeof antigravityRpcContract>();
   const settings = useSettings();
   const [draftPath, setDraftPath] = useState<string | null>(null);
@@ -125,6 +142,26 @@ export function AntigravitySettings() {
                 {diagnostic.installedVersion ?? "Unavailable"}
               </dd>
             </div>
+            <div>
+              <dt className="inline font-medium">{t("adapter")} </dt>
+              <dd className="inline break-all">
+                {diagnostic.adapter.available
+                  ? [
+                      diagnostic.adapter.version ?? "bundled",
+                      formatAdapterRuntime(diagnostic.adapter.runtime),
+                      formatAdapterSqlite(diagnostic.adapter.runtime),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : (diagnostic.adapter.reason ?? t("unavailable"))}
+              </dd>
+            </div>
+            {!diagnostic.adapter.available && diagnostic.adapter.fix ? (
+              <div>
+                <dt className="inline font-medium">{t("adapterFix")} </dt>
+                <dd className="inline">{diagnostic.adapter.fix}</dd>
+              </div>
+            ) : null}
             <div>
               <dt className="inline font-medium">Sign-in </dt>
               <dd className="inline">

@@ -1,10 +1,9 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import {
   AGY_FULL_SUPPORT_BASELINE,
-  buildAgyExecutionEnv,
   formatAgyLoginCommand,
   meetsAgyBaseline,
   parseAgyVersion,
@@ -12,6 +11,7 @@ import {
   probeAgyCli,
   resolveAgyCli,
 } from "../../src/agy/cli";
+import { hookVersion } from "../../src/agy/hooks";
 
 const tempDirs: string[] = [];
 
@@ -36,6 +36,7 @@ function fakeAgyScript(opts: {
   hooks?: "enabled" | "disabled" | "missing" | "fail" | "invalid_json";
   hookPath?: string;
   logFile?: string;
+  envLogFile?: string;
 }): string {
   const acpFork = opts.acpFork ?? "default";
   const acpVersion = opts.acpVersion ?? opts.version;
@@ -44,6 +45,9 @@ function fakeAgyScript(opts: {
   const hookPath = opts.hookPath ?? "/tmp/hook";
   const logLine = opts.logFile
     ? `printf '%s|%s|%s\\n' "$0" "$HOME" "$*" >> ${JSON.stringify(opts.logFile)}`
+    : "";
+  const envLogLine = opts.envLogFile
+    ? `printf '%s|%s|%s|%s\\n' "$HOME" "$AGY_BIN" "$ELECTRON_RUN_AS_NODE" "$BB_AGY_NODE" >> ${JSON.stringify(opts.envLogFile)}`
     : "";
 
   const acpHandler =
@@ -72,6 +76,7 @@ function fakeAgyScript(opts: {
 
   return `#!/bin/sh
 ${logLine}
+${envLogLine}
 case "$1 $2" in
   "--version ") echo ${JSON.stringify(opts.version)};;
   "models ") ${modelsHandler};;
@@ -108,6 +113,78 @@ describe("AGY version parsing and baseline comparison", () => {
     expect(meetsAgyBaseline("9.99.0")).toBe(true);
     expect(meetsAgyBaseline("unknown")).toBe(false);
   });
+
+  test("a spawned agy sees the scoped execution environment", async () => {
+    const dir = makeTempDir("agy-env-");
+    const home = path.join(dir, "home");
+    fs.mkdirSync(home, { recursive: true });
+    const envLogFile = path.join(dir, "env.log");
+    const binary = writeExecutable(
+      path.join(dir, "agy"),
+      fakeAgyScript({ version: "1.6.1", envLogFile }),
+    );
+
+    await probeAgyCli({
+      env: {
+        HOME: home,
+        PATH: "/usr/bin:/bin",
+        AGY_BIN: binary,
+        ELECTRON_RUN_AS_NODE: "1",
+      },
+    });
+
+    const rows = fs
+      .readFileSync(envLogFile, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => line.split("|"));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const [seenHome, seenAgyBin, electron, bbNode] of rows) {
+      expect(seenHome).toBe(home);
+      expect(seenAgyBin).toBe(binary);
+      expect(electron).toBe("");
+      expect(bbNode).toBe("");
+    }
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "win32 execution keeps ELECTRON_RUN_AS_NODE for the spawned agy",
+    async () => {
+      const dir = makeTempDir("agy-win-env-");
+      const home = path.join(dir, "home");
+      fs.mkdirSync(home, { recursive: true });
+      const envLogFile = path.join(dir, "env.log");
+      const binary = writeExecutable(
+        path.join(dir, "agy"),
+        fakeAgyScript({ version: "1.6.1", envLogFile }),
+      );
+      const platform = vi
+        .spyOn(process, "platform", "get")
+        .mockReturnValue("win32");
+      try {
+        await probeAgyCli({
+          env: {
+            HOME: home,
+            PATH: "/usr/bin:/bin",
+            AGY_BIN: binary,
+            ELECTRON_RUN_AS_NODE: "1",
+          },
+        });
+      } finally {
+        platform.mockRestore();
+      }
+
+      const rows = fs
+        .readFileSync(envLogFile, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => line.split("|"));
+      expect(rows.length).toBeGreaterThan(0);
+      for (const [, , electron] of rows) {
+        expect(electron).toBe("1");
+      }
+    },
+  );
 });
 
 describe.skipIf(process.platform === "win32")("AGY CLI resolution", () => {
@@ -223,20 +300,6 @@ describe.skipIf(process.platform === "win32")("AGY CLI resolution", () => {
       "'/opt/my agy/bin/agy' login",
     );
   });
-
-  test("pins AGY_BIN in execution env while preserving account env", () => {
-    const env = buildAgyExecutionEnv(
-      {
-        HOME: "/home/alice",
-        XDG_CONFIG_HOME: "/home/alice/.config",
-        PATH: "/usr/bin:/bin",
-      },
-      "/opt/agy/bin/agy",
-    );
-    expect(env.AGY_BIN).toBe("/opt/agy/bin/agy");
-    expect(env.HOME).toBe("/home/alice");
-    expect(env.XDG_CONFIG_HOME).toBe("/home/alice/.config");
-  });
 });
 
 describe.skipIf(process.platform === "win32")(
@@ -332,6 +395,79 @@ esac
       expect(noAcpVersionCaps.forkProbe.supported).toBe(true);
       expect(noAcpVersionCaps.forkProbe.checkpointSupported).toBe(false);
     });
+
+    test("missing bundled hooks override a healthy installed registration", async () => {
+      const dir = makeTempDir("agy-missing-hooks-");
+      const home = path.join(dir, "home");
+      fs.mkdirSync(home, { recursive: true });
+      const binary = writeExecutable(
+        path.join(dir, "agy"),
+        fakeAgyScript({ version: "1.6.1", hooks: "enabled" }),
+      );
+
+      const diag = await probeAgyCli({
+        env: { HOME: home, PATH: "/usr/bin:/bin", AGY_BIN: binary },
+        hookBundleDir: path.join(dir, "missing-bundle"),
+        repairHooks: false,
+        adapterVersion: "1.2.0",
+      });
+
+      expect(diag.adapter.available).toBe(false);
+      expect(diag.adapter.reason).toContain("hook directory is missing");
+      expect(diag.capabilities.chat.available).toBe(true);
+      expect(diag.capabilities.steering.available).toBe(false);
+      expect(diag.capabilities.scheduling.available).toBe(false);
+      expect(diag.capabilities.steering.reason).toContain(
+        "hook directory is missing",
+      );
+    });
+
+    test.each([
+      ["missing bb-version", false],
+      ["hash mismatch", true],
+    ])(
+      "damaged bundled hooks (%s) disable steering with a healthy installed registration",
+      async (_label, includeVersion) => {
+        const dir = makeTempDir("agy-damaged-hooks-");
+        const home = path.join(dir, "home");
+        fs.mkdirSync(home, { recursive: true });
+        const binary = writeExecutable(
+          path.join(dir, "agy"),
+          fakeAgyScript({ version: "1.6.1", hooks: "enabled" }),
+        );
+        const bundle = path.join(dir, "bundle");
+        fs.mkdirSync(bundle);
+        for (const file of [
+          "hooks.json",
+          "plugin.json",
+          "steer-hook.mjs",
+          "schedule-hook.mjs",
+        ]) {
+          fs.writeFileSync(path.join(bundle, file), `content:${file}`);
+        }
+        if (includeVersion) {
+          fs.writeFileSync(
+            path.join(bundle, "bb-version"),
+            hookVersion(bundle),
+          );
+          fs.appendFileSync(path.join(bundle, "steer-hook.mjs"), "tampered");
+        }
+
+        const diag = await probeAgyCli({
+          env: { HOME: home, PATH: "/usr/bin:/bin", AGY_BIN: binary },
+          hookBundleDir: bundle,
+          repairHooks: false,
+        });
+
+        expect(diag.adapter.available).toBe(false);
+        expect(diag.capabilities.chat.available).toBe(true);
+        expect(diag.capabilities.steering.available).toBe(false);
+        expect(diag.capabilities.scheduling.available).toBe(false);
+        expect(diag.adapter.reason).toMatch(
+          includeVersion ? /damaged/u : /bb-version/u,
+        );
+      },
+    );
 
     test("reflects in-place upgrade from 1.5.24 to 1.5.28 and replacement with 2.0.0 without a whitelist", async () => {
       const dir = makeTempDir("agy-upgrade-");

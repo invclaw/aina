@@ -1,18 +1,33 @@
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
+import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
+import { text as readStreamText } from "node:stream/consumers";
 import type { StepRow } from "../types";
 import type { AcpClient } from "./client";
 
 export class SubmittedSteerError extends Error {}
+
+export function steerIpcPath(
+  platform: NodeJS.Platform = process.platform,
+  pid: number = process.pid,
+  id: string = randomUUID().slice(0, 8),
+  tmpDir: string = os.tmpdir(),
+): string {
+  const name = `agy-acp-steer-${pid}-${id}`;
+  if (platform === "win32") {
+    return `\\\\.\\pipe\\${name}`;
+  }
+  return path.join(tmpDir, `${name}.sock`);
+}
 
 type SteerDelivery = "confirmed" | "queueRequired" | "queued";
 
 export interface SteerEntry {
   id: string;
   text: string;
-  client: AcpClient;
+  client: Pick<AcpClient, "update">;
   initialNumSteps: number | null;
   resolve: (delivery: SteerDelivery) => void;
   reject: (error: Error) => void;
@@ -36,7 +51,10 @@ export class SteerQueue {
   private claimed: SteerEntry[] = [];
   private closed = false;
 
-  enqueue(text: string, client: AcpClient): Promise<SteerDelivery> {
+  enqueue(
+    text: string,
+    client: Pick<AcpClient, "update">,
+  ): Promise<SteerDelivery> {
     if (this.closed) {
       return Promise.reject(new Error("agy steer queue is closed"));
     }
@@ -96,42 +114,73 @@ export class SteerQueue {
 
 export class SteerIpc {
   readonly socketPath: string;
-  private readonly server: ReturnType<typeof Bun.serve>;
+  private readonly server: http.Server;
+  private readonly unlinkOnClose: boolean;
   private closed = false;
 
-  constructor(
-    private readonly owner: string,
-    private readonly queue: SteerQueue,
-    private readonly onConversation: (id: string) => boolean,
-    nextStepIndex: () => number,
+  private constructor(
+    socketPath: string,
+    server: http.Server,
+    unlinkOnClose: boolean,
   ) {
-    this.socketPath = path.join(
-      os.tmpdir(),
-      `agy-acp-steer-${process.pid}-${randomUUID().slice(0, 8)}.sock`,
-    );
-    fs.rmSync(this.socketPath, { force: true });
-    this.server = Bun.serve({
-      unix: this.socketPath,
-      fetch: async (request) => {
-        const url = new URL(request.url);
-        if (request.method !== "POST" || url.pathname !== "/claim") {
-          return new Response("not found", { status: 404 });
+    this.socketPath = socketPath;
+    this.server = server;
+    this.unlinkOnClose = unlinkOnClose;
+  }
+
+  static async create(
+    owner: string,
+    queue: SteerQueue,
+    onConversation: (id: string) => boolean,
+    nextStepIndex: () => number,
+  ): Promise<SteerIpc> {
+    const unlinkOnClose = process.platform !== "win32";
+    const socketPath = steerIpcPath();
+    if (unlinkOnClose) {
+      fs.rmSync(socketPath, { force: true });
+    }
+
+    let ipc: SteerIpc | null = null;
+    const server = http.createServer((req, res) => {
+      const send = (
+        status: number,
+        body: string,
+        contentType = "text/plain",
+      ) => {
+        if (res.writableEnded || res.destroyed) return;
+        res.writeHead(status, {
+          "content-type": contentType,
+          "content-length": Buffer.byteLength(body),
+        });
+        res.end(body);
+      };
+
+      void (async () => {
+        const url = new URL(req.url ?? "/", "http://localhost");
+        if (req.method !== "POST" || url.pathname !== "/claim") {
+          send(404, "not found");
+          return;
         }
-        if (request.headers.get("x-agy-acp-owner") !== this.owner) {
-          return new Response("stale owner", { status: 409 });
+        const ownerHeader = req.headers["x-agy-acp-owner"];
+        if (ownerHeader !== owner) {
+          send(409, "stale owner");
+          return;
         }
         let parsed: unknown;
         try {
-          parsed = await request.json();
+          const rawBody = await readStreamText(req);
+          parsed = JSON.parse(rawBody);
         } catch {
-          return new Response("invalid payload", { status: 400 });
+          send(400, "invalid payload");
+          return;
         }
         if (
           parsed === null ||
           typeof parsed !== "object" ||
           Array.isArray(parsed)
         ) {
-          return new Response("invalid payload", { status: 400 });
+          send(400, "invalid payload");
+          return;
         }
         const payload = parsed as {
           conversationId?: unknown;
@@ -141,43 +190,79 @@ export class SteerIpc {
           typeof payload.conversationId !== "string" ||
           payload.conversationId.trim().length === 0
         ) {
-          return new Response("invalid conversation id", { status: 400 });
+          send(400, "invalid conversation id");
+          return;
         }
         if (
           typeof payload.initialNumSteps !== "number" ||
           !Number.isInteger(payload.initialNumSteps) ||
           payload.initialNumSteps < 0
         ) {
-          return new Response("invalid initial step", { status: 400 });
+          send(400, "invalid initial step");
+          return;
         }
-        if (this.closed) return new Response("stale owner", { status: 409 });
+        if (ipc?.closed) {
+          send(409, "stale owner");
+          return;
+        }
         let bound = false;
         try {
-          bound = this.onConversation(payload.conversationId);
+          bound = onConversation(payload.conversationId);
         } catch {
           bound = false;
         }
         if (!bound) {
-          return new Response("conversation mismatch", { status: 409 });
+          send(409, "conversation mismatch");
+          return;
         }
         let batch: SteerEntry[];
         try {
-          batch = this.queue.claim(payload.initialNumSteps, nextStepIndex);
+          batch = queue.claim(payload.initialNumSteps, nextStepIndex);
         } catch {
-          return new Response("conversation history unavailable", {
-            status: 503,
-          });
+          send(503, "conversation history unavailable");
+          return;
         }
         const messages = batch.map(({ id, text }) => ({ id, text }));
-        return Response.json({ owner: this.owner, messages });
-      },
+        send(200, JSON.stringify({ owner, messages }), "application/json");
+      })().catch(() => {
+        if (!res.writableEnded && !res.destroyed) {
+          try {
+            send(500, "internal error");
+          } catch {}
+        }
+      });
     });
+
+    await new Promise<void>((resolve, reject) => {
+      const onError = (err: Error) => {
+        server.removeListener("listening", onListening);
+        if (unlinkOnClose) {
+          try {
+            fs.rmSync(socketPath, { force: true });
+          } catch {}
+        }
+        reject(err);
+      };
+      const onListening = () => {
+        server.removeListener("error", onError);
+        resolve();
+      };
+      server.once("error", onError);
+      server.once("listening", onListening);
+      server.listen(socketPath);
+    });
+
+    ipc = new SteerIpc(socketPath, server, unlinkOnClose);
+    return ipc;
   }
 
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    void this.server.stop(true);
-    fs.rmSync(this.socketPath, { force: true });
+    this.server.close();
+    this.server.closeAllConnections();
+    if (this.unlinkOnClose) {
+      fs.rmSync(this.socketPath, { force: true });
+    }
   }
 }

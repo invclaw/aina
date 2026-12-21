@@ -1,7 +1,7 @@
-import { Database } from "bun:sqlite";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type {
   AuthenticateResponse,
   ForkSessionRequest,
@@ -54,6 +54,10 @@ import {
   STATE_DIR,
   THOUGHT_LEVEL_CONFIG_ID,
 } from "../constants";
+import {
+  conversationDbPath,
+  READ_ONLY_DB_OPTIONS,
+} from "../conversation/database";
 import { ReplayCache } from "../conversation/replay";
 import { SessionStore } from "../store/sessionStore";
 import { newSession, type Session } from "../types/session";
@@ -1253,17 +1257,17 @@ function readObservedModelFromConversationDb(
   conversationsDir: string,
   conversationId: string,
 ): string | null {
-  const dbPath = path.join(conversationsDir, `${conversationId}.db`);
+  const dbPath = conversationDbPath(conversationsDir, conversationId);
   if (!fs.existsSync(dbPath)) return null;
-  let db: Database | undefined;
+  let db: DatabaseSync | undefined;
   try {
-    db = new Database(dbPath, { readonly: true });
+    db = new DatabaseSync(dbPath, READ_ONLY_DB_OPTIONS);
     const row = db
-      .query(
+      .prepare(
         "SELECT metadata FROM steps WHERE step_type = 15 AND metadata IS NOT NULL ORDER BY idx DESC LIMIT 1",
       )
-      .get() as { metadata?: Uint8Array | null } | null;
-    if (!row?.metadata) return null;
+      .get();
+    if (!row || !(row.metadata instanceof Uint8Array)) return null;
     const modelEnum = decodeObservedModelEnum(row.metadata);
     return modelEnum !== null
       ? (KNOWN_MODEL_ENUM_IDS[modelEnum] ?? null)

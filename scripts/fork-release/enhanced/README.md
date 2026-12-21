@@ -3,9 +3,10 @@
 Choose x64 for x86_64 or arm64 for aarch64 on glibc 2.35 or later. Download the
 archive and its adjacent checksum. Run `sha256sum -c bb-<tag>-linux-<arch>.tar.gz.sha256`
 with the actual filename, extract the archive and run `bin/bb-app` inside it.
-Keep the directory intact. Node, Bun, adapters, hook and built-in plugins ship
-together. Installation needs no npm or GitHub access after download. Sign-in
-and model requests need network access.
+Keep the directory intact. Node, adapters, hook and built-in plugins ship
+together. The Antigravity adapter runs on BB's bundled Node runtime; the archive
+contains no Bun. Installation needs no npm or GitHub access after download.
+Sign-in and model requests need network access.
 
 - Install and sign in to the official AGY CLI for Full access. Check
   `bin/bb-agy status`. History forking needs version 1.5.28 or newer. Restart
@@ -49,4 +50,4 @@ helper. The release manifest records that checkout as `source` and copies the
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Antigravity launcher, ACP adapter, steering hooks, notices  | `packages/antigravity-acp` in the verified bb checkout (imported from `hxy91819/antigravity-acp` and `invclaw/bb-plugins`; licenses ship as `ANTIGRAVITY-ACP-LICENSE`, `ANTIGRAVITY-ACP-NOTICE`, `BB-PLUGINS-LICENSE`). |
 | Cursor adapter, auth, attribution patch, LICENSE and NOTICE | [cursor-acp](https://github.com/hxy91819/cursor-acp/tree/d1cbf7dd1a4d5d7fcf99ef87cb59a41e8910cd5d), pinned by `cursor`.                                                                                                 |
-| Cursor SDK, ACP SDK, Bun and esbuild                        | [Enhanced npm lockfile](package-lock.json) in the verified checkout.                                                                                                                                                    |
+| Cursor SDK, ACP SDK and esbuild                             | [Enhanced npm lockfile](package-lock.json) in the verified checkout.                                                                                                                                                    |

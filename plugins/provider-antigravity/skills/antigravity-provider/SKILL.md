@@ -17,9 +17,19 @@ bb antigravity redetect --json
 ```
 
 The result includes the effective CLI path, version, sign-in state, Full access
-permission, and status and reason for chat, tip forks, checkpoint forks,
-steering, and scheduling. A degraded capability has an actionable reason and
-does not hide capabilities that remain available.
+permission, the `adapter` runtime, and status and reason for chat, tip forks,
+checkpoint forks, steering, and scheduling. `adapter` reports the bundled
+adapter version and entry, the hook bundle, whether BB is running on Node or
+Electron (with the Node version), and `node:sqlite` availability and version.
+A degraded capability has an actionable reason and does not hide capabilities
+that remain available. If `node:sqlite` is unavailable (for example a
+`NODE_OPTIONS` flag disables it), Antigravity remains listed and the status
+names the cause and fix. Apply the fix, then run `bb antigravity redetect`.
+
+The adapter and its hooks ship with the plugin on every installation. The
+desktop app reads them from `app.asar.unpacked` and runs them with
+`ELECTRON_RUN_AS_NODE=1`; that variable never reaches the `agy` process.
+Windows support is adapted but not verified on a live Windows host.
 
 ## Change the executable
 

@@ -4,11 +4,14 @@ import {
   defineCli,
   type BbPluginApi,
 } from "@get-bb/plugin-sdk";
-import { enhancedBin } from "bb-plugin-provider-acp/enhanced";
 import { registerUsageSource } from "bb-plugin-provider-acp/usage-source";
 import { ANTIGRAVITY_NATIVE_SKILL_ROOTS } from "./src/native-roots.js";
 import { antigravityHostContract } from "./src/host-contract.js";
 import { antigravityRpcContract, type AgyDiagnostic } from "./src/rpc.js";
+import {
+  formatAdapterRuntime,
+  formatAdapterSqlite,
+} from "./src/runtime-format.js";
 import { z } from "zod";
 
 const JSON_OPTION = {
@@ -19,7 +22,6 @@ const JSON_OPTION = {
 type AgyAction = "status" | "redetect" | "repair";
 
 export default async function antigravity(bb: BbPluginApi) {
-  if (!enhancedBin()) return;
   registerUsageSource(bb);
   const nativeSkillRoots = {
     user: [...ANTIGRAVITY_NATIVE_SKILL_ROOTS.user],
@@ -98,6 +100,17 @@ export default async function antigravity(bb: BbPluginApi) {
 
   function formatDiagnostic(diagnostic: AgyDiagnostic, json: boolean): string {
     if (json) return `${JSON.stringify(diagnostic, null, 2)}\n`;
+    const adapter = diagnostic.adapter.available
+      ? [
+          diagnostic.adapter.version ?? "bundled",
+          formatAdapterRuntime(diagnostic.adapter.runtime) ?? "runtime unknown",
+          formatAdapterSqlite(diagnostic.adapter.runtime),
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : [diagnostic.adapter.reason, diagnostic.adapter.fix]
+          .filter(Boolean)
+          .join(" ");
     const capabilities = Object.entries(diagnostic.capabilities)
       .map(
         ([name, value]) =>
@@ -109,6 +122,7 @@ export default async function antigravity(bb: BbPluginApi) {
         `Antigravity ${diagnostic.status}`,
         `CLI: ${diagnostic.executablePath ?? "unavailable"}`,
         `Version: ${diagnostic.installedVersion ?? "unavailable"}`,
+        `Adapter: ${adapter || "unavailable"}`,
         `Sign-in: ${
           diagnostic.modelsProbe?.authenticated === true
             ? "signed in"

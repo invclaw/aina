@@ -1,6 +1,6 @@
-import { Database, type Statement } from "bun:sqlite";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { StepPayload } from "../gen/steps";
 import type { StepRow } from "../types";
 import {
@@ -10,6 +10,8 @@ import {
   decodeTaskDetails,
   decodeToolOutput,
 } from "./columns";
+
+export const READ_ONLY_DB_OPTIONS = { readOnly: true, timeout: 5000 } as const;
 
 const SELECT_ROWS =
   "SELECT idx, step_type, status, step_payload, error_details, permissions, task_details " +
@@ -23,6 +25,31 @@ interface RawRow {
   error_details: unknown;
   permissions: unknown;
   task_details: unknown;
+}
+
+function integerField(value: unknown, name: string): number {
+  const parsed =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim() !== ""
+        ? Number(value)
+        : Number.NaN;
+  if (!Number.isSafeInteger(parsed)) {
+    throw new Error(`Invalid AGY conversation row: ${name} is not an integer`);
+  }
+  return parsed;
+}
+
+function toRawRow(record: Record<string, unknown>): RawRow {
+  return {
+    idx: integerField(record.idx, "idx"),
+    step_type: integerField(record.step_type, "step_type"),
+    status: integerField(record.status, "status"),
+    step_payload: record.step_payload,
+    error_details: record.error_details,
+    permissions: record.permissions,
+    task_details: record.task_details,
+  };
 }
 
 function toUint8(v: unknown): Uint8Array {
@@ -43,7 +70,7 @@ function rowToStep(r: RawRow): StepRow {
   return {
     idx: r.idx,
     stepType: r.step_type,
-    status: r.status ?? 0,
+    status: r.status,
     stepPayload: StepPayload.decode(rawPayload),
     toolOutput: decodeColumn(rawPayload, decodeToolOutput),
     error:
@@ -66,20 +93,23 @@ export function verifyHistory(dir: string, id: string): number {
   const file = conversationDbPath(dir, id);
   if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isFile())
     throw new Error("Missing AGY history on this host");
-  const db = new Database(file, { readonly: true });
+  const db = new DatabaseSync(file, READ_ONLY_DB_OPTIONS);
   try {
     const row = db
-      .query<{ last: number; payload: Uint8Array }, []>(
+      .prepare(
         `SELECT (SELECT MAX(idx) FROM steps) AS last, step_payload AS payload FROM steps WHERE step_type = 14 ORDER BY idx LIMIT 1`,
       )
       .get();
+    const last = row?.last;
+    const payload = row?.payload;
     if (
       !row ||
-      !Number.isSafeInteger(row.last) ||
-      !StepPayload.decode(row.payload).userPrompt
+      typeof last !== "number" ||
+      !Number.isSafeInteger(last) ||
+      !StepPayload.decode(toUint8(payload)).userPrompt
     )
       throw new Error("No readable user prompt in AGY history");
-    return row.last;
+    return last;
   } finally {
     db.close();
   }
@@ -101,21 +131,22 @@ export function statConversation(dir: string, id: string): DbStat | null {
 
 export class ConversationDb {
   private constructor(
-    private readonly db: Database,
-    private readonly stmt: Statement,
+    private readonly db: DatabaseSync,
+    private readonly stmt: StatementSync,
   ) {}
 
   static open(dir: string, id: string): ConversationDb | null {
     const dbPath = conversationDbPath(dir, id);
     if (!fs.existsSync(dbPath)) return null;
 
+    let db: DatabaseSync | null = null;
     try {
-      const db = new Database(dbPath, { readonly: true });
+      db = new DatabaseSync(dbPath, READ_ONLY_DB_OPTIONS);
       const hasSteps = db
-        .query(
+        .prepare(
           "SELECT COUNT(*) > 0 AS present FROM sqlite_master WHERE type='table' AND name='steps'",
         )
-        .get() as { present: number } | undefined;
+        .get();
       if (!hasSteps?.present) {
         db.close();
         console.error(
@@ -123,25 +154,27 @@ export class ConversationDb {
         );
         return null;
       }
-      return new ConversationDb(db, db.query(SELECT_ROWS));
+      return new ConversationDb(db, db.prepare(SELECT_ROWS));
     } catch {
+      try {
+        db?.close();
+      } catch {}
       return null;
     }
   }
 
   nextStepIndex(): number {
     const row = this.db
-      .query<{ idx: number }, []>(
-        "SELECT COALESCE(MAX(idx), -1) + 1 AS idx FROM steps",
-      )
+      .prepare("SELECT COALESCE(MAX(idx), -1) + 1 AS idx FROM steps")
       .get();
-    if (!row) throw new Error("Could not read conversation step index");
+    if (!row || typeof row.idx !== "number")
+      throw new Error("Could not read conversation step index");
     return row.idx;
   }
 
   readAfter(afterStepIdx: number): StepRow[] {
-    const rows = this.stmt.all(afterStepIdx) as RawRow[];
-    return rows.map(rowToStep);
+    const rows = this.stmt.all(afterStepIdx);
+    return rows.map((row) => rowToStep(toRawRow(row)));
   }
 
   close(): void {

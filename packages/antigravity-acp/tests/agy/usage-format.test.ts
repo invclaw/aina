@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import { formatUsageOutput } from "../../src/agy/usage-format";
 
 const HOUR = 1000 * 60 * 60;

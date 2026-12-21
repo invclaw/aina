@@ -1,5 +1,5 @@
-import { Database } from "bun:sqlite";
-import { afterEach, describe, expect, test } from "bun:test";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, describe, expect, test } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -30,7 +30,7 @@ function writeCompactFakeAgy(opts: {
 import { appendFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { Database } from "bun:sqlite";
+import { DatabaseSync } from "node:sqlite";
 
 const args = process.argv.slice(2);
 appendFileSync(${JSON.stringify(opts.logFile)}, args.join(" ") + "\\n");
@@ -81,7 +81,7 @@ if (args[0] === "acp") {
     } else if (msg.method === "session/prompt") {
       const dbPath = join(${JSON.stringify(opts.conversationsDir)}, msg.params.sessionId + ".db");
       if (existsSync(dbPath)) {
-        const db = new Database(dbPath);
+        const db = new DatabaseSync(dbPath);
         db.prepare("INSERT INTO steps (idx, step_type, status) VALUES (?, ?, ?)").run(5, 14, 3);
         db.prepare("INSERT INTO steps (idx, step_type, status) VALUES (?, ?, ?)").run(6, 101, 3);
         db.close();
@@ -142,7 +142,7 @@ describe.skipIf(process.platform === "win32")(
       fs.mkdirSync(convDir, { recursive: true });
       const logFile = path.join(work, "calls.log");
 
-      const db = new Database(path.join(convDir, "conv-compact.db"));
+      const db = new DatabaseSync(path.join(convDir, "conv-compact.db"));
       db.exec(
         "CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER)",
       );

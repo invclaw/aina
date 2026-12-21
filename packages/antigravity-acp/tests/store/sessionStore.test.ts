@@ -1,3 +1,9 @@
+import { spawn } from "node:child_process";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
 import {
   afterAll,
   beforeAll,
@@ -5,25 +11,22 @@ import {
   describe,
   expect,
   test,
-} from "bun:test";
-import * as fs from "node:fs";
-import * as path from "node:path";
+} from "vitest";
 import { SessionStore } from "../../src/store/sessionStore";
 import type { StoredSession } from "../../src/types/session";
 
 describe("SessionStore", () => {
-  const tempDir = path.join(process.cwd(), "tmp-test-store");
-  const tempFile = path.join(tempDir, "sessions.json");
+  let tempDir: string;
+  let tempFile: string;
   let store: SessionStore;
 
   beforeAll(() => {
-    if (!fs.existsSync(tempDir)) {
-      fs.mkdirSync(tempDir, { recursive: true });
-    }
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-store-test-"));
+    tempFile = path.join(tempDir, "sessions.json");
   });
 
   afterAll(() => {
-    if (fs.existsSync(tempDir)) {
+    if (tempDir && fs.existsSync(tempDir)) {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
   });
@@ -97,47 +100,69 @@ describe("SessionStore", () => {
   test("should preserve all sessions under concurrent multi-process persists", async () => {
     const workerCount = 6;
     const sessionsPerWorker = 10;
-    const moduleUrl = new URL(
-      "../../src/store/sessionStore.ts",
-      import.meta.url,
-    ).href;
-    const workerScript = `
-			import { SessionStore } from ${JSON.stringify(moduleUrl)};
-			const [file, dir, workerId, countStr] = process.argv.slice(1);
-			const store = new SessionStore(file, dir);
-			const count = Number(countStr);
-			for (let i = 0; i < count; i++) {
-				const id = \`worker-\${workerId}-session-\${i}\`;
-				await store.persist(id, {
-					conversationId: \`conv-\${workerId}-\${i}\`,
-					lastStepIdx: i,
-					modelId: "gemini-4-neon-high",
-					permissionMode: null,
-					cwd: "/tmp/work",
-					additionalDirs: [],
-					title: null,
-					updatedAt: new Date().toISOString(),
-				});
-			}
-		`;
-
-    const procs = Array.from({ length: workerCount }, (_, idx) =>
-      Bun.spawn(
-        [
-          process.execPath,
-          "-e",
-          workerScript,
-          tempFile,
-          tempDir,
-          String(idx),
-          String(sessionsPerWorker),
-        ],
-        { stdout: "pipe", stderr: "pipe" },
-      ),
+    const storeEntry = fileURLToPath(
+      new URL("../../src/store/sessionStore.ts", import.meta.url),
     );
+    const workerDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "agy-store-worker-"),
+    );
+    const bundledStore = path.join(workerDir, "sessionStore.mjs");
+    try {
+      await build({
+        entryPoints: [storeEntry],
+        outfile: bundledStore,
+        platform: "node",
+        target: "node22",
+        format: "esm",
+        bundle: true,
+      });
+      const workerScript = `
+        import { SessionStore } from ${JSON.stringify(pathToFileURL(bundledStore).href)};
+        const [file, dir, workerId, countStr] = process.argv.slice(1);
+        const store = new SessionStore(file, dir);
+        const count = Number(countStr);
+        for (let i = 0; i < count; i++) {
+          const id = \`worker-\${workerId}-session-\${i}\`;
+          await store.persist(id, {
+            conversationId: \`conv-\${workerId}-\${i}\`,
+            lastStepIdx: i,
+            modelId: "gemini-4-neon-high",
+            permissionMode: null,
+            cwd: "/tmp/work",
+            additionalDirs: [],
+            title: null,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      `;
 
-    const exitCodes = await Promise.all(procs.map((p) => p.exited));
-    expect(exitCodes).toEqual(Array(workerCount).fill(0));
+      const exitCodes = await Promise.all(
+        Array.from(
+          { length: workerCount },
+          (_, idx) =>
+            new Promise<number>((resolve, reject) => {
+              const child = spawn(
+                process.execPath,
+                [
+                  "--input-type=module",
+                  "-e",
+                  workerScript,
+                  tempFile,
+                  tempDir,
+                  String(idx),
+                  String(sessionsPerWorker),
+                ],
+                { stdio: ["ignore", "pipe", "pipe"] },
+              );
+              child.once("error", reject);
+              child.once("close", (code) => resolve(code ?? 1));
+            }),
+        ),
+      );
+      expect(exitCodes).toEqual(Array(workerCount).fill(0));
+    } finally {
+      fs.rmSync(workerDir, { recursive: true, force: true });
+    }
 
     const all = await store.list();
     expect(all).toHaveLength(workerCount * sessionsPerWorker);

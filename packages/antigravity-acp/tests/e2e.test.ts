@@ -1,16 +1,22 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { Readable, Writable } from "node:stream";
 import { client, methods, ndJsonStream } from "@agentclientprotocol/sdk";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { buildAntigravityAcp } from "../scripts/build.mjs";
 
 describe("ACP Server E2E", () => {
-  let proc: ReturnType<typeof Bun.spawn>;
+  let proc: ChildProcess;
   let connection: any;
   let stateDir: string;
 
   beforeAll(async () => {
     stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-e2e-state-"));
+    const built = await buildAntigravityAcp({
+      outDir: path.join(stateDir, "dist"),
+    });
     const fakeAgy = path.join(
       stateDir,
       process.platform === "win32" ? "agy.cmd" : "agy",
@@ -22,10 +28,8 @@ describe("ACP Server E2E", () => {
         : '#!/bin/sh\ncase "$1" in\n  --version) echo 1.5.28;;\n  models) echo "model-1 Model 1";;\n  plugin) echo "[]";;\n  *) exit 1;;\nesac\n',
       { mode: 0o755 },
     );
-    proc = Bun.spawn([process.execPath, "run", "index.ts"], {
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "inherit",
+    proc = spawn(process.execPath, [built.entry], {
+      stdio: ["pipe", "pipe", "inherit"],
       env: {
         ...process.env,
         AGY_BIN: fakeAgy,
@@ -33,17 +37,10 @@ describe("ACP Server E2E", () => {
       },
     });
 
-    const stdinWritable = new WritableStream<Uint8Array>({
-      write(chunk) {
-        (proc.stdin as any).write(chunk);
-        (proc.stdin as any).flush();
-      },
-      close() {
-        (proc.stdin as any).end();
-      },
-    });
-
-    const stream = ndJsonStream(stdinWritable, proc.stdout as any);
+    const stream = ndJsonStream(
+      Writable.toWeb(proc.stdin!) as WritableStream<Uint8Array>,
+      Readable.toWeb(proc.stdout!) as unknown as ReadableStream<Uint8Array>,
+    );
     connection = client().connect(stream);
   });
 

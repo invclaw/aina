@@ -67,7 +67,7 @@ esac
   return filePath;
 }
 
-function makePathWithoutBun(dir) {
+function makeCleanPath(dir) {
   const cleanBin = join(dir, "clean-path");
   mkdirSync(cleanBin, { recursive: true });
   for (const tool of ["sh", "rm", "cp"]) {
@@ -94,7 +94,7 @@ await test("enhanced adapter pins omit external AGY launcher and adapter reposit
   assert.equal(typeof versions.cursor, "string");
 });
 
-await test("workspace-built AGY adapter uses one CLI, ignores stale private bin/agy, and runs without system Bun", async (t) => {
+await test("workspace-built AGY adapter uses one CLI, ignores stale private bin/agy, and runs on the Node runtime", async (t) => {
   if (process.platform === "win32") return;
   const dir = mkdtempSync(join(tmpdir(), "bb-agy-workspace-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -115,7 +115,7 @@ await test("workspace-built AGY adapter uses one CLI, ignores stale private bin/
     acpFork: "fail",
   });
 
-  const cleanPath = makePathWithoutBun(dir);
+  const cleanPath = makeCleanPath(dir);
   const pathAgyDir = join(dir, "path-agy");
   mkdirSync(pathAgyDir, { recursive: true });
   writeFixtureAgy(join(pathAgyDir, "agy"), {
@@ -186,56 +186,44 @@ await test("workspace-built AGY adapter uses one CLI, ignores stale private bin/
   );
   assert.equal(usageResult.usage.status, "ok");
 
-  const whichBun = spawnSync("which", ["bun"], { encoding: "utf8" });
-  const bunPath = whichBun.status === 0 ? whichBun.stdout.trim() : "";
-  if (bunPath) {
-    symlinkSync(bunPath, join(dir, "bun"));
-    assert.notEqual(
-      spawnSync("/bin/sh", ["-c", "command -v bun"], {
-        env: { PATH: env.PATH },
-      }).status,
-      0,
-    );
+  const version = execFileSync(process.execPath, [wrapper, "--version"], {
+    env: { HOME: accountHome, PATH: cleanPath },
+    encoding: "utf8",
+  }).trim();
+  assert.match(version, /^\d+\.\d+\.\d+$/);
 
-    const version = execFileSync(process.execPath, [wrapper, "--version"], {
-      env: { HOME: accountHome, PATH: cleanPath },
-      encoding: "utf8",
-    }).trim();
-    assert.match(version, /^\d+\.\d+\.\d+$/);
+  const launcher = join(dir, "bb-agy");
+  writeFileSync(
+    launcher,
+    `#!/bin/sh\nexec "${process.execPath}" "${wrapper}" "$@"\n`,
+    { mode: 0o755 },
+  );
+  const caps = await initialize(launcher, env);
+  assert.equal(
+    caps.agentCapabilities.sessionCapabilities.fork._meta[
+      "cursor-acp/checkpoint"
+    ],
+    true,
+  );
+  assert.equal(caps._meta.midTurnSteering, true);
 
-    const launcher = join(dir, "bb-agy");
-    writeFileSync(
-      launcher,
-      `#!/bin/sh\nexec "${process.execPath}" "${wrapper}" "$@"\n`,
-      { mode: 0o755 },
-    );
-    const caps = await initialize(launcher, env);
-    assert.equal(
-      caps.agentCapabilities.sessionCapabilities.fork._meta[
-        "cursor-acp/checkpoint"
-      ],
-      true,
-    );
-    assert.equal(caps._meta.midTurnSteering, true);
-
-    const hookManifest = JSON.parse(
-      readFileSync(join(installedHook, "hooks.json"), "utf8"),
-    );
-    const scheduleCmd =
-      hookManifest["agy-acp-steer"].PreToolUse[0].hooks[0].command;
-    const hookRun = spawnSync("/bin/sh", ["-c", scheduleCmd], {
-      cwd: installedHook,
-      input: "{}",
-      env: {
-        PATH: cleanPath,
-        BB_AGY_BUN: join(dir, "bun"),
-        AGY_ACP_USE_BB_AUTOMATIONS: "1",
-      },
-      encoding: "utf8",
-    });
-    assert.equal(hookRun.status, 0);
-    assert.equal(JSON.parse(hookRun.stdout).decision, "deny");
-  }
+  const hookManifest = JSON.parse(
+    readFileSync(join(installedHook, "hooks.json"), "utf8"),
+  );
+  const scheduleCmd =
+    hookManifest["agy-acp-steer"].PreToolUse[0].hooks[0].command;
+  const hookRun = spawnSync("/bin/sh", ["-c", scheduleCmd], {
+    cwd: installedHook,
+    input: "{}",
+    env: {
+      PATH: cleanPath,
+      BB_AGY_NODE: process.execPath,
+      AGY_ACP_USE_BB_AUTOMATIONS: "1",
+    },
+    encoding: "utf8",
+  });
+  assert.equal(hookRun.status, 0);
+  assert.equal(JSON.parse(hookRun.stdout).decision, "deny");
 
   const calls = readFileSync(logFile, "utf8")
     .trim()
@@ -355,10 +343,6 @@ await test("reports invalid explicit paths clearly without falling back to PATH 
 
 await test("PATH-resolved AGY also ignores stale private bin/agy copies", async (t) => {
   if (process.platform === "win32") return;
-  const whichBun = spawnSync("which", ["bun"], { encoding: "utf8" });
-  const bunPath = whichBun.status === 0 ? whichBun.stdout.trim() : "";
-  if (!bunPath) return;
-
   const dir = mkdtempSync(join(tmpdir(), "bb-agy-path-private-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repo = join(import.meta.dirname, "../../..");
@@ -368,7 +352,6 @@ await test("PATH-resolved AGY also ignores stale private bin/agy copies", async 
     esbuildBuild: build,
   });
   await stageAgyLauncher(repo, dir, build);
-  symlinkSync(bunPath, join(dir, "bun"));
 
   const stalePrivateBin = join(staged.outDir, "bin");
   mkdirSync(stalePrivateBin, { recursive: true });
@@ -377,7 +360,7 @@ await test("PATH-resolved AGY also ignores stale private bin/agy copies", async 
     acpFork: "fail",
   });
 
-  const cleanPath = makePathWithoutBun(dir);
+  const cleanPath = makeCleanPath(dir);
   const pathDir = join(dir, "path-bin");
   mkdirSync(pathDir, { recursive: true });
   const installedHook = join(dir, "installed-hook");

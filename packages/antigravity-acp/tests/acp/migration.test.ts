@@ -1,8 +1,8 @@
-import { Database } from "bun:sqlite";
-import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, expect, test } from "vitest";
 import { AgyAcpAgent } from "../../src/acp/agent";
 import { StepPayload } from "../../src/gen/steps";
 
@@ -19,39 +19,60 @@ function fixture() {
   roots.push(dir);
   writeFileSync(join(dir, "models.json"), JSON.stringify(["fixture-model"]));
   const binary = join(dir, "agy");
+  const script = join(dir, "agy-fake.mjs");
+  writeFileSync(
+    script,
+    `import { DatabaseSync } from "node:sqlite";
+function encodeVarint(value) {
+  const bytes = [];
+  let v = value >>> 0;
+  while (v >= 0x80) {
+    bytes.push((v & 0x7f) | 0x80);
+    v >>>= 7;
+  }
+  bytes.push(v);
+  return Buffer.from(bytes);
+}
+function encodeBytes(tag, payload) {
+  return Buffer.concat([encodeVarint(tag), encodeVarint(payload.length), payload]);
+}
+function encodeAgentText(text) {
+  return encodeBytes(162, encodeBytes(10, Buffer.from(text, "utf8")));
+}
+if (process.argv.includes("models")) {
+  console.log("fixture-model Fixture Model");
+  process.exit(0);
+}
+if (process.argv.includes("--conversation")) {
+  const convId = process.argv[process.argv.indexOf("--conversation") + 1];
+  const db = new DatabaseSync(convId + ".db");
+  const first = db.prepare("SELECT step_payload FROM steps ORDER BY idx LIMIT 1").get();
+  const raw = Buffer.from(first.step_payload).toString("utf8");
+  const match = raw.match(/prior-marker-\\d+/);
+  const text = match ? match[0] : "";
+  db.prepare("INSERT INTO steps (idx,step_type,status,step_payload) VALUES (1,15,3,?)").run(encodeAgentText(text));
+  db.close();
+}
+`,
+  );
   writeFileSync(
     binary,
-    `#!${process.execPath}
-import { Database } from 'bun:sqlite';
-if (process.argv.includes('models')) {
- console.log('fixture-model Fixture Model');
- process.exit(0);
-}
-if (process.argv.includes('--conversation')) {
- const id = process.argv[process.argv.indexOf('--conversation') + 1];
- const { StepPayload } = await import(${JSON.stringify(join(import.meta.dir, "../../src/gen/steps.ts"))});
- const db = new Database(id + '.db');
- const first = db.query('SELECT step_payload FROM steps ORDER BY idx LIMIT 1').get();
- const text = StepPayload.decode(first.step_payload).userPrompt.text;
- db.run('INSERT INTO steps (idx,step_type,status,step_payload) VALUES (1,15,3,?)',[StepPayload.encode(StepPayload.create({agentText:{text}})).finish()]);
- db.close();
-}`,
+    `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(script)} "$@"\n`,
     { mode: 0o755 },
   );
   const file = join(dir, "sessions.json");
   const history = join(dir, `${id}.db`);
   function seed() {
-    const db = new Database(history);
-    db.run(
+    const db = new DatabaseSync(history);
+    db.exec(
       "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
     );
-    db.run(
+    db.prepare(
       "INSERT INTO steps (idx,step_type,status,step_payload) VALUES (0,14,3,?)",
-      [
-        StepPayload.encode(
-          StepPayload.create({ userPrompt: { text: "prior-marker-139" } }),
-        ).finish(),
-      ],
+    ).run(
+      StepPayload.encode(
+        StepPayload.create({ userPrompt: { text: "prior-marker-139" } }),
+      ).finish(),
     );
     db.close();
   }

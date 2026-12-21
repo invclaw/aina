@@ -1,6 +1,7 @@
-import { client, methods, ndJsonStream } from "@agentclientprotocol/sdk";
+import { client, methods } from "@agentclientprotocol/sdk";
 import type { PromptResponse, SessionUpdate } from "@agentclientprotocol/sdk";
 import { buildAgyExecutionEnv } from "./cli";
+import { spawnAgyAcp } from "./process";
 
 export interface CompactConversationOptions {
   binary: string;
@@ -72,40 +73,28 @@ export async function compactConversation(
     return { stopReason: "cancelled" };
   }
 
-  const child = Bun.spawn([options.binary, "acp"], {
-    cwd: options.cwd,
-    env: buildAgyExecutionEnv(options.env ?? process.env, options.binary),
-    stdin: "pipe",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  const proc = spawnAgyAcp(
+    options.binary,
+    options.cwd,
+    buildAgyExecutionEnv(options.env ?? process.env, options.binary),
+  );
 
   let aborted = false;
   const onAbort = () => {
     aborted = true;
     try {
-      child.kill();
+      proc.child.kill();
     } catch {}
   };
   options.signal?.addEventListener("abort", onAbort, { once: true });
 
   const timeout = setTimeout(() => {
     try {
-      child.kill();
+      proc.child.kill();
     } catch {}
   }, options.timeoutMs ?? DEFAULT_COMPACT_TIMEOUT_MS);
 
   try {
-    const stream = ndJsonStream(
-      new WritableStream<Uint8Array>({
-        async write(bytes) {
-          await child.stdin.write(bytes);
-          await child.stdin.flush();
-        },
-      }),
-      child.stdout,
-    );
-
     const builder = client({ name: "agy-acp" }).onNotification(
       methods.client.session.update,
       async (ctx) => {
@@ -116,44 +105,48 @@ export async function compactConversation(
       },
     );
 
-    return await builder.connectWith(stream, async (ctx) => {
-      const info = await ctx.request("initialize", {
-        protocolVersion: 1,
-        clientCapabilities: {},
-      });
-      const sessionCaps = isRecord(info.agentCapabilities?.sessionCapabilities)
-        ? info.agentCapabilities.sessionCapabilities
-        : null;
-      if (!sessionCaps?.resume) {
-        throw new Error(
-          "Manual compaction is unavailable because the resolved AGY CLI does not advertise ACP session/resume.",
-        );
-      }
+    return await Promise.race([
+      proc.spawnFailed,
+      builder.connectWith(proc.stream, async (ctx) => {
+        const info = await ctx.request("initialize", {
+          protocolVersion: 1,
+          clientCapabilities: {},
+        });
+        const sessionCaps = isRecord(
+          info.agentCapabilities?.sessionCapabilities,
+        )
+          ? info.agentCapabilities.sessionCapabilities
+          : null;
+        if (!sessionCaps?.resume) {
+          throw new Error(
+            "Manual compaction is unavailable because the resolved AGY CLI does not advertise ACP session/resume.",
+          );
+        }
 
-      await ctx.request("session/resume", {
-        sessionId: options.conversationId,
-        cwd: options.cwd,
-        mcpServers: [],
-      });
+        await ctx.request("session/resume", {
+          sessionId: options.conversationId,
+          cwd: options.cwd,
+          mcpServers: [],
+        });
 
-      return await ctx.request("session/prompt", {
-        sessionId: options.conversationId,
-        prompt: [{ type: "text", text: options.promptText }],
-      });
-    });
+        return await ctx.request("session/prompt", {
+          sessionId: options.conversationId,
+          prompt: [{ type: "text", text: options.promptText }],
+        });
+      }),
+    ]);
   } catch (error) {
     if (aborted) {
       return { stopReason: "cancelled" };
+    }
+    const spawnError = proc.getSpawnError();
+    if (spawnError) {
+      throw spawnError;
     }
     throw error;
   } finally {
     clearTimeout(timeout);
     options.signal?.removeEventListener("abort", onAbort);
-    try {
-      void child.stdin.end();
-    } catch {}
-    try {
-      child.kill();
-    } catch {}
+    proc.cleanup();
   }
 }

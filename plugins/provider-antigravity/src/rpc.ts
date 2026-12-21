@@ -15,8 +15,14 @@ const resolutionSchema = z.discriminatedUnion("ok", [
   }),
   z.object({
     ok: z.literal(false),
-    kind: z.enum(["invalid_explicit", "not_installed"]),
-    reason: z.enum(["not_found", "not_file", "not_executable", "not_on_path"]),
+    kind: z.enum(["invalid_explicit", "not_installed", "adapter_missing"]),
+    reason: z.enum([
+      "not_found",
+      "not_file",
+      "not_executable",
+      "not_on_path",
+      "adapter_missing",
+    ]),
     configuredPath: z.string().nullable(),
     message: z.string(),
   }),
@@ -57,6 +63,32 @@ const modelsProbeSchema = z.object({
   reason: z.string().nullable(),
 });
 
+const adapterSqliteSchema = z.object({
+  available: z.boolean(),
+  version: z.string().nullable(),
+  reason: z.string().nullable(),
+});
+
+const adapterRuntimeSchema = z.object({
+  kind: z.enum(["node", "electron"]),
+  nodeVersion: z.string(),
+  electronVersion: z.string().nullable(),
+  platform: z.string(),
+  arch: z.string(),
+  execPath: z.string(),
+  sqlite: adapterSqliteSchema,
+});
+
+export const agyAdapterSchema = z.object({
+  available: z.boolean(),
+  version: z.string().nullable(),
+  entry: z.string().nullable(),
+  hookBundleDir: z.string().nullable(),
+  reason: z.string().nullable(),
+  fix: z.string().nullable(),
+  runtime: adapterRuntimeSchema.nullable(),
+});
+
 export const agyDiagnosticSchema = z.object({
   status: z.enum([
     "ready",
@@ -72,7 +104,7 @@ export const agyDiagnosticSchema = z.object({
   executableSource: z.enum(["explicit", "path"]).nullable(),
   configuredPath: z.string().nullable(),
   installedVersion: z.string().nullable(),
-  baselineVersion: z.string(),
+  baselineVersion: z.string().nullable(),
   meetsBaseline: z.boolean(),
   outdated: z.boolean(),
   loginCommand: z.string().nullable(),
@@ -86,6 +118,7 @@ export const agyDiagnosticSchema = z.object({
   forkProbe: forkProbeSchema.nullable(),
   hookProbe: hookProbeSchema.nullable(),
   modelsProbe: modelsProbeSchema.nullable(),
+  adapter: agyAdapterSchema,
 });
 
 export type AgyDiagnostic = z.infer<typeof agyDiagnosticSchema>;

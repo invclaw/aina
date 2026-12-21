@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   chmodSync,
   existsSync,
@@ -10,7 +11,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { text as readStreamText } from "node:stream/consumers";
 import { build } from "esbuild";
+import { describe, expect, test } from "vitest";
 import { adaptHookManifest, buildAntigravityAcp } from "../scripts/build.mjs";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -21,12 +25,12 @@ async function initializeAdapter(
   entry: string,
   env: Record<string, string | undefined>,
 ): Promise<Record<string, unknown>> {
-  const proc = Bun.spawn([process.execPath, entry], {
-    stdin: "pipe",
-    stdout: "pipe",
-    stderr: "pipe",
+  const proc = spawn(process.execPath, [entry], {
+    stdio: ["pipe", "pipe", "pipe"],
     env,
   });
+  const stderrPromise = readStreamText(proc.stderr);
+  const closed = once(proc, "close");
   try {
     proc.stdin.write(
       `${JSON.stringify({
@@ -36,30 +40,18 @@ async function initializeAdapter(
         params: { protocolVersion: 1, clientCapabilities: {} },
       })}\n`,
     );
-    await proc.stdin.flush();
-    const reader = proc.stdout.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        const message: unknown = JSON.parse(line);
-        if (isRecord(message) && message.id === 1 && isRecord(message.result)) {
-          reader.releaseLock();
-          return message.result;
-        }
+    for await (const line of createInterface({ input: proc.stdout })) {
+      if (!line.trim()) continue;
+      const message: unknown = JSON.parse(line);
+      if (isRecord(message) && message.id === 1 && isRecord(message.result)) {
+        return message.result;
       }
     }
-    const stderr = await new Response(proc.stderr).text();
+    const stderr = await stderrPromise;
     throw new Error(`No initialize response from ${entry}: ${stderr}`);
   } finally {
     proc.kill();
-    await proc.exited;
+    await closed;
   }
 }
 
@@ -71,12 +63,12 @@ describe("workspace antigravity-acp build", () => {
     );
     expect(() =>
       adaptHookManifest({
-        "agy-acp-steer": { PreInvocation: [{ command: "node ./bad.js" }] },
+        "agy-acp-steer": { PreInvocation: [{ command: "bun ./bad.ts" }] },
       }),
     ).toThrow(/Unexpected AGY hook command/);
   });
 
-  test("bundles self-contained adapter, ignores stale private bin/agy, probes real capabilities, and adapts hooks for bundled Bun", async () => {
+  test("bundles self-contained Node adapter and .mjs hooks, ignores stale private bin/agy, and probes real capabilities", async () => {
     const work = mkdtempSync(join(tmpdir(), "bb-agy-build-"));
     try {
       const outDir = join(work, "staged");
@@ -88,19 +80,25 @@ describe("workspace antigravity-acp build", () => {
       const entry = join(outDir, "agy-entry.mjs");
       const pluginDir = join(outDir, "plugin");
       expect(existsSync(entry)).toBe(true);
+      expect(existsSync(join(pluginDir, "steer-hook.mjs"))).toBe(true);
+      expect(existsSync(join(pluginDir, "schedule-hook.mjs"))).toBe(true);
       expect(existsSync(join(outDir, "node_modules"))).toBe(false);
       expect(existsSync(join(outDir, "LICENSE"))).toBe(true);
       expect(existsSync(join(outDir, "NOTICE"))).toBe(true);
       expect(existsSync(join(outDir, "BB-PLUGINS-LICENSE"))).toBe(true);
 
+      const bundleSource = readFileSync(entry, "utf8");
+      expect(bundleSource).not.toContain("bun:sqlite");
+
       const bbVersion = readFileSync(join(pluginDir, "bb-version"), "utf8");
       expect(bbVersion).toMatch(/^sha256:[a-f0-9]{64}$/);
 
-      const versionRun = Bun.spawnSync([process.execPath, entry, "--version"], {
+      const versionRun = spawnSync(process.execPath, [entry, "--version"], {
         env: { HOME: home, PATH: "/usr/bin:/bin", AGY_BIN: "/nonexistent" },
+        encoding: "utf8",
       });
-      expect(versionRun.exitCode).toBe(0);
-      expect(versionRun.stdout.toString().trim()).toMatch(/^\d+\.\d+\.\d+$/);
+      expect(versionRun.status).toBe(0);
+      expect(versionRun.stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
 
       if (process.platform === "win32") return;
 
@@ -166,6 +164,64 @@ esac
         bbVersion,
       );
 
+      const status = spawnSync(process.execPath, [entry, "status"], {
+        env: { HOME: home, PATH: "/usr/bin:/bin", AGY_BIN: fakeAgy },
+        encoding: "utf8",
+      });
+      expect(status.status).toBe(0);
+      const statusDiagnostic: unknown = JSON.parse(status.stdout);
+      expect(
+        isRecord(statusDiagnostic) && isRecord(statusDiagnostic.adapter)
+          ? statusDiagnostic.adapter.hookBundleDir
+          : null,
+      ).toBe(pluginDir);
+      const adapterRuntime =
+        isRecord(statusDiagnostic) && isRecord(statusDiagnostic.adapter)
+          ? statusDiagnostic.adapter.runtime
+          : undefined;
+      expect(isRecord(adapterRuntime) ? adapterRuntime.kind : undefined).toBe(
+        "node",
+      );
+      expect(
+        isRecord(adapterRuntime) && isRecord(adapterRuntime.sqlite)
+          ? adapterRuntime.sqlite.available
+          : undefined,
+      ).toBe(true);
+
+      const missingSqlite = spawnSync(process.execPath, [entry, "status"], {
+        env: {
+          HOME: home,
+          PATH: "/usr/bin:/bin",
+          AGY_BIN: fakeAgy,
+          NODE_OPTIONS: "--no-experimental-sqlite",
+        },
+        encoding: "utf8",
+      });
+      expect(missingSqlite.status).toBe(0);
+      const missingSqliteDiagnostic: unknown = JSON.parse(missingSqlite.stdout);
+      expect(
+        isRecord(missingSqliteDiagnostic)
+          ? missingSqliteDiagnostic.status
+          : undefined,
+      ).toBe("unknown");
+      const missingSqliteAdapter =
+        isRecord(missingSqliteDiagnostic) &&
+        isRecord(missingSqliteDiagnostic.adapter)
+          ? missingSqliteDiagnostic.adapter
+          : undefined;
+      expect(
+        isRecord(missingSqliteAdapter) &&
+          isRecord(missingSqliteAdapter.runtime) &&
+          isRecord(missingSqliteAdapter.runtime.sqlite)
+          ? missingSqliteAdapter.runtime.sqlite.available
+          : undefined,
+      ).toBe(false);
+      expect(
+        isRecord(missingSqliteAdapter)
+          ? missingSqliteAdapter.reason
+          : undefined,
+      ).toContain("node:sqlite");
+
       const cachedRaw: unknown = JSON.parse(
         readFileSync(join(stateDir, "models.json"), "utf8"),
       );
@@ -188,16 +244,17 @@ esac
         : [];
       expect(cachedValues).toEqual(["gemini-3.6-flash-medium"]);
 
-      const invalidExplicit = Bun.spawnSync([process.execPath, entry], {
+      const invalidExplicit = spawnSync(process.execPath, [entry], {
         env: {
           HOME: home,
           PATH: `${work}:/usr/bin:/bin`,
           AGY_BIN: join(work, "missing-agy"),
           AGY_ACP_STATE_DIR: stateDir,
         },
+        encoding: "utf8",
       });
-      expect(invalidExplicit.exitCode).not.toBe(0);
-      expect(invalidExplicit.stderr.toString()).toContain("missing-agy");
+      expect(invalidExplicit.status).not.toBe(0);
+      expect(invalidExplicit.stderr).toContain("missing-agy");
 
       const hooksRaw: unknown = JSON.parse(
         readFileSync(join(home, "hook", "hooks.json"), "utf8"),
@@ -217,19 +274,21 @@ esac
         isRecord(nestedHooks) && typeof nestedHooks.command === "string"
           ? nestedHooks.command
           : "";
-      expect(scheduleCommand).toContain("$BB_AGY_BUN");
+      expect(scheduleCommand).toContain("$BB_AGY_NODE");
+      expect(scheduleCommand).toContain("ELECTRON_RUN_AS_NODE=1");
 
-      const bbHookResult = Bun.spawnSync(["/bin/sh", "-c", scheduleCommand], {
+      const bbHookResult = spawnSync("/bin/sh", ["-c", scheduleCommand], {
         cwd: join(home, "hook"),
-        stdin: new TextEncoder().encode("{}"),
+        input: "{}",
         env: {
           PATH: "/usr/bin:/bin",
-          BB_AGY_BUN: process.execPath,
+          BB_AGY_NODE: process.execPath,
           AGY_ACP_USE_BB_AUTOMATIONS: "1",
         },
+        encoding: "utf8",
       });
-      expect(bbHookResult.exitCode).toBe(0);
-      expect(JSON.parse(bbHookResult.stdout.toString()).decision).toBe("deny");
+      expect(bbHookResult.status).toBe(0);
+      expect(JSON.parse(bbHookResult.stdout).decision).toBe("deny");
 
       const commands = [scheduleCommand];
       for (const event of ["PreInvocation", "PostInvocation"]) {
@@ -239,13 +298,14 @@ esac
         commands.push(rules[0].command);
       }
       for (const command of commands) {
-        const standaloneResult = Bun.spawnSync(["/bin/sh", "-c", command], {
+        const standaloneResult = spawnSync("/bin/sh", ["-c", command], {
           cwd: join(home, "hook"),
-          stdin: new TextEncoder().encode("{}"),
+          input: "{}",
           env: { PATH: "/usr/bin:/bin" },
+          encoding: "utf8",
         });
-        expect(standaloneResult.exitCode).toBe(0);
-        expect(JSON.parse(standaloneResult.stdout.toString())).toEqual({});
+        expect(standaloneResult.status).toBe(0);
+        expect(JSON.parse(standaloneResult.stdout)).toEqual({});
       }
     } finally {
       rmSync(work, { recursive: true, force: true });

@@ -228,6 +228,35 @@
       ],
       "outputs": [".bundled-runtime/**"]
     },
+
+    "bb-plugin-bb--provider-antigravity#build": {
+      "dependsOn": [
+        "topo",
+        "@bb/antigravity-acp#build",
+        "@bb/plugin-build#build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/antigravity-acp/agy-entry.mjs",
+        "$TURBO_ROOT$/packages/antigravity-acp/index.ts",
+        "$TURBO_ROOT$/packages/antigravity-acp/package.json",
+        "$TURBO_ROOT$/packages/antigravity-acp/plugin/**",
+        "$TURBO_ROOT$/packages/antigravity-acp/scripts/**",
+        "$TURBO_ROOT$/packages/antigravity-acp/src/**",
+        "$TURBO_ROOT$/packages/antigravity-acp/tsconfig.json"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "bb-plugin-bb--provider-antigravity#prepare:bundled": {
+      "dependsOn": ["topo", "build", "^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "dist/**",
+        "!.bundled-runtime/**",
+        "$TURBO_ROOT$/packages/plugin-registry/flavors/**"
+      ],
+      "outputs": [".bundled-runtime/**"]
+    },
     "@bb/bundled-plugins#build": {
       "dependsOn": [
         "^prepare:bundled",

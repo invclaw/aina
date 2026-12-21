@@ -1,4 +1,6 @@
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { Readable } from "node:stream";
 import { agent, methods, ndJsonStream } from "@agentclientprotocol/sdk";
 import pkg from "../../package.json";
 import { resolveAgyBinary } from "../agy/binary";
@@ -7,14 +9,14 @@ import { AgyAcpAgent } from "./agent";
 import { AcpClient } from "./client";
 
 function stdoutWritable(): WritableStream<Uint8Array> {
-  const sink = Bun.stdout.writer();
   return new WritableStream<Uint8Array>({
-    async write(chunk) {
-      await sink.write(chunk);
-      await sink.flush();
-    },
-    async close() {
-      await sink.end();
+    write(chunk) {
+      return new Promise<void>((resolve, reject) => {
+        process.stdout.write(chunk, (error) => {
+          if (error) reject(error);
+          else resolve();
+        });
+      });
     },
   });
 }
@@ -22,6 +24,20 @@ function stdoutWritable(): WritableStream<Uint8Array> {
 const raw = <T>() => ({ parse: (p: unknown) => p as T });
 
 type SetSessionModelParams = { sessionId?: string; modelId?: string };
+
+function resolveHookBundleDir(): string {
+  let directory = import.meta.dirname;
+  for (let depth = 0; depth < 4; depth += 1) {
+    for (const candidate of [
+      join(directory, "dist", "plugin"),
+      join(directory, "plugin"),
+    ]) {
+      if (existsSync(join(candidate, "hooks.json"))) return candidate;
+    }
+    directory = dirname(directory);
+  }
+  return join(import.meta.dirname, "plugin");
+}
 
 export function runAcp() {
   const skipNarration = process.argv.includes("--skip-narration");
@@ -36,13 +52,14 @@ export function runAcp() {
     skipNarration,
     version: pkg.version ?? "0.0.0",
     stateDir,
-    hookBundleDir: import.meta.filename.endsWith(".ts")
-      ? join(import.meta.dirname, "../../dist/plugin")
-      : join(import.meta.dirname, "plugin"),
+    hookBundleDir: resolveHookBundleDir(),
     env,
   });
 
-  const stream = ndJsonStream(stdoutWritable(), Bun.stdin.stream());
+  const stream = ndJsonStream(
+    stdoutWritable(),
+    Readable.toWeb(process.stdin) as unknown as ReadableStream<Uint8Array>,
+  );
 
   const connection = agent({ name: "agy-acp" })
     .onRequest(methods.agent.initialize, () => agentImpl.initialize())

@@ -7,50 +7,27 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { hookVersion, pluginFiles } from "../src/agy/hooks.ts";
+import {
+  hookVersion,
+  pluginFiles,
+  rewriteHookManifest,
+} from "../src/agy/hooks.ts";
 
 const PACKAGE_ROOT = resolve(import.meta.dirname, "..");
 const NOTICE_FILES = ["LICENSE", "NOTICE", "BB-PLUGINS-LICENSE"];
+const HOOK_ENTRIES = ["steer-hook", "schedule-hook"];
 
 export function adaptHookManifest(rawHooks) {
-  if (!rawHooks || typeof rawHooks !== "object" || Array.isArray(rawHooks)) {
-    throw new Error("Invalid AGY hook manifest");
-  }
-  const hooks = structuredClone(rawHooks);
-  const steerHooks = hooks["agy-acp-steer"];
-  if (
-    !steerHooks ||
-    typeof steerHooks !== "object" ||
-    Array.isArray(steerHooks)
-  ) {
-    throw new Error('Missing "agy-acp-steer" section in AGY hook manifest');
-  }
-  let adaptedCount = 0;
-  for (const group of Object.values(steerHooks)) {
-    if (!Array.isArray(group)) {
-      throw new Error("Invalid AGY hook group");
+  return rewriteHookManifest(rawHooks, (command) => {
+    if (typeof command !== "string" || !command.startsWith("node ./")) {
+      throw new Error(`Unexpected AGY hook command: ${command}`);
     }
-    for (const rule of group) {
-      const entries = Array.isArray(rule?.hooks) ? rule.hooks : [rule];
-      for (const hook of entries) {
-        if (
-          typeof hook?.command !== "string" ||
-          !hook.command.startsWith("bun ./")
-        ) {
-          throw new Error(`Unexpected AGY hook command: ${hook?.command}`);
-        }
-        hook.command =
-          'if [ -n "$BB_AGY_BUN" ]; then exec "$BB_AGY_BUN" ' +
-          hook.command.slice(4) +
-          "; else echo '{}'; fi";
-        adaptedCount += 1;
-      }
-    }
-  }
-  if (adaptedCount === 0) {
-    throw new Error('No hook commands found under "agy-acp-steer"');
-  }
-  return hooks;
+    return (
+      'if [ -n "$BB_AGY_NODE" ]; then ELECTRON_RUN_AS_NODE=1 exec "$BB_AGY_NODE" ' +
+      command.slice(5) +
+      "; else echo '{}'; fi"
+    );
+  });
 }
 
 export async function buildAntigravityAcp({
@@ -66,13 +43,16 @@ export async function buildAntigravityAcp({
   mkdirSync(pluginOutDir, { recursive: true });
 
   const result = await buildFn({
-    entryPoints: [join(sourceDir, "agy-entry.mjs")],
-    outfile: join(targetDir, "agy-entry.mjs"),
+    entryPoints: { "agy-entry": join(sourceDir, "agy-entry.mjs") },
+    outdir: targetDir,
+    entryNames: "[name]",
+    chunkNames: "chunks/adapter-[hash]",
+    outExtension: { ".js": ".mjs" },
     platform: "node",
-    target: "node24",
+    target: "node22",
     format: "esm",
     bundle: true,
-    external: ["bun:*"],
+    splitting: true,
     metafile: true,
     banner: {
       js: 'import { createRequire as bbAgyCreateRequire } from "node:module"; const require = bbAgyCreateRequire(import.meta.url);',
@@ -81,7 +61,18 @@ export async function buildAntigravityAcp({
 
   const sourcePluginDir = join(sourceDir, "plugin");
   for (const file of pluginFiles) {
+    if (file.endsWith(".mjs")) continue;
     copyFileSync(join(sourcePluginDir, file), join(pluginOutDir, file));
+  }
+  for (const hookName of HOOK_ENTRIES) {
+    await buildFn({
+      entryPoints: [join(sourcePluginDir, `${hookName}.ts`)],
+      outfile: join(pluginOutDir, `${hookName}.mjs`),
+      platform: "node",
+      target: "node22",
+      format: "esm",
+      bundle: true,
+    });
   }
   const adaptedHooks = adaptHookManifest(
     JSON.parse(readFileSync(join(sourcePluginDir, "hooks.json"), "utf8")),

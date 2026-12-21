@@ -1,6 +1,6 @@
 // @ts-nocheck
-import { Database } from "bun:sqlite";
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -57,30 +57,29 @@ describe("conversation/database", () => {
 
   test("ConversationDb.open returns null and logs error if steps table is missing", () => {
     const dbPath = conversationDbPath(tempDir, "no-steps");
-    const sqlite = new Database(dbPath);
-    sqlite.query("CREATE TABLE other (id INTEGER)").run();
+    const sqlite = new DatabaseSync(dbPath);
+    sqlite.exec("CREATE TABLE other (id INTEGER)");
     sqlite.close();
 
-    const errorMock = mock(() => {});
+    const errorMock = vi.fn();
     const originalError = console.error;
     console.error = errorMock;
-
-    const db = ConversationDb.open(tempDir, "no-steps");
-    expect(db).toBeNull();
-    expect(errorMock).toHaveBeenCalled();
-    expect(errorMock.mock.calls[0][0]).toContain("steps table not found");
-
-    console.error = originalError;
+    try {
+      const db = ConversationDb.open(tempDir, "no-steps");
+      expect(db).toBeNull();
+      expect(errorMock).toHaveBeenCalled();
+      expect(errorMock.mock.calls[0][0]).toContain("steps table not found");
+    } finally {
+      console.error = originalError;
+    }
   });
 
   test("ConversationDb.open succeeds if steps table exists", () => {
     const dbPath = conversationDbPath(tempDir, "valid");
-    const sqlite = new Database(dbPath);
-    sqlite
-      .query(
-        "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
-      )
-      .run();
+    const sqlite = new DatabaseSync(dbPath);
+    sqlite.exec(
+      "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
+    );
     sqlite.close();
 
     const db = ConversationDb.open(tempDir, "valid");
@@ -90,26 +89,24 @@ describe("conversation/database", () => {
 
   test("readAfter decodes rows correctly", () => {
     const dbPath = conversationDbPath(tempDir, "read");
-    const sqlite = new Database(dbPath);
-    sqlite
-      .query(
-        "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
-      )
-      .run();
+    const sqlite = new DatabaseSync(dbPath);
+    sqlite.exec(
+      "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
+    );
 
     const emptyPayload = StepPayload.encode(StepPayload.create({})).finish();
 
     sqlite
-      .query(
+      .prepare(
         "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
       )
       .run(1, 14, 0, emptyPayload);
 
     sqlite
-      .query(
+      .prepare(
         "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
       )
-      .run(2, 15, null, emptyPayload);
+      .run(2, 15, 0, emptyPayload);
 
     sqlite.close();
 
@@ -132,16 +129,14 @@ describe("conversation/database", () => {
 
   test("readRows one-shot read", () => {
     const dbPath = conversationDbPath(tempDir, "oneshot");
-    const sqlite = new Database(dbPath);
-    sqlite
-      .query(
-        "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
-      )
-      .run();
+    const sqlite = new DatabaseSync(dbPath);
+    sqlite.exec(
+      "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
+    );
 
     const emptyPayload = StepPayload.encode(StepPayload.create({})).finish();
     sqlite
-      .query(
+      .prepare(
         "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
       )
       .run(10, 23, 0, emptyPayload);
@@ -151,6 +146,25 @@ describe("conversation/database", () => {
     expect(rows).not.toBeNull();
     expect(rows!.length).toBe(1);
     expect(rows![0].idx).toBe(10);
+  });
+
+  test("readRows rejects malformed integer columns instead of defaulting to zero", () => {
+    const dbPath = conversationDbPath(tempDir, "malformed");
+    const sqlite = new DatabaseSync(dbPath);
+    sqlite.exec(
+      "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
+    );
+    const emptyPayload = StepPayload.encode(StepPayload.create({})).finish();
+    sqlite
+      .prepare(
+        "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
+      )
+      .run(1, 14, null, emptyPayload);
+    sqlite.close();
+
+    expect(() => readRows(tempDir, "malformed", 0)).toThrow(
+      /status is not an integer/,
+    );
   });
 
   test("readRows returns null for missing DB", () => {

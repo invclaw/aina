@@ -5,9 +5,12 @@ lifecycle hooks, and tests.
 
 ## Runtime
 
-- Built into a self-contained ESM bundle (`dist/agy-entry.mjs`) by esbuild for
-  execution under the bundled Bun runtime, with no install-time downloads,
-  private CLI copies, or external repository fetches.
+- Built by esbuild into a Node ESM entry (`dist/agy-entry.mjs` plus lazy chunks)
+- Run the built entry; the TypeScript source entry does not ship the compiled `.mjs` hook bundle
+  for execution on BB's Node runtime (Node for source, standalone and npm
+  installations; the Electron runtime used as Node for the desktop app), with
+  no install-time downloads, private CLI copies, or external repository
+  fetches.
 - Resolves an explicit `AGY_BIN` executable first, otherwise resolves `agy` from
   the execution host `PATH`, and uses that single resolved binary and account
   environment across authentication, discovery, execution, usage, forks, and
@@ -17,9 +20,9 @@ lifecycle hooks, and tests.
   probing (`--version`, `agy acp` `initialize`, `agy plugin list`, and
   `agy models`) using `1.5.28` as the full-support baseline without a version
   whitelist.
-- Ships the `agy-acp-steer` hook plugin (`plugin/`), adapted during build/staging
-  so hook commands invoke `$BB_AGY_BUN` and remain inert in standalone `agy` CLI
-  sessions.
+- Ships the `agy-acp-steer` hook plugin (`plugin/`), adapted during build so hook
+  commands run through `$BB_AGY_NODE` with `ELECTRON_RUN_AS_NODE=1` scoped
+  inside the command. Standalone `agy` CLI sessions remain inert.
 - Preserves ACP protocol fields required by BB and the `agy` CLI, including
   `cursor-acp/checkpoint` and `jetbrains.air.fork.messageId`.
 
@@ -78,8 +81,8 @@ A matching manual copy is adopted through the same install operation. The two
 revision in [NOTICE](NOTICE) and the formatted workspace import at `a46052fd4d`.
 Both use `hookVersion` before adapting the commands. Disabled plugins, manual
 copies with additional files and unrecognized same-name installations are left
-alone because AGY replaces the entire plugin directory. When running `bun index.ts`
-from source, build the package first to populate `dist/plugin`.
+alone because AGY replaces the entire plugin directory. Build the package first
+to populate `dist/plugin`; the built entry is the supported runtime.
 
 Host diagnostics and repair use `probeAgyCli({ env, hookBundleDir })` with the
 absolute `plugin` directory beside the bundled entry. Omitting `hookBundleDir`
@@ -88,6 +91,23 @@ performs a read-only registration probe. `hookProbe.repair` reports `installed`,
 `capabilities.steering` and `capabilities.scheduling` share the cause and retry
 instruction. Chat and forks are probed independently. Retry after resolving the
 cause to verify recovery, then start a fresh ACP connection for new capabilities.
+
+The built entry also serves the plugin's diagnostics actions:
+
+```sh
+node dist/agy-entry.mjs status
+node dist/agy-entry.mjs redetect
+node dist/agy-entry.mjs repair
+```
+
+Each action prints the same diagnostic JSON used by Settings, the `bb
+antigravity` CLI and the SDK. Its `adapter` field records the entry, hook bundle,
+adapter version and runtime (`node` or `electron`, Node and Electron versions,
+`node:sqlite` availability and SQLite version). Diagnostics never import
+`node:sqlite` at startup, so a runtime without the module still reports the
+cause and fix. The plugin resolves this entry from its own package assets, so
+source runs, desktop builds, npm/standalone packages and the Linux enhanced
+distribution use the same code.
 
 ## Scheduled continuations
 

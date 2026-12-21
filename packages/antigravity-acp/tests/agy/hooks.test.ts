@@ -1,6 +1,7 @@
-import { afterEach, expect, test } from "bun:test";
 import {
   cpSync,
+  existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   renameSync,
@@ -9,8 +10,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { afterEach, expect, test } from "vitest";
 import { buildAntigravityAcp } from "../../scripts/build.mjs";
 import { probeAgyCli } from "../../src/agy/cli";
+import { adaptHookManifestForWindows } from "../../src/agy/hooks";
 
 const homes: string[] = [];
 afterEach(() => {
@@ -48,13 +51,89 @@ case "$1 $2" in
 esac`,
     { mode: 0o755 },
   );
-  const probe = (hookBundleDir = pluginDir) =>
+  const probe = (
+    hookBundleDir = pluginDir,
+    extra?: {
+      platform?: NodeJS.Platform;
+      hookRuntime?: { execPath: string };
+    },
+  ) =>
     probeAgyCli({
       env: { HOME: home, AGY_BIN: binary, PATH: "/bin:/usr/bin" },
       hookBundleDir,
+      ...extra,
     });
   return { home, installed, pluginDir, bbVersion, probe };
 }
+
+test("adapts Windows hook manifests with quoted runtime paths and no shell syntax", () => {
+  const adapted = adaptHookManifestForWindows(
+    {
+      "agy-acp-steer": {
+        PreInvocation: [
+          {
+            type: "command",
+            command:
+              'if [ -n "$BB_AGY_NODE" ]; then ELECTRON_RUN_AS_NODE=1 exec "$BB_AGY_NODE" ./steer-hook.mjs pre; else echo \'{}\'; fi',
+            timeout: 10,
+          },
+        ],
+        PostInvocation: [
+          {
+            type: "command",
+            command: "node ./steer-hook.mjs post",
+            timeout: 10,
+          },
+        ],
+        PreToolUse: [
+          {
+            matcher: "^schedule$",
+            hooks: [
+              {
+                type: "command",
+                command: "node ./schedule-hook.mjs",
+                timeout: 10,
+              },
+            ],
+          },
+        ],
+      },
+    },
+    { execPath: "C:\\Program Files\\nodejs\\node.exe" },
+  );
+  const steer = adapted["agy-acp-steer"] as Record<string, any>;
+  expect(steer.PreInvocation[0].command).toBe(
+    '"C:\\Program Files\\nodejs\\node.exe" ./steer-hook.mjs pre',
+  );
+  expect(steer.PostInvocation[0].command).toBe(
+    '"C:\\Program Files\\nodejs\\node.exe" ./steer-hook.mjs post',
+  );
+  expect(steer.PreToolUse[0].hooks[0].command).toBe(
+    '"C:\\Program Files\\nodejs\\node.exe" ./schedule-hook.mjs',
+  );
+
+  const electronAdapted = adaptHookManifestForWindows(
+    {
+      "agy-acp-steer": {
+        PreInvocation: [
+          {
+            type: "command",
+            command: "node ./schedule-hook.mjs",
+            timeout: 10,
+          },
+        ],
+      },
+    },
+    {
+      execPath: "C:\\Users\\Alice\\AppData\\Local\\BB\\BB.exe",
+    },
+  );
+  const electronSteer = electronAdapted["agy-acp-steer"] as Record<string, any>;
+  expect(electronSteer.PreInvocation[0].command).toBe(
+    '"C:\\Users\\Alice\\AppData\\Local\\BB\\BB.exe" ./schedule-hook.mjs',
+  );
+  expect(electronSteer.PreInvocation[0].command).not.toContain("set ");
+});
 
 const unixTest = test.skipIf(process.platform === "win32");
 unixTest("repairs a dangling registration once", async () => {
@@ -75,9 +154,10 @@ unixTest(
     expect(diagnostic.capabilities.scheduling.reason).toMatch(
       /Reinstall BB\.$/,
     );
-    expect(await Bun.file(join(home, "installs")).exists()).toBe(false);
+    expect(existsSync(join(home, "installs"))).toBe(false);
   },
 );
+
 unixTest(
   "rejects a successful install with broken files, reports repair errors and recovers",
   async () => {
@@ -118,7 +198,59 @@ unixTest(
     const diagnostic = await probe();
     expect(diagnostic.capabilities.steering.reason).toMatch(/conflict/);
     expect(readFileSync(join(installed, "hooks.json"), "utf8")).toBe("custom");
-    expect(await Bun.file(join(home, "installs")).exists()).toBe(false);
+    expect(existsSync(join(home, "installs"))).toBe(false);
+  },
+);
+
+unixTest(
+  "upgrades a previous Bun-based BB hook registration to Node .mjs once without duplicates",
+  async () => {
+    const { home, installed, pluginDir, bbVersion, probe } = await fixture();
+    mkdirSync(installed, { recursive: true });
+    writeFileSync(
+      join(installed, "plugin.json"),
+      JSON.stringify({ name: "agy-acp-steer", description: "old bun hook" }),
+    );
+    writeFileSync(
+      join(installed, "hooks.json"),
+      JSON.stringify({
+        "agy-acp-steer": {
+          PreInvocation: [
+            {
+              type: "command",
+              command:
+                'if [ -n "$BB_AGY_BUN" ]; then exec "$BB_AGY_BUN" ./steer-hook.ts pre; else echo \'{}\'; fi',
+              timeout: 10,
+            },
+          ],
+        },
+      }),
+    );
+    writeFileSync(join(installed, "steer-hook.ts"), "// legacy bun steer hook");
+    writeFileSync(
+      join(installed, "schedule-hook.ts"),
+      "// legacy bun schedule hook",
+    );
+    writeFileSync(join(installed, "bb-version"), `sha256:${"b".repeat(64)}`);
+
+    const upgraded = await probe();
+    expect(upgraded.hookProbe?.repair).toBe("repaired");
+    expect(upgraded.capabilities.steering.available).toBe(true);
+    expect(upgraded.capabilities.scheduling.available).toBe(true);
+    expect(readFileSync(join(installed, "bb-version"), "utf8")).toBe(bbVersion);
+    expect(existsSync(join(installed, "steer-hook.mjs"))).toBe(true);
+    expect(existsSync(join(installed, "schedule-hook.mjs"))).toBe(true);
+    expect(existsSync(join(installed, "steer-hook.ts"))).toBe(false);
+    expect(existsSync(join(installed, "schedule-hook.ts"))).toBe(false);
+    const installedHooks = readFileSync(join(installed, "hooks.json"), "utf8");
+    expect(installedHooks).toContain("$BB_AGY_NODE");
+    expect(installedHooks).toContain("ELECTRON_RUN_AS_NODE=1");
+    expect(installedHooks).not.toContain("$BB_AGY_BUN");
+
+    const repeated = await probe();
+    expect(repeated.hookProbe?.repair).toBeUndefined();
+    expect(repeated.hookProbe?.available).toBe(true);
+    expect(readFileSync(join(home, "installs"), "utf8")).toBe(`${pluginDir}\n`);
   },
 );
 
@@ -126,25 +258,65 @@ unixTest(
   "adopts a matching manual install once and repairs damage after relocation",
   async () => {
     const { home, installed, pluginDir, bbVersion, probe } = await fixture();
-    cpSync(join(import.meta.dirname, "../../plugin"), installed, {
-      recursive: true,
-    });
-    cpSync(
-      join(import.meta.dirname, "manual-schedule-hook.ts.txt"),
-      join(installed, "schedule-hook.ts"),
-    );
+    cpSync(pluginDir, installed, { recursive: true });
+    rmSync(join(installed, "bb-version"));
+
     expect((await probe()).hookProbe?.repair).toBe("adopted");
     expect(readFileSync(join(installed, "bb-version"), "utf8")).toBe(bbVersion);
     const moved = join(home, "new release");
     renameSync(pluginDir, moved);
-    writeFileSync(join(installed, "schedule-hook.ts"), "broken");
+    writeFileSync(join(installed, "schedule-hook.mjs"), "broken");
     expect((await probe(moved)).hookProbe?.repair).toBe("repaired");
-    expect(readFileSync(join(installed, "schedule-hook.ts"))).toEqual(
-      readFileSync(join(moved, "schedule-hook.ts")),
+    expect(readFileSync(join(installed, "schedule-hook.mjs"))).toEqual(
+      readFileSync(join(moved, "schedule-hook.mjs")),
     );
     expect((await probe(moved)).hookProbe?.available).toBe(true);
     expect(readFileSync(join(home, "installs"), "utf8")).toBe(
       `${pluginDir}\n${moved}\n`,
+    );
+  },
+);
+
+unixTest(
+  "on win32 installs shell-free runtime-bound hooks once and repairs when execPath changes",
+  async () => {
+    const { home, installed, pluginDir, probe } = await fixture();
+    const firstExec = "C:\\Program Files\\BB\\node.exe";
+    const secondExec = "C:\\Users\\Dev\\AppData\\Local\\BB\\BB.exe";
+
+    const first = await probe(pluginDir, {
+      platform: "win32",
+      hookRuntime: { execPath: firstExec },
+    });
+    expect(first.hookProbe?.repair).toBe("installed");
+    expect(first.capabilities.steering.available).toBe(true);
+    expect(first.capabilities.scheduling.available).toBe(true);
+    const firstHooks = JSON.parse(
+      readFileSync(join(installed, "hooks.json"), "utf8"),
+    );
+    expect(firstHooks["agy-acp-steer"].PreInvocation[0].command).toBe(
+      `"${firstExec}" ./steer-hook.mjs pre`,
+    );
+
+    const repeated = await probe(pluginDir, {
+      platform: "win32",
+      hookRuntime: { execPath: firstExec },
+    });
+    expect(repeated.hookProbe?.repair).toBeUndefined();
+    expect(
+      readFileSync(join(home, "installs"), "utf8").trim().split("\n"),
+    ).toHaveLength(1);
+
+    const relocated = await probe(pluginDir, {
+      platform: "win32",
+      hookRuntime: { execPath: secondExec },
+    });
+    expect(relocated.hookProbe?.repair).toBe("repaired");
+    const secondHooks = JSON.parse(
+      readFileSync(join(installed, "hooks.json"), "utf8"),
+    );
+    expect(secondHooks["agy-acp-steer"].PreInvocation[0].command).toBe(
+      `"${secondExec}" ./steer-hook.mjs pre`,
     );
   },
 );

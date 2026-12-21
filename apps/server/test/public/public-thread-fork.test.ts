@@ -2431,14 +2431,16 @@ describe("fork branch point and inherited history", () => {
     expect(acpPlugin.status, acpPlugin.statusDetail ?? undefined).toBe(
       "running",
     );
-    await registerTestAcpProvider(server, {
-      id: "agy",
-      displayName: "Antigravity",
-      command: "bb-agy",
-      supportsCheckpoint: opts.supportsCheckpoint,
-      permissionModes: ["full"],
-      strictHistoricalFork: true,
-    });
+    const registration = server.deps.providerRegistry.get("acp-agy");
+    if (registration === null) throw new Error("Expected acp-agy registration");
+    registration.info.available = true;
+    registration.info.capabilities.supportsFork = true;
+    registration.info.capabilities.supportsSessionRewind =
+      opts.supportsCheckpoint;
+    registration.info.capabilities.strictHistoricalFork = true;
+    registration.serverCapabilities.fork = opts.supportsCheckpoint
+      ? "checkpoint"
+      : "tip";
   }
 
   it("preserves checkpoint boundaries for acp-agy checkpoint fork, Side Chat, and tip fork without contaminating the original", async () => {

@@ -1,17 +1,26 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyRecovery } from "./smoke.mjs";
 
-export async function prepareBaseline(runtime, env) {
+export async function prepareBaseline(runtime, env, options = {}) {
   await mkdir(env.HOME, { recursive: true });
-  await verifyRecovery(runtime, env);
-  const peer = fileURLToPath(new URL("./agy-peer.mjs", import.meta.url));
-  await writeFile(
-    join(runtime, "bin/bb-agy"),
-    `#!/bin/sh\nexec "${runtime}/bin/node" "${peer}" "$@"\n`,
-    { mode: 0o755 },
+  const hasEnhanced = existsSync(
+    join(runtime, "enhanced", "antigravity-acp", "agy-entry.mjs"),
+  );
+  if (options.verifyEnhanced !== false) {
+    if (hasEnhanced) {
+      await verifyRecovery(runtime, env);
+    } else {
+      console.log(
+        "Enhanced assets are absent; skipping enhanced recovery and using the ordinary package launch path.",
+      );
+    }
+  }
+  env.AGY_ACP_BASELINE_PEER = fileURLToPath(
+    new URL("./agy-peer.mjs", import.meta.url),
   );
 }
 

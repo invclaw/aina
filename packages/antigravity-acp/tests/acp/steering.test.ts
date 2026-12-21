@@ -1,12 +1,14 @@
 // @ts-nocheck
-import { Database } from "bun:sqlite";
-import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
-import { request } from "node:http";
+import { Agent as HttpAgent, request } from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { Adapter } from "../../src/acp/adapter";
 import type { AcpClient } from "../../src/acp/client";
+import { SteerIpc, SteerQueue, steerIpcPath } from "../../src/acp/steering";
+import * as processUtils from "../../src/agy/process";
 import { conversationDbPath } from "../../src/conversation/database";
 import { StepPayload } from "../../src/gen/steps";
 import { newSession } from "../../src/types/session";
@@ -42,12 +44,10 @@ function within<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
 }
 
 function createConversation(dir: string, id: string): void {
-  const sqlite = new Database(conversationDbPath(dir, id));
-  sqlite
-    .query(
-      "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
-    )
-    .run();
+  const sqlite = new DatabaseSync(conversationDbPath(dir, id));
+  sqlite.exec(
+    "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
+  );
   sqlite.close();
 }
 
@@ -55,9 +55,9 @@ function appendUser(dir: string, id: string, idx: number, text: string): void {
   const payload = StepPayload.encode(
     StepPayload.create({ userPrompt: { text } }),
   ).finish();
-  const sqlite = new Database(conversationDbPath(dir, id));
+  const sqlite = new DatabaseSync(conversationDbPath(dir, id));
   sqlite
-    .query(
+    .prepare(
       "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
     )
     .run(idx, 14, 3, payload);
@@ -126,8 +126,17 @@ async function claim(
 }
 
 function fakeAgy() {
-  const calls: Array<{ args: string[]; opts: any; child: any }> = [];
-  spyOn(Bun, "spawn").mockImplementation(((args: string[], opts: any) => {
+  const calls: Array<{
+    args: string[];
+    opts: { cwd: string; env?: Record<string, string> };
+    child: any;
+  }> = [];
+  vi.spyOn(processUtils, "spawnAgy").mockImplementation(((
+    _binary: string,
+    args: string[],
+    cwd: string,
+    env?: Record<string, string>,
+  ) => {
     let exit: (code: number) => void = () => {};
     const exited = new Promise<number>((resolve) => {
       exit = resolve;
@@ -135,10 +144,13 @@ function fakeAgy() {
     const child: any = {
       stderr: null,
       exited,
-      kill: () => exit(130),
+      kill: () => {
+        exit(130);
+        return true;
+      },
       finish: (code = 0) => exit(code),
     };
-    calls.push({ args, opts, child });
+    calls.push({ args, opts: { cwd, env }, child });
     return child;
   }) as any);
   return calls;
@@ -161,9 +173,72 @@ function tempSetup(): string {
 let dirs: string[] = [];
 
 afterEach(() => {
-  mock.restore();
+  vi.restoreAllMocks();
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
   dirs = [];
+});
+
+describe("steerIpcPath", () => {
+  test("selects a Windows named pipe on win32 and a Unix socket elsewhere", () => {
+    expect(steerIpcPath("win32", 4242, "abcd1234", "/tmp")).toBe(
+      "\\\\.\\pipe\\agy-acp-steer-4242-abcd1234",
+    );
+    expect(steerIpcPath("linux", 4242, "abcd1234", "/tmp")).toBe(
+      path.join("/tmp", "agy-acp-steer-4242-abcd1234.sock"),
+    );
+    expect(steerIpcPath("darwin", 4242, "abcd1234", "/var/tmp")).toBe(
+      path.join("/var/tmp", "agy-acp-steer-4242-abcd1234.sock"),
+    );
+  });
+});
+
+describe("SteerIpc lifecycle", () => {
+  test("closes cleanly with an active keep-alive client connection and removes the Unix socket", async () => {
+    const queue = new SteerQueue();
+    const ipc = await SteerIpc.create(
+      "owner-1",
+      queue,
+      () => true,
+      () => 0,
+    );
+    const agent = new HttpAgent({ keepAlive: true });
+    try {
+      const status = await new Promise<number>((resolve, reject) => {
+        const body = JSON.stringify({
+          conversationId: "c1",
+          initialNumSteps: 0,
+        });
+        const req = request(
+          {
+            agent,
+            socketPath: ipc.socketPath,
+            path: "/claim?event=pre",
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "content-length": Buffer.byteLength(body).toString(),
+              "x-agy-acp-owner": "owner-1",
+              connection: "keep-alive",
+            },
+          },
+          (res) => {
+            res.resume();
+            res.on("end", () => resolve(res.statusCode ?? 0));
+          },
+        );
+        req.on("error", reject);
+        req.end(body);
+      });
+      expect(status).toBe(200);
+      ipc.close();
+      if (process.platform !== "win32") {
+        expect(fs.existsSync(ipc.socketPath)).toBe(false);
+      }
+    } finally {
+      ipc.close();
+      agent.destroy();
+    }
+  });
 });
 
 describe.skipIf(process.platform === "win32")(
@@ -300,6 +375,7 @@ describe.skipIf(process.platform === "win32")(
           clientFor([]),
           true,
         );
+        await waitFor(() => calls.length === 1);
         const { AGY_ACP_STEER_IPC: socket, AGY_ACP_STEER_OWNER: owner } =
           calls[0]!.opts.env;
         appendUser(dir, "c1", 0, "FIRST");
@@ -506,6 +582,7 @@ describe.skipIf(process.platform === "win32")(
         adapter.setSteerAvailable(true);
         const session = newSession(dir);
         const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
+        await waitFor(() => calls.length === 1);
         const { AGY_ACP_STEER_IPC: socket, AGY_ACP_STEER_OWNER: owner } =
           calls[0]!.opts.env;
         appendUser(dir, "c1", 0, "FIRST");
@@ -862,6 +939,59 @@ describe.skipIf(process.platform === "win32")(
       expect(secondOutcome.error).toBeUndefined();
       calls[0]!.child.finish();
       await first;
+    });
+
+    test("cancelling while SteerIpc.create is pending closes the socket and does not spawn agy", async () => {
+      const dir = tempSetup();
+      createConversation(dir, "c1");
+      const calls = fakeAgy();
+      let releaseIpc!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        releaseIpc = resolve;
+      });
+      const realCreate = SteerIpc.create.bind(SteerIpc);
+      let createdIpc: SteerIpc | null = null;
+      vi.spyOn(SteerIpc, "create").mockImplementation(
+        async (owner, queue, onConversation, nextStepIndex) => {
+          const ipc = await realCreate(
+            owner,
+            queue,
+            onConversation,
+            nextStepIndex,
+          );
+          createdIpc = ipc;
+          await gate;
+          return ipc;
+        },
+      );
+
+      const adapter = new Adapter({
+        workingDir: dir,
+        binary: "agy",
+        conversationsDir: dir,
+        skipNarration: false,
+      });
+      adapter.setSteerAvailable(true);
+      const session = newSession(dir);
+      session.conversationId = "c1";
+
+      const runPromise = adapter.runPrompt(
+        "s1",
+        session,
+        "FIRST",
+        clientFor([]),
+      );
+      await waitFor(() => createdIpc !== null);
+
+      const closeSpy = vi.spyOn(createdIpc!, "close");
+      adapter.cancel("s1");
+      releaseIpc();
+
+      const outcome = await runPromise;
+      expect(outcome.stopReason).toBe("cancelled");
+      expect(calls).toHaveLength(0);
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+      expect(fs.existsSync(createdIpc!.socketPath)).toBe(false);
     });
   },
 );

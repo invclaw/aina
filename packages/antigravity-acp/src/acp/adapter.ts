@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
+import { text as readStreamText } from "node:stream/consumers";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import { buildAgyExecutionEnv } from "../agy/cli";
 import {
+  type AgyChildProcess,
   buildAgyArgs,
   extraArgsFromEnv,
   preparePromptArg,
@@ -69,7 +71,10 @@ export interface AdapterConfig {
   env?: NodeJS.ProcessEnv;
 }
 
-type AgyOutcome = PromptOutcome & { canContinue: boolean };
+type AgyOutcome = PromptOutcome & {
+  canContinue: boolean;
+  spawnFailed?: boolean;
+};
 
 interface ActiveRun {
   sessionId: string;
@@ -83,7 +88,7 @@ interface ActiveRun {
 }
 
 export class Adapter {
-  private readonly children = new Map<string, Bun.Subprocess>();
+  private readonly children = new Map<string, AgyChildProcess>();
   private readonly cancelled = new Set<string>();
   private readonly active = new Map<string, ActiveRun>();
   private steerAvailable = false;
@@ -123,7 +128,7 @@ export class Adapter {
     sessionId: string,
     session: Session,
     promptText: string,
-    client: AcpClient,
+    client: Pick<AcpClient, "update">,
     bridgeQueuesLateInputs = false,
   ): Promise<PromptOutcome> {
     const current = this.active.get(sessionId);
@@ -170,7 +175,10 @@ export class Adapter {
         );
         if (next.canContinue && !run.cancelled) continuing.resolve("queued");
         else {
-          const SteerError = continuingSubmitted ? SubmittedSteerError : Error;
+          const SteerError =
+            continuingSubmitted && !next.spawnFailed
+              ? SubmittedSteerError
+              : Error;
           continuing.reject(
             new SteerError(
               next.error ??
@@ -207,7 +215,7 @@ export class Adapter {
     run: ActiveRun,
     session: Session,
     promptText: string,
-    client: AcpClient,
+    client: Pick<AcpClient, "update">,
     onSubmitted?: () => void,
   ): Promise<AgyOutcome> {
     const { sessionId } = run;
@@ -244,20 +252,45 @@ export class Adapter {
     };
 
     const owner = randomUUID();
-    if (this.steerAvailable && process.platform !== "win32") {
+    if (this.steerAvailable && !run.cancelled) {
       try {
-        run.ipc = new SteerIpc(owner, run.queue, bindHookConversation, () => {
-          if (!poller) throw new Error("No active history reader");
-          return poller.nextStepIndex();
-        });
+        const createdIpc = await SteerIpc.create(
+          owner,
+          run.queue,
+          bindHookConversation,
+          () => {
+            if (!poller) throw new Error("No active history reader");
+            return poller.nextStepIndex();
+          },
+        );
+        if (run.cancelled) {
+          createdIpc.close();
+        } else {
+          run.ipc = createdIpc;
+        }
       } catch (error) {
         run.accepting = false;
         console.error(
           `[agy-acp] steering IPC unavailable: ${(error as Error).message}`,
         );
       }
-    } else if (this.steerAvailable) {
-      run.accepting = false;
+    }
+
+    if (run.cancelled) {
+      run.ipc?.close();
+      run.ipc = null;
+      if (tempFilePath) {
+        try {
+          if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
+        } catch {}
+      }
+      return {
+        stopReason: "cancelled",
+        conversationId: session.conversationId,
+        lastStepIdx: session.lastStepIdx,
+        hadUpdates: false,
+        canContinue: false,
+      };
     }
 
     const ipc = run.ipc;
@@ -265,13 +298,13 @@ export class Adapter {
       this.config.env ?? process.env,
       this.config.binary,
       {
-        BB_AGY_BUN: this.steerAvailable ? process.execPath : undefined,
+        BB_AGY_NODE: this.steerAvailable ? process.execPath : undefined,
         AGY_ACP_USE_BB_AUTOMATIONS: this.steerAvailable ? "1" : undefined,
         AGY_ACP_STEER_IPC: ipc?.socketPath,
         AGY_ACP_STEER_OWNER: ipc ? owner : undefined,
       },
     );
-    let child: Bun.Subprocess;
+    let child: AgyChildProcess;
     try {
       child = spawnAgy(this.config.binary, args, effectiveCwd, spawnEnv);
     } catch (err) {
@@ -289,6 +322,7 @@ export class Adapter {
         lastStepIdx: session.lastStepIdx,
         hadUpdates: false,
         canContinue: false,
+        spawnFailed: true,
         error: `failed to run agy: ${(err as Error).message}`,
       };
     }
@@ -297,7 +331,7 @@ export class Adapter {
 
     try {
       const stderrPromise = child.stderr
-        ? new Response(child.stderr as ReadableStream).text()
+        ? readStreamText(child.stderr).catch(() => "")
         : Promise.resolve("");
 
       const activePoller = new StreamPoller({
@@ -348,12 +382,33 @@ export class Adapter {
         }
       })();
 
-      const exitCode = await child.exited;
+      let exitCode: number;
+      let spawnError: Error | null = null;
+      try {
+        exitCode = await child.exited;
+      } catch (err) {
+        spawnError = err instanceof Error ? err : new Error(String(err));
+        exitCode = 1;
+      }
       ipc?.close();
       run.ipc = null;
-      if (exitCode !== 0) run.accepting = false;
+      if (spawnError || exitCode !== 0) run.accepting = false;
       polling = false;
       await loop;
+
+      if (spawnError) {
+        activePoller.close();
+        await stderrPromise;
+        return {
+          stopReason: "end_turn",
+          conversationId: session.conversationId,
+          lastStepIdx: session.lastStepIdx,
+          hadUpdates: false,
+          canContinue: false,
+          spawnFailed: true,
+          error: `failed to run agy: ${spawnError.message}`,
+        };
+      }
 
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
@@ -410,7 +465,7 @@ export class Adapter {
   private async steer(
     run: ActiveRun,
     promptText: string,
-    client: AcpClient,
+    client: Pick<AcpClient, "update">,
   ): Promise<PromptOutcome> {
     const fail = (error: string): PromptOutcome => ({
       stopReason: "end_turn",

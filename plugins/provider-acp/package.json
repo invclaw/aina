@@ -111,6 +111,8 @@
   "exports": {
     "./enhanced": "./src/enhanced.ts",
     "./enhanced-maintenance": "./src/enhanced-maintenance.ts",
+    "./agy-usage": "./src/agy-usage.ts",
+    "./maintenance-bridge": "./src/maintenance-bridge.ts",
     "./usage-source": "./src/usage-source.ts",
     "./antigravity-icon": "./src/antigravity-icon.tsx",
     "./enhanced-policy": "./src/enhanced-policy.ts"

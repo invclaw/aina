@@ -1,9 +1,27 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import type { ProviderUsageResult } from "@bb/provider-bridge-protocol";
 import { z } from "zod";
+
+type OpenCodeDatabase = import("node:sqlite").DatabaseSync;
+
+function loadDatabaseSync(): typeof import("node:sqlite").DatabaseSync {
+  const getBuiltinModule = (
+    process as NodeJS.Process & {
+      getBuiltinModule?: (
+        id: "node:sqlite",
+      ) => typeof import("node:sqlite") | undefined;
+    }
+  ).getBuiltinModule;
+  const module = getBuiltinModule?.("node:sqlite");
+  if (typeof module?.DatabaseSync !== "function") {
+    throw new Error(
+      "Reading OpenCode usage needs node:sqlite, which this runtime does not provide.",
+    );
+  }
+  return module.DatabaseSync;
+}
 
 const apiCredentialSchema = z.object({
   type: z.literal("api"),
@@ -75,10 +93,11 @@ async function openDatabase(env: NodeJS.ProcessEnv) {
       return null;
     throw error;
   }
+  const DatabaseSync = loadDatabaseSync();
   return new DatabaseSync(databasePath, { readOnly: true });
 }
 
-function readAccount(database: DatabaseSync) {
+function readAccount(database: OpenCodeDatabase) {
   const tables = database
     .prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('account', 'account_state')",
@@ -97,7 +116,7 @@ function readAccount(database: DatabaseSync) {
   return account;
 }
 
-function readStoredCredential(database: DatabaseSync) {
+function readStoredCredential(database: OpenCodeDatabase) {
   const table = database
     .prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'credential'",
@@ -134,7 +153,7 @@ function readStoredCredential(database: DatabaseSync) {
   return null;
 }
 
-function isOpenCode2Database(database: DatabaseSync): boolean {
+function isOpenCode2Database(database: OpenCodeDatabase): boolean {
   const table = database
     .prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'migration'",

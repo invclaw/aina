@@ -4,7 +4,20 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
-import { requiredHookRepair, verifiedBundleVersion } from "./hooks.ts";
+import {
+  adaptHookManifestForWindows,
+  type HookRuntimeTarget,
+  hookBundleFiles,
+  hookVersion,
+  pluginFiles,
+  requiredHookRepair,
+  verifiedBundleVersion,
+} from "./hooks.ts";
+import {
+  adapterRuntimeFix,
+  probeAdapterRuntime,
+  type AdapterRuntime,
+} from "./runtime.ts";
 
 export const AGY_FULL_SUPPORT_BASELINE = "1.5.28";
 export const AGY_STEER_PLUGIN_NAME = "agy-acp-steer";
@@ -28,6 +41,8 @@ interface AgyProbeOptions {
   cwd?: string;
   timeoutMs?: number;
   repairHooks?: boolean;
+  platform?: NodeJS.Platform;
+  hookRuntime?: HookRuntimeTarget;
 }
 
 export function parseAgyVersion(raw: string): ParsedAgyVersion | null {
@@ -106,8 +121,13 @@ export type AgyCliResolution =
     }
   | {
       ok: false;
-      kind: "invalid_explicit" | "not_installed";
-      reason: "not_found" | "not_file" | "not_executable" | "not_on_path";
+      kind: "invalid_explicit" | "not_installed" | "adapter_missing";
+      reason:
+        | "not_found"
+        | "not_file"
+        | "not_executable"
+        | "not_on_path"
+        | "adapter_missing";
       configuredPath: string | null;
       message: string;
     };
@@ -329,8 +349,11 @@ export function buildAgyExecutionEnv(
   baseEnv: NodeJS.ProcessEnv,
   resolvedPath: string,
   extra?: Record<string, string | undefined>,
+  options: { platform?: NodeJS.Platform } = {},
 ): Record<string, string> {
   const result = toStringEnv(baseEnv);
+  if ((options.platform ?? process.platform) !== "win32")
+    delete result.ELECTRON_RUN_AS_NODE;
   result.AGY_BIN = resolvedPath;
   if (extra) {
     for (const [key, value] of Object.entries(extra)) {
@@ -699,9 +722,9 @@ export async function probeAgyHook(
   if (!bundle || options.repairHooks === false || probe.status === "disabled")
     return probe;
   if (!probe.entry && probe.status !== "missing") return probe;
-  let version: string;
+  let bundleVersion: string;
   try {
-    version = verifiedBundleVersion(bundle);
+    bundleVersion = verifiedBundleVersion(bundle);
   } catch (error) {
     return {
       available: false,
@@ -710,12 +733,39 @@ export async function probeAgyHook(
       reason: `Cannot verify bundled Antigravity hooks. ${error instanceof Error ? error.message : String(error)} Reinstall BB.`,
     };
   }
+  const platform = options.platform ?? process.platform;
+  let stagedDir: string | null = null;
   let attempted = false;
   try {
-    const repair = requiredHookRepair(probe, version);
+    let installDir = bundle;
+    let expectedInstalledVersion = bundleVersion;
+    if (platform === "win32") {
+      stagedDir = fs.mkdtempSync(path.join(os.tmpdir(), "bb-agy-hook-"));
+      for (const file of pluginFiles) {
+        fs.copyFileSync(path.join(bundle, file), path.join(stagedDir, file));
+      }
+      const adaptedHooks = adaptHookManifestForWindows(
+        JSON.parse(fs.readFileSync(path.join(bundle, "hooks.json"), "utf8")),
+        options.hookRuntime ?? {
+          execPath: process.execPath,
+        },
+      );
+      fs.writeFileSync(
+        path.join(stagedDir, "hooks.json"),
+        JSON.stringify(adaptedHooks),
+      );
+      fs.writeFileSync(path.join(stagedDir, "bb-version"), bundleVersion);
+      expectedInstalledVersion = hookVersion(stagedDir);
+      installDir = stagedDir;
+    }
+    const repair = requiredHookRepair(
+      probe,
+      bundleVersion,
+      expectedInstalledVersion,
+    );
     if (!repair) return probe;
     attempted = true;
-    const result = await runCommand(binary, ["plugin", "install", bundle], {
+    const result = await runCommand(binary, ["plugin", "install", installDir], {
       env: buildAgyExecutionEnv(options.env ?? process.env, binary),
       cwd: options.cwd,
       timeoutMs: options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS,
@@ -727,7 +777,10 @@ export async function probeAgyHook(
           "AGY plugin install failed.",
       );
     probe = await inspectAgyHook(binary, options);
-    if (!probe.available || requiredHookRepair(probe, version)) {
+    if (
+      !probe.available ||
+      requiredHookRepair(probe, bundleVersion, expectedInstalledVersion)
+    ) {
       throw new Error(
         probe.reason ?? "Installed hook files do not match the BB bundle.",
       );
@@ -742,6 +795,12 @@ export async function probeAgyHook(
       ...(attempted ? { repair: "failed" } : {}),
       reason: `Steering and scheduling unavailable. ${cause.slice(0, 1024)} Retry Antigravity hook repair.`,
     };
+  } finally {
+    if (stagedDir) {
+      try {
+        fs.rmSync(stagedDir, { recursive: true, force: true });
+      } catch {}
+    }
   }
 }
 
@@ -922,12 +981,10 @@ interface AgyProbedCapabilities {
 export async function probeAgyCapabilities(
   binary: string,
   options: AgyProbeOptions & {
-    platform?: NodeJS.Platform;
     hookBundleDir?: string;
     repairHooks?: boolean;
   } = {},
 ): Promise<AgyProbedCapabilities> {
-  const platform = options.platform ?? process.platform;
   const versionProbe = await probeAgyVersion(binary, options);
   const [forkProbe, hookProbe] = await Promise.all([
     probeAgyFork(binary, {
@@ -941,7 +998,7 @@ export async function probeAgyCapabilities(
     : forkProbe.supported
       ? {}
       : undefined;
-  const steerAvailable = hookProbe.available && platform !== "win32";
+  const steerAvailable = hookProbe.available;
   return {
     installedVersion: versionProbe.installedVersion,
     parsedVersion: versionProbe.parsedVersion,
@@ -984,6 +1041,17 @@ export interface AgyCliDiagnostic {
   forkProbe: AgyForkProbeResult | null;
   hookProbe: AgyHookProbeResult | null;
   modelsProbe: AgyModelsProbeResult | null;
+  adapter: AgyAdapterDiagnostic;
+}
+
+export interface AgyAdapterDiagnostic {
+  available: boolean;
+  version: string | null;
+  entry: string | null;
+  hookBundleDir: string | null;
+  reason: string | null;
+  fix: string | null;
+  runtime: AdapterRuntime;
 }
 
 function unavailableCapabilities(reason: string): AgyCliCapabilities {
@@ -996,13 +1064,14 @@ function unavailableCapabilities(reason: string): AgyCliCapabilities {
   };
 }
 
-export async function probeAgyCli(
+async function probeAgyCliCore(
   options: ResolveAgyCliOptions & {
     timeoutMs?: number;
     hookBundleDir?: string;
     repairHooks?: boolean;
+    hookRuntime?: HookRuntimeTarget;
   } = {},
-): Promise<AgyCliDiagnostic> {
+): Promise<Omit<AgyCliDiagnostic, "adapter">> {
   const platform = options.platform ?? process.platform;
   const resolution = resolveAgyCli(options);
   if (!resolution.ok) {
@@ -1065,6 +1134,8 @@ export async function probeAgyCli(
     timeoutMs: options.timeoutMs,
     hookBundleDir: options.hookBundleDir,
     repairHooks: options.repairHooks,
+    platform,
+    hookRuntime: options.hookRuntime,
   });
   const [forkProbe, modelsProbe] = await Promise.all([
     probeAgyFork(resolution.path, {
@@ -1080,12 +1151,8 @@ export async function probeAgyCli(
     }),
   ]);
 
-  const steerReady = hookProbe.available && platform !== "win32";
-  const steerReason = steerReady
-    ? null
-    : platform === "win32"
-      ? "Mid-turn steering is not supported on Windows."
-      : hookProbe.reason;
+  const steerReady = hookProbe.available;
+  const steerReason = steerReady ? null : hookProbe.reason;
 
   const capabilities: AgyCliCapabilities = {
     chat: {
@@ -1163,4 +1230,115 @@ export async function probeAgyCli(
     hookProbe,
     modelsProbe,
   };
+}
+
+export interface AgyCliProbeOptions extends ResolveAgyCliOptions {
+  timeoutMs?: number;
+  hookBundleDir?: string;
+  repairHooks?: boolean;
+  hookRuntime?: HookRuntimeTarget;
+  adapterVersion?: string | null;
+  adapterEntry?: string | null;
+}
+
+function hookBundleProblem(dir: string | null): string | null {
+  if (dir === null) return null;
+  if (!hookBundleFiles.every((file) => fs.existsSync(path.join(dir, file)))) {
+    return `The bundled Antigravity hook directory is missing required files at ${dir}.`;
+  }
+  if (!fs.existsSync(path.join(dir, "bb-version"))) {
+    return `The bundled Antigravity hook directory is missing bb-version at ${dir}.`;
+  }
+  try {
+    verifiedBundleVersion(dir);
+    return null;
+  } catch (error) {
+    return `The bundled Antigravity hooks at ${dir} are damaged: ${
+      error instanceof Error ? error.message : String(error)
+    }`;
+  }
+}
+
+export function applyAdapterDiagnostic(
+  diagnostic: Omit<AgyCliDiagnostic, "adapter">,
+  runtime: AdapterRuntime,
+  options: AgyCliProbeOptions = {},
+): AgyCliDiagnostic {
+  const hookBundleDir = options.hookBundleDir ?? null;
+  const adapterEntry = options.adapterEntry ?? null;
+  const runtimeFix = adapterRuntimeFix(runtime);
+  const bundleProblem = hookBundleProblem(hookBundleDir);
+  const sqliteReason = runtime.sqlite.available
+    ? null
+    : `${runtime.sqlite.reason ?? "node:sqlite is unavailable."} Antigravity chat, forks, steering and scheduling need node:sqlite.`;
+  const reasons = [
+    sqliteReason,
+    bundleProblem !== null
+      ? `${bundleProblem} Steering and scheduling are unavailable.`
+      : null,
+  ].filter((value): value is string => value !== null);
+  const fix = runtimeFix
+    ? runtimeFix
+    : bundleProblem !== null
+      ? "Reinstall BB, or rebuild the Antigravity plugin assets with pnpm exec turbo run prepare:bundled --filter=bb-plugin-bb--provider-antigravity."
+      : null;
+  const available = bundleProblem === null && runtime.sqlite.available;
+  const hookReason =
+    bundleProblem !== null
+      ? `${bundleProblem} Steering and scheduling are unavailable. Reinstall BB.`
+      : null;
+  const capabilities =
+    hookReason !== null
+      ? {
+          ...diagnostic.capabilities,
+          steering: { available: false, reason: hookReason },
+          scheduling: { available: false, reason: hookReason },
+        }
+      : diagnostic.capabilities;
+  const adapter = {
+    available,
+    version: options.adapterVersion ?? null,
+    entry: adapterEntry,
+    hookBundleDir,
+    reason: reasons.join(" ") || null,
+    fix,
+    runtime,
+  };
+
+  if (sqliteReason !== null) {
+    const statusMessage = [diagnostic.statusMessage, ...reasons, fix]
+      .filter(Boolean)
+      .join(" ");
+    return {
+      ...diagnostic,
+      status: diagnostic.status === "ready" ? "unknown" : diagnostic.status,
+      statusMessage: statusMessage || sqliteReason,
+      capabilities: unavailableCapabilities(
+        [sqliteReason, fix].filter(Boolean).join(" "),
+      ),
+      adapter,
+    };
+  }
+
+  const statusMessage =
+    bundleProblem !== null
+      ? [diagnostic.statusMessage, ...reasons].filter(Boolean).join(" ")
+      : diagnostic.statusMessage;
+  return {
+    ...diagnostic,
+    statusMessage: statusMessage || null,
+    capabilities,
+    adapter,
+  };
+}
+
+export async function probeAgyCli(
+  options: AgyCliProbeOptions = {},
+): Promise<AgyCliDiagnostic> {
+  const runtime = await probeAdapterRuntime();
+  return applyAdapterDiagnostic(
+    await probeAgyCliCore(options),
+    runtime,
+    options,
+  );
 }
