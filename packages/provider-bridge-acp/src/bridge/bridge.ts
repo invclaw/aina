@@ -86,6 +86,9 @@ import {
   grokContextWindowSizeFromSessionModels,
   resolveAcpDialect,
   type AcpDialect,
+  type AcpDialectAgent,
+  type AcpDialectQuestionMatch,
+  type AcpDialectQuestionPlan,
   type AcpNativeQuestion,
 } from "../dialect.js";
 import {
@@ -149,6 +152,7 @@ import {
   acpWriteTextFileParamsSchema,
   type AcpContentBlock,
   type AcpPermissionOption,
+  type AcpToolCallUpdateEvent,
   type AcpToolKind,
 } from "../wire.js";
 import {
@@ -160,6 +164,7 @@ import {
   type AcpAgentRequestResponder,
 } from "./agent-connection.js";
 import type { AcpAgentCapabilities } from "../client/capabilities.js";
+import type { AcpForkAgent, AcpSessionFork } from "../fork.js";
 import {
   SESSION_STEERING,
   type AcpSessionSteering,
@@ -217,6 +222,12 @@ interface PendingAcpPermission {
   withdrawal: AbortController;
 }
 
+interface PendingDialectQuestion {
+  plan: AcpDialectQuestionPlan;
+  withdrawal: AbortController;
+  permission: PendingAcpPermission | undefined;
+}
+
 type AcpInputDelivery = "steer" | "interrupted" | "queued";
 
 interface AcpPendingTurnInput {
@@ -244,6 +255,7 @@ interface AcpTurnContext {
   inFlight: number;
   primarySubmitted: boolean;
   nativeSteerInFlight: AcpPendingTurnInput | undefined;
+  promptCheckpointId: string | undefined;
   everCancelled: boolean;
   failedMessage: string | undefined;
   finished: boolean;
@@ -255,7 +267,7 @@ interface AcpNativeConfigState {
   models: AcpSessionModels | undefined;
 }
 
-type AcpSessionRebuildCause = "cancel-error" | "lost-session";
+type AcpSessionRebuildCause = "cancel-error" | "lost-session" | "auth-error";
 
 interface AcpThreadSession {
   bbThreadId: string;
@@ -276,6 +288,8 @@ interface AcpThreadSession {
   supportsLoadSession: boolean;
   supportsResume: boolean;
   supportsCheckpointFork: boolean;
+  dialectFork: AcpSessionFork | undefined;
+  forkOrigin: { sourceProviderThreadId: string } | undefined;
   policy: AcpSessionPolicy;
   pendingInstructions: string | undefined;
   activePromptKind: "turn" | "compaction" | "agent" | null;
@@ -304,6 +318,7 @@ interface AcpThreadSession {
   stopping: boolean;
   turnSettled: Promise<void> | undefined;
   pendingPermissions: Set<PendingAcpPermission>;
+  pendingDialectQuestions: Map<string, PendingDialectQuestion>;
   sessionGrants: Set<string>;
   pendingElicitations: Map<AcpAgentRequestResponder, AbortController>;
   pendingToolCalls: Set<AbortController>;
@@ -371,6 +386,7 @@ const ACP_SESSION_BUSY_ERROR_CODE = -32003;
 const ACP_LOST_SESSION_MESSAGE =
   /\bsession\b(?:\s+\S+)?\s+not found|\bsession lock unavailable\b/i;
 const ACP_SESSION_SETUP_TIMEOUT_MS = 300_000;
+const ACP_FORK_DISCARD_TIMEOUT_MS = 10_000;
 const ACP_SESSION_CONFIG_TIMEOUT_MS = 60_000;
 const ACP_AUTHENTICATE_TIMEOUT_MS = 120_000;
 
@@ -1489,7 +1505,7 @@ async function loadSessionDiscoveredModels(
     );
     const models = buildModelCatalogFromConfigOptions(
       modelOption,
-      new Map([...declaredSupport, ...probedSupport]),
+      new Map([...probedSupport, ...declaredSupport]),
     ).map((model) =>
       model.description === ""
         ? { ...model, description: sessionDescriptions.get(model.id) ?? "" }
@@ -2228,6 +2244,189 @@ function respondPermission(
   pending.responder.result({ outcome: { outcome: "selected", optionId } });
 }
 
+function settleDialectQuestionPermission(
+  permission: PendingAcpPermission | undefined,
+  allow: boolean,
+): void {
+  if (permission === undefined) {
+    return;
+  }
+  if (!allow) {
+    permission.responder.result({ outcome: { outcome: "cancelled" } });
+    return;
+  }
+  const optionId = pickPermissionOptionId(permission.options, "allow_once");
+  if (optionId !== undefined) {
+    permission.responder.result({ outcome: { outcome: "selected", optionId } });
+    return;
+  }
+  permission.responder.result({ outcome: { outcome: "cancelled" } });
+}
+
+function answerDialectQuestionWithoutUser(
+  session: AcpThreadSession,
+  pending: PendingDialectQuestion,
+  cause: UnansweredInteractionCause,
+): void {
+  if (session.stopping || session.connection.exited) {
+    settleDialectQuestionPermission(pending.permission, false);
+    return;
+  }
+  sendThreadDeltas(session.bbThreadId, [
+    unansweredInteractionWarning({
+      cause,
+      answer: { kind: "value", value: "deny" },
+    }),
+  ]);
+  const agent = dialectAgent(session);
+  void pending.plan
+    .resolve(agent, { kind: "cancelled" })
+    .catch(() => undefined)
+    .finally(() => {
+      settleDialectQuestionPermission(pending.permission, false);
+    });
+}
+
+function handleDialectQuestion(
+  session: AcpThreadSession,
+  match: AcpDialectQuestionMatch,
+  permission?: PendingAcpPermission,
+): void {
+  if (session.stopping || session.cancelRequested) {
+    settleDialectQuestionPermission(permission, false);
+    return;
+  }
+  if (session.activePromptKind === "compaction") {
+    if (permission !== undefined) {
+      answerWithoutUser(
+        session,
+        permission.responder,
+        COMPACTION_QUESTION_CAUSE,
+      );
+      return;
+    }
+    sendThreadDeltas(session.bbThreadId, [
+      unansweredInteractionWarning({
+        cause: COMPACTION_QUESTION_CAUSE,
+        answer: { kind: "value", value: "deny" },
+      }),
+    ]);
+    if (match.kind === "question") {
+      void match.plan
+        .resolve(dialectAgent(session), { kind: "cancelled" })
+        .catch(() => undefined);
+    } else if (match.cancel !== undefined) {
+      void match.cancel(dialectAgent(session)).catch(() => undefined);
+    }
+    return;
+  }
+  if (match.kind === "invalid") {
+    const cause: UnansweredInteractionCause = {
+      kind: "unshowable-request",
+      detail: match.detail,
+    };
+    if (permission !== undefined) {
+      answerWithoutUser(session, permission.responder, cause);
+      return;
+    }
+    sendThreadDeltas(session.bbThreadId, [
+      unansweredInteractionWarning({
+        cause,
+        answer: { kind: "value", value: "deny" },
+      }),
+    ]);
+    if (match.cancel !== undefined) {
+      void match.cancel(dialectAgent(session)).catch(() => undefined);
+    }
+    return;
+  }
+
+  const { plan } = match;
+  const existing = session.pendingDialectQuestions.get(plan.toolCallId);
+  if (existing !== undefined) {
+    if (permission !== undefined && existing.permission === undefined) {
+      existing.permission = permission;
+    }
+    return;
+  }
+  if (session.activePromptKind === null) {
+    openAgentTurn(session);
+  }
+  const withdrawal = new AbortController();
+  const pending: PendingDialectQuestion = {
+    plan,
+    withdrawal,
+    permission,
+  };
+  session.pendingDialectQuestions.set(plan.toolCallId, pending);
+  releaseHeldSteerCancel(session);
+  void sendRuntimeRequest(
+    BRIDGE_INBOUND_REQUEST_METHODS.interactionRequest,
+    {
+      providerThreadId: session.providerThreadId,
+      threadId: session.bbThreadId,
+      turnId: null,
+      payload: plan.payload,
+    },
+    withdrawal.signal,
+  )
+    .then(async (result) => {
+      if (session.pendingDialectQuestions.get(plan.toolCallId) !== pending) {
+        return;
+      }
+      session.pendingDialectQuestions.delete(plan.toolCallId);
+      const resolution =
+        userQuestionPendingInteractionResolutionSchema.safeParse(result);
+      if (!resolution.success) {
+        answerDialectQuestionWithoutUser(session, pending, {
+          kind: "unreadable-resolution",
+        });
+        return;
+      }
+      const mapped = plan.mapResolution(resolution.data);
+      if (mapped.kind === "unmappable") {
+        answerDialectQuestionWithoutUser(session, pending, {
+          kind: "unmappable-answer",
+          detail: mapped.detail,
+        });
+        return;
+      }
+      const outcome = await plan.resolve(dialectAgent(session), {
+        kind: "answered",
+        answers: mapped.answers,
+      });
+      if (session.stopping || session.connection.exited) {
+        settleDialectQuestionPermission(pending.permission, false);
+        return;
+      }
+      if (outcome.kind === "unresolved") {
+        sendThreadDeltas(session.bbThreadId, [
+          unansweredInteractionWarning({
+            cause: { kind: "runtime-error", message: outcome.detail },
+            answer: { kind: "error" },
+          }),
+        ]);
+        settleDialectQuestionPermission(pending.permission, false);
+        return;
+      }
+      settleDialectQuestionPermission(
+        pending.permission,
+        outcome.allowPermission,
+      );
+    })
+    .catch((error: unknown) => {
+      if (session.pendingDialectQuestions.get(plan.toolCallId) !== pending) {
+        return;
+      }
+      session.pendingDialectQuestions.delete(plan.toolCallId);
+      answerDialectQuestionWithoutUser(
+        session,
+        pending,
+        runtimeErrorCause(error),
+      );
+    });
+}
+
 function withdrawPendingQuestions(
   session: AcpThreadSession,
   detail: string,
@@ -2235,8 +2434,10 @@ function withdrawPendingQuestions(
   const cause: UnansweredInteractionCause = { kind: "withdrawn", detail };
   const permissions = [...session.pendingPermissions];
   const elicitations = [...session.pendingElicitations];
+  const dialectQuestions = [...session.pendingDialectQuestions.values()];
   session.pendingPermissions.clear();
   session.pendingElicitations.clear();
+  session.pendingDialectQuestions.clear();
   for (const pending of permissions) {
     answerWithoutUser(session, pending.responder, cause);
     pending.withdrawal.abort();
@@ -2245,13 +2446,19 @@ function withdrawPendingQuestions(
     answerWithoutUser(session, responder, cause);
     withdrawal.abort();
   }
+  for (const pending of dialectQuestions) {
+    pending.withdrawal.abort();
+    answerDialectQuestionWithoutUser(session, pending, cause);
+  }
 }
 
 function cancelPendingPermissions(session: AcpThreadSession): void {
   const permissions = [...session.pendingPermissions];
   const elicitations = [...session.pendingElicitations];
+  const dialectQuestions = [...session.pendingDialectQuestions.values()];
   session.pendingPermissions.clear();
   session.pendingElicitations.clear();
+  session.pendingDialectQuestions.clear();
   for (const pending of permissions) {
     pending.responder.result({ outcome: { outcome: "cancelled" } });
     pending.withdrawal.abort();
@@ -2259,6 +2466,20 @@ function cancelPendingPermissions(session: AcpThreadSession): void {
   for (const [responder, withdrawal] of elicitations) {
     responder.result({ action: "cancel" });
     withdrawal.abort();
+  }
+  for (const pending of dialectQuestions) {
+    pending.withdrawal.abort();
+    if (pending.permission !== undefined) {
+      settleDialectQuestionPermission(pending.permission, false);
+    } else if (
+      !session.stopping &&
+      !session.connection.exited &&
+      session.providerThreadId !== ""
+    ) {
+      void pending.plan
+        .resolve(dialectAgent(session), { kind: "cancelled" })
+        .catch(() => undefined);
+    }
   }
 }
 
@@ -2405,6 +2626,30 @@ function handlePermissionRequest(
     options: parsed.data.options,
     withdrawal: new AbortController(),
   };
+
+  if (
+    !namesSessionBridgeTool(session, toolCall) &&
+    session.dialect.interruptionQuestion?.fromPermission !== undefined
+  ) {
+    const permissionEvent: AcpToolCallUpdateEvent | undefined =
+      toolCall?.toolCallId !== undefined
+        ? {
+            ...toolCall,
+            sessionUpdate: "tool_call",
+            toolCallId: bound?.toolCallId ?? toolCall.toolCallId,
+          }
+        : undefined;
+    const dialectQuestion = session.dialect.interruptionQuestion.fromPermission(
+      {
+        toolCall: permissionEvent,
+        startedToolCall: bound?.event,
+      },
+    );
+    if (dialectQuestion !== undefined) {
+      handleDialectQuestion(session, dialectQuestion, pending);
+      return;
+    }
+  }
 
   if (
     session.policy.permissionMode === "full" ||
@@ -2729,6 +2974,112 @@ function additionalSessionDirectories(
     : {};
 }
 
+function createForkAgent(connection: AcpAgentConnection): AcpForkAgent {
+  return {
+    request: (method, params, resultSchema, timeoutMs) =>
+      connection.request({
+        method,
+        params,
+        resultSchema,
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      }),
+  };
+}
+
+async function openTempForkSourceConnection(args: {
+  params: AcpSessionParams;
+  launchArgs: string[];
+  childEnv: Record<string, string | undefined>;
+  sourceProviderThreadId: string;
+  sourceLoadMeta: Readonly<Record<string, unknown>> | undefined;
+  agentLabel: string;
+  isAborted: () => boolean;
+}): Promise<AcpAgentConnection> {
+  const tempConnection = createBridgeAgentConnection({
+    command: args.params.agent.command,
+    args: args.launchArgs,
+    cwd: args.params.cwd,
+    env: args.childEnv,
+    recordThreadId: null,
+    requestMethods: [...ACP_CORE_CLIENT_REQUEST_METHODS],
+    onNotification: () => {},
+    onRequest: (_method, _params, responder) => {
+      responder.error(
+        -32601,
+        "ACP fork source connection does not handle agent requests",
+      );
+    },
+    onExit: () => {},
+  });
+  try {
+    const tempCapabilities = await requestAcpInitialize(tempConnection, {
+      fsAccess: true,
+    });
+    if (args.isAborted()) {
+      throw new Error(
+        `ACP session for thread "${args.params.threadId}" was released during fork setup`,
+      );
+    }
+    await authenticateAcpAgent({
+      connection: tempConnection,
+      env: args.childEnv,
+      capabilities: tempCapabilities,
+    });
+    if (args.isAborted()) {
+      throw new Error(
+        `ACP session for thread "${args.params.threadId}" was released during fork setup`,
+      );
+    }
+    const loadMethods = [
+      ...(tempCapabilities.session.resume ? ["session/resume"] : []),
+      ...(tempCapabilities.session.load ? ["session/load"] : []),
+    ];
+    if (loadMethods.length === 0) {
+      throw new Error(
+        `ACP agent "${args.agentLabel}" cannot load source session "${args.sourceProviderThreadId}" for fork without session/load or session/resume support.`,
+      );
+    }
+    let lastError: unknown;
+    let loaded = false;
+    for (const method of loadMethods) {
+      try {
+        await tempConnection.request({
+          method,
+          params: {
+            sessionId: args.sourceProviderThreadId,
+            cwd: args.params.cwd,
+            mcpServers: [],
+            ...additionalSessionDirectories(args.params, tempCapabilities),
+            ...(method === "session/load" && args.sourceLoadMeta !== undefined
+              ? { _meta: args.sourceLoadMeta }
+              : {}),
+          },
+          resultSchema: z.union([acpConfigStateResultSchema, z.null()]),
+          timeoutMs: ACP_SESSION_SETUP_TIMEOUT_MS,
+        });
+        loaded = true;
+        break;
+      } catch (error) {
+        lastError = error;
+        if (isAcpAuthRequiredResponse(error)) {
+          throw error;
+        }
+      }
+    }
+    if (!loaded) {
+      throw lastError instanceof Error
+        ? lastError
+        : new Error(
+            `ACP agent "${args.agentLabel}" could not load source session "${args.sourceProviderThreadId}" for fork.`,
+          );
+    }
+    return tempConnection;
+  } catch (error) {
+    await tempConnection.kill().catch(() => {});
+    throw error;
+  }
+}
+
 async function startAgentSession(
   request: AcpSessionStartRequest,
 ): Promise<AcpThreadSession> {
@@ -2825,6 +3176,10 @@ async function startAgentSession(
         removeSession(session);
         return;
       }
+      sendThreadDeltas(
+        session.bbThreadId,
+        session.translator.settleBackgroundTasks(session.bbThreadId),
+      );
       if (!connection.exitedCleanlyWhileIdle) {
         emitSessionError(
           session,
@@ -2856,6 +3211,8 @@ async function startAgentSession(
     supportsLoadSession: false,
     supportsResume: false,
     supportsCheckpointFork: false,
+    dialectFork: undefined,
+    forkOrigin: undefined,
     policy: {
       permissionMode: params.permissionMode,
       workspaceWriteRoots: params.workspaceWriteRoots,
@@ -2887,6 +3244,7 @@ async function startAgentSession(
     stopping: false,
     turnSettled: undefined,
     pendingPermissions: new Set(),
+    pendingDialectQuestions: new Map(),
     sessionGrants: new Set(),
     pendingElicitations: new Map(),
     pendingToolCalls: new Set(),
@@ -2895,10 +3253,24 @@ async function startAgentSession(
   };
   sessionsByBbThreadId.set(bbThreadId, session);
 
+  let tempSourceConnection: AcpAgentConnection | undefined;
+  let dialectForkCleanup:
+    | {
+        agent: AcpForkAgent;
+        sourceSessionId: string;
+        discardSessionId: string;
+        fork: AcpSessionFork;
+      }
+    | undefined;
+
   try {
+    const hasInjectedUserQuestion = (params.dynamicTools ?? []).some(
+      (tool) => tool.name === "AskUserQuestion",
+    );
     const capabilities = await requestAcpInitialize(connection, {
       fsAccess: true,
       elicitation: true,
+      meta: dialect.clientCapabilitiesMeta?.({ hasInjectedUserQuestion }),
     });
     session.capabilities = capabilities;
     session.steering = capabilities.steering
@@ -2922,8 +3294,14 @@ async function startAgentSession(
     session.supportsImageInput = capabilities.prompt.image;
     const supportsLoadSession = capabilities.session.load;
     const supportsResume = capabilities.session.resume;
-    const supportsFork = capabilities.session.fork;
-    session.supportsCheckpointFork = capabilities.session.checkpointFork;
+    const dialectFork = capabilities.session.fork
+      ? undefined
+      : dialect.fork?.(capabilities);
+    session.dialectFork = dialectFork;
+    const supportsFork = capabilities.session.fork || dialectFork !== undefined;
+    session.supportsCheckpointFork =
+      capabilities.session.checkpointFork ||
+      dialectFork?.supportsCheckpoint === true;
     if (request.kind === "fork" && !supportsFork) {
       throw new Error(
         `ACP agent "${agentLabel}" does not advertise session/fork support.`,
@@ -2960,58 +3338,135 @@ async function startAgentSession(
       const source = getSessionByProviderThreadId(
         request.sourceProviderThreadId,
       );
-      const handoffSource =
-        source !== undefined &&
-        !source.stopping &&
-        !source.connection.exited &&
-        source.capabilities?.session.fork === true &&
-        (request.sourceProviderCheckpointId === undefined ||
-          source.capabilities.session.checkpointFork === true) &&
-        source.capabilities.session.close === true &&
-        (capabilities.session.resume || supportsLoadSession)
-          ? source
-          : undefined;
-      const forkedSession = await (
-        handoffSource?.connection ?? connection
-      ).request({
-        method: "session/fork",
-        params: {
-          sessionId: request.sourceProviderThreadId,
+      if (dialectFork !== undefined) {
+        if (
+          dialectFork.requiresSourceOwnership &&
+          !capabilities.session.resume &&
+          !supportsLoadSession
+        ) {
+          throw new Error(
+            `ACP agent "${agentLabel}" cannot load a forked session without session/load or session/resume support.`,
+          );
+        }
+        const liveSource =
+          source !== undefined &&
+          !source.stopping &&
+          !source.connection.exited &&
+          source.rebuildBeforeNextPrompt === null &&
+          source.providerThreadId === request.sourceProviderThreadId
+            ? source
+            : undefined;
+        let forkConnection: AcpAgentConnection;
+        if (dialectFork.requiresSourceOwnership) {
+          if (liveSource !== undefined) {
+            forkConnection = liveSource.connection;
+          } else {
+            tempSourceConnection = await openTempForkSourceConnection({
+              params,
+              launchArgs: launch.args,
+              childEnv,
+              sourceProviderThreadId: request.sourceProviderThreadId,
+              sourceLoadMeta: dialectFork.sourceLoadMeta,
+              agentLabel,
+              isAborted: () => session.stopping,
+            });
+            forkConnection = tempSourceConnection;
+          }
+        } else {
+          forkConnection = connection;
+        }
+        const forkAgent = createForkAgent(forkConnection);
+        const forkedSession = await dialectFork.fork(forkAgent, {
+          sourceSessionId: request.sourceProviderThreadId,
           cwd: params.cwd,
-          mcpServers: handoffSource === undefined ? mcpServers : [],
-          ...(request.sourceProviderCheckpointId !== undefined
-            ? {
-                _meta: {
-                  "cursor-acp/checkpoint": request.sourceProviderCheckpointId,
-                },
-              }
-            : {}),
-          ...additionalSessionDirectories(params, capabilities),
-        },
-        resultSchema: acpSessionForkResultSchema,
-        timeoutMs: ACP_SESSION_SETUP_TIMEOUT_MS,
-      });
-      if (
-        forkedSession.sessionId === request.sourceProviderThreadId ||
-        getSessionByProviderThreadId(forkedSession.sessionId) !== undefined
-      ) {
-        throw new Error(
-          `ACP agent "${agentLabel}" returned an active session ID for session/fork.`,
-        );
-      }
-      loadedConfigOptions = forkedSession.configOptions;
-      loadedModels = forkedSession.models;
-      if (handoffSource === undefined) {
-        sessionId = forkedSession.sessionId;
-        rememberGrokContextWindow(session, forkedSession.models);
-      } else {
-        forkHandoffProviderThreadId = forkedSession.sessionId;
-        await handoffSource.connection.request({
-          method: "session/close",
-          params: { sessionId: forkedSession.sessionId },
-          resultSchema: z.unknown(),
+          ...(request.sourceProviderCheckpointId === undefined
+            ? {}
+            : { checkpointId: request.sourceProviderCheckpointId }),
           timeoutMs: ACP_SESSION_SETUP_TIMEOUT_MS,
         });
+        if (
+          forkedSession.sessionId === request.sourceProviderThreadId ||
+          getSessionByProviderThreadId(forkedSession.sessionId) !== undefined
+        ) {
+          throw new Error(
+            `ACP agent "${agentLabel}" returned an active session ID for session/fork.`,
+          );
+        }
+        if (dialectFork.discard !== undefined) {
+          dialectForkCleanup = {
+            agent: forkAgent,
+            sourceSessionId: request.sourceProviderThreadId,
+            discardSessionId: forkedSession.sessionId,
+            fork: dialectFork,
+          };
+        }
+        if (session.stopping) {
+          throw new Error(
+            `ACP session for thread "${bbThreadId}" was released during construction`,
+          );
+        }
+        loadedConfigOptions = forkedSession.configOptions;
+        loadedModels = forkedSession.models;
+        if (dialectFork.requiresSourceOwnership) {
+          forkHandoffProviderThreadId = forkedSession.sessionId;
+        } else {
+          sessionId = forkedSession.sessionId;
+          rememberGrokContextWindow(session, forkedSession.models);
+        }
+      } else {
+        const handoffSource =
+          source !== undefined &&
+          !source.stopping &&
+          !source.connection.exited &&
+          source.capabilities?.session.fork === true &&
+          (request.sourceProviderCheckpointId === undefined ||
+            source.capabilities.session.checkpointFork === true) &&
+          source.capabilities.session.close === true &&
+          (capabilities.session.resume || supportsLoadSession)
+            ? source
+            : undefined;
+        const forkedSession = await (
+          handoffSource?.connection ?? connection
+        ).request({
+          method: "session/fork",
+          params: {
+            sessionId: request.sourceProviderThreadId,
+            cwd: params.cwd,
+            mcpServers: handoffSource === undefined ? mcpServers : [],
+            ...(request.sourceProviderCheckpointId !== undefined
+              ? {
+                  _meta: {
+                    "cursor-acp/checkpoint": request.sourceProviderCheckpointId,
+                  },
+                }
+              : {}),
+            ...additionalSessionDirectories(params, capabilities),
+          },
+          resultSchema: acpSessionForkResultSchema,
+          timeoutMs: ACP_SESSION_SETUP_TIMEOUT_MS,
+        });
+        if (
+          forkedSession.sessionId === request.sourceProviderThreadId ||
+          getSessionByProviderThreadId(forkedSession.sessionId) !== undefined
+        ) {
+          throw new Error(
+            `ACP agent "${agentLabel}" returned an active session ID for session/fork.`,
+          );
+        }
+        loadedConfigOptions = forkedSession.configOptions;
+        loadedModels = forkedSession.models;
+        if (handoffSource === undefined) {
+          sessionId = forkedSession.sessionId;
+          rememberGrokContextWindow(session, forkedSession.models);
+        } else {
+          forkHandoffProviderThreadId = forkedSession.sessionId;
+          await handoffSource.connection.request({
+            method: "session/close",
+            params: { sessionId: forkedSession.sessionId },
+            resultSchema: z.unknown(),
+            timeoutMs: ACP_SESSION_SETUP_TIMEOUT_MS,
+          });
+        }
       }
     }
     const resumeProviderThreadId =
@@ -3176,6 +3631,16 @@ async function startAgentSession(
         `ACP agent "${agentLabel}" exited while its session was being set up`,
       );
     }
+    dialectForkCleanup = undefined;
+    if (request.kind === "fork") {
+      session.forkOrigin = {
+        sourceProviderThreadId: request.sourceProviderThreadId,
+      };
+    }
+    if (tempSourceConnection !== undefined) {
+      await tempSourceConnection.kill().catch(() => {});
+      tempSourceConnection = undefined;
+    }
     session.providerThreadId = sessionId;
     bbThreadIdByProviderThreadId.set(sessionId, bbThreadId);
     sendNotification(BRIDGE_NOTIFICATION_METHODS.threadIdentity, {
@@ -3215,6 +3680,26 @@ async function startAgentSession(
     session.stopping = true;
     session.deferStartEmit = undefined;
     await connection.kill();
+    if (dialectForkCleanup !== undefined) {
+      try {
+        await dialectForkCleanup.fork.discard?.(dialectForkCleanup.agent, {
+          sourceSessionId: dialectForkCleanup.sourceSessionId,
+          discardSessionId: dialectForkCleanup.discardSessionId,
+          timeoutMs: ACP_FORK_DISCARD_TIMEOUT_MS,
+        });
+      } catch (cleanupError) {
+        process.stderr.write(
+          `acp bridge: failed to discard forked session "${dialectForkCleanup.discardSessionId}": ${
+            cleanupError instanceof Error
+              ? cleanupError.message
+              : String(cleanupError)
+          }\n`,
+        );
+      }
+    }
+    if (tempSourceConnection !== undefined) {
+      await tempSourceConnection.kill().catch(() => {});
+    }
     removeSession(session);
     throw withAcpSignInGuidance(error, {
       command: params.agent.command,
@@ -3254,6 +3739,10 @@ async function stopSession(
     }
   }
   settleInterruptedPrompt(session);
+  sendThreadDeltas(
+    session.bbThreadId,
+    session.translator.settleBackgroundTasks(session.bbThreadId),
+  );
 
   await session.connection.kill();
   removeSession(session);
@@ -3312,6 +3801,7 @@ function clearAgentTurnQuietTimer(session: AcpThreadSession): void {
 function agentTurnHasOpenWork(session: AcpThreadSession): boolean {
   return (
     session.pendingPermissions.size > 0 ||
+    session.pendingDialectQuestions.size > 0 ||
     session.pendingElicitations.size > 0 ||
     session.pendingToolCalls.size > 0 ||
     session.openAgentCompactionIds.size > 0 ||
@@ -3558,16 +4048,24 @@ async function releaseSession(session: AcpThreadSession): Promise<void> {
     "ACP session released before the steer was sent",
   );
   cancelPendingPermissions(session);
+  sendThreadDeltas(
+    session.bbThreadId,
+    session.translator.settleBackgroundTasks(session.bbThreadId),
+  );
   await session.connection.kill();
   removeSession(session);
 }
 
-function steerAgent(session: AcpThreadSession): AcpSteerAgent {
+function dialectAgent(session: AcpThreadSession): AcpDialectAgent {
   return {
     sessionId: session.providerThreadId,
     request: (method, params, resultSchema) =>
       session.connection.request({ method, params, resultSchema }),
   };
+}
+
+function steerAgent(session: AcpThreadSession): AcpSteerAgent {
+  return dialectAgent(session);
 }
 
 function requestSteerCancel(
@@ -3605,6 +4103,7 @@ function requestSteerCancel(
 function toolCallRunning(session: AcpThreadSession): boolean {
   return (
     session.pendingPermissions.size === 0 &&
+    session.pendingDialectQuestions.size === 0 &&
     session.pendingElicitations.size === 0 &&
     session.translator.hasOpenToolCalls({ threadId: session.bbThreadId })
   );
@@ -3764,6 +4263,9 @@ function submitTurnPrompt(
     request = (async () => {
       let busyRetries = 0;
       for (;;) {
+        if (!nativeSteer) {
+          ctx.promptCheckpointId = undefined;
+        }
         try {
           return await session.connection.request({
             method: "session/prompt",
@@ -3989,6 +4491,7 @@ function drainQueuedInputs(
     ctx.primarySubmitted &&
     (session.steeringInterrupt ||
       session.pendingPermissions.size > 0 ||
+      session.pendingDialectQuestions.size > 0 ||
       toolCallRunning(session)) &&
     session.queuedInputs.some((queued) => queued.interrupt)
   ) {
@@ -4101,6 +4604,13 @@ function finishTurn(
   });
 }
 
+const ACP_AUTH_REQUIRED_MESSAGE =
+  /\b(?:authentication required|not authenticated|please use \/login|sign in)\b/i;
+
+function isAuthRequiredMessage(message: string): boolean {
+  return ACP_AUTH_REQUIRED_MESSAGE.test(message);
+}
+
 function isLostSessionError(error: unknown): boolean {
   return (
     error instanceof AcpAgentResponseError &&
@@ -4199,6 +4709,7 @@ function runTurn(
     inFlight: 0,
     primarySubmitted: false,
     nativeSteerInFlight: undefined,
+    promptCheckpointId: undefined,
     everCancelled: false,
     failedMessage: undefined,
     finished: false,
@@ -4275,9 +4786,20 @@ function runTurn(
       try {
         const result = await promptResult;
         stopReason = result.stopReason;
+        const promptError = session.dialect.promptResultError?.(result);
+        if (promptError !== undefined) {
+          ctx.failedMessage ??= promptError;
+          if (isAuthRequiredMessage(promptError)) {
+            session.rebuildBeforeNextPrompt ??= "auth-error";
+          }
+        }
         emitPromptTokenUsage(session, result);
-        if (session.supportsCheckpointFork && stopReason === "end_turn")
-          providerCheckpointId = result._meta?.["cursor-acp/checkpoint"];
+        if (session.supportsCheckpointFork && stopReason === "end_turn") {
+          providerCheckpointId =
+            session.dialectFork?.checkpointFromPromptResult?.(result) ??
+            ctx.promptCheckpointId ??
+            result._meta?.["cursor-acp/checkpoint"];
+        }
         const grokUsage = grokContextUsageFromPromptResult(result);
         if (grokUsage !== undefined) {
           emitGrokContextWindow(session, grokUsage.used);
@@ -4499,7 +5021,9 @@ async function rebuildAgentSession(
       ? "The ACP agent failed during cancellation; its session was rebuilt before continuing."
       : session.rebuildBeforeNextPrompt === "lost-session"
         ? "The ACP agent lost its session; the session was rebuilt before continuing."
-        : "Execution settings changed; the ACP session was rebuilt to apply them.";
+        : session.rebuildBeforeNextPrompt === "auth-error"
+          ? "The ACP agent required sign-in; its session was rebuilt before continuing."
+          : "Execution settings changed; the ACP session was rebuilt to apply them.";
   const queuedInputs = session.queuedInputs.splice(0);
   const continuingTurn = session.activePromptKind === "turn";
   if (continuingTurn) {
@@ -4617,19 +5141,23 @@ function startCompaction(
       if (grokUsage !== undefined) {
         emitGrokContextWindow(session, grokUsage.used);
       }
+      const promptError = session.dialect.promptResultError?.(result);
       finish(
-        result.stopReason === "end_turn"
-          ? (session.compactionUpdateOutcome ??
+        promptError !== undefined
+          ? { status: "failed", error: promptError }
+          : result.stopReason === "end_turn"
+            ? (session.compactionUpdateOutcome ??
               compactionOutcomeForEndTurn(
                 session.dialect,
                 session.compactionAgentMessage,
+                result,
               ))
-          : result.stopReason === "cancelled"
-            ? { status: "interrupted" }
-            : {
-                status: "failed",
-                error: `Agent stopped compaction: ${result.stopReason}`,
-              },
+            : result.stopReason === "cancelled"
+              ? { status: "interrupted" }
+              : {
+                  status: "failed",
+                  error: `Agent stopped compaction: ${result.stopReason}`,
+                },
       );
     })
     .catch((error: unknown) => {
@@ -4777,6 +5305,22 @@ function handleSessionUpdateNotification(
     return;
   }
   if (parsed.data.sessionId !== session.providerThreadId) {
+    return;
+  }
+  if (session.activePromptKind === "turn" && session.turn !== undefined) {
+    const checkpoint = session.dialectFork?.checkpointFromSessionUpdate?.(
+      parsed.data.update,
+    );
+    if (checkpoint !== undefined) {
+      session.turn.promptCheckpointId = checkpoint;
+    }
+  }
+  const dialectQuestion =
+    session.dialect.interruptionQuestion?.fromSessionUpdate?.(
+      parsed.data.update,
+    );
+  if (dialectQuestion !== undefined) {
+    handleDialectQuestion(session, dialectQuestion);
     return;
   }
   if (parsed.data.update.sessionUpdate === "config_option_update") {
@@ -5102,6 +5646,8 @@ function maintenanceTarget(
 ): {
   maintenance: AcpMaintenanceDialect | undefined;
   command: string | null;
+  args: readonly string[];
+  cwd?: string;
   dialectId: string;
   env: NodeJS.ProcessEnv;
 } {
@@ -5113,6 +5659,8 @@ function maintenanceTarget(
   return {
     maintenance: dialect.maintenance,
     command: launchSpec?.command ?? null,
+    args: launchSpec?.args ?? [],
+    ...(launchSpec?.cwd === undefined ? {} : { cwd: launchSpec.cwd }),
     dialectId: dialect.id,
     env: buildProviderCliEnv({ ...launchSpec?.env, ...envVars }),
   };
@@ -5375,9 +5923,109 @@ async function handleRequest(
       return;
     }
 
-    case "thread/discard":
+    case "thread/discard": {
+      unrestoredThreads.delete(request.params.threadId);
+      const session = sessionsByBbThreadId.get(request.params.threadId);
+      const forkOrigin = session?.forkOrigin;
+      const dialectFork = session?.dialectFork;
+      if (session) {
+        await releaseSession(session);
+      }
+      if (forkOrigin !== undefined && dialectFork?.discard !== undefined) {
+        const source = getSessionByProviderThreadId(
+          forkOrigin.sourceProviderThreadId,
+        );
+        if (
+          source !== undefined &&
+          !source.stopping &&
+          !source.connection.exited &&
+          source.rebuildBeforeNextPrompt === null
+        ) {
+          try {
+            await dialectFork.discard(createForkAgent(source.connection), {
+              sourceSessionId: forkOrigin.sourceProviderThreadId,
+              discardSessionId: request.params.providerThreadId,
+              timeoutMs: ACP_FORK_DISCARD_TIMEOUT_MS,
+            });
+          } catch (error) {
+            process.stderr.write(
+              `acp bridge: failed to discard staged fork "${request.params.providerThreadId}": ${
+                error instanceof Error ? error.message : String(error)
+              }\n`,
+            );
+          }
+        }
+      }
       sendResult(request.id, { ok: true });
       return;
+    }
+
+    case "thread/backgroundTask/stop": {
+      const { threadId, familyId } = request.params;
+      const session = liveSessionForThread(threadId);
+      if (session === undefined || session.connection.exited) {
+        sendError(
+          request.id,
+          BRIDGE_JSON_RPC_ERRORS.BRIDGE_ERROR,
+          `Thread ${threadId} has no running ACP session`,
+        );
+        return;
+      }
+      const stopBackgroundTask = session.dialect.stopBackgroundTask;
+      if (stopBackgroundTask === undefined) {
+        sendError(
+          request.id,
+          BRIDGE_JSON_RPC_ERRORS.BRIDGE_ERROR,
+          `ACP dialect "${session.dialect.id}" does not support stopping background tasks`,
+        );
+        return;
+      }
+      session.translator.beginBackgroundTaskStop(threadId, familyId);
+      try {
+        const result = await stopBackgroundTask(
+          dialectAgent(session),
+          familyId,
+        );
+        switch (result.outcome) {
+          case "stopped":
+          case "already_exited":
+            sendThreadDeltas(
+              threadId,
+              session.translator.settleBackgroundTask(
+                threadId,
+                familyId,
+                "stopped",
+              ),
+            );
+            sendResult(request.id, {});
+            return;
+          case "not_found":
+            session.translator.cancelBackgroundTaskStop(threadId, familyId);
+            sendError(
+              request.id,
+              BRIDGE_JSON_RPC_ERRORS.BRIDGE_ERROR,
+              `ACP agent could not find background task "${familyId}"`,
+            );
+            return;
+          case "failed":
+            session.translator.cancelBackgroundTaskStop(threadId, familyId);
+            sendError(
+              request.id,
+              BRIDGE_JSON_RPC_ERRORS.BRIDGE_ERROR,
+              result.error,
+            );
+            return;
+        }
+      } catch (error) {
+        session.translator.cancelBackgroundTaskStop(threadId, familyId);
+        sendError(
+          request.id,
+          BRIDGE_JSON_RPC_ERRORS.BRIDGE_ERROR,
+          error instanceof Error ? error.message : String(error),
+        );
+        return;
+      }
+    }
 
     case "skills/configure":
       configuredSkillRoots = request.params.roots.map((root) => ({

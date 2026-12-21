@@ -35,12 +35,12 @@ Start with the behavior that needs to change. For an installed plugin, check its
 
 Use the installed source's own repository for fixes and releases. In the external `bb-plugins` collection, look under `plugins/<id>`.
 
-| Feature                                          | External owner                                                                                                                                                      |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Provider-specific protocol handling and branding | `acp-compat` handles provider-specific launch and steering behavior. `acp-profile-icons` supplies branding. The Cursor adapter owns its agent-specific integration. |
-| Machine routing and remote dispatch              | `machine-gateway` handles machine access. `remote-bridge` handles remote dispatch, transfers and event delivery.                                                    |
-| Todo lists and inbox triage                      | `todo` in `bb-plugins` (`plugins/todo`) owns personal todo tracking, inbox proposals, and session links as an optional third-party plugin.                          |
-| Quota dashboards and usage reports               | Independent `account-limits` shows remaining allowances. `usage` collects local usage and estimates costs.                                                          |
+| Feature                                          | External owner                                                                                                                                                                                                                                             |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider-specific protocol handling and branding | `acp-compat` handles external launch adapters such as DSH. The official provider-acp plugin owns the [WorkBuddy dialect](workbuddy.md) for direct launches. `acp-profile-icons` supplies branding. The Cursor adapter owns its agent-specific integration. |
+| Machine routing and remote dispatch              | `machine-gateway` handles machine access. `remote-bridge` handles remote dispatch, transfers and event delivery.                                                                                                                                           |
+| Todo lists and inbox triage                      | `todo` in `bb-plugins` (`plugins/todo`) owns personal todo tracking, inbox proposals, and session links as an optional third-party plugin.                                                                                                                 |
+| Quota dashboards and usage reports               | Independent `account-limits` shows remaining allowances. `usage` collects local usage and estimates costs.                                                                                                                                                 |
 
 Team and Steward are outside the distribution. See [ADR 0005](adr/0005-personal-workspace.md) for the personal workspace boundary.
 

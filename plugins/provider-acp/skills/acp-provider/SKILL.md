@@ -286,11 +286,11 @@ Check `bin/bb-agy status` and use `bin/bb-agy repair` to reinstall the hook.
   rejects it, and exits before the agent starts.
   `insertAfterArgs` moves only the `permissionCli` flags; bb puts `modelCli`
   and `reasoningCli` flags before all `args`.
-- `dialect` (`grok`, `opencode`, `omp`, or `fx`) selects vendor side channels.
+- `dialect` (`workbuddy`, `grok`, `opencode`, `omp`, or `fx`) selects vendor side channels.
 - `nativeSkillRoots` adds native skills to the composer: a `user` list resolved
   from the target host's home directory and a `project` list resolved from the
   thread's folder, each a relative path without dot segments.
-- `supportsManualCompaction` (default `false`) shows `/compact` only for agents
+- `supportsManualCompaction` (default `true` for WorkBuddy, otherwise `false`) shows `/compact` only for agents
   that accept an explicit compaction request.
 - Declare supported controls with `permissionModes`, `reasoningLevels` and
   `supportsServiceTier`. Use `providerUsage: true` for usage reporting.
@@ -299,3 +299,39 @@ Check `bin/bb-agy status` and use `bin/bb-agy repair` to reinstall the hook.
 - Set `steeringMode` to `auto`, `interrupt` or `prompt`. When using a launch
   prepared by an external adapter, retain its command, arguments, model
   listing arguments and permission insertion position.
+
+## WorkBuddy and CodeBuddy Code
+
+Sign in with the vendor CLI on the execution host. In provider-acp customAgents,
+IDs workbuddy and codebuddy-code select the workbuddy dialect automatically.
+Use the actual CLI entry for each product. For an existing CodeBuddy Code
+provider keep its ID and set the dialect explicitly. This example is one entry.
+Merge it into the existing list before using `bb plugin config provider-acp set customAgents`.
+
+```json
+{
+  "id": "codebuddy",
+  "displayName": "CodeBuddy Code",
+  "command": "codebuddy",
+  "args": ["--acp"],
+  "dialect": "workbuddy",
+  "permissionCli": {
+    "workspaceWrite": ["--permission-mode", "acceptEdits"],
+    "full": ["--permission-mode", "bypassPermissions"]
+  }
+}
+```
+
+WorkBuddy distributions shipping the Node launcher can use command node and
+args ["/path/to/codebuddy-lite-wb.mjs", "--serve", "--acp", "--acp-transport", "stdio"].
+Put permission flags after the script path with insertAfterArgs set to 1.
+Check `bb provider models acp-codebuddy` and choose a listed model.
+Use `bb thread tell` for steering, `bb thread fork` for branches and the
+existing thread controls for compaction, answering questions and stopping tasks.
+Fork support is probed on the execution host. Older CLIs without the fork
+method lose the action. Set fork to none or tip to limit it explicitly.
+Set supportsNativeUserQuestion to false to allow the ask-user-question
+plugin to supply its tool. A supplied tool suppresses the native question
+advertisement. WorkBuddy reads WORKBUDDY_CONFIG_DIR and CODEBUDDY_CONFIG_DIR
+for native skills and plugin roots on the host. Explicit nativeSkillRoots
+replace the static defaults.

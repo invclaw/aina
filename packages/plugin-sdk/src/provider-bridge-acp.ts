@@ -126,3 +126,24 @@ export type {
   AcpToolKind,
 } from "@bb/provider-bridge-acp";
 export type { AgentModelCatalog as AcpAgentModelCatalog } from "@bb/provider-bridge-acp";
+export type {
+  AcpCompactionOutcome,
+  AcpDialectAgent,
+  AcpDialectInterruptionQuestion,
+  AcpDialectQuestionMatch,
+  AcpDialectQuestionOutcome,
+  AcpDialectQuestionResolution,
+  AcpBackgroundTaskEvent,
+  AcpStopBackgroundTaskResult,
+} from "@bb/provider-bridge-acp";
+export type { AcpSessionFork } from "@bb/provider-bridge-acp";
+export type { AcpSessionSteering } from "@bb/provider-bridge-acp";
+export type {
+  AcpSessionUpdate,
+  AcpContentBlock,
+} from "@bb/provider-bridge-acp";
+export type { AcpNativeModelSupport } from "@bb/provider-bridge-acp";
+export { AcpAgentResponseError as experimental_AcpAgentResponseError } from "@bb/provider-bridge-acp";
+export { buildAcpNativeReasoningSupport as experimental_buildAcpNativeReasoningSupport } from "@bb/provider-bridge-acp";
+export { acpToolItem as experimental_acpToolItem } from "@bb/provider-bridge-acp";
+export { delegationPresentation as experimental_delegationPresentation } from "@bb/provider-bridge-acp";

@@ -3,6 +3,7 @@ import type { PluginProviderReasoningLevel } from "@get-bb/plugin-sdk";
 import { experimental_acpLaunchSpecSchema } from "@get-bb/plugin-sdk/provider-bridge/acp";
 import type { AcpLaunchSpec } from "@get-bb/plugin-sdk/provider-bridge/acp";
 import type { AcpNativeRootsResolver } from "./native-roots/resolver.js";
+import { WORKBUDDY_NATIVE_ROOTS_RESOLVERS } from "./native-roots/workbuddy.js";
 import { registryAgentIcon } from "./registry-icons.js";
 
 export const ACP_FAMILY = "acp";
@@ -24,6 +25,7 @@ export interface AcpAgentDefinition {
   installUrl?: string;
   iconTint?: { light: string; dark: string };
   supportsManualCompaction?: boolean;
+  supportsNativeUserQuestion?: boolean;
   fork?: "none" | "tip" | "checkpoint";
   steeringMode?: "auto" | "interrupt" | "prompt";
   parameterizedModelPicker?: boolean;
@@ -43,6 +45,14 @@ const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]*$/u;
 const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
 const launchSpecFields = experimental_acpLaunchSpecSchema.shape;
+
+const CUSTOM_AGENT_GLYPH = "Toolbox";
+
+const REGISTRY_AGENT_DIALECTS: Readonly<Record<string, string>> = {
+  "codebuddy-code": "workbuddy",
+  "grok-build": "grok",
+  workbuddy: "workbuddy",
+};
 
 export const customAcpAgentSchema = z
   .object({
@@ -68,7 +78,8 @@ export const customAcpAgentSchema = z
     nativeSkillRoots: launchSpecFields.nativeSkillRoots,
     permissionCli: launchSpecFields.permissionCli,
     fork: z.enum(["none", "tip", "checkpoint"]).optional(),
-    supportsManualCompaction: z.boolean().default(false),
+    supportsManualCompaction: z.boolean().optional(),
+    supportsNativeUserQuestion: z.boolean().optional(),
     providerUsage: z.boolean().optional(),
     permissionModes: z
       .array(z.enum(["accept-edits", "auto", "full"]))
@@ -91,24 +102,54 @@ export const customAcpAgentSchema = z
       .optional(),
     supportsServiceTier: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  .transform((agent) => {
+    const resolvedDialect = agent.dialect ?? REGISTRY_AGENT_DIALECTS[agent.id];
+    return {
+      ...agent,
+      supportsManualCompaction:
+        agent.supportsManualCompaction ?? resolvedDialect === "workbuddy",
+      supportsNativeUserQuestion:
+        agent.supportsNativeUserQuestion ?? resolvedDialect === "workbuddy",
+    };
+  });
 export type CustomAcpAgent = z.infer<typeof customAcpAgentSchema>;
 
-const CUSTOM_AGENT_GLYPH = "Toolbox";
-
-const REGISTRY_AGENT_DIALECTS: Readonly<Record<string, string>> = {
-  "grok-build": "grok",
+const WORKBUDDY_DEFAULT_SKILL_ROOTS: NonNullable<
+  AcpLaunchSpec["nativeSkillRoots"]
+> = {
+  user: [
+    { path: ".workbuddy/skills", recursive: true },
+    { path: ".workbuddy/skills-marketplace/skills", recursive: true },
+    { path: ".codebuddy/skills", recursive: true },
+    { path: ".agents/skills", recursive: true },
+  ],
+  project: [
+    { path: ".workbuddy/skills", recursive: true, ancestors: true },
+    { path: ".codebuddy/skills", recursive: true, ancestors: true },
+    { path: ".agents/skills", recursive: true, ancestors: true },
+  ],
 };
 
 export function customAcpAgentDefinition(
   agent: CustomAcpAgent,
   shipped?: AcpAgentDefinition,
 ): AcpAgentDefinition {
-  const nativeSkillRoots =
-    agent.nativeSkillRoots ?? shipped?.launch.nativeSkillRoots;
+  const providerId = formatCustomAcpProviderId(agent.id);
   const dialect = agent.dialect ?? REGISTRY_AGENT_DIALECTS[agent.id];
+  const fork =
+    agent.fork ?? (dialect === "workbuddy" ? "checkpoint" : undefined);
+  const nativeSkillRoots =
+    agent.nativeSkillRoots ??
+    shipped?.launch.nativeSkillRoots ??
+    (dialect === "workbuddy" ? WORKBUDDY_DEFAULT_SKILL_ROOTS : undefined);
+  const nativeRootsResolver =
+    shipped?.nativeRootsResolver ??
+    (dialect === "workbuddy"
+      ? WORKBUDDY_NATIVE_ROOTS_RESOLVERS[providerId]
+      : undefined);
   return {
-    id: formatCustomAcpProviderId(agent.id),
+    id: providerId,
     displayName: agent.displayName,
     icon: agent.icon?.startsWith("acp-extensions/")
       ? (shipped?.icon ?? CUSTOM_AGENT_GLYPH)
@@ -136,15 +177,13 @@ export function customAcpAgentDefinition(
     },
     ...(agent.providerUsage ? { providerUsage: true } : {}),
     ...(dialect === undefined ? {} : { dialect }),
-    ...(shipped?.nativeRootsResolver === undefined
-      ? {}
-      : { nativeRootsResolver: shipped.nativeRootsResolver }),
+    ...(nativeRootsResolver === undefined ? {} : { nativeRootsResolver }),
     ...(shipped?.modelCatalogScope === "workspace" ||
     agent.dialect === "opencode"
       ? { modelCatalogScope: "workspace" as const }
       : {}),
     visibility: "always",
-    fork: agent.fork,
+    fork,
     iconTint:
       agent.iconTint ??
       (agent.icon === undefined || agent.icon.startsWith("acp-extensions/")
@@ -155,6 +194,7 @@ export function customAcpAgentDefinition(
     supportsServiceTier: agent.supportsServiceTier,
     steeringMode: agent.steeringMode,
     supportsManualCompaction: agent.supportsManualCompaction,
+    supportsNativeUserQuestion: agent.supportsNativeUserQuestion,
   };
 }
 

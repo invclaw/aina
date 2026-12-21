@@ -359,6 +359,7 @@ export {
   pendingInteractionResolutionSchema,
   providerInteractionOutcomeSchema,
   userQuestionInteractionOutcomeSchema,
+  userQuestionPendingInteractionPayloadSchema as experimental_userQuestionPendingInteractionPayloadSchema,
   permissionEscalationValues,
   extensionKindSchema,
   interactionRequestPayloadSchema,
