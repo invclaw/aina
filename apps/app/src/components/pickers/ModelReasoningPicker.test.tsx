@@ -1801,4 +1801,102 @@ describe("ModelReasoningPicker service tiers", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("radiogroup", { name: "Speed" })).toBeNull();
   });
+
+  it("keeps the picker open and focused while scrolling overflowing provider tabs", async () => {
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resizeCallbacks.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const manyProviders: readonly ProviderPickerOption[] = Array.from(
+      { length: 12 },
+      (_, index) => ({
+        value: `provider-${index + 1}`,
+        label: `Provider ${index + 1}`,
+        pluginId: "provider-acp",
+      }),
+    );
+    const { onSelectedProviderChange } = renderPicker({
+      selectedProviderId: "provider-1",
+      pickerProviderOptions: manyProviders,
+      modelOptions: manyCodexModels,
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Provider, model and reasoning" }),
+    );
+    const search = screen.getByPlaceholderText("Search models");
+    await vi.waitFor(() => expect(document.activeElement).toBe(search));
+
+    const strip = screen.getByRole("group", { name: "Providers" });
+    let scrollLeft = 0;
+    Object.defineProperties(strip, {
+      clientWidth: { configurable: true, get: () => 280 },
+      scrollWidth: { configurable: true, get: () => 640 },
+      scrollLeft: {
+        configurable: true,
+        get: () => scrollLeft,
+        set: (value: number) => {
+          scrollLeft = Math.min(360, Math.max(0, value));
+        },
+      },
+    });
+    act(() => {
+      for (const callback of resizeCallbacks) {
+        callback([], {} as ResizeObserver);
+      }
+    });
+
+    const rightButton = screen.getByRole("button", {
+      name: "Scroll providers right",
+    });
+    fireEvent.click(rightButton);
+    expect(scrollLeft).toBeGreaterThan(0);
+    expect(screen.getByRole("dialog")).not.toBeNull();
+
+    const tab2 = screen.getByRole("button", { name: "Provider 2" });
+    const startScrollLeft = scrollLeft;
+    const downEvent = new MouseEvent("pointerdown", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      buttons: 1,
+      clientX: 200,
+    });
+    Object.defineProperty(downEvent, "pointerId", { value: 3 });
+    Object.defineProperty(downEvent, "pointerType", { value: "mouse" });
+    fireEvent(tab2, downEvent);
+
+    const moveEvent = new MouseEvent("pointermove", {
+      bubbles: true,
+      cancelable: true,
+      buttons: 1,
+      clientX: 120,
+    });
+    Object.defineProperty(moveEvent, "pointerId", { value: 3 });
+    Object.defineProperty(moveEvent, "pointerType", { value: "mouse" });
+    fireEvent(window, moveEvent);
+
+    const upEvent = new MouseEvent("pointerup", { bubbles: true });
+    Object.defineProperty(upEvent, "pointerId", { value: 3 });
+    Object.defineProperty(upEvent, "pointerType", { value: "mouse" });
+    fireEvent(window, upEvent);
+    fireEvent.click(tab2);
+
+    expect(scrollLeft).toBe(startScrollLeft + 80);
+    expect(onSelectedProviderChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).not.toBeNull();
+    expect(document.activeElement).toBe(search);
+  });
 });

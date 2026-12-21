@@ -876,8 +876,12 @@ function revealPromptEditorSelection({
   }
 }
 
-function isPromptBoxChromeTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
+function isPromptBoxChromeTarget({
+  currentTarget,
+  target,
+}: PromptBoxMouseDownEvent): boolean {
+  if (!(target instanceof Element) || !currentTarget.contains(target))
+    return false;
 
   return target.closest(PROMPTBOX_INTERACTIVE_TARGET_SELECTOR) === null;
 }
@@ -3143,7 +3147,7 @@ export function PromptBoxInternal({
 
   const handlePromptBoxMouseDown = useCallback(
     (event: PromptBoxMouseDownEvent) => {
-      if (!isPromptBoxChromeTarget(event.target)) return;
+      if (!isPromptBoxChromeTarget(event)) return;
 
       const currentEditor = editorRef.current;
       if (!currentEditor || currentEditor.isDestroyed) return;
