@@ -1,0 +1,43 @@
+name: CI script tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/ci-script-tests.yml
+      - scripts/ci-checks.test.mjs
+      - scripts/lib/ci-checks.mjs
+      - scripts/ci-stage.test.mjs
+      - scripts/ci-schedule.mjs
+      - scripts/safari/push.mjs
+      - scripts/resource-profile.mjs
+      - scripts/resource-profile.test.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-script-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            .github
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Check CI selection, push checks and resource budgets
+        run: >-
+          node --test --test-concurrency=1
+          scripts/ci-checks.test.mjs
+          scripts/ci-stage.test.mjs
+          scripts/resource-profile.test.mjs
