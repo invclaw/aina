@@ -1,6 +1,7 @@
 import {
   verifyEdition,
   verifyAntigravity,
+  verifyEmbeddedAdapter,
   verifySavedProfiles,
 } from "./enhanced/smoke.mjs";
 import assert from "node:assert/strict";
@@ -64,6 +65,7 @@ try {
     throw new Error(
       "Runtime archive and install directory must match the release",
     );
+  await verifyEmbeddedAdapter(runtime);
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
       ([key]) =>

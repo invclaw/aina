@@ -77,6 +77,54 @@ export function verifyAntigravity(providers) {
   return matches[0];
 }
 
+export async function verifyEmbeddedAdapter(runtime) {
+  const enhancedDir = join(runtime, "enhanced", "antigravity-acp");
+  if (!existsSync(join(enhancedDir, "agy-entry.mjs"))) return false;
+  const pluginDist = join(
+    runtime,
+    "node_modules",
+    "bb-app",
+    "server",
+    "dist",
+    "builtin-plugins",
+    "provider-antigravity",
+    "dist",
+  );
+  const hostPath = join(pluginDist, "host.js");
+  const builtDir = join(pluginDist, "antigravity-acp");
+  const host = await readFile(hostPath, "utf8");
+  const marker = "/*BB_AGY_ASSETS:";
+  const start = host.lastIndexOf(marker);
+  assert.ok(start >= 0, "provider-antigravity host.js has no embedded adapter");
+  const end = host.indexOf("*/", start + marker.length);
+  assert.ok(
+    end > start + marker.length,
+    "provider-antigravity host.js has a malformed embedded adapter",
+  );
+  const assets = JSON.parse(host.slice(start + marker.length, end));
+  for (const [relativePath, encoded] of Object.entries(assets)) {
+    if (relativePath === "usage.mjs") continue;
+    const expectedPath = join(builtDir, relativePath);
+    assert.ok(
+      existsSync(expectedPath),
+      `embedded adapter file is missing from the built plugin adapter: ${relativePath}`,
+    );
+    const expected = await readFile(expectedPath);
+    assert.equal(
+      encoded,
+      expected.toString("base64"),
+      `provider-antigravity embedded adapter differs from the built plugin adapter: ${relativePath}`,
+    );
+  }
+  assert.ok(
+    Object.keys(assets).some((relativePath) =>
+      relativePath.startsWith("chunks/adapter-"),
+    ),
+    "provider-antigravity embedded adapter has no adapter chunk",
+  );
+  return true;
+}
+
 export async function verifyEdition({
   runtime,
   manifest,
