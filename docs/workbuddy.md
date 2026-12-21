@@ -30,4 +30,4 @@ BB_TEST_WORKBUDDY=1 scripts/run-resource-isolated --profile package -- \
   pnpm exec turbo run test:integration --filter=@bb/integration-tests --only --force -- real/workbuddy.test.ts
 ```
 
-- Run `node tests/qa/scripts/workbuddy.mjs` from a project against the installed runtime after migration. It checks the direct launch and model list, sends two hy4std messages, validates turn outcomes and remembered context, then archives the test thread. This is a separate operational check. No live model is required for normal unit tests. Record the installed revision, CLI version and results separately from simulated capability checks.
+- Run `node tests/qa/scripts/workbuddy.mjs <project-id> <environment-id>` against the installed runtime after migration. It checks the direct launch and model list, sends two hy4std messages, validates turn outcomes and remembered context, then archives the test thread. This is a separate operational check. No live model is required for normal unit tests. Record the installed revision, CLI version and results separately from simulated capability checks.

@@ -11,6 +11,12 @@ function bb(...args) {
     }),
   );
 }
+const project = process.argv[2] ?? process.env.BB_PROJECT_ID;
+const environment = process.argv[3] ?? process.env.BB_ENVIRONMENT_ID;
+assert(
+  project && environment,
+  "Pass the project ID and environment ID as arguments or run in a bb thread.",
+);
 const model = "hy4std";
 const provider = "acp-codebuddy";
 const config = JSON.parse(
@@ -28,6 +34,10 @@ const token = randomUUID().slice(0, 8);
 const thread = bb(
   "thread",
   "spawn",
+  "--project",
+  project,
+  "--environment",
+  environment,
   "--provider",
   provider,
   "--model",
