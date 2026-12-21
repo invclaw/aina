@@ -71,6 +71,11 @@ await test("parseCliArgs validates flags and host-specific constraints", () => {
   const linuxOpts = parseCliArgs(["--install", "--dry-run"], linuxTarget);
   assert.equal(linuxOpts.withSdk, true);
   assert.equal(linuxOpts.install, true);
+  assert.equal(linuxOpts.repo, "invclaw/aina");
+  assert.equal(
+    parseCliArgs(["--publish", "--repo", "example/fork"], linuxTarget).repo,
+    "example/fork",
+  );
 
   const macOpts = parseCliArgs(["--publish", "--draft"], macTarget);
   assert.equal(macOpts.withSdk, false);
@@ -95,7 +100,7 @@ await test("buildReleaseSteps selects native pipeline per host platform", () => 
     tag: "fork-v0.52.0-20261218.2",
     sourceSha: "10b21a274e516c86c68fc649169161556814be0a",
     outputDir: "/tmp/out",
-    repoSlug: "invclaw/bb",
+    repoSlug: "invclaw/aina",
     skipMaintenanceTests: false,
     runnerTemp: "/tmp/run",
     hasWebkit16: false,
@@ -145,7 +150,7 @@ await test("buildReleaseSteps selects native pipeline per host platform", () => 
   ]);
 
   const notes = buildReleaseNotes({
-    repoSlug: "invclaw/bb",
+    repoSlug: "invclaw/aina",
     tag: base.tag,
     sourceSha: base.sourceSha,
     hostLabels: ["linux-x64"],

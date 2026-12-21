@@ -99,11 +99,12 @@ results, and note any gaps in coverage.
 ## Before merge
 
 Maintainers check the evidence against the PR head and follow up on gaps.
-The same required checks apply to everyone, including owners and automation.
-Missing or failed required checks block merging.
+Maintainers apply the same verification policy to owners and automation.
+Check the hosted result and the matching local evidence before merging.
+Aina currently has no branch rule that enforces these checks automatically.
 
 Maintainers handle the separate [plugin compatibility trial](docs/plugin-compatibility-trial.md).
-It is advisory and runs separately from local CI. A confirmed break of the
+Its hosted job is disabled in Aina. A confirmed break of the
 [stable plugin contract](docs/plugin-compatibility.md) blocks merging even
 if the SDK version check passed.
 

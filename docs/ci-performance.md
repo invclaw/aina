@@ -38,18 +38,21 @@ throughout the migration.
 
 ## Full hosted workflow (disabled in Aina)
 
-The following describes the disabled `ci.yml` configuration. In a run of that workflow, open **CI → Select CI checks → Summary** to see the comparison base, selection reason, filters and shards. The PR merge commit is compared with its first parent when its second parent matches the PR head. Superseded PR runs are canceled. The configuration defines checks for drafts and automated PRs as well.
+GitHub stores the disabled state separately from the workflow files. Keep the
+definitions for parity checks and future migration. Re-enabling `ci.yml` would
+restore PR, push and schedule triggers as well as manual dispatch.
+
+The following describes the disabled full workflows. In a run of that workflow, open **CI → Select CI checks → Summary** to see the comparison base, selection reason, filters and shards. The PR merge commit is compared with its first parent when its second parent matches the PR head. Superseded PR runs are canceled. The configuration defines checks for drafts and automated PRs as well.
 
 - Known prose and the daily security and upstream review scripts get formatting, maintenance fixtures and repository checks. Documentation used by executable contracts stays outside the prose list. Mixed changes retain the code checks.
 - Turbo supplies affected workspace tasks. UI changes retain rendering checks where applicable. Safari and both version checks run independently. Public plugin SDK changes also exercise plugin builds and packaging. Global or unrecognized paths retain the full test matrix. Failed comparisons or unreadable task data fall back to full checks.
-- The four bb box jobs skip setup only when a verified PR merge diff shows no change to `bb-box/` or its workflow. Missing comparison evidence keeps the work enabled.
+- The four jobs in the separate `bb-box.yml` workflow skip setup only when a verified PR merge diff shows no change to `bb-box/` or its workflow. Missing comparison evidence keeps the work enabled.
 - Main pushes run integration checks, including repository rules and maintenance fixtures. At 19:17 UTC daily, CI checks the main SHA against successful scheduled and manual CI history. A previously covered SHA gets integration checks only. Failure or unavailable history leaves full regression enabled. PR and push successes never count. Release validation remains separate.
 
 ## Request full coverage
 
 In Aina, run `node scripts/local-ci.mjs --base origin/main --stage full`
 from a clean checkout and report any platform gaps. Keep `ci.yml` disabled.
-Its manual dispatch requests the entire cross-platform matrix.
 
 To diagnose a selection locally, run `pnpm exec turbo query affected --base BASE_SHA --head HEAD > affected.json` and `node scripts/plan-ci.mjs --base BASE_SHA --affected affected.json` from the checkout. Compare with `node scripts/plan-ci.mjs --full`.
 
@@ -64,8 +67,7 @@ The primary CI run for [#78](https://github.com/invclaw/bb/actions/runs/49962631
 Local CI defaults to fast selection. The [hosted checks](#aina-pr-verification) run a fixed subset. When enabled, the Linux scheduler
 uses incremental checks from the last green main SHA and full checks nightly.
 Keep maintainer review separate from contributor verification.
-Use `--stage incremental` to compare broader coverage locally. To roll back the
-PR policy, restore the incremental default in `scripts/lib/ci-stage.mjs`.
+Use `--stage incremental` for broader coverage without changing the default.
 Compare plans from a clean, installed checkout with a pinned ancestor in BASE.
 
 ```sh
@@ -100,8 +102,6 @@ VITEST_MAX_WORKERS=1 scripts/run-resource-isolated --profile package -- \
 
 This includes the agent runtime provider tests. Record the revision, provider and
 outcome separately. A green nightly report makes no claim about live providers.
-The optional `live_provider_probe` input on a manual GitHub CI run only checks
-Claude Code model listing when credentials are available.
 
 ### Designated Linux host
 
@@ -140,11 +140,9 @@ failure. Incomplete results cannot advance green. To rebuild coverage after
 state loss, run incremental again.
 
 Only a matching Linux SHA and completed scope count locally. A successful
-nightly also covers incremental through that SHA. GitHub's scheduled workflow
-retains Windows, macOS, Linux and Node compatibility checks. It can reuse its
-own successful full run on the same SHA. Local evidence cannot replace those
-jobs, so Linux overlap remains during rollout. Release verification must still
-run for the exact release SHA on every required platform.
+nightly also covers incremental through that SHA. Aina has no hosted nightly platform coverage.
+For releases, verify the exact release SHA on each required platform and
+report any platform that could not be exercised.
 
 ### Measurement fixtures
 
@@ -169,13 +167,12 @@ cache summaries, selections, actual checks and failures. Record the shared queue
 
 ## Local CI parity and adaptive scheduling
 
-Local CI and GitHub Actions share one logical check definition in
-`scripts/lib/ci-checks.mjs`. Local execution resolves it directly; workflows run
-it through `scripts/ci-check-runner.mjs` after their own checkout, setup, cache,
-artifact and matrix steps. `scripts/ci-parity.mjs --verify` runs in CI and fails
-when a workflow omits a check, invokes an unknown one, or removes a job from the
-required aggregation. Platform-only and host-only definitions stay explicit and
-are reported as unverified locally instead of silently skipped.
+Local CI resolves checks from `scripts/lib/ci-checks.mjs`. The active
+[PR workflow](../.github/workflows/ci-script-tests.yml) selects a subset via
+`scripts/ci-check-runner.mjs`. The parity check compares the checked-in
+definitions, including the disabled full workflow and its job dependencies.
+Use the Actions log to establish what actually ran. Keep platform-only and
+host-only gaps visible in the local report.
 
 Preview scope and scheduling before a long run:
 
