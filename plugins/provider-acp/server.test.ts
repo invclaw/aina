@@ -857,6 +857,32 @@ it("omits legacy built-in Cursor while keeping Grok probe preferences", async ()
   });
 });
 
+it("allows configuring a custom cursor agent now that built-in acp-cursor is removed", async () => {
+  const host = await loadPlugin({
+    customAgents: customAgents({
+      id: "cursor",
+      displayName: "Cursor CLI",
+      command: "cursor-agent",
+      args: ["acp"],
+    }),
+  });
+  expect(registeredIds(host)).toContain("acp-cursor");
+  expect(
+    host.harness.registrations.providerRegistrations.find(
+      (agent) => agent.id === "acp-cursor",
+    ),
+  ).toMatchObject({
+    id: "acp-cursor",
+    displayName: "Cursor CLI",
+    experimental_bridgeOptions: {
+      acpLaunchSpec: {
+        command: "cursor-agent",
+        args: ["acp"],
+      },
+    },
+  });
+});
+
 it("defers overlapping launches when external settings are unavailable and refreshes ownership on save", async () => {
   vi.mocked(enhancedBin).mockReturnValueOnce("/bin");
   const profile = customAgents({
