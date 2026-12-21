@@ -176,6 +176,18 @@ describe("ProviderTabStrip", () => {
     expect(rightButton.getAttribute("aria-hidden")).toBe("true");
     expect(leftButton?.getAttribute("aria-hidden")).toBe("false");
     expect(document.activeElement).toBe(leftButton);
+    expect(leftButton?.className).toContain("focus-visible:ring-1");
+
+    stubScrollMetrics(viewport, { clientWidth: 400, scrollWidth: 360 });
+    act(() => {
+      resizeCallback?.([], {} as ResizeObserver);
+    });
+    expect(
+      screen.queryByRole("button", { name: "Scroll providers left" }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "P1" }),
+    );
   });
 
   it("scrolls horizontally on mouse drag and suppresses accidental tab clicks", () => {

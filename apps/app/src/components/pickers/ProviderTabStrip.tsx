@@ -62,6 +62,7 @@ export function ProviderTabStrip({
   const scrollFrameRef = useRef<number | null>(null);
   const dragRef = useRef<ActiveDragState | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
+  const focusedScrollButtonRef = useRef<"left" | "right" | null>(null);
   const lastRevealedKeyRef = useRef<string | null>(null);
   const suppressNextClickRef = useRef(false);
   const suppressClickTimerRef = useRef<number | null>(null);
@@ -118,8 +119,13 @@ export function ProviderTabStrip({
       if (maxScrollLeft <= EDGE_EPSILON_PX) {
         return;
       }
-      const tabStart = tab.offsetLeft - TAB_EDGE_CLEARANCE_PX;
-      const tabEnd = tab.offsetLeft + tab.offsetWidth + TAB_EDGE_CLEARANCE_PX;
+      const edgeClearance = Math.max(
+        TAB_EDGE_CLEARANCE_PX,
+        leftButtonRef.current?.offsetWidth ?? 0,
+        rightButtonRef.current?.offsetWidth ?? 0,
+      );
+      const tabStart = tab.offsetLeft - edgeClearance;
+      const tabEnd = tab.offsetLeft + tab.offsetWidth + edgeClearance;
       if (tabStart < viewport.scrollLeft) {
         viewport.scrollLeft = Math.max(0, tabStart);
       } else if (tabEnd > viewport.scrollLeft + viewport.clientWidth) {
@@ -163,7 +169,15 @@ export function ProviderTabStrip({
   }, [applyOverflow, measure, readOverflow]);
 
   useEffect(() => {
-    void document.fonts?.ready?.then(() => measure());
+    let cancelled = false;
+    void document.fonts?.ready?.then(() => {
+      if (!cancelled) {
+        measure();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [measure]);
 
   useLayoutEffect(() => {
@@ -197,6 +211,13 @@ export function ProviderTabStrip({
       viewport?.querySelector<HTMLButtonElement>(
         'button[aria-pressed="true"]',
       ) ?? null;
+    if (!overflow.hasOverflow) {
+      if (focusedScrollButtonRef.current !== null) {
+        focusedScrollButtonRef.current = null;
+        activeTab?.focus();
+      }
+      return;
+    }
     if (!overflow.canScrollLeft && focused === leftButtonRef.current) {
       (overflow.canScrollRight ? rightButtonRef.current : activeTab)?.focus();
       return;
@@ -204,7 +225,7 @@ export function ProviderTabStrip({
     if (!overflow.canScrollRight && focused === rightButtonRef.current) {
       (overflow.canScrollLeft ? leftButtonRef.current : activeTab)?.focus();
     }
-  }, [overflow.canScrollLeft, overflow.canScrollRight]);
+  }, [overflow.canScrollLeft, overflow.canScrollRight, overflow.hasOverflow]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -452,7 +473,7 @@ export function ProviderTabStrip({
         onDragStart={(event) => event.preventDefault()}
         onFocusCapture={(event) => {
           if (event.target instanceof HTMLElement) {
-            revealTab(event.target);
+            revealTab(event.target.closest("button") ?? event.target);
           }
         }}
         className={cn(
@@ -479,10 +500,18 @@ export function ProviderTabStrip({
             aria-label={scrollLeftLabel}
             aria-hidden={!overflow.canScrollLeft}
             tabIndex={overflow.canScrollLeft ? 0 : -1}
+            onFocus={() => {
+              focusedScrollButtonRef.current = "left";
+            }}
+            onBlur={() => {
+              if (focusedScrollButtonRef.current === "left") {
+                focusedScrollButtonRef.current = null;
+              }
+            }}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => scrollByStep(-1)}
             className={cn(
-              "absolute inset-y-0 left-0 z-20 flex w-6 items-center justify-center bg-gradient-to-r from-background via-background/95 to-transparent pt-1 text-muted-foreground transition-opacity hover:text-foreground focus-visible:outline-none max-md:pointer-coarse:w-8",
+              "absolute inset-y-0 left-0 z-20 flex w-6 items-center justify-center bg-gradient-to-r from-background via-background/95 to-transparent pt-1 text-muted-foreground transition-opacity hover:text-foreground focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring max-md:pointer-coarse:w-8",
               overflow.canScrollLeft
                 ? "pointer-events-auto opacity-100"
                 : "pointer-events-none opacity-0",
@@ -496,10 +525,18 @@ export function ProviderTabStrip({
             aria-label={scrollRightLabel}
             aria-hidden={!overflow.canScrollRight}
             tabIndex={overflow.canScrollRight ? 0 : -1}
+            onFocus={() => {
+              focusedScrollButtonRef.current = "right";
+            }}
+            onBlur={() => {
+              if (focusedScrollButtonRef.current === "right") {
+                focusedScrollButtonRef.current = null;
+              }
+            }}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => scrollByStep(1)}
             className={cn(
-              "absolute inset-y-0 right-0 z-20 flex w-6 items-center justify-center bg-gradient-to-l from-background via-background/95 to-transparent pt-1 text-muted-foreground transition-opacity hover:text-foreground focus-visible:outline-none max-md:pointer-coarse:w-8",
+              "absolute inset-y-0 right-0 z-20 flex w-6 items-center justify-center bg-gradient-to-l from-background via-background/95 to-transparent pt-1 text-muted-foreground transition-opacity hover:text-foreground focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring max-md:pointer-coarse:w-8",
               overflow.canScrollRight
                 ? "pointer-events-auto opacity-100"
                 : "pointer-events-none opacity-0",
