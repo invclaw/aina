@@ -250,3 +250,24 @@ discovered yet, and known with an empty supportedReasoningEfforts list means it
 has no selectable reasoning levels. Sending never waits for discovery. When the
 cached catalog lists a model without the thread's reasoning level, BB leaves
 reasoning out of the provider request and the agent keeps its own setting.
+
+Importing local agent conversations
+
+Providers that declare `experimental_supportsSessionImport` can import existing
+conversations from local native CLI histories into BB without modifying the
+native files on disk.
+
+  bb provider import providers [--machine <id-or-name>] [--json]
+                                          List providers with local history import
+  bb provider import sessions <providerId> [--machine <id-or-name>]
+                              [--source <sourceId>] [--cursor <cursor>] [--json]
+                                          List importable local conversations
+  bb provider import run <providerId> [--machine <id-or-name>]
+                         [--source <sourceId>]
+                         [--session <sessionId> ... | --all] [--json]
+                                          Import selected or all unimported conversations
+
+Projects are matched or created automatically by each conversation's working
+directory, and imported threads keep their provider session ID so follow-up
+turns continue the conversation seamlessly. SDK: `experimental_sessionImport.providers()`,
+`experimental_sessionImport.sessions()`, and `experimental_sessionImport.commit()`.

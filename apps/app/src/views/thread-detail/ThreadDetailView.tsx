@@ -99,6 +99,7 @@ import {
 } from "@/lib/route-paths";
 import { THREAD_INFO_FIXED_TAB_REFERENCE } from "@/components/secondary-panel/thread-info-fixed-tab-navigation";
 import { ThreadDetailHeader } from "./ThreadDetailHeader";
+import { ThreadNativeSyncButton } from "@/components/session-import/ThreadNativeSyncButton";
 import { PluginThreadHeaderRows } from "@/components/plugin/PluginThreadHeaderRows";
 import { CORE_THREAD_CONTEXT_ITEMS } from "@/lib/core-thread-context";
 import {
@@ -1447,6 +1448,14 @@ function ThreadDetailViewInternal(
         onToggleSecondaryPanel={toggleSecondaryPanel}
         pluginActions={
           <>
+            <ThreadNativeSyncButton
+              threadId={thread.id}
+              supportsSessionImport={
+                threadProviderInfo?.capabilities.supportsSessionImport === true
+              }
+              isActive={thread.status !== "idle" && thread.status !== "error"}
+              archived={thread.archivedAt !== null}
+            />
             <SearchButton
               threadId={thread.id}
               panel={createPluginPanelController(searchId, () => panel)}

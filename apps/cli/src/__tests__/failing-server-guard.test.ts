@@ -115,6 +115,7 @@ const ARGUMENTS_BY_COMMAND: Record<string, readonly string[]> = {
     IDS.host,
   ],
   "project update": [IDS.project, "--name", "x"],
+  "provider import run": ["x", "--all"],
   "settings experiment": ["serverRoutes", "on"],
   "settings keyboard set": ["thread.jump.1", "mod+1"],
   "settings ui get": ["sidebar.chronologicalSort"],

@@ -1,13 +1,21 @@
-import { buildProjectAttachmentContentUrl } from "./file-content-urls";
+import {
+  buildProjectAttachmentContentUrl,
+  buildThreadHostFileContentUrl,
+  isAbsoluteLocalPath,
+} from "./file-content-urls";
 
 export function toUserAttachmentImageSrc(
   pathOrUrl: string,
   projectId?: string,
+  threadId?: string,
 ): string {
   if (/^(https?:|data:|blob:)/i.test(pathOrUrl)) {
     return pathOrUrl;
   }
-  if (projectId) {
+  if (threadId && isAbsoluteLocalPath({ path: pathOrUrl })) {
+    return buildThreadHostFileContentUrl(threadId, pathOrUrl);
+  }
+  if (projectId && !isAbsoluteLocalPath({ path: pathOrUrl })) {
     return buildProjectAttachmentContentUrl(projectId, pathOrUrl);
   }
 

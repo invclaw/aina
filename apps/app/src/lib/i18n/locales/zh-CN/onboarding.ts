@@ -23,6 +23,8 @@ const zhCnOnboardingMessages: OnboardingMessages = {
   "agent.onMachine": "在 {machine} 上",
   "agent.ready": "已就绪",
   "agent.signIn": "登录",
+  "agent.importChats": "导入会话",
+  "agent.importChatsAria": "导入 {name} 的本地会话",
   "agent.install": "安装",
   "agent.update": "更新",
   "agent.retry": "重试",
@@ -78,6 +80,7 @@ const zhCnOnboardingMessages: OnboardingMessages = {
   "projects.tryAgain": "重试",
   "projects.scanAgain": "重新扫描",
   "projects.chooseFolder": "选择文件夹",
+  "projects.importConversations": "导入本地会话",
   "projects.selectAll": "全选",
   "projects.selectAllAria": "全选所有项目",
   "projects.clearSelectionAria": "取消全选",
@@ -85,6 +88,7 @@ const zhCnOnboardingMessages: OnboardingMessages = {
   "projects.alreadyAdded": "已添加",
   "projects.truncated": "扫描超时，部分仓库可能未显示。",
   "projects.addUnlistedFolder": "手动添加未列出的文件夹",
+  "projects.importFromLocalAgents": "从本地 Agent 导入会话",
 
   "step.plugins.title": "定制你的 bb",
   "step.plugins.description":

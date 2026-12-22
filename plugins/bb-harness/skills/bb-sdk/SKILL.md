@@ -29,7 +29,7 @@ This page lists the names only. Before calling a method whose arguments you do n
 
 ## What a script cannot call
 
-9 of the 289 methods cannot work from a script. Calling one fails with the reason and what to use instead.
+9 of the 294 methods cannot work from a script. Calling one fails with the reason and what to use instead.
 
 - They subscribe to live events: `experimental_desktopBrowsers.subscribe`, `subscribe`.
 - They need a function as an argument: `experimental_access.pairDevice`.
@@ -64,6 +64,12 @@ Detail in `references/experimental_promptHistory.md`: `list`
 this server's own address, sharing and updates.
 
 Detail in `references/experimental_server.md`: `cancelMove`, `checkMove`, ~~`export`~~, `moveStatus`, `retrySweepFailures`, `startMove`, `sweepFailures`
+
+## experimental_sessionImport
+
+experimental_sessionImport.
+
+Detail in `references/experimental_sessionImport.md`: `commit`, `providers`, `sessions`, `sync`, `syncStatus`
 
 ## files
 

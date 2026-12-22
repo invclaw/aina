@@ -2,13 +2,41 @@ import { outputJson } from "../command-result.js";
 import { Command } from "commander";
 import { collectDeclaredSessionOptions, type AvailableModel } from "@bb/domain";
 import type {
+  SessionImportCommitFailure,
+  SessionImportCommitSuccess,
+  SessionImportListEntry,
+  SessionImportProviderSummary,
+  SessionImportSelection,
   SystemExecutionOptionsModelLoadError,
   SystemProviderInfo,
 } from "@bb/server-contract";
 import { action } from "../action.js";
 import { createCliBbSdk } from "../client.js";
 import { columnWidths, printBorderlessTable } from "../table.js";
-import { resolveMachineEnvironmentRouting } from "./machine.js";
+import {
+  resolveMachineEnvironmentRouting,
+  resolveMachineHostId,
+  resolveMachineTargetOption,
+} from "./machine.js";
+
+const SESSION_IMPORT_CLI_BATCH_SIZE = 5;
+
+interface ProviderImportMachineOptions {
+  host?: string;
+  json?: boolean;
+  machine?: string;
+}
+
+interface ProviderImportSessionsOptions extends ProviderImportMachineOptions {
+  cursor?: string;
+  source?: string;
+}
+
+interface ProviderImportRunOptions extends ProviderImportMachineOptions {
+  all?: boolean;
+  session: string[];
+  source?: string;
+}
 
 interface ProviderListCommandOptions {
   environment?: string;
@@ -172,6 +200,342 @@ export function registerProviderCommands(
         },
       ),
     );
+
+  registerProviderImportCommands(provider, getUrl);
+}
+
+function addImportMachineOptions(command: Command): Command {
+  return command
+    .option(
+      "--machine <id-or-name>",
+      "Machine whose local agent conversations to inspect",
+    )
+    .option("--host <id-or-name>", "Alias for --machine");
+}
+
+function collectOptionValue(value: string, previous: string[]): string[] {
+  return [...previous, value];
+}
+
+async function resolveImportHostId(
+  opts: { host?: string; machine?: string },
+  serverUrl: string,
+  sdk: ReturnType<typeof createCliBbSdk>,
+): Promise<string> {
+  const machineTarget = resolveMachineTargetOption(opts);
+  if (machineTarget !== undefined) {
+    return resolveMachineHostId({ serverUrl, target: machineTarget });
+  }
+  const overview = await sdk.experimental_sessionImport.providers({});
+  if (overview.hostId === null) {
+    throw new Error("No connected machine available for session import.");
+  }
+  return overview.hostId;
+}
+
+function registerProviderImportCommands(
+  provider: Command,
+  getUrl: () => string,
+): void {
+  const importCmd = provider
+    .command("import")
+    .description("Import local conversations from native agent histories");
+
+  addImportMachineOptions(importCmd.command("providers"))
+    .description("List providers that support local conversation import")
+    .option("--json", "Print machine-readable JSON output")
+    .action(
+      action(async (opts: ProviderImportMachineOptions) => {
+        const serverUrl = getUrl();
+        const sdk = createCliBbSdk(serverUrl);
+        const machineTarget = resolveMachineTargetOption(opts);
+        const hostId =
+          machineTarget !== undefined
+            ? await resolveMachineHostId({ serverUrl, target: machineTarget })
+            : undefined;
+        const result = await sdk.experimental_sessionImport.providers(
+          hostId !== undefined ? { hostId } : {},
+        );
+        if (outputJson(opts, result)) return;
+        if (result.hostName !== null || result.hostId !== null) {
+          console.log(`Machine: ${result.hostName ?? result.hostId}`);
+        }
+        if (result.providers.length === 0) {
+          console.log("No providers with local session import available");
+          return;
+        }
+        printImportProvidersTable(result.providers);
+      }),
+    );
+
+  addImportMachineOptions(importCmd.command("sessions <providerId>"))
+    .description("List importable local conversations for a provider")
+    .option(
+      "--source <sourceId>",
+      "Native history source ID reported by provider import providers",
+    )
+    .option("--cursor <cursor>", "Pagination cursor from a previous page")
+    .option("--json", "Print machine-readable JSON output")
+    .action(
+      action(
+        async (providerId: string, opts: ProviderImportSessionsOptions) => {
+          const serverUrl = getUrl();
+          const sdk = createCliBbSdk(serverUrl);
+          const hostId = await resolveImportHostId(opts, serverUrl, sdk);
+          const result = await sdk.experimental_sessionImport.sessions({
+            hostId,
+            providerId,
+            ...(opts.source !== undefined ? { sourceId: opts.source } : {}),
+            ...(opts.cursor !== undefined ? { cursor: opts.cursor } : {}),
+          });
+          if (outputJson(opts, result)) return;
+          if (!result.available) {
+            console.log(`No local session history available for ${providerId}`);
+            return;
+          }
+          if (result.sessions.length === 0) {
+            console.log(`No conversations found for ${providerId}`);
+            return;
+          }
+          printImportSessionsTable(result.sessions);
+          if (result.nextCursor !== null) {
+            console.log(`Next cursor: ${result.nextCursor}`);
+          }
+        },
+      ),
+    );
+
+  addImportMachineOptions(importCmd.command("run <providerId>"))
+    .description("Import selected or all local conversations for a provider")
+    .option(
+      "--source <sourceId>",
+      "Native history source ID reported by provider import providers",
+    )
+    .option(
+      "--session <sessionId>",
+      "Native session ID to import (repeatable)",
+      collectOptionValue,
+      [],
+    )
+    .option(
+      "--all",
+      "Import every not-yet-imported conversation for this provider",
+    )
+    .option("--json", "Print machine-readable JSON output")
+    .action(
+      action(async (providerId: string, opts: ProviderImportRunOptions) => {
+        const requestedIds = [
+          ...new Set(opts.session.map((id) => id.trim())),
+        ].filter((id) => id.length > 0);
+        if (opts.all && requestedIds.length > 0) {
+          throw new Error("Cannot combine --all with --session.");
+        }
+        if (!opts.all && requestedIds.length === 0) {
+          throw new Error(
+            "Specify --session <id> or --all to choose conversations to import.",
+          );
+        }
+
+        const serverUrl = getUrl();
+        const sdk = createCliBbSdk(serverUrl);
+        const hostId = await resolveImportHostId(opts, serverUrl, sdk);
+        const wantedSet = new Set(requestedIds);
+        const selectedById = new Map<string, SessionImportSelection>();
+        const seenCursors = new Set<string>();
+        let cursor: string | undefined;
+
+        for (;;) {
+          const page = await sdk.experimental_sessionImport.sessions({
+            hostId,
+            providerId,
+            ...(opts.source !== undefined ? { sourceId: opts.source } : {}),
+            ...(cursor !== undefined ? { cursor } : {}),
+          });
+          if (!page.available) {
+            throw new Error(
+              `No local session history available for ${providerId}.`,
+            );
+          }
+          for (const entry of page.sessions) {
+            const shouldSelect = opts.all
+              ? !entry.imported
+              : wantedSet.has(entry.sessionId);
+            if (shouldSelect && !selectedById.has(entry.sessionId)) {
+              selectedById.set(entry.sessionId, {
+                sessionId: entry.sessionId,
+                cwd: entry.cwd,
+                title: entry.title,
+                createdAt: entry.createdAt,
+                updatedAt: entry.updatedAt,
+              });
+            }
+          }
+          if (!opts.all && selectedById.size === wantedSet.size) {
+            break;
+          }
+          if (page.nextCursor === null || seenCursors.has(page.nextCursor)) {
+            break;
+          }
+          seenCursors.add(page.nextCursor);
+          cursor = page.nextCursor;
+        }
+
+        if (!opts.all) {
+          const missing = requestedIds.filter((id) => !selectedById.has(id));
+          if (missing.length > 0) {
+            throw new Error(
+              `Conversation(s) not found for ${providerId}: ${missing.join(", ")}`,
+            );
+          }
+        }
+
+        const selections = opts.all
+          ? [...selectedById.values()]
+          : requestedIds.map((id) => selectedById.get(id)!);
+
+        const imported: SessionImportCommitSuccess[] = [];
+        const failed: SessionImportCommitFailure[] = [];
+
+        for (
+          let index = 0;
+          index < selections.length;
+          index += SESSION_IMPORT_CLI_BATCH_SIZE
+        ) {
+          const batch = selections.slice(
+            index,
+            index + SESSION_IMPORT_CLI_BATCH_SIZE,
+          );
+          const result = await sdk.experimental_sessionImport.commit({
+            hostId,
+            providerId,
+            ...(opts.source !== undefined ? { sourceId: opts.source } : {}),
+            sessions: batch,
+          });
+          imported.push(...result.imported);
+          failed.push(...result.failed);
+        }
+
+        const summary = { imported, failed };
+        if (outputJson(opts, summary)) return;
+        if (selections.length === 0) {
+          console.log(
+            `All conversations for ${providerId} are already imported.`,
+          );
+          return;
+        }
+        if (imported.length === 0 && failed.length > 0) {
+          throw new Error(
+            failed
+              .map((entry) => `${entry.sessionId}: ${entry.error}`)
+              .join("; "),
+          );
+        }
+        const newlyImported = imported.filter(
+          (entry) => !entry.alreadyImported,
+        ).length;
+        const alreadyImported = imported.length - newlyImported;
+        console.log(
+          `Imported ${newlyImported} conversation${newlyImported === 1 ? "" : "s"}${alreadyImported > 0 ? ` (${alreadyImported} already imported)` : ""}`,
+        );
+        printImportResultTable(imported);
+        for (const failure of failed) {
+          console.error(`Failed ${failure.sessionId}: ${failure.error}`);
+        }
+      }),
+    );
+
+  importCmd
+    .command("sync <threadId>")
+    .description(
+      "Incrementally sync new messages from the native agent session into an existing bb thread",
+    )
+    .option("--json", "Print machine-readable JSON output")
+    .action(
+      action(async (threadId: string, opts: { json?: boolean }) => {
+        const sdk = createCliBbSdk(getUrl());
+        const result = await sdk.experimental_sessionImport.sync({ threadId });
+        if (outputJson(opts, result)) return;
+        if (result.upToDate) {
+          console.log(`Thread ${result.threadId} is already up to date.`);
+          return;
+        }
+        const parts: string[] = [];
+        if (result.addedTurns > 0) {
+          parts.push(
+            `${result.addedTurns} new turn${result.addedTurns === 1 ? "" : "s"}`,
+          );
+        }
+        if (result.addedItems > 0 && result.addedTurns === 0) {
+          parts.push(
+            `${result.addedItems} new item${result.addedItems === 1 ? "" : "s"}`,
+          );
+        }
+        const summary =
+          parts.length > 0 ? parts.join(", ") : "updated metadata";
+        console.log(`Synced ${result.threadId}: ${summary}.`);
+      }),
+    );
+}
+
+function printImportProvidersTable(
+  providers: readonly SessionImportProviderSummary[],
+): void {
+  const rows = providers.map((entry) => [
+    entry.providerId,
+    entry.displayName,
+    entry.sources.length === 0
+      ? "-"
+      : entry.sources
+          .map((source) => `${source.id}: ${source.path}`)
+          .join(", "),
+  ]);
+  printBorderlessTable(
+    {
+      head: ["Provider", "Name", "Sources"],
+      colWidths: columnWidths(rows, [8, 4, 7]),
+      trimTrailingWhitespace: true,
+    },
+    rows,
+  );
+}
+
+function printImportSessionsTable(
+  sessions: readonly SessionImportListEntry[],
+): void {
+  const rows = sessions.map((entry) => [
+    entry.sessionId,
+    entry.title ?? "(untitled)",
+    entry.cwd,
+    entry.imported ? `imported (${entry.importedThreadId ?? "-"})` : "new",
+    entry.updatedAt ?? "-",
+  ]);
+  printBorderlessTable(
+    {
+      head: ["Session", "Title", "Folder", "Status", "Updated"],
+      colWidths: columnWidths(rows, [7, 5, 6, 6, 7]),
+      trimTrailingWhitespace: true,
+    },
+    rows,
+  );
+}
+
+function printImportResultTable(
+  imported: readonly SessionImportCommitSuccess[],
+): void {
+  const rows = imported.map((entry) => [
+    entry.sessionId,
+    entry.threadId,
+    entry.projectId,
+    entry.alreadyImported ? "already imported" : "imported",
+  ]);
+  printBorderlessTable(
+    {
+      head: ["Session", "Thread", "Project", "Status"],
+      colWidths: columnWidths(rows, [7, 6, 7, 6]),
+      trimTrailingWhitespace: true,
+    },
+    rows,
+  );
 }
 
 function mergeAvailableModels(

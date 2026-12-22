@@ -298,6 +298,24 @@ describe("ThreadScreen", () => {
     expect(screen.queryByRole("region", { name: "Failed turn" })).toBeNull();
   });
 
+  it("lets the user dismiss the failed-turn notice without resending", () => {
+    renderScreen(
+      { kind: "page" },
+      TIMELINE,
+      failedThread({
+        turnRequestId: "creq_1111111111",
+        inputAccepted: false,
+        retryQueued: false,
+      }),
+    );
+
+    expect(screen.getByText("Not delivered")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dismiss failed turn notice" }),
+    );
+    expect(screen.queryByRole("region", { name: "Failed turn" })).toBeNull();
+  });
+
   it("quotes a diff or file selection into the thread draft and focuses the composer", () => {
     renderScreen({ kind: "page" });
     const focusKeyBefore =
