@@ -105,6 +105,11 @@
         "kind": "agent",
         "id": "acp-fx",
         "displayName": "fx"
+      },
+      {
+        "kind": "agent",
+        "id": "acp-codebuddy-code",
+        "displayName": "CodeBuddy CLI"
       }
     ]
   },

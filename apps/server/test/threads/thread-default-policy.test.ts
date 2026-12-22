@@ -90,6 +90,7 @@ describe("resolveCreateThreadExecutionDefaults", () => {
       "acp-grok",
       "acp-hermes-agent",
       "acp-fx",
+      "acp-codebuddy-code",
     ]);
     expect(
       resolveCreateThreadExecutionDefaults(userRegistry, {
@@ -135,6 +136,7 @@ describe("resolveCreateThreadExecutionDefaults", () => {
       "acp-grok",
       "acp-hermes-agent",
       "acp-fx",
+      "acp-codebuddy-code",
     ]);
   });
 
@@ -193,6 +195,7 @@ describe("resolveCreateThreadExecutionDefaults", () => {
         "acp-grok",
         "acp-hermes-agent",
         "acp-fx",
+        "acp-codebuddy-code",
       ],
     });
   });

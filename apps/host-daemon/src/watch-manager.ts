@@ -9,7 +9,8 @@ import {
 } from "@bb/host-workspace";
 import type {
   HostDaemonEnvironmentChange,
-  HostDaemonWatchSet,
+  HostDaemonWatchSetInput,
+  HostDaemonWatchSetNativeSessionTarget,
   HostDaemonWatchSetThreadStorageTarget,
   HostDaemonWatchSetWorkspaceTarget,
 } from "@bb/host-daemon-contract";
@@ -25,6 +26,8 @@ type StopWatching = () => void | Promise<void>;
 
 const STOP_WATCHING: StopWatching = () => undefined;
 const SHARED_GIT_REFS_JOIN_MS = 25;
+const DEFAULT_NATIVE_SESSION_WATCH_DEBOUNCE_MS = 1_500;
+const DEFAULT_NATIVE_SESSION_WATCH_MAX_WAIT_MS = 5_000;
 const LOCAL_WORKSPACE_WATCH_CHANGE_KINDS: readonly WorkspaceStatusWatchChangeKind[] =
   [
     "workspace-content-changed",
@@ -54,6 +57,14 @@ interface ThreadStorageWatchEntry {
   target: HostDaemonWatchSetThreadStorageTarget;
 }
 
+interface NativeSessionWatchEntry {
+  key: string;
+  stopWatching: StopWatching;
+  target: HostDaemonWatchSetNativeSessionTarget;
+  debounceTimer: ReturnType<typeof setTimeout> | null;
+  maxWaitTimer: ReturnType<typeof setTimeout> | null;
+}
+
 interface RefreshWorkspaceArgs {
   environmentId: string;
   provision: ProvisionWorkspaceArgs;
@@ -68,6 +79,17 @@ export interface WatchManagerOptions {
   refreshWorkspace?: (args: RefreshWorkspaceArgs) => Promise<HostWorkspace>;
   shellEnv?: () => NodeJS.ProcessEnv;
   threadStorageRootPath?: string | null;
+  nativeSessionWatchDebounceMs?: number;
+  nativeSessionWatchMaxWaitMs?: number;
+  onNativeSessionChanged?: (args: {
+    providerId: string;
+    rootPath: string;
+  }) => void;
+  onNativeSessionWatchError?: (args: {
+    providerId: string;
+    rootPath: string;
+    message: string;
+  }) => void;
   onThreadStorageChanged?: (args: { threadId: string }) => void;
   onThreadStorageWatchError?: (args: {
     error: ThreadStorageWatchError;
@@ -108,6 +130,28 @@ function sameWorkspaceTarget(
   );
 }
 
+function nativeSessionTargetKey(
+  target: HostDaemonWatchSetNativeSessionTarget,
+): string {
+  return `${target.providerId}\0${path.resolve(target.rootPath)}`;
+}
+
+function sameNativeSessionTarget(
+  current: HostDaemonWatchSetNativeSessionTarget,
+  next: HostDaemonWatchSetNativeSessionTarget,
+): boolean {
+  if (
+    current.providerId !== next.providerId ||
+    path.resolve(current.rootPath) !== path.resolve(next.rootPath) ||
+    current.ignoredPaths.length !== next.ignoredPaths.length
+  ) {
+    return false;
+  }
+  return current.ignoredPaths.every(
+    (entry, index) => entry === next.ignoredPaths[index],
+  );
+}
+
 export class WatchManager {
   private readonly hostWatcher;
   private readonly provisionWorkspace;
@@ -115,6 +159,10 @@ export class WatchManager {
   private readonly threadStorageEntries = new Map<
     string,
     ThreadStorageWatchEntry
+  >();
+  private readonly nativeSessionEntries = new Map<
+    string,
+    NativeSessionWatchEntry
   >();
   private readonly workspaceEntries = new Map<string, WorkspaceWatchEntry>();
   private readonly pendingSharedGitRefsReads = new Map<
@@ -137,7 +185,7 @@ export class WatchManager {
       ((args: RefreshWorkspaceArgs) => this.provisionWorkspace(args.provision));
   }
 
-  async replaceWatchSet(watchSet: HostDaemonWatchSet): Promise<void> {
+  async replaceWatchSet(watchSet: HostDaemonWatchSetInput): Promise<void> {
     await this.enqueueWatchSetMutation(async () => {
       if (watchSet.generation <= this.latestAppliedWatchSetGeneration) {
         return;
@@ -147,7 +195,7 @@ export class WatchManager {
   }
 
   async replaceAuthoritativeWatchSet(
-    watchSet: HostDaemonWatchSet,
+    watchSet: HostDaemonWatchSetInput,
   ): Promise<void> {
     await this.enqueueWatchSetMutation(async () => {
       await this.applyWatchSet(watchSet);
@@ -158,11 +206,16 @@ export class WatchManager {
     await this.enqueueWatchSetMutation(async () => {
       const entries = [...this.workspaceEntries.values()];
       const threadStorageEntries = [...this.threadStorageEntries.values()];
+      const nativeSessionEntries = [...this.nativeSessionEntries.values()];
       this.workspaceEntries.clear();
       this.threadStorageEntries.clear();
+      this.nativeSessionEntries.clear();
       await Promise.all([
         ...entries.map((entry) => this.stopWorkspaceWatch(entry)),
         ...threadStorageEntries.map((entry) => entry.stopWatching()),
+        ...nativeSessionEntries.map((entry) =>
+          this.stopNativeSessionWatch(entry),
+        ),
       ]);
     });
   }
@@ -173,6 +226,10 @@ export class WatchManager {
 
   threadStorageWatchTargetCount(): number {
     return this.threadStorageEntries.size;
+  }
+
+  nativeSessionWatchCount(): number {
+    return this.nativeSessionEntries.size;
   }
 
   private async replaceWorkspaceTargets(
@@ -236,15 +293,46 @@ export class WatchManager {
     }
   }
 
+  private async replaceNativeSessionTargets(
+    targets: readonly HostDaemonWatchSetNativeSessionTarget[],
+  ): Promise<void> {
+    const nextTargets = new Map<
+      string,
+      HostDaemonWatchSetNativeSessionTarget
+    >();
+    for (const target of targets) {
+      nextTargets.set(nativeSessionTargetKey(target), target);
+    }
+
+    const stops: Promise<void>[] = [];
+    for (const [key, entry] of this.nativeSessionEntries) {
+      const nextTarget = nextTargets.get(key);
+      if (nextTarget && sameNativeSessionTarget(entry.target, nextTarget)) {
+        nextTargets.delete(key);
+        continue;
+      }
+      this.nativeSessionEntries.delete(key);
+      stops.push(this.stopNativeSessionWatch(entry));
+    }
+    await Promise.all(stops);
+
+    for (const target of nextTargets.values()) {
+      this.startNativeSessionWatch(target);
+    }
+  }
+
   private enqueueWatchSetMutation(work: () => Promise<void>): Promise<void> {
     const next = this.watchSetMutationTail.then(work, work);
     this.watchSetMutationTail = next.catch(() => undefined);
     return next;
   }
 
-  private async applyWatchSet(watchSet: HostDaemonWatchSet): Promise<void> {
+  private async applyWatchSet(
+    watchSet: HostDaemonWatchSetInput,
+  ): Promise<void> {
     await this.replaceWorkspaceTargets(watchSet.workspaceTargets);
     await this.replaceThreadStorageTargets(watchSet.threadStorageTargets);
+    await this.replaceNativeSessionTargets(watchSet.nativeSessionTargets ?? []);
     this.latestAppliedWatchSetGeneration = watchSet.generation;
   }
 
@@ -625,5 +713,115 @@ export class WatchManager {
         });
       },
     });
+  }
+
+  private startNativeSessionWatch(
+    target: HostDaemonWatchSetNativeSessionTarget,
+  ): void {
+    const key = nativeSessionTargetKey(target);
+    const entry: NativeSessionWatchEntry = {
+      key,
+      stopWatching: STOP_WATCHING,
+      target,
+      debounceTimer: null,
+      maxWaitTimer: null,
+    };
+    this.nativeSessionEntries.set(key, entry);
+
+    const watchPathRoot = this.hostWatcher?.watchPathRoot;
+    if (!watchPathRoot || !path.isAbsolute(target.rootPath)) {
+      return;
+    }
+
+    const normalizedRootPath = path.resolve(target.rootPath);
+    entry.stopWatching = watchPathRoot({
+      rootPath: normalizedRootPath,
+      ignoredPaths: target.ignoredPaths,
+      onChange: (changes) => {
+        if (
+          changes.length === 0 ||
+          this.nativeSessionEntries.get(entry.key) !== entry
+        ) {
+          return;
+        }
+        this.scheduleNativeSessionNotification(entry);
+      },
+      onReady: () => undefined,
+      onRescanRequired: () => {
+        if (this.nativeSessionEntries.get(entry.key) !== entry) {
+          return;
+        }
+        this.scheduleNativeSessionNotification(entry);
+      },
+      onWatchError: (error) => {
+        if (this.nativeSessionEntries.get(entry.key) !== entry) {
+          return;
+        }
+        this.options.onNativeSessionWatchError?.({
+          providerId: entry.target.providerId,
+          rootPath: error.rootPath,
+          message: error.message,
+        });
+      },
+    });
+  }
+
+  private scheduleNativeSessionNotification(
+    entry: NativeSessionWatchEntry,
+  ): void {
+    const debounceMs =
+      this.options.nativeSessionWatchDebounceMs ??
+      DEFAULT_NATIVE_SESSION_WATCH_DEBOUNCE_MS;
+    const maxWaitMs = Math.max(
+      debounceMs,
+      this.options.nativeSessionWatchMaxWaitMs ??
+        DEFAULT_NATIVE_SESSION_WATCH_MAX_WAIT_MS,
+    );
+
+    if (entry.debounceTimer !== null) {
+      clearTimeout(entry.debounceTimer);
+    }
+    entry.debounceTimer = setTimeout(() => {
+      this.flushNativeSessionNotification(entry);
+    }, debounceMs);
+    entry.debounceTimer.unref?.();
+
+    if (entry.maxWaitTimer === null) {
+      entry.maxWaitTimer = setTimeout(() => {
+        this.flushNativeSessionNotification(entry);
+      }, maxWaitMs);
+      entry.maxWaitTimer.unref?.();
+    }
+  }
+
+  private flushNativeSessionNotification(entry: NativeSessionWatchEntry): void {
+    this.clearNativeSessionTimers(entry);
+    if (this.nativeSessionEntries.get(entry.key) !== entry) {
+      return;
+    }
+    this.options.onNativeSessionChanged?.({
+      providerId: entry.target.providerId,
+      rootPath: entry.target.rootPath,
+    });
+  }
+
+  private clearNativeSessionTimers(entry: NativeSessionWatchEntry): void {
+    if (entry.debounceTimer !== null) {
+      clearTimeout(entry.debounceTimer);
+      entry.debounceTimer = null;
+    }
+    if (entry.maxWaitTimer !== null) {
+      clearTimeout(entry.maxWaitTimer);
+      entry.maxWaitTimer = null;
+    }
+  }
+
+  private async stopNativeSessionWatch(
+    entry: NativeSessionWatchEntry,
+  ): Promise<void> {
+    this.clearNativeSessionTimers(entry);
+    const stopWatching = entry.stopWatching;
+    entry.stopWatching = STOP_WATCHING;
+    await stopWatching();
   }
 }

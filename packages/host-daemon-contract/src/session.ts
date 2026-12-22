@@ -94,14 +94,29 @@ export type HostDaemonWatchSetThreadStorageTarget = z.infer<
   typeof hostDaemonWatchSetThreadStorageTargetSchema
 >;
 
+const hostDaemonWatchSetNativeSessionTargetSchema = z
+  .object({
+    providerId: z.string().min(1),
+    rootPath: z.string().min(1),
+    ignoredPaths: z.array(z.string().min(1)).max(64),
+  })
+  .strict();
+export type HostDaemonWatchSetNativeSessionTarget = z.infer<
+  typeof hostDaemonWatchSetNativeSessionTargetSchema
+>;
+
 const hostDaemonWatchSetSchema = z
   .object({
     generation: z.number().int().nonnegative(),
     workspaceTargets: z.array(hostDaemonWatchSetWorkspaceTargetSchema),
     threadStorageTargets: z.array(hostDaemonWatchSetThreadStorageTargetSchema),
+    nativeSessionTargets: z
+      .array(hostDaemonWatchSetNativeSessionTargetSchema)
+      .default([]),
   })
   .strict();
 export type HostDaemonWatchSet = z.infer<typeof hostDaemonWatchSetSchema>;
+export type HostDaemonWatchSetInput = z.input<typeof hostDaemonWatchSetSchema>;
 
 const hostDaemonConnectSharesSchema = z
   .object({
@@ -230,6 +245,7 @@ export const hostDaemonSessionOpenResponseSchema = z
       generation: 0,
       workspaceTargets: [],
       threadStorageTargets: [],
+      nativeSessionTargets: [],
     }),
     connectShares: hostDaemonConnectSharesSchema.default({
       generation: 0,
@@ -772,6 +788,14 @@ const hostDaemonThreadStorageChangeMessageSchema = z
   })
   .strict();
 
+const hostDaemonNativeSessionChangeMessageSchema = z
+  .object({
+    type: z.literal("native-session-change"),
+    providerId: z.string().min(1),
+    rootPath: z.string().min(1),
+  })
+  .strict();
+
 const hostDaemonEnvironmentMetadataChangeMessageSchema =
   hostDaemonEnvironmentMetadataChangePayloadSchema
     .extend({
@@ -900,6 +924,7 @@ export const hostDaemonDaemonWsMessageSchema = z.discriminatedUnion("type", [
   hostDaemonHeartbeatMessageSchema,
   hostDaemonEnvironmentChangeMessageSchema,
   hostDaemonThreadStorageChangeMessageSchema,
+  hostDaemonNativeSessionChangeMessageSchema,
   hostDaemonEnvironmentMetadataChangeMessageSchema,
   hostDaemonConnectTunnelIdentityMessageSchema,
   hostDaemonSessionRouteMessageSchema,

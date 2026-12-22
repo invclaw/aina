@@ -168,7 +168,7 @@ function createMissingThreadExecutionModelError(threadId: string): ApiError {
 
 class ProviderCapabilityValidationError extends ApiError {}
 
-function isMissingThreadExecutionModelError(
+export function isMissingThreadExecutionModelError(
   error: unknown,
   threadId: string,
 ): boolean {

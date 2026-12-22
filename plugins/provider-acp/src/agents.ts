@@ -37,6 +37,7 @@ export interface AcpAgentDefinition {
   reasoningLevels?: readonly PluginProviderReasoningLevel[];
   providerUsage?: boolean;
   providerInstallation?: boolean;
+  supportsSessionImport?: boolean;
   nativeRootsResolver?: AcpNativeRootsResolver;
   modelCatalogScope?: "host" | "workspace";
 }
@@ -178,6 +179,9 @@ export function customAcpAgentDefinition(
     ...(agent.providerUsage ? { providerUsage: true } : {}),
     ...(dialect === undefined ? {} : { dialect }),
     ...(nativeRootsResolver === undefined ? {} : { nativeRootsResolver }),
+    ...(shipped?.supportsSessionImport === true
+      ? { supportsSessionImport: true }
+      : {}),
     ...(shipped?.modelCatalogScope === "workspace" ||
     agent.dialect === "opencode"
       ? { modelCatalogScope: "workspace" as const }

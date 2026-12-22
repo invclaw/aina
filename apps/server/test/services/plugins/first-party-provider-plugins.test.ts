@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { listSystemProviderInfos } from "../../../src/services/system/execution-options.js";
 import {
@@ -16,6 +17,7 @@ const FIRST_PARTY_PROVIDER_DECLARATIONS = [
     fork: "checkpoint",
     supportsManualCompaction: true,
     supportsUsage: true,
+    supportsSessionImport: true,
     visibility: "always",
     hasLogo: true,
   },
@@ -29,6 +31,7 @@ const FIRST_PARTY_PROVIDER_DECLARATIONS = [
     fork: "checkpoint",
     supportsManualCompaction: true,
     supportsUsage: true,
+    supportsSessionImport: true,
     visibility: "always",
     hasLogo: true,
   },
@@ -42,6 +45,7 @@ const FIRST_PARTY_PROVIDER_DECLARATIONS = [
     fork: "checkpoint",
     supportsManualCompaction: true,
     supportsUsage: false,
+    supportsSessionImport: true,
     visibility: "always",
     hasLogo: true,
   },
@@ -55,6 +59,7 @@ const FIRST_PARTY_PROVIDER_DECLARATIONS = [
     fork: "none",
     supportsManualCompaction: false,
     supportsUsage: false,
+    supportsSessionImport: true,
     visibility: "always",
     hasLogo: true,
   },
@@ -68,6 +73,7 @@ const FIRST_PARTY_PROVIDER_DECLARATIONS = [
     fork: "none",
     supportsManualCompaction: false,
     supportsUsage: false,
+    supportsSessionImport: false,
     visibility: "installed",
     hasLogo: true,
   },
@@ -81,6 +87,7 @@ const FIRST_PARTY_PROVIDER_DECLARATIONS = [
     fork: "tip",
     supportsManualCompaction: true,
     supportsUsage: true,
+    supportsSessionImport: false,
     visibility: "installed",
     hasLogo: true,
   },
@@ -94,6 +101,7 @@ const FIRST_PARTY_PROVIDER_DECLARATIONS = [
     fork: "tip",
     supportsManualCompaction: true,
     supportsUsage: false,
+    supportsSessionImport: false,
     visibility: "installed",
     hasLogo: true,
   },
@@ -107,6 +115,7 @@ const FIRST_PARTY_PROVIDER_DECLARATIONS = [
     fork: "none",
     supportsManualCompaction: true,
     supportsUsage: true,
+    supportsSessionImport: false,
     visibility: "always",
     hasLogo: true,
   },
@@ -120,6 +129,7 @@ const FIRST_PARTY_PROVIDER_DECLARATIONS = [
     fork: "tip",
     supportsManualCompaction: false,
     supportsUsage: false,
+    supportsSessionImport: false,
     visibility: "installed",
     hasLogo: true,
   },
@@ -133,6 +143,21 @@ const FIRST_PARTY_PROVIDER_DECLARATIONS = [
     fork: "none",
     supportsManualCompaction: false,
     supportsUsage: false,
+    supportsSessionImport: false,
+    visibility: "installed",
+    hasLogo: true,
+  },
+  {
+    builtinName: "provider-acp",
+    pluginId: "provider-acp",
+    providerId: "acp-codebuddy-code",
+    displayName: "CodeBuddy CLI",
+    supportsThreadArchive: false,
+    supportsThreadRename: false,
+    fork: "none",
+    supportsManualCompaction: false,
+    supportsUsage: false,
+    supportsSessionImport: true,
     visibility: "installed",
     hasLogo: true,
   },
@@ -218,7 +243,46 @@ describe("first-party provider plugins", () => {
           expect(registration.info.maintenance.usage, label).toBe(
             plugin.supportsUsage,
           );
+          expect(
+            registration.info.capabilities.supportsSessionImport,
+            label,
+          ).toBe(plugin.supportsSessionImport);
           expect(registration.info.id, label).toBe(plugin.providerId);
+        }
+
+        const verifiedSessionImportHostPlugins = new Set<string>();
+        for (const registration of after) {
+          if (registration.info.capabilities.supportsSessionImport !== true) {
+            continue;
+          }
+          if (verifiedSessionImportHostPlugins.has(registration.pluginId)) {
+            continue;
+          }
+          verifiedSessionImportHostPlugins.add(registration.pluginId);
+          const artifact = harness.deps.pluginHostArtifacts.get(
+            registration.pluginId,
+          );
+          expect(artifact, registration.pluginId).toBeDefined();
+          const loaded = (await import(pathToFileURL(artifact!.path).href)) as {
+            default?: {
+              contract?: Record<string, unknown>;
+              handlers?: Record<string, unknown>;
+            };
+          };
+          for (const method of [
+            "nativeSessionImport.sources",
+            "nativeSessionImport.list",
+            "nativeSessionImport.read",
+          ]) {
+            expect(
+              loaded.default?.contract?.[method],
+              `${registration.pluginId} contract missing ${method}`,
+            ).toBeDefined();
+            expect(
+              typeof loaded.default?.handlers?.[method],
+              `${registration.pluginId} handler missing ${method}`,
+            ).toBe("function");
+          }
         }
 
         const infos = await listSystemProviderInfos(harness.deps, {});
@@ -285,6 +349,7 @@ describe("first-party provider plugins", () => {
             permissionModes: ["accept-edits", "auto", "full"],
             supportsFork: true,
             supportsSessionRewind: true,
+            supportsSessionImport: true,
             modelCatalogScope: "host",
           },
           composerActions: [skills, explicitSkills, plan, goal],
@@ -306,6 +371,7 @@ describe("first-party provider plugins", () => {
             permissionModes: ["accept-edits", "auto", "full"],
             supportsFork: true,
             supportsSessionRewind: true,
+            supportsSessionImport: true,
             modelCatalogScope: "host",
           },
           composerActions: [skills, explicitSkills, plan],
@@ -324,6 +390,7 @@ describe("first-party provider plugins", () => {
             permissionModes: ["full"],
             supportsFork: true,
             supportsSessionRewind: true,
+            supportsSessionImport: true,
             modelCatalogScope: "workspace",
           },
           composerActions: [skills, explicitSkills],
@@ -342,6 +409,7 @@ describe("first-party provider plugins", () => {
             permissionModes: ["accept-edits", "full"],
             supportsFork: false,
             supportsSessionRewind: false,
+            supportsSessionImport: false,
             modelCatalogScope: "host",
           },
           composerActions: [skills, explicitSkills],
@@ -391,6 +459,7 @@ describe("first-party provider plugins", () => {
           "acp-grok",
           "acp-hermes-agent",
           "acp-fx",
+          "acp-codebuddy-code",
         ]);
         const remainingInfos = await listSystemProviderInfos(harness.deps, {});
         expect(remainingInfos.find((info) => info.id === "pi")).toBeUndefined();

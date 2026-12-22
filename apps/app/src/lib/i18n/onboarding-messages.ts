@@ -25,6 +25,8 @@ export const EN_ONBOARDING_MESSAGES = {
   "agent.onMachine": "On {machine}",
   "agent.ready": "Ready",
   "agent.signIn": "Sign in",
+  "agent.importChats": "Import chats",
+  "agent.importChatsAria": "Import {name} conversations",
   "agent.install": "Install",
   "agent.update": "Update",
   "agent.retry": "Retry",
@@ -82,6 +84,7 @@ export const EN_ONBOARDING_MESSAGES = {
   "projects.tryAgain": "Try again",
   "projects.scanAgain": "Scan again",
   "projects.chooseFolder": "Choose a folder",
+  "projects.importConversations": "Import conversations",
   "projects.selectAll": "Select all",
   "projects.selectAllAria": "Select all projects",
   "projects.clearSelectionAria": "Clear project selection",
@@ -90,6 +93,7 @@ export const EN_ONBOARDING_MESSAGES = {
   "projects.truncated":
     "The scan ran out of time, so some repos may be missing.",
   "projects.addUnlistedFolder": "Add a folder that isn't listed",
+  "projects.importFromLocalAgents": "Import conversations from local agents",
 
   "step.plugins.title": "Make bb yours",
   "step.plugins.description":

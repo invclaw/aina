@@ -1,5 +1,10 @@
 import { ActivityMotion } from "@/components/ui/activity-motion";
 import { useUnreadSideChats } from "../model/side-chats.js";
+import {
+  useSyncThreadAction,
+  useThreadIsSyncing,
+  useThreadNeedsSync,
+} from "../model/session-sync.js";
 import { SidebarDay, AutomationRows } from "./sidebar-day.js";
 import {
   sidebarOrganizationModeAtom,
@@ -533,6 +538,9 @@ function ThreadRowComponent({
       ? parentOptions.hiddenThreads
       : NO_HIDDEN_THREADS;
   const hiddenChildrenHaveDraft = useThreadsHaveDraft(hiddenThreads);
+  const needsSync = useThreadNeedsSync(thread.id);
+  const isSyncing = useThreadIsSyncing(thread.id);
+  const syncThread = useSyncThreadAction(thread.id);
   const chatUnread = useUnreadSideChats(thread.id, hiddenThreads);
   const unread =
     !thread.isArchived &&
@@ -769,7 +777,7 @@ function ThreadRowComponent({
           !shortcut &&
             !isEditing &&
             !isCustomizingActions &&
-            (hasHiddenChildren && !badge && !date
+            (needsSync || (hasHiddenChildren && !badge && !date)
               ? "pr-(--bb-sidebar-hover-actions-inset) [@media(hover:none)]:pr-0"
               : SIDEBAR_HOVER_ACTIONS_INSET_CLASS),
         )}
@@ -850,7 +858,8 @@ function ThreadRowComponent({
                   "bb-thread-title",
                   (crossProjectLabel !== null ||
                     badge !== undefined ||
-                    date !== null) &&
+                    date !== null ||
+                    needsSync) &&
                     "min-w-0 truncate",
                 )}
                 title={labelTitle}
@@ -893,12 +902,53 @@ function ThreadRowComponent({
               collapseAtRest={!isParentCollapsed}
             />
           ) : null}
+          {!isEditing && needsSync ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  data-sidebar-thread-sync=""
+                  disabled={isSyncing}
+                  aria-label={t("syncExternalUpdatesAria", {
+                    title: labelTitle,
+                  })}
+                  className="pointer-events-auto relative z-[31] ml-auto inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-2xs font-medium leading-none text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void syncThread();
+                  }}
+                >
+                  {isSyncing ? (
+                    <ActivityMotion
+                      motion="spin"
+                      icon="Spinner"
+                      className="size-2.5 shrink-0"
+                      aria-hidden
+                    />
+                  ) : (
+                    <Icon
+                      name="RotateCcw"
+                      className="size-2.5 shrink-0"
+                      aria-hidden
+                    />
+                  )}
+                  <span>{isSyncing ? t("syncing") : t("sync")}</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {t("syncExternalUpdatesTooltip")}
+              </TooltipContent>
+            </Tooltip>
+          ) : null}
           {badge && (
             <span
               data-sidebar-thread-project-name=""
               title={`Project: ${badge}`}
               className={cn(
-                "pointer-events-none ml-auto shrink-0 truncate rounded-sm bg-muted/50 px-1.5 py-0.5 text-2xs leading-none text-subtle-foreground",
+                "pointer-events-none shrink-0 truncate rounded-sm bg-muted/50 px-1.5 py-0.5 text-2xs leading-none text-subtle-foreground",
+                !needsSync && "ml-auto",
                 isCompactViewport ? "max-w-20" : "max-w-24",
               )}
             >
@@ -914,7 +964,7 @@ function ThreadRowComponent({
                   title={date.full}
                   className={cn(
                     "pointer-events-auto relative z-[31] shrink-0 text-2xs leading-none tabular-nums text-subtle-foreground",
-                    !badge && "ml-auto",
+                    !badge && !needsSync && "ml-auto",
                   )}
                   onClick={(event) => {
                     event.preventDefault();

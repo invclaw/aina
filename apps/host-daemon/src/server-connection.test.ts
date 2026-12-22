@@ -83,6 +83,7 @@ function createSession(args: CreateSessionArgs): HostDaemonSessionOpenResponse {
       generation: 0,
       threadStorageTargets: [],
       workspaceTargets: [],
+      nativeSessionTargets: [],
     },
   };
 }

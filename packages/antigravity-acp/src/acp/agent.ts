@@ -67,6 +67,7 @@ import { SessionManager } from "./sessions";
 
 export interface AgentConfig {
   binary: string;
+  appDataDir?: string;
   conversationsDir: string;
   workingDir: string;
   skipNarration: boolean;
@@ -120,6 +121,7 @@ export class AgyAcpAgent {
     );
     this.adapter = new Adapter({
       binary: config.binary,
+      appDataDir: config.appDataDir,
       conversationsDir: config.conversationsDir,
       workingDir: config.workingDir,
       skipNarration: config.skipNarration,
@@ -361,6 +363,7 @@ export class AgyAcpAgent {
       source.conversationId,
       checkpoint,
       this.config.env,
+      this.config.appDataDir,
     );
     if (checkpoint !== undefined) {
       assertForkCheckpointBoundary(
@@ -594,6 +597,7 @@ export class AgyAcpAgent {
           cwd: session.cwd || this.config.workingDir,
           conversationId: session.conversationId,
           promptText: userText,
+          appDataDir: this.config.appDataDir,
           env: this.config.env,
           signal: controller.signal,
           onUpdate: async (update) => {

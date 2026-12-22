@@ -4,6 +4,11 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, test } from "vitest";
 import { AgyAcpAgent } from "../../src/acp/agent";
+import {
+  parseAgyAppDataDirArg,
+  resolveAgyAccountPaths,
+} from "../../src/agy/cli";
+import { buildAgyArgs } from "../../src/agy/process";
 import { StepPayload } from "../../src/gen/steps";
 
 const roots: string[] = [];
@@ -138,4 +143,144 @@ test("preserves legacy snake-case mappings and refuses aliases or missing adapte
   await expect(
     agent().prompt({ sessionId: "missing", prompt: [] }, client),
   ).rejects.toThrow();
+});
+
+test("parses --app-data-dir, resolves Desktop store conversationsDir, forwards --app_data_dir, and skips externally appended steps", async () => {
+  expect(parseAgyAppDataDirArg(["--app-data-dir", "antigravity"])).toBe(
+    "antigravity",
+  );
+  expect(parseAgyAppDataDirArg(["--app_data_dir=antigravity-ide"])).toBe(
+    "antigravity-ide",
+  );
+  expect(
+    parseAgyAppDataDirArg(["--app-data-dir", "../escape"]),
+  ).toBeUndefined();
+
+  const paths = resolveAgyAccountPaths(
+    { HOME: "/Users/demo", GEMINI_DIR: "/tmp/custom-gemini" },
+    { appDataDir: "antigravity" },
+  );
+  expect(paths.conversationsDir).toBe(
+    "/tmp/custom-gemini/antigravity/conversations",
+  );
+
+  expect(
+    buildAgyArgs({
+      appDataDir: "antigravity",
+      workingDir: "/tmp/work",
+      conversationId: id,
+      modelId: "fixture-model",
+      permissionMode: null,
+      prompt: "hello",
+    }).slice(0, 4),
+  ).toEqual(["--app_data_dir", "antigravity", "--add-dir", "/tmp/work"]);
+
+  const { dir, history, seed } = fixture();
+  seed();
+  const capturedArgsFile = join(dir, "captured-args.json");
+  const binary = join(dir, "agy-desktop");
+  const desktopScript = join(dir, "agy-desktop.mjs");
+  writeFileSync(
+    desktopScript,
+    `import { writeFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+function encodeVarint(value) {
+  const bytes = [];
+  let v = value >>> 0;
+  while (v >= 0x80) {
+    bytes.push((v & 0x7f) | 0x80);
+    v >>>= 7;
+  }
+  bytes.push(v);
+  return Buffer.from(bytes);
+}
+function encodeBytes(tag, payload) {
+  return Buffer.concat([encodeVarint(tag), encodeVarint(payload.length), payload]);
+}
+function encodeAgentText(text) {
+  return encodeBytes(162, encodeBytes(10, Buffer.from(text, "utf8")));
+}
+if (process.argv.includes("models")) {
+  console.log("fixture-model Fixture Model");
+  process.exit(0);
+}
+writeFileSync(${JSON.stringify(capturedArgsFile)}, JSON.stringify(process.argv.slice(2)));
+const convId = process.argv[process.argv.indexOf("--conversation") + 1];
+const db = new DatabaseSync(convId + ".db");
+const maxRow = db.prepare("SELECT COALESCE(MAX(idx), -1) AS m FROM steps").get();
+const nextIdx = (maxRow?.m ?? -1) + 1;
+db.prepare("INSERT INTO steps (idx,step_type,status,step_payload) VALUES (?,15,3,?)").run(nextIdx, encodeAgentText("bb-follow-up"));
+db.close();`,
+  );
+  writeFileSync(
+    binary,
+    `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(desktopScript)} "$@"\n`,
+    { mode: 0o755 },
+  );
+
+  const desktopAgent = new AgyAcpAgent({
+    binary,
+    appDataDir: "antigravity",
+    workingDir: dir,
+    conversationsDir: dir,
+    stateDir: dir,
+    skipNarration: true,
+    version: "1",
+  });
+  await desktopAgent.resumeSession({ sessionId, cwd: dir }, client);
+
+  const externalDb = new DatabaseSync(history);
+  externalDb
+    .prepare(
+      "INSERT INTO steps (idx,step_type,status,step_payload) VALUES (1,15,3,?)",
+    )
+    .run(
+      StepPayload.encode(
+        StepPayload.create({ agentText: { text: "external-desktop-turn" } }),
+      ).finish(),
+    );
+  externalDb.close();
+
+  const replies: string[] = [];
+  await desktopAgent.setConfigOption({
+    sessionId,
+    configId: "model",
+    value: "fixture-model",
+  });
+  await desktopAgent.prompt(
+    { sessionId, prompt: [{ type: "text", text: "from bb" }] },
+    {
+      update: async (_id, update) => {
+        if (update.sessionUpdate === "agent_message_chunk") {
+          replies.push(update.content.text);
+        }
+      },
+    },
+  );
+  expect(replies).toEqual(["bb-follow-up"]);
+  const capturedArgs = JSON.parse(readFileSync(capturedArgsFile, "utf8"));
+  expect(capturedArgs.slice(0, 2)).toEqual(["--app_data_dir", "antigravity"]);
+});
+
+test("resumes cleanly closed WAL-mode conversations when -shm and -wal sidecars are absent", async () => {
+  const { agent, dir, history } = fixture();
+  const db = new DatabaseSync(history);
+  db.exec("PRAGMA journal_mode=WAL");
+  db.exec(
+    "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
+  );
+  db.prepare(
+    "INSERT INTO steps (idx,step_type,status,step_payload) VALUES (0,14,3,?)",
+  ).run(
+    StepPayload.encode(
+      StepPayload.create({ userPrompt: { text: "wal-idle-marker" } }),
+    ).finish(),
+  );
+  db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+  db.close();
+  rmSync(`${history}-shm`, { force: true });
+  rmSync(`${history}-wal`, { force: true });
+
+  await agent().resumeSession({ sessionId, cwd: dir }, client);
+  await agent().loadSession({ sessionId, cwd: dir }, client);
 });

@@ -23,6 +23,8 @@ const zhTwOnboardingMessages: OnboardingMessages = {
   "agent.onMachine": "於 {machine}",
   "agent.ready": "已就緒",
   "agent.signIn": "登入",
+  "agent.importChats": "匯入對話",
+  "agent.importChatsAria": "匯入 {name} 的本機對話",
   "agent.install": "安裝",
   "agent.update": "更新",
   "agent.retry": "重試",
@@ -78,6 +80,7 @@ const zhTwOnboardingMessages: OnboardingMessages = {
   "projects.tryAgain": "重試",
   "projects.scanAgain": "重新掃描",
   "projects.chooseFolder": "選擇資料夾",
+  "projects.importConversations": "匯入本機對話",
   "projects.selectAll": "全選",
   "projects.selectAllAria": "全選所有專案",
   "projects.clearSelectionAria": "取消全選",
@@ -85,6 +88,7 @@ const zhTwOnboardingMessages: OnboardingMessages = {
   "projects.alreadyAdded": "已新增",
   "projects.truncated": "掃描逾時，部分儲存庫可能未顯示。",
   "projects.addUnlistedFolder": "手動新增未列出的資料夾",
+  "projects.importFromLocalAgents": "從本機 Agent 匯入對話",
 
   "step.plugins.title": "打造你的專屬 bb",
   "step.plugins.description":

@@ -65,6 +65,7 @@ export class BBSdk implements BbSdk {
   readonly experimental_access: BbSdk["experimental_access"];
   readonly experimental_promptHistory: BbSdk["experimental_promptHistory"];
   readonly experimental_server: BbSdk["experimental_server"];
+  readonly experimental_sessionImport: BbSdk["experimental_sessionImport"];
   readonly files: BbSdk["files"];
   readonly guide: BbSdk["guide"];
   readonly hosts: BbSdk["hosts"];
@@ -87,6 +88,7 @@ export class BBSdk implements BbSdk {
     this.experimental_access = sdk.experimental_access;
     this.experimental_promptHistory = sdk.experimental_promptHistory;
     this.experimental_server = sdk.experimental_server;
+    this.experimental_sessionImport = sdk.experimental_sessionImport;
     this.files = sdk.files;
     this.guide = sdk.guide;
     this.hosts = sdk.hosts;

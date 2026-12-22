@@ -1735,6 +1735,34 @@ third-party agent's layouts; decide whether the contract should accept a
 relative path the daemon resolves (so a plugin need not know the host home)
 and whether the 256-root cap per side is right.
 
+## `PluginProviderCapabilities.experimental_supportsSessionImport`
+
+Declares that the plugin's `bb.host` entry implements
+`experimental_sessionImportHostContract` (`@get-bb/plugin-sdk/host`) for this
+provider so BB can discover, list, and import native local conversation history
+from online machines without probing providers that do not implement import.
+Defaults to `false` when omitted, and is refused on `"server"`-placed providers.
+Projected onto `ProviderInfo.capabilities.supportsSessionImport`.
+
+**Audit before stabilizing.** Confirm the capability sits on `capabilities`
+(alongside `supportsThreadArchive` / `supportsNativeUserQuestion`) and whether
+a provider should declare archive or multi-source support up front or keep them
+reported by `nativeSessionImport.sources` / `list`.
+
+## `experimental_sessionImportHostContract` (`@get-bb/plugin-sdk/host`)
+
+The three-method host RPC contract (`nativeSessionImport.sources`,
+`nativeSessionImport.list`, `nativeSessionImport.read`) plus its Zod schemas,
+inferred TypeScript types, and the `experimental_fitNativeSessionTranscript` /
+`EXPERIMENTAL_SESSION_IMPORT_MAX_HOST_BYTES` size-budget helper. Read-only
+against native agent session stores. Used by first-party provider plugins
+(`provider-codex`, `provider-claude-code`, `provider-pi`, `provider-acp`) and
+`apps/server/src/services/session-import.ts`.
+
+**Audit before stabilizing.** Confirm the transcript item union covers
+third-party agent session formats cleanly and decide whether `read` should
+support streaming or incremental chunking for very large histories.
+
 ## `experimental_filterResolvedNativeRoots` (`@get-bb/plugin-sdk/host`)
 
 Checks a `resolveNativeRoots` answer root by root against the contract. It
@@ -3261,7 +3289,8 @@ framework-agnostic and exports named members only:
 
 - conformance: `experimental_runBridgeConformance`,
   `experimental_formatConformanceReport`,
-  `experimental_checkRecordedCellReplay`;
+  `experimental_checkRecordedCellReplay`,
+  `experimental_runSessionImportConformance`;
 - assembly: `experimental_createDeltaAssembler`,
   `experimental_createBridgeDeltaEventCollector`,
   `experimental_assembleCapturedThreadEvents`;

@@ -233,6 +233,7 @@ export interface OnboardingAgent {
   name: string;
   provider: ExperimentalProviderIconProps["provider"];
   state: AgentSetupState;
+  supportsImport?: boolean;
   setup?: "signIn" | "connect";
   installQueued?: boolean;
   installLog?: string;
@@ -359,6 +360,7 @@ interface AgentRowHandlers {
   onInstall: (id: string) => void;
   onCancelSignIn: (id: string) => void;
   onRetryCheck: (id: string) => void;
+  onImport?: (id: string) => void;
 }
 
 function RetryButton({
@@ -391,6 +393,7 @@ function AgentRow({
   onInstall,
   onCancelSignIn,
   onRetryCheck,
+  onImport,
 }: AgentRowHandlers & { agent: OnboardingAgent }) {
   const { t } = useNamespaceI18n(onboardingI18n);
   const { state } = agent;
@@ -458,59 +461,78 @@ function AgentRow({
           ) : null}
         </div>
         <div className="flex shrink-0 items-center justify-end gap-2">
-          {state.status === "ready" ? (
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Icon name="CircleCheck" aria-hidden className="size-3.5" />
-              {t("agent.ready")}
-            </span>
-          ) : null}
-          {state.status === "signIn" && state.canSignIn ? (
+          {agent.supportsImport === true &&
+          onImport !== undefined &&
+          state.status !== "install" &&
+          state.status !== "installing" &&
+          state.status !== "signingIn" ? (
             <Button
+              type="button"
               size="sm"
-              variant="outline"
-              onClick={() => onSignIn(agent.id)}
+              variant="ghost"
+              className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+              aria-label={t("agent.importChatsAria", { name: agent.name })}
+              onClick={() => onImport(agent.id)}
             >
-              <ProviderIcon
-                providerKind="agent"
-                provider={agent.provider}
-                className="size-4"
-              />
-              {t("agent.signIn")}
+              <Icon name="MessageSquarePlus" className="size-3.5" aria-hidden />
+              {t("agent.importChats")}
             </Button>
           ) : null}
-          {state.status === "installing" ||
-          ((state.status === "install" ||
-            state.status === "update" ||
-            state.status === "installFailed") &&
-            state.canInstall) ? (
-            <AgentActionButton
-              agent={agent}
-              label={installActionLabel(state, t)}
-              busyLabel={
-                agent.installQueued === true
-                  ? t("agent.waiting")
-                  : state.status === "installing" && state.update
-                    ? t("agent.updating")
-                    : t("agent.installing")
-              }
-              busy={state.status === "installing"}
-              onClick={() => onInstall(agent.id)}
-            />
-          ) : null}
-          {state.status === "checkFailed" ? (
-            <RetryButton
-              retrying={state.retrying}
-              label={t("agent.retry")}
-              onClick={() => onRetryCheck(agent.id)}
-            />
-          ) : null}
-          {state.status === "signingIn" ? (
-            <RowDismissButton
-              label={t("agent.cancelSignInAria", { name: agent.name })}
-              tooltip={t("agent.cancel")}
-              onClick={() => onCancelSignIn(agent.id)}
-            />
-          ) : null}
+          <div className="flex min-w-25 shrink-0 items-center justify-end">
+            {state.status === "ready" ? (
+              <span className="flex items-center gap-1.5 text-xs font-medium text-success">
+                <Icon name="CircleCheck" aria-hidden className="size-3.5" />
+                {t("agent.ready")}
+              </span>
+            ) : null}
+            {state.status === "signIn" && state.canSignIn ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onSignIn(agent.id)}
+              >
+                <ProviderIcon
+                  providerKind="agent"
+                  provider={agent.provider}
+                  className="size-4"
+                />
+                {t("agent.signIn")}
+              </Button>
+            ) : null}
+            {state.status === "installing" ||
+            ((state.status === "install" ||
+              state.status === "update" ||
+              state.status === "installFailed") &&
+              state.canInstall) ? (
+              <AgentActionButton
+                agent={agent}
+                label={installActionLabel(state, t)}
+                busyLabel={
+                  agent.installQueued === true
+                    ? t("agent.waiting")
+                    : state.status === "installing" && state.update
+                      ? t("agent.updating")
+                      : t("agent.installing")
+                }
+                busy={state.status === "installing"}
+                onClick={() => onInstall(agent.id)}
+              />
+            ) : null}
+            {state.status === "checkFailed" ? (
+              <RetryButton
+                retrying={state.retrying}
+                label={t("agent.retry")}
+                onClick={() => onRetryCheck(agent.id)}
+              />
+            ) : null}
+            {state.status === "signingIn" ? (
+              <RowDismissButton
+                label={t("agent.cancelSignInAria", { name: agent.name })}
+                tooltip={t("agent.cancel")}
+                onClick={() => onCancelSignIn(agent.id)}
+              />
+            ) : null}
+          </div>
         </div>
       </div>
       {agent.expanded}
@@ -627,6 +649,7 @@ interface ProjectsStepProps {
   onSelectAll: () => void;
   onSelectNone: () => void;
   onAddFolder: () => void;
+  onImportConversations?: () => void;
   onRetry: () => void;
 }
 
@@ -658,6 +681,7 @@ export function ProjectsStep({
   onSelectAll,
   onSelectNone,
   onAddFolder,
+  onImportConversations,
   onRetry,
 }: ProjectsStepProps) {
   const { t } = useNamespaceI18n(onboardingI18n);
@@ -699,7 +723,7 @@ export function ProjectsStep({
         <p className="text-sm text-muted-foreground">
           {status.kind === "error" ? status.message : t("projects.empty")}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <Button size="sm" variant="outline" onClick={onRetry}>
             {status.kind === "error"
               ? t("projects.tryAgain")
@@ -709,6 +733,12 @@ export function ProjectsStep({
             <Icon name="FolderPlus" aria-hidden />
             {t("projects.chooseFolder")}
           </Button>
+          {onImportConversations ? (
+            <Button size="sm" variant="outline" onClick={onImportConversations}>
+              <Icon name="Download" aria-hidden />
+              {t("projects.importConversations")}
+            </Button>
+          ) : null}
         </div>
       </div>
     );
@@ -791,14 +821,26 @@ export function ProjectsStep({
           {t("projects.truncated")}
         </p>
       ) : null}
-      <button
-        type="button"
-        onClick={onAddFolder}
-        className="flex items-center gap-2 self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-state-hover hover:text-foreground"
-      >
-        <Icon name="FolderPlus" aria-hidden className="size-3.5" />
-        {t("projects.addUnlistedFolder")}
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onAddFolder}
+          className="flex items-center gap-2 self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-state-hover hover:text-foreground"
+        >
+          <Icon name="FolderPlus" aria-hidden className="size-3.5" />
+          {t("projects.addUnlistedFolder")}
+        </button>
+        {onImportConversations ? (
+          <button
+            type="button"
+            onClick={onImportConversations}
+            className="flex items-center gap-2 self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-state-hover hover:text-foreground"
+          >
+            <Icon name="Download" aria-hidden className="size-3.5" />
+            {t("projects.importFromLocalAgents")}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

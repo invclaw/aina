@@ -848,7 +848,7 @@ it("leaves shared and custom IDs to enabled acp-extensions while serving other a
     },
   }));
   await acpProvidersPlugin(host.bb);
-  expect(registeredIds(host).sort()).toEqual(["acp-fx"]);
+  expect(registeredIds(host).sort()).toEqual(["acp-codebuddy-code", "acp-fx"]);
 });
 
 it.each(["agy", "antigravity"])(

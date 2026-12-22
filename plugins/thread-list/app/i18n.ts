@@ -117,6 +117,16 @@ export const threadListI18n = experimental_createPluginI18n({
     providerProjectCheckout: "Project checkout",
     providerGitWorktree: "Worktree",
     providerPersonalWorkspace: "Personal folder",
+    sync: "Sync",
+    syncing: "Syncing",
+    syncExternalUpdatesTooltip:
+      "New messages detected in native agent — click to sync",
+    syncExternalUpdatesAria: "Sync new messages for {title}",
+    syncedOneNewTurn: "Synced 1 new turn",
+    syncedManyNewTurns: "Synced {count} new turns",
+    syncedUpdates: "Synced new updates",
+    syncAlreadyUpToDate: "Conversation is already up to date",
+    syncFailed: "Failed to sync conversation.",
   },
   ...localeCatalogs,
 });

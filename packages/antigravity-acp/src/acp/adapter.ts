@@ -12,6 +12,7 @@ import {
 } from "../agy/process";
 import { POLL_INTERVAL_MS } from "../constants";
 import type { ErrorDetails } from "../conversation/columns";
+import { latestStepIdx } from "../conversation/database";
 import { conversationSnapshot } from "../conversation/scan";
 import { StreamPoller } from "../conversation/streaming";
 import type { StepRow } from "../types";
@@ -65,6 +66,7 @@ export interface PromptOutcome {
 
 export interface AdapterConfig {
   binary: string;
+  appDataDir?: string;
   conversationsDir: string;
   workingDir: string;
   skipNarration: boolean;
@@ -226,8 +228,19 @@ export class Adapter {
       session.conversationId === null
         ? conversationSnapshot(this.config.conversationsDir)
         : null;
+    const baseStepIdx =
+      session.conversationId !== null && session.lastStepIdx >= 0
+        ? Math.max(
+            session.lastStepIdx,
+            latestStepIdx(
+              this.config.conversationsDir,
+              session.conversationId,
+            ) ?? session.lastStepIdx,
+          )
+        : session.lastStepIdx;
     const { promptArg, tempFilePath } = preparePromptArg(promptText, sessionId);
     const args = buildAgyArgs({
+      appDataDir: this.config.appDataDir,
       workingDir: effectiveCwd,
       additionalDirs: session.additionalDirs,
       conversationId: session.conversationId,
@@ -337,7 +350,7 @@ export class Adapter {
       const activePoller = new StreamPoller({
         dir: this.config.conversationsDir,
         conversationId: run.conversationId,
-        baseStepIdx: session.lastStepIdx,
+        baseStepIdx,
         skipNarration: this.config.skipNarration,
         cwd: effectiveCwd,
         snapshot: ipc ? null : snapshot,

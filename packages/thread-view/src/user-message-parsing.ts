@@ -489,12 +489,34 @@ export function parseProviderUserMessage(
   ) {
     return null;
   }
-  const text = decoded.item.content
-    .flatMap((part) => (part.type === "text" ? [part.text] : []))
-    .join("");
-  if (text.length === 0) {
+  const textParts: string[] = [];
+  let webImages = 0;
+  let localImages = 0;
+  const imageUrls: string[] = [];
+  const localImagePaths: string[] = [];
+  for (const part of decoded.item.content) {
+    if (part.type === "text") {
+      if (part.text.length > 0) {
+        textParts.push(part.text);
+      }
+    } else if (part.type === "image") {
+      webImages += 1;
+      if (part.url.length > 0) {
+        imageUrls.push(part.url);
+      }
+    } else if (part.type === "localImage") {
+      localImages += 1;
+      if (part.path.length > 0) {
+        localImagePaths.push(part.path);
+      }
+    }
+  }
+  const text = textParts.join("");
+  if (text.length === 0 && webImages === 0 && localImages === 0) {
     return null;
   }
+  const initiator = decoded.item.initiator ?? "system";
+  const isHumanUser = initiator === "user";
   return {
     kind: "user",
     id: messageId(decoded.threadId, "provider-input", decoded.item.id),
@@ -508,13 +530,28 @@ export function parseProviderUserMessage(
     ...(decoded.item.parentToolCallId
       ? { parentToolCallId: decoded.item.parentToolCallId }
       : {}),
-    initiator: "system",
+    initiator,
     senderThreadId: null,
     systemMessageKind: "unlabeled",
     systemMessageSubject: null,
-    turnRequest: { isGrouped: false, kind: "steer", status: "accepted" },
+    turnRequest: {
+      isGrouped: false,
+      kind: isHumanUser ? "message" : "steer",
+      status: "accepted",
+    },
     text,
     mentions: [],
+    ...(webImages > 0 || localImages > 0
+      ? {
+          attachments: {
+            webImages,
+            localImages,
+            localFiles: 0,
+            ...(imageUrls.length > 0 ? { imageUrls } : {}),
+            ...(localImagePaths.length > 0 ? { localImagePaths } : {}),
+          },
+        }
+      : {}),
   };
 }
 

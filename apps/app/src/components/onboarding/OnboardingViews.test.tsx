@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentStep, type OnboardingAgent } from "./OnboardingViews";
 
 afterEach(cleanup);
@@ -56,5 +56,58 @@ describe("Agent step error details", () => {
       },
     });
     expect(screen.queryByRole("button", { name: /details/u })).toBeNull();
+  });
+
+  it("shows a per-agent Import button only for installed agents that support session import", () => {
+    const onImport = vi.fn();
+    const noop = () => undefined;
+    render(
+      <AgentStep
+        machineName="Test Mac"
+        agents={[
+          {
+            id: "alpha",
+            name: "Alpha",
+            provider: { id: "alpha", logoUrl: null },
+            supportsImport: true,
+            state: { status: "ready", detail: "Signed in" },
+          },
+          {
+            id: "beta",
+            name: "Beta",
+            provider: { id: "beta", logoUrl: null },
+            supportsImport: false,
+            state: { status: "ready", detail: "Signed in" },
+          },
+          {
+            id: "gamma",
+            name: "Gamma",
+            provider: { id: "gamma", logoUrl: null },
+            supportsImport: true,
+            state: { status: "install", canInstall: true },
+          },
+        ]}
+        loadFailed={null}
+        onRecheck={noop}
+        onSignIn={noop}
+        onInstall={noop}
+        onCancelSignIn={noop}
+        onRetryCheck={noop}
+        onImport={onImport}
+      />,
+    );
+
+    const alphaImport = screen.getByRole("button", {
+      name: "Import Alpha conversations",
+    });
+    expect(
+      screen.queryByRole("button", { name: "Import Beta conversations" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Import Gamma conversations" }),
+    ).toBeNull();
+
+    fireEvent.click(alphaImport);
+    expect(onImport).toHaveBeenCalledWith("alpha");
   });
 });
