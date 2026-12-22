@@ -10,6 +10,7 @@ it("resolves WorkBuddy and CodeBuddy custom config dir and plugin skill roots", 
   onTestFinished(() => rm(tempRoot, { recursive: true, force: true }));
   const homeDir = path.join(tempRoot, "home");
   const customConfigDir = path.join(tempRoot, "custom-workbuddy");
+  const codeBuddyDir = path.join(tempRoot, "custom-codebuddy");
   const workspaceDir = path.join(tempRoot, "workspace");
   const userPluginRoot = path.join(customConfigDir, "plugins", "team-helper");
   const disabledPluginRoot = path.join(
@@ -63,7 +64,7 @@ it("resolves WorkBuddy and CodeBuddy custom config dir and plugin skill roots", 
     homeDir,
     env: {
       WORKBUDDY_CONFIG_DIR: customConfigDir,
-      CODEBUDDY_CONFIG_DIR: customConfigDir,
+      CODEBUDDY_CONFIG_DIR: codeBuddyDir,
     },
   });
 
@@ -76,6 +77,12 @@ it("resolves WorkBuddy and CodeBuddy custom config dir and plugin skill roots", 
     },
     {
       path: path.join(customConfigDir, "skills-marketplace", "skills"),
+      origin: "user",
+      recursive: true,
+      shape: "skills",
+    },
+    {
+      path: path.join(codeBuddyDir, "skills"),
       origin: "user",
       recursive: true,
       shape: "skills",

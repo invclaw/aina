@@ -102,11 +102,7 @@ function workBuddyCompactionOutcome(
 
 export const workBuddyDialect = {
   id: "workbuddy",
-  consumedUpdates: [
-    "terminal_update",
-    "terminal_output_chunk",
-    "interruption_request",
-  ],
+  consumedUpdates: ["terminal_update", "interruption_request"],
   toolIdentity: workBuddyToolIdentity,
   classifyToolCall: workBuddyClassifyToolCall,
   maintenance: {

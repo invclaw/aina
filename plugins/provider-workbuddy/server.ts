@@ -193,7 +193,13 @@ export default async function workBuddy(bb: BbPluginApi) {
     try {
       const probe = await host.call(
         "probeAgent",
-        { command, args, env, cwd, dialectId: "workbuddy" },
+        {
+          command,
+          args,
+          env,
+          ...(cwd === undefined ? {} : { cwd }),
+          dialectId: "workbuddy",
+        },
         { hostId },
       );
       if (registrations.get(thread.providerId) !== current) return;

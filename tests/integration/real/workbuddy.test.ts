@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { installWorkBuddy } from "../helpers/workbuddy.js";
 import { waitForThreadStatus } from "../helpers/assertions.js";
 import { randomUUID } from "node:crypto";
@@ -40,13 +41,17 @@ it.skipIf(process.env.BB_TEST_WORKBUDDY !== "1")(
         expect(response.status).toBe(200);
         return response.text();
       }
+      const launcher = process.env.BB_WORKBUDDY_LAUNCHER;
       const agent = {
-        id: "codebuddy",
+        id: launcher ? "workbuddy" : "codebuddy",
         displayName: "CodeBuddy Code",
         dialect: "workbuddy",
-        command: "codebuddy",
-        args: ["--acp"],
+        command: launcher ? process.execPath : "codebuddy",
+        args: launcher
+          ? [launcher, "--serve", "--acp", "--acp-transport", "stdio"]
+          : ["--acp"],
         permissionCli: {
+          ...(launcher ? { insertAfterArgs: 1 } : {}),
           workspaceWrite: ["--permission-mode", "acceptEdits"],
           full: ["--permission-mode", "bypassPermissions"],
         },
@@ -77,7 +82,7 @@ it.skipIf(process.env.BB_TEST_WORKBUDDY !== "1")(
       const { thread } = await createReadyHostThread(harness, {
         execution,
         projectId: project.id,
-        providerId: "acp-codebuddy",
+        providerId: "acp-" + agent.id,
         workspace,
         timeoutMs: 90000,
         input: [
@@ -156,10 +161,24 @@ it.skipIf(process.env.BB_TEST_WORKBUDDY !== "1")(
       await ask(child.id, recall, token);
       await ask(thread.id, recall, later);
       if (upgrade) {
+        const providerIds = async () => {
+          const result = await fetch(harness.serverUrl + "/api/v1/plugins");
+          expect(result.status).toBe(200);
+          const entries = z
+            .object({
+              plugins: z.array(z.object({ providerIds: z.array(z.string()) })),
+            })
+            .parse(await result.json());
+          return entries.plugins.flatMap((plugin) => plugin.providerIds);
+        };
+        expect(await providerIds()).toContain("acp-" + agent.id);
         await manage("/disable");
+        expect(await providerIds()).not.toContain("acp-" + agent.id);
         expect((await fetch(pluginUrl + "/settings")).status).toBe(404);
         await manage("/enable");
+        expect(await providerIds()).toContain("acp-" + agent.id);
         await manage("", "DELETE");
+        expect(await providerIds()).not.toContain("acp-" + agent.id);
         expect((await fetch(pluginUrl + "/source")).status).toBe(404);
         await installWorkBuddy(harness.serverUrl, source);
         await configure();

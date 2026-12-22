@@ -308,3 +308,26 @@ it.each(["interruption_request", "session_info_update"])(
     });
   },
 );
+
+it.each([
+  ["cancelled", "stopped"],
+  ["already_exited", "already_exited"],
+  ["not_found", "not_found"],
+  ["cancel_failed", "failed"],
+])("maps a %s stop response to %s", async (outcome, expected) => {
+  const result = await dialect.stopBackgroundTask(
+    {
+      sessionId: "session-1",
+      async request(method, params, schema) {
+        expect(method).toBe("_codebuddy.ai/session/cancelBackgroundTask");
+        expect(params).toEqual({
+          sessionId: "session-1",
+          terminalId: "terminal-1",
+        });
+        return schema.parse({ outcome, terminalId: "terminal-1" });
+      },
+    },
+    "terminal-1",
+  );
+  expect(result.outcome).toBe(expected);
+});

@@ -136,6 +136,7 @@ it("routes a full-access question through the user, forks its checkpoint and sto
     });
     await turn("background");
     await expect.poll(() => JSON.stringify(rpc.messages)).toContain("shell-A");
+    await expect.poll(() => JSON.stringify(rpc.messages)).toContain("SGVsbG8K");
     expect(
       await request("thread/backgroundTask/stop", {
         ...source,

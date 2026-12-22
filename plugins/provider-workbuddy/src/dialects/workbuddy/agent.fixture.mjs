@@ -107,6 +107,11 @@ for await (const line of createInterface({ input: process.stdin })) {
             command: "sleep 60",
             cwd: process.cwd(),
           });
+        update({
+          sessionUpdate: "terminal_output_chunk",
+          terminalId: "shell-A",
+          data: "SGVsbG8K",
+        });
         done();
       }
       break;

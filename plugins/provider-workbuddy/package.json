@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-provider-workbuddy",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "private": true,
   "type": "module",
   "description": "WorkBuddy and CodeBuddy Code via ACP",
