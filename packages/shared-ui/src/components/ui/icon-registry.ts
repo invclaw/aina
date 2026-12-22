@@ -5,6 +5,8 @@ export const EXTENDED_ICON_NAMES = [
   "AiBrain01",
   "AiBrowser",
   "AiContentGenerator01",
+  "AlarmClock",
+  "AlarmClockCheck",
   "AlignLeft",
   "AppWindow",
   "ArchiveRestore",

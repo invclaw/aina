@@ -724,6 +724,21 @@ describe("ThreadRow", () => {
     expect(clickLink).toHaveBeenCalledOnce();
   });
 
+  it("renders the before-title slot even when row metadata is off and preserves row link isolation", () => {
+    getDefaultStore().set(sidebarShowRowMetadataAtom, false);
+    renderThreadRow({});
+    const link = screen.getByRole("link", { name: "Open Thread" });
+    const row = link.closest("[data-sidebar-rename-row]");
+    const beforeTitleSlot = row?.querySelector(
+      "[data-thread-row-before-title-slot]",
+    );
+    expect(beforeTitleSlot).not.toBeNull();
+    expect(
+      beforeTitleSlot?.querySelector("[data-thread-row-metadata]"),
+    ).not.toBeNull();
+    expect(row?.querySelectorAll("[data-thread-row-metadata]")).toHaveLength(1);
+  });
+
   it("does not route a suppressed drag click on the trailing area", () => {
     renderThreadRow({
       options: {

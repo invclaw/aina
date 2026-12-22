@@ -2079,6 +2079,11 @@ export interface ExperimentalThreadRowMetadataDataInput {
  * thread like the rest of the row. A crash removes only this item for that
  * row.
  */
+/** Where an `experimental_threadRowMetadata` item renders on a thread row. */
+export type ExperimentalThreadRowMetadataPlacement =
+  | "metadata"
+  | "before-title";
+
 export interface ExperimentalThreadRowMetadataRegistration<Data = undefined> {
   /** Unique within the plugin; letters, digits, `-`, `_`. */
   id: string;
@@ -2087,6 +2092,14 @@ export interface ExperimentalThreadRowMetadataRegistration<Data = undefined> {
    * first item starts the line.
    */
   order?: number;
+  /**
+   * Where the item renders on the row. Defaults to `"metadata"` (the second
+   * line under the title when Organize → Rows → Metadata is enabled).
+   * `"before-title"` places a compact inline item between the provider icon
+   * and the thread title, always rendered when present; clickable controls
+   * inside it stop propagation to avoid opening the thread row.
+   */
+  placement?: ExperimentalThreadRowMetadataPlacement;
   useData?(input: ExperimentalThreadRowMetadataDataInput): Data;
   component: ComponentType<ExperimentalThreadRowMetadataProps<Data>>;
 }
@@ -2094,6 +2107,8 @@ export interface ExperimentalThreadRowMetadataRegistration<Data = undefined> {
 /** Props for {@link PluginSdkApp.experimental_ThreadRowMetadata}. */
 export interface ExperimentalThreadRowMetadataLineProps {
   thread: PluginSidebarThread;
+  /** Defaults to `"metadata"`. */
+  placement?: ExperimentalThreadRowMetadataPlacement;
 }
 
 /**

@@ -78,6 +78,7 @@ interface AutomationDetailViewProps {
   onCancelEdit: () => void;
   onUpdateAgent: (update: AgentExecutionUpdate) => Promise<void>;
   onRunNow: () => void;
+  onClearAttention?: () => void;
   onDelete: () => void;
   onOpenThread: (threadId: string) => void;
   footer?: ReactNode;
@@ -777,6 +778,7 @@ export function AutomationDetailView({
   onCancelEdit,
   onUpdateAgent,
   onRunNow,
+  onClearAttention,
   onDelete,
   onOpenThread,
   footer,
@@ -839,6 +841,48 @@ export function AutomationDetailView({
               automationDetailNextRun(automation),
             ]}
           />
+          {automation.attentionState !== null ? (
+            <div
+              data-automation-attention={automation.attentionState}
+              className="mt-2 flex min-w-0 items-center justify-between gap-2 rounded-md border border-warning/30 bg-surface-attention px-2.5 py-1.5 text-xs text-warning-text"
+            >
+              <span className="flex min-w-0 items-start gap-1.5">
+                <Icon
+                  name="AlarmClock"
+                  fallback="Clock"
+                  className="mt-0.5 size-3.5 shrink-0 text-warning"
+                  aria-hidden
+                />
+                <span className="min-w-0 break-words">
+                  <span className="font-medium">
+                    {automation.attentionState === "waiting-interaction"
+                      ? t("waitingForInput")
+                      : t("needsAttention")}
+                  </span>
+                  {automation.attentionMessage ? (
+                    <span className="text-foreground">
+                      {" · "}
+                      {automation.attentionMessage}
+                    </span>
+                  ) : null}
+                </span>
+              </span>
+              {automation.attentionState === "needs-attention" &&
+              onClearAttention !== undefined ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={actionPending}
+                  onClick={onClearAttention}
+                  className="h-6 shrink-0 px-2 text-xs"
+                >
+                  <Icon name="Check" className="size-3" aria-hidden />
+                  {t("markHandled")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {errorMessage !== null ? (
             <p
               data-automation-error=""

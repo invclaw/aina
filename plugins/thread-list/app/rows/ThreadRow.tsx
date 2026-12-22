@@ -642,7 +642,7 @@ function ThreadRowComponent({
         if (!(event.target instanceof Element)) return;
         if (
           !event.target.closest(
-            "[data-sidebar-thread-trailing], [data-thread-row-metadata]",
+            "[data-sidebar-thread-trailing], [data-thread-row-metadata], [data-thread-row-before-title]",
           )
         )
           return;
@@ -836,6 +836,11 @@ function ThreadRowComponent({
                   {provider.displayName}
                 </TooltipContent>
               </Tooltip>
+            ) : null}
+            {!isEditing && !isCustomizingActions ? (
+              <span data-thread-row-before-title-slot="" className="contents">
+                <ThreadRowMetadata thread={thread} placement="before-title" />
+              </span>
             ) : null}
             {isEditing ? (
               <span className="pointer-events-auto relative z-10 min-w-0 flex-1 overflow-visible">

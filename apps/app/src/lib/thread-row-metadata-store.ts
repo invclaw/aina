@@ -1,9 +1,18 @@
 import { useLayoutEffect } from "react";
-import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
+import type {
+  ExperimentalThreadRowMetadataPlacement,
+  PluginSidebarThread,
+} from "@get-bb/plugin-sdk";
 import type { PluginThreadRowMetadataSlot } from "@/lib/plugin-slots";
 
 export function slotKey(slot: PluginThreadRowMetadataSlot): string {
   return `${slot.pluginId}/${slot.id}/${slot.generation}`;
+}
+
+export function normalizePlacement(
+  placement: ExperimentalThreadRowMetadataPlacement | undefined,
+): ExperimentalThreadRowMetadataPlacement {
+  return placement ?? "metadata";
 }
 
 function createStore<Snapshot>(read: () => Snapshot) {
@@ -28,30 +37,55 @@ function createStore<Snapshot>(read: () => Snapshot) {
   };
 }
 
-const lineThreads = new Map<
+type LineThreadMap = Map<
   string,
   { thread: PluginSidebarThread; lines: number }
->();
-export const lineThreadsStore = createStore(() =>
-  [...lineThreads.values()].map((entry) => entry.thread),
+>;
+
+const lineThreadsByPlacement: Record<
+  ExperimentalThreadRowMetadataPlacement,
+  LineThreadMap
+> = {
+  metadata: new Map(),
+  "before-title": new Map(),
+};
+
+export type MountedLineThreadsByPlacement = Record<
+  ExperimentalThreadRowMetadataPlacement,
+  readonly PluginSidebarThread[]
+>;
+
+export const lineThreadsStore = createStore<MountedLineThreadsByPlacement>(
+  () => ({
+    metadata: [...lineThreadsByPlacement.metadata.values()].map(
+      (entry) => entry.thread,
+    ),
+    "before-title": [...lineThreadsByPlacement["before-title"].values()].map(
+      (entry) => entry.thread,
+    ),
+  }),
 );
 
-export function useRegisterLineThread(thread: PluginSidebarThread): void {
+export function useRegisterLineThread(
+  thread: PluginSidebarThread,
+  placement: ExperimentalThreadRowMetadataPlacement = "metadata",
+): void {
   useLayoutEffect(() => {
-    const entry = lineThreads.get(thread.id);
-    lineThreads.set(thread.id, { thread, lines: (entry?.lines ?? 0) + 1 });
+    const map = lineThreadsByPlacement[placement];
+    const entry = map.get(thread.id);
+    map.set(thread.id, { thread, lines: (entry?.lines ?? 0) + 1 });
     if (entry?.thread !== thread) lineThreadsStore.changed();
     return () => {
-      const current = lineThreads.get(thread.id);
+      const current = map.get(thread.id);
       if (current === undefined) return;
       if (current.lines > 1)
-        lineThreads.set(thread.id, { ...current, lines: current.lines - 1 });
+        map.set(thread.id, { ...current, lines: current.lines - 1 });
       else {
-        lineThreads.delete(thread.id);
+        map.delete(thread.id);
         lineThreadsStore.changed();
       }
     };
-  }, [thread]);
+  }, [placement, thread]);
 }
 
 const collectedData = new Map<string, { data: unknown }>();
@@ -66,4 +100,3 @@ export function dropCollected(key: string): void {
   collectedData.delete(key);
   collectedStore.changed();
 }
-

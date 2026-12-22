@@ -124,12 +124,14 @@ it("rejects a script file path that names no file", async () => {
 const rpcMethods = [
   "automations_overview",
   "automations_list",
+  "automations_for_threads",
   "automations_get",
   "automations_create",
   "automations_update",
   "automations_delete",
   "automations_pause",
   "automations_resume",
+  "automations_set_attention",
   "automations_run",
   "automations_runs",
 ].sort();
@@ -346,6 +348,7 @@ describe("automations server plugin harness", () => {
     ).toEqual(["automation-sweep"]);
     expect(harness.registrations.threadEventHandlers).toMatchObject({
       "experimental_thread.settled": 1,
+      "interaction.pending": 1,
       "thread.idle": 0,
       "thread.failed": 0,
       "thread.deleted": 0,

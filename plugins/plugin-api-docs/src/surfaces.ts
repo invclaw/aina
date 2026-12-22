@@ -150,13 +150,14 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Appear on plugin-built thread lists too, and on bb's rows once Metadata is turned on",
         ],
         apiSymbols: [
+          "ExperimentalThreadRowMetadataPlacement",
           "ExperimentalThreadRowMetadataRegistration",
           "ExperimentalThreadRowMetadataProps",
           "ExperimentalThreadRowMetadataDataInput",
           "experimental_ThreadRowMetadata",
           "ExperimentalThreadRowMetadataLineProps",
         ],
-        firstParty: ["GitHub PR Status"],
+        firstParty: ["GitHub PR Status", "Automations"],
         experimental: true,
       },
       {

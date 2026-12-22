@@ -14,8 +14,10 @@ import {
 import {
   dropCollected,
   lineThreadsStore,
+  normalizePlacement,
   publishCollected,
   slotKey,
+  type MountedLineThreadsByPlacement,
 } from "@/lib/thread-row-metadata-store";
 
 type CollectorProps = { threads: readonly PluginSidebarThread[] };
@@ -78,18 +80,29 @@ function ThreadRowMetadataCollector({
 
 function ListableThreads({
   slots,
-  mounted,
+  mountedByPlacement,
 }: {
   slots: readonly PluginThreadRowMetadataSlot[];
-  mounted: readonly PluginSidebarThread[];
+  mountedByPlacement: MountedLineThreadsByPlacement;
 }) {
   const sidebar = useSidebarThreads({
     experimental_paginateActive: true,
   }).threads;
-  const threads = useMemo(() => {
+  const threadsByPlacement = useMemo(() => {
     const ids = new Set(sidebar.map((thread) => thread.id));
-    return [...sidebar, ...mounted.filter((thread) => !ids.has(thread.id))];
-  }, [sidebar, mounted]);
+    return {
+      metadata: [
+        ...sidebar,
+        ...mountedByPlacement.metadata.filter((thread) => !ids.has(thread.id)),
+      ],
+      "before-title": [
+        ...sidebar,
+        ...mountedByPlacement["before-title"].filter(
+          (thread) => !ids.has(thread.id),
+        ),
+      ],
+    };
+  }, [sidebar, mountedByPlacement]);
   return slots.map((slot) => (
     <PluginSlotMount
       key={slotKey(slot)}
@@ -100,19 +113,26 @@ function ListableThreads({
       crashFallback={null}
       wrapRoot={false}
     >
-      <ThreadRowMetadataCollector slot={slot} threads={threads} />
+      <ThreadRowMetadataCollector
+        slot={slot}
+        threads={threadsByPlacement[normalizePlacement(slot.placement)]}
+      />
     </PluginSlotMount>
   ));
 }
 
 export function ThreadRowMetadataCollectorsView() {
-  const mounted = useSyncExternalStore(
+  const mountedByPlacement = useSyncExternalStore(
     lineThreadsStore.subscribe,
     lineThreadsStore.getSnapshot,
   );
   const slots = usePluginSlotKind("threadRowMetadata").filter(
-    (slot) => slot.useData !== undefined,
+    (slot) =>
+      slot.useData !== undefined &&
+      mountedByPlacement[normalizePlacement(slot.placement)].length > 0,
   );
-  if (mounted.length === 0 || slots.length === 0) return null;
-  return <ListableThreads slots={slots} mounted={mounted} />;
+  if (slots.length === 0) return null;
+  return (
+    <ListableThreads slots={slots} mountedByPlacement={mountedByPlacement} />
+  );
 }

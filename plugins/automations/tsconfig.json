@@ -28,6 +28,7 @@
     "detail-view.tsx",
     "metadata.tsx",
     "overview-view.tsx",
+    "thread-row-badge.tsx",
     "lib",
     "vitest.config.ts"
   ]

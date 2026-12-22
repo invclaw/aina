@@ -116,6 +116,9 @@ const AUTOMATION: AutomationDetailResponse = {
   lastRunStatus: null,
   lastRunThreadId: null,
   lastError: null,
+  attentionState: null,
+  attentionMessage: null,
+  attentionUpdatedAt: null,
   createdAt: 1_700_000_000_000,
   updatedAt: 1_700_000_000_000,
 };
@@ -501,5 +504,38 @@ describe("Automation detail recipe", () => {
     expect(
       container.querySelector('[data-automation-script-fade="below"]'),
     ).toBeNull();
+    expect(container.querySelector("[data-automation-attention]")).toBeNull();
+  });
+
+  it("shows the attention banner and calls onClearAttention when marked handled", () => {
+    const onClearAttention = vi.fn();
+    render(
+      <AutomationDetailView
+        automation={{
+          ...AUTOMATION,
+          attentionState: "needs-attention",
+          attentionMessage: "3 billing discrepancies require review",
+          attentionUpdatedAt: 1_750_000_000_000,
+        }}
+        projectLabel="Personal"
+        runsState={NO_RUNS}
+        actionPending={false}
+        editing={false}
+        onToggle={() => {}}
+        onEdit={() => {}}
+        onCancelEdit={() => {}}
+        onUpdateAgent={async () => {}}
+        onRunNow={() => {}}
+        onClearAttention={onClearAttention}
+        onDelete={() => {}}
+        onOpenThread={() => {}}
+      />,
+    );
+
+    expect(
+      screen.getByText(/3 billing discrepancies require review/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mark handled" }));
+    expect(onClearAttention).toHaveBeenCalledOnce();
   });
 });

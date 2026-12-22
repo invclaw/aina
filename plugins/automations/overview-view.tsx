@@ -143,6 +143,20 @@ function AutomationRowLeading({
   automation: AutomationResponse;
 }) {
   const { t } = automationsI18n.useI18n();
+  if (automation.attentionState !== null) {
+    return (
+      <Icon
+        name="AlarmClock"
+        fallback="Clock"
+        className={cn("text-warning", COARSE_POINTER_ICON_SIZE_SHRINK_CLASS)}
+        aria-label={
+          automation.attentionState === "waiting-interaction"
+            ? t("waitingForInput")
+            : t("needsAttention")
+        }
+      />
+    );
+  }
   if (automationErrorMessage(automation) !== null) {
     return (
       <Icon
@@ -278,6 +292,23 @@ function AutomationRowMetadata({
           >
             {scheduleMetadata.text}
           </AutomationMetadataItem>
+        ) : null,
+        automation !== null && automation.attentionState !== null ? (
+          <span
+            data-automation-attention={automation.attentionState}
+            className="text-warning-text"
+            title={
+              automation.attentionMessage ??
+              (automation.attentionState === "waiting-interaction"
+                ? t("waitingForInput")
+                : t("needsAttention"))
+            }
+          >
+            {automation.attentionMessage ??
+              (automation.attentionState === "waiting-interaction"
+                ? t("waitingForInput")
+                : t("needsAttention"))}
+          </span>
         ) : null,
         errorMessage !== null ? (
           <span

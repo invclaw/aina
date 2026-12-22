@@ -32,6 +32,7 @@ import {
   resolvePermissionMode,
 } from "./provider-permissions.js";
 import {
+  AUTOMATION_ATTENTION_MESSAGE_MAX_LENGTH,
   AUTOMATION_RUNS_LIMIT_DEFAULT,
   AUTOMATION_RUNS_LIMIT_MAX,
   AUTOMATION_SCRIPT_MAX_LENGTH,
@@ -1002,6 +1003,13 @@ function printAutomation(
       `  Permission: ${automation.execution.permissionMode}`,
     );
   }
+  if (automation.attentionState !== null) {
+    lines.push(
+      `  Attention: ${automation.attentionState}${
+        automation.attentionMessage ? ` (${automation.attentionMessage})` : ""
+      }`,
+    );
+  }
   if (automation.lastError) lines.push(`  Error:     ${automation.lastError}`);
   lines.push("");
   return `${lines.join("\n")}\n`;
@@ -1164,13 +1172,19 @@ export function registerAutomationCli(args: {
       commands: {
         list: cliCommand({
           summary:
-            "List automations for a project, a target thread, or all projects",
+            "List automations for a project, a thread, a target thread, or all projects",
           options: {
             project: {
               type: "string",
               placeholder: "id",
               description:
-                "Project whose automations to list; required unless --target-thread or --all-projects is given",
+                "Project whose automations to list; required unless --thread, --target-thread, or --all-projects is given",
+            },
+            thread: {
+              type: "string",
+              placeholder: "thread-id",
+              description:
+                "List automations in any project associated with this thread (targeted, created by, or run in)",
             },
             "target-thread": {
               type: "string",
@@ -1187,25 +1201,28 @@ export function registerAutomationCli(args: {
           constraints: [
             {
               kind: "at-most-one",
-              options: ["project", "target-thread", "all-projects"],
+              options: ["project", "thread", "target-thread", "all-projects"],
             },
           ],
           run: async (input, ctx) => {
+            const threadId = input.options.thread;
             const targetThreadId = input.options["target-thread"];
             const allProjects = input.options["all-projects"] === true;
             const result = service.list(
               allProjects
                 ? { allProjects: true }
-                : targetThreadId === undefined
-                  ? {
-                      projectId: requireProjectId(input.options.project, ctx),
-                    }
-                  : {
-                      targetThreadId: requireOptionValue(
-                        "target-thread",
-                        targetThreadId,
-                      ),
-                    },
+                : threadId !== undefined
+                  ? { threadId: requireOptionValue("thread", threadId) }
+                  : targetThreadId !== undefined
+                    ? {
+                        targetThreadId: requireOptionValue(
+                          "target-thread",
+                          targetThreadId,
+                        ),
+                      }
+                    : {
+                        projectId: requireProjectId(input.options.project, ctx),
+                      },
             );
             return {
               exitCode: 0,
@@ -1360,6 +1377,57 @@ export function registerAutomationCli(args: {
               stdout: input.options.json
                 ? jsonOutput(updated)
                 : `Automation ${updated.id} resumed\n`,
+            };
+          },
+        }),
+        attention: cliCommand({
+          summary:
+            "Mark an automation as needing human attention, or clear the flag",
+          positionals: [AUTOMATION_ID_POSITIONAL],
+          options: {
+            project: PROJECT_OPTION,
+            message: {
+              type: "string",
+              placeholder: "text",
+              description: `Short summary of what needs attention, at most ${AUTOMATION_ATTENTION_MESSAGE_MAX_LENGTH} characters`,
+            },
+            clear: {
+              type: "boolean",
+              description: "Clear the attention flag",
+            },
+            json: JSON_OPTION,
+          },
+          run: async (input, ctx) => {
+            const clear = input.options.clear === true;
+            const message = input.options.message;
+            if (clear && message !== undefined) {
+              throw cliError(
+                "Cannot combine --clear with --message.",
+                "unexpected_argument",
+              );
+            }
+            if (
+              message !== undefined &&
+              message.length > AUTOMATION_ATTENTION_MESSAGE_MAX_LENGTH
+            ) {
+              throw cliError(
+                `--message must be at most ${AUTOMATION_ATTENTION_MESSAGE_MAX_LENGTH} characters.`,
+                "invalid_value",
+              );
+            }
+            const updated = service.setAttention({
+              projectId: requireProjectId(input.options.project, ctx),
+              automationId: input.positionals.automationId,
+              state: clear ? null : "needs-attention",
+              message: clear ? null : (message ?? null),
+            });
+            return {
+              exitCode: 0,
+              stdout: input.options.json
+                ? jsonOutput(updated)
+                : clear
+                  ? `Automation ${updated.id} attention cleared\n`
+                  : `Automation ${updated.id} marked as needing attention\n`,
             };
           },
         }),

@@ -6,9 +6,11 @@ import {
   experimental_InfoList as InfoList,
   experimental_InfoListRow as InfoListRow,
   experimental_InfoSection as InfoSection,
+  experimental_ThreadContextCardRow as ThreadContextCardRow,
   useBbNavigate,
   useRealtime,
   useRpc,
+  type ExperimentalThreadContextCardProps,
   type ExperimentalThreadInfoProps,
   type PluginNavPanelProps,
 } from "@get-bb/plugin-sdk/app";
@@ -17,25 +19,39 @@ import { toast } from "sonner";
 import type {
   AutomationDetailReadResult,
   AutomationDetailResponse,
+  AutomationReadResult,
   AutomationResponse,
   AgentExecutionUpdate,
-  AutomationReadResult,
   AutomationRunListResponse,
   AutomationRunResponse,
   AutomationsOverviewResponse,
+  ThreadAutomationEntry,
 } from "./src/rpc-types";
-import { AutomationDetailView, automationIconName } from "./detail-view";
+import { AutomationDetailView } from "./detail-view";
 import {
   AutomationOverviewView,
-  automationProblemLabel,
   automationProjectLabel,
   type AutomationCollectionMode,
 } from "./overview-view";
+import { PERSONAL_PROJECT_ID } from "./lib/format-schedule";
 import {
-  formatScheduleStatusLabel,
-  PERSONAL_PROJECT_ID,
-} from "./lib/format-schedule";
+  primaryAutomationRelation,
+  rankThreadAutomationEntries,
+  type RankedThreadAutomationEntry,
+} from "./lib/thread-automation-status.js";
+import {
+  AutomationStatusAlarmIcon,
+  relationLabelKey,
+  statusLabelText,
+  statusToneClass,
+} from "./thread-row-badge.js";
 import { Icon } from "@/components/ui/icon";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { buildAutomationEditThreadPrompt } from "./lib/edit-prompt";
 import { Button } from "@/components/ui/button";
 import { DelayedLoading } from "@/components/ui/delayed-loading";
@@ -145,71 +161,161 @@ function useOverview(): {
   return { ...state, refetch };
 }
 
-const THREAD_INFO_AUTOMATION_LIMIT = 3;
+const THREAD_INFO_AUTOMATION_LIMIT = 5;
 
-function useTargetThreadAutomations(
+function useThreadAutomations(
   threadId: string,
-): readonly AutomationReadResult[] {
+): readonly RankedThreadAutomationEntry[] {
   const rpc = useRpc<typeof automationRpcContract>();
-  const queryKey = ["automations-targeting-thread", threadId];
-  const query = useQuery(
+  const queryKey = ["automations-for-thread", threadId];
+  const query = useQuery<readonly ThreadAutomationEntry[]>(
     {
       queryKey,
-      queryFn: () => rpc.call("automations_list", { targetThreadId: threadId }),
+      queryFn: async () => {
+        const response = await rpc.call("automations_for_threads", {
+          threadIds: [threadId],
+        });
+        return response.threads[threadId] ?? [];
+      },
       staleTime: 30_000,
       retry: false,
     },
     automationQueryClient,
   );
   useRealtime("automations", (payload) => {
-    if (asSignal(payload)?.kind === "automations-changed") {
+    if (asSignal(payload) !== null) {
       void automationQueryClient.invalidateQueries(
         { queryKey },
         { cancelRefetch: false },
       );
     }
   });
-  return query.data ?? [];
+  return useMemo(
+    () => rankThreadAutomationEntries(query.data ?? []),
+    [query.data],
+  );
+}
+
+function automationInfoSubPath(automation: AutomationReadResult): string {
+  const repairable =
+    "problem" in automation && automation.problem === "missing-agent-prompt";
+  return `${automation.projectId}/${automation.id}${repairable ? "/edit" : ""}`;
 }
 
 function AutomationThreadInfoRow({
-  automation,
+  ranked,
+  busy,
+  onClearAttention,
 }: {
-  automation: AutomationReadResult;
+  ranked: RankedThreadAutomationEntry;
+  busy: boolean;
+  onClearAttention: (automation: AutomationReadResult) => void;
 }) {
+  const { t } = automationsI18n.useI18n();
   const navigate = useBbNavigate();
-  const problem = "problem" in automation;
-  const repairable = problem && automation.problem === "missing-agent-prompt";
-  const status = problem
-    ? automationProblemLabel(automation)
-    : formatScheduleStatusLabel(automation);
+  const { entry, status, detail } = ranked;
+  const { automation } = entry;
+  const relation = primaryAutomationRelation(entry.relations);
+  const statusText = statusLabelText(t, entry, status);
+  const titleParts = [
+    automation.name,
+    t(relationLabelKey(relation)),
+    statusText,
+    ...(detail !== null ? [detail] : []),
+  ];
+  const canClearAttention =
+    !("problem" in automation) &&
+    automation.attentionState === "needs-attention";
+
   return (
     <InfoListRow
       leading={
-        <Icon
-          name={
-            problem
-              ? repairable
-                ? "AlertCircle"
-                : "CircleX"
-              : automationIconName(automation)
-          }
-          className="size-3 text-subtle-foreground"
-          aria-hidden
-        />
+        <AutomationStatusAlarmIcon status={status} sizeClassName="size-3" />
       }
       name={automation.name}
-      title={automation.name}
+      title={titleParts.join(" · ")}
+      context={t(relationLabelKey(relation))}
       trailing={
-        <span className="shrink-0 text-2xs text-subtle-foreground tabular-nums">
-          {status}
+        <span className="flex shrink-0 items-center gap-1">
+          <span
+            className={cn(
+              "shrink-0 text-2xs tabular-nums",
+              statusToneClass(status),
+            )}
+          >
+            {statusText}
+          </span>
+          {canClearAttention ? (
+            <TooltipProvider delayDuration={250}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={t("markHandled")}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onClearAttention(automation);
+                    }}
+                    className="relative z-10 flex size-5 shrink-0 items-center justify-center rounded text-warning-text hover:bg-state-active focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                  >
+                    <Icon name="Check" className="size-3" aria-hidden />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="top">{t("markHandled")}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : null}
         </span>
       }
       onSelect={() =>
         navigate.toPluginPanel(PANEL_PATH, {
-          subPath: `${automation.projectId}/${automation.id}${
-            repairable ? "/edit" : ""
-          }`,
+          subPath: automationInfoSubPath(automation),
+        })
+      }
+    />
+  );
+}
+
+function AutomationThreadContextRow({
+  ranked,
+}: {
+  ranked: RankedThreadAutomationEntry;
+}) {
+  const { t } = automationsI18n.useI18n();
+  const navigate = useBbNavigate();
+  const { entry, status, detail } = ranked;
+  const { automation } = entry;
+  const relation = primaryAutomationRelation(entry.relations);
+  const statusText = statusLabelText(t, entry, status);
+  const titleParts = [
+    automation.name,
+    t(relationLabelKey(relation)),
+    statusText,
+    ...(detail !== null ? [detail] : []),
+  ];
+
+  return (
+    <ThreadContextCardRow
+      leading={
+        <AutomationStatusAlarmIcon status={status} sizeClassName="size-3.5" />
+      }
+      label={automation.name}
+      title={titleParts.join(" · ")}
+      trailing={
+        <span
+          className={cn(
+            "shrink-0 text-2xs tabular-nums",
+            statusToneClass(status),
+          )}
+        >
+          {statusText}
+        </span>
+      }
+      onClick={() =>
+        navigate.toPluginPanel(PANEL_PATH, {
+          subPath: automationInfoSubPath(automation),
         })
       }
     />
@@ -220,19 +326,77 @@ export function AutomationsThreadInfoSection({
   threadId,
 }: ExperimentalThreadInfoProps) {
   const { t } = automationsI18n.useI18n();
-  const automations = useTargetThreadAutomations(threadId);
+  const navigate = useBbNavigate();
+  const rpc = useRpc<typeof automationRpcContract>();
+  const automations = useThreadAutomations(threadId);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const clearAttention = useCallback(
+    async (automation: AutomationReadResult) => {
+      if ("problem" in automation) return;
+      setBusyId(automation.id);
+      try {
+        await rpc.call("automations_set_attention", {
+          projectId: automation.projectId,
+          automationId: automation.id,
+          state: null,
+          message: null,
+        });
+        toast.success(t("attentionCleared"));
+      } catch (error: unknown) {
+        toast.error(t("failedToClearAttention", { error: errorText(error) }));
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [rpc, t],
+  );
+
   if (automations.length === 0) return null;
   return (
-    <InfoSection label={t("automations")} count={automations.length}>
+    <InfoSection
+      label={t("automations")}
+      count={automations.length}
+      trailing={
+        <button
+          type="button"
+          className="text-2xs text-subtle-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          onClick={() => navigate.toPluginPanel(PANEL_PATH, { subPath: "" })}
+        >
+          {t("manage")}
+        </button>
+      }
+    >
       <InfoList
         items={automations}
-        getKey={(automation) => automation.id}
+        getKey={(ranked) => ranked.entry.automation.id}
         limit={THREAD_INFO_AUTOMATION_LIMIT}
-        renderItem={(automation) => (
-          <AutomationThreadInfoRow automation={automation} />
+        renderItem={(ranked) => (
+          <AutomationThreadInfoRow
+            ranked={ranked}
+            busy={busyId === ranked.entry.automation.id}
+            onClearAttention={(automation) => void clearAttention(automation)}
+          />
         )}
       />
     </InfoSection>
+  );
+}
+
+export function AutomationsThreadContextSection({
+  threadId,
+}: ExperimentalThreadContextCardProps) {
+  const automations = useThreadAutomations(threadId);
+  if (automations.length === 0) return null;
+  return (
+    <div className="space-y-0.5">
+      {automations.map((ranked) => (
+        <AutomationThreadContextRow
+          key={ranked.entry.automation.id}
+          ranked={ranked}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -359,6 +523,12 @@ function useMutations() {
     resume: (route: DetailRoute) => call("automations_resume", route),
     run: (route: DetailRoute) => call("automations_run", route),
     delete: (route: DetailRoute) => call("automations_delete", route),
+    clearAttention: (route: DetailRoute) =>
+      rpc.call("automations_set_attention", {
+        ...route,
+        state: null,
+        message: null,
+      }),
     update: (route: DetailRoute, agent: AgentExecutionUpdate) =>
       rpc.call("automations_update", { ...route, agent }),
   };
@@ -632,6 +802,23 @@ function DetailView({
       .finally(() => setDeleting(false));
   }, [mutations, route, onBack, t]);
 
+  const clearAttention = useCallback(() => {
+    setActionPending(true);
+    mutations
+      .clearAttention(route)
+      .then(
+        () => {
+          toast.success(t("attentionCleared"));
+          refetch();
+        },
+        (rpcError: unknown) =>
+          toast.error(
+            t("failedToClearAttention", { error: errorText(rpcError) }),
+          ),
+      )
+      .finally(() => setActionPending(false));
+  }, [mutations, refetch, route, t]);
+
   if (error !== null) {
     return (
       <ResourceListState
@@ -721,6 +908,7 @@ function DetailView({
       onCancelEdit={requiresPrompt ? onBack : () => setEditingRequested(false)}
       onUpdateAgent={updateAgent}
       onRunNow={() => runAction("run")}
+      onClearAttention={clearAttention}
       onDelete={() => setDeleteOpen(true)}
       onOpenThread={openThread}
       footer={deleteDialog}

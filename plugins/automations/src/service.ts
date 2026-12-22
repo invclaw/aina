@@ -10,8 +10,11 @@ import {
   listAllAutomations,
   listAutomationRuns,
   listAutomationsForProject,
+  listAutomationsForThread,
+  listAutomationsForThreads,
   listAutomationsTargetingThread,
   listRunningAutomationRunsByThread,
+  setAutomationAttention,
   setAutomationEnabled,
   toAutomationResponse,
   toAutomationRunResponse,
@@ -31,6 +34,7 @@ import {
   AUTOMATION_RUNS_LIMIT_MAX,
   WORKING_DIRECTORY_CONTROL_CHARACTER_MESSAGE,
   automationRunListResponseSchema,
+  automationsForThreadsResponseSchema,
   automationsOverviewResponseSchema,
   type AgentExecutionUpdate,
   type AutomationExecution,
@@ -43,12 +47,15 @@ import {
   type AutomationRunRpcResponse,
   type AutomationResponse,
   type AutomationScriptWorkingDirectory,
+  type AutomationsForThreadsInput,
+  type AutomationsForThreadsResponse,
   type AutomationsOverviewResponse,
   type ListAutomationsInput,
   type ResolvedCreateAutomationInput,
   type ResolvedAutomationRunsInput,
   type RunAutomationInput,
   type ScriptExecutionUpdate,
+  type SetAutomationAttentionInput,
   type UpdateAutomationInput,
 } from "./rpc-types.js";
 import {
@@ -87,6 +94,7 @@ type ServiceApi = Pick<BbPluginApi, "realtime" | "log"> & {
 export interface AutomationService {
   overview(): Promise<AutomationsOverviewResponse>;
   list(input: ListAutomationsInput): AutomationReadResult[];
+  forThreads(input: AutomationsForThreadsInput): AutomationsForThreadsResponse;
   get(input: {
     projectId: string;
     automationId: string;
@@ -104,6 +112,7 @@ export interface AutomationService {
     projectId: string;
     automationId: string;
   }): AutomationResponse;
+  setAttention(input: SetAutomationAttentionInput): AutomationResponse;
   run(input: RunAutomationInput): Promise<AutomationRunRpcResponse>;
   runs(input: ResolvedAutomationRunsInput): AutomationRunListResponse;
 }
@@ -645,10 +654,26 @@ export function createAutomationService(args: {
           ? listAllAutomations(db)
           : "projectId" in input
             ? listAutomationsForProject(db, input.projectId)
-            : listAutomationsTargetingThread(db, input.targetThreadId);
+            : "threadId" in input
+              ? listAutomationsForThread(db, input.threadId).map(
+                  (entry) => entry.row,
+                )
+              : listAutomationsTargetingThread(db, input.targetThreadId);
       return rows.map((row) =>
         toStoredAutomationReadResult(bb, pluginDataDir, row),
       );
+    },
+
+    forThreads(input) {
+      const grouped = listAutomationsForThreads(db, input.threadIds);
+      const threads: AutomationsForThreadsResponse["threads"] = {};
+      for (const [threadId, entries] of grouped) {
+        threads[threadId] = entries.map(({ row, relations }) => ({
+          automation: toStoredAutomationReadResult(bb, pluginDataDir, row),
+          relations,
+        }));
+      }
+      return automationsForThreadsResponseSchema.parse({ threads });
     },
 
     get(input) {
@@ -911,6 +936,22 @@ export function createAutomationService(args: {
         nextRunAt: computeNextRunAt(trigger, now),
         lastError: null,
         resetConsecutiveFailures: true,
+        clearAttention: true,
+      });
+      if (!updated) throw new Error("Automation not found");
+      publishAutomationChange(bb, input.projectId, "automations-changed");
+      return toStoredAutomationResponse(pluginDataDir, updated);
+    },
+
+    setAttention(input) {
+      const current = requireProjectAutomation(db, input);
+      requireCanonicalAutomationForWrite(pluginDataDir, current, "update");
+      const updated = setAutomationAttention(db, {
+        projectId: input.projectId,
+        automationId: current.id,
+        attentionState: input.state,
+        attentionMessage: input.state === null ? null : (input.message ?? null),
+        now: Date.now(),
       });
       if (!updated) throw new Error("Automation not found");
       publishAutomationChange(bb, input.projectId, "automations-changed");
