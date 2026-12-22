@@ -300,7 +300,7 @@ export function upsertThreadSearchSegmentBatch(
       updated_at = excluded.updated_at`);
 }
 
-function upsertThreadTitleSearchSegments(
+export function upsertThreadTitleSearchSegments(
   db: ThreadWriteConnection,
   args: UpsertThreadTitleSearchSegmentsArgs,
 ): void {

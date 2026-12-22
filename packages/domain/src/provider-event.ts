@@ -11,6 +11,7 @@ import {
   systemUserQuestionLifecycleEventDataSchema,
   systemThreadInterruptedEventDataSchema,
   clientTurnLifecycleEventDataSchema,
+  threadTurnInitiatorSchema,
   turnRequestEventDataSchema,
   turnRequestRejectedEventDataSchema,
 } from "./thread-events.js";
@@ -411,6 +412,7 @@ export const threadEventItemSchema = z.discriminatedUnion("type", [
       id: z.string(),
       content: z.array(threadEventUserContentSchema),
       clientRequestId: clientTurnRequestIdSchema.optional(),
+      initiator: threadTurnInitiatorSchema.optional(),
       parentToolCallId: z.string().optional(),
     })
     .strict(),

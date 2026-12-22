@@ -82,6 +82,7 @@ export interface TestAppHarness {
   pluginService: ReturnType<typeof createApp>["pluginService"];
   pluginCatalogService: ReturnType<typeof createApp>["pluginCatalogService"];
   serverMove: ReturnType<typeof createApp>["serverMove"];
+  nativeSessionAutoSync: ReturnType<typeof createApp>["nativeSessionAutoSync"];
   cleanup(): Promise<void>;
   shutdown(): Promise<void>;
 }
@@ -414,11 +415,17 @@ export async function createTestAppHarness(
     sharedPorts,
     walCheckpointer,
   };
-  const { app, pluginCatalogService, pluginService, serverMove } =
-    createApp(deps);
+  const {
+    app,
+    pluginCatalogService,
+    pluginService,
+    serverMove,
+    nativeSessionAutoSync,
+  } = createApp(deps);
   installDefaultEnvironmentProviders();
   const shutdown = async (): Promise<void> => {
     clearAllThreadProvisionSchedules();
+    nativeSessionAutoSync.dispose();
     setPluginEnvironmentProviderBridge(undefined);
     await pluginService.stop();
     await walCheckpointer.stop();
@@ -433,6 +440,7 @@ export async function createTestAppHarness(
     pluginService,
     pluginCatalogService,
     serverMove,
+    nativeSessionAutoSync,
     shutdown,
     async cleanup(): Promise<void> {
       await shutdown();
@@ -493,8 +501,14 @@ export async function startTestServer(
 ): Promise<RunningTestServer> {
   const harness = await createTestAppHarness(overrides);
   let addressInfo: AddressInfo | null = null;
-  const { app, closeWebSockets, injectWebSocket, pluginService, serverMove } =
-    createApp(harness.deps);
+  const {
+    app,
+    closeWebSockets,
+    injectWebSocket,
+    pluginService,
+    serverMove,
+    nativeSessionAutoSync,
+  } = createApp(harness.deps);
   const server = serve(
     {
       hostname: TEST_SERVER_HOST,
@@ -530,6 +544,7 @@ export async function startTestServer(
           resolve();
         });
       });
+      nativeSessionAutoSync.dispose();
       await closeWebSockets();
       if (
         "closeIdleConnections" in server &&

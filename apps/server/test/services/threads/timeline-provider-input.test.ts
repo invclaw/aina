@@ -197,4 +197,126 @@ describe("timeline pages with provider-recorded input", () => {
       }),
     ]);
   });
+
+  it("renders imported human userMessage items as top-level user conversation rows with attachments", () => {
+    const { db, thread } = setup();
+    insertEvents(db, noopNotifier, [
+      {
+        threadId: thread.id,
+        sequence: 1,
+        type: "turn/started",
+        scope: turnScope("turn_1"),
+        providerThreadId,
+        itemId: null,
+        itemKind: null,
+        parentToolCallId: null,
+        data: JSON.stringify({ providerThreadId }),
+      },
+      {
+        threadId: thread.id,
+        sequence: 2,
+        type: "item/completed",
+        scope: turnScope("turn_1"),
+        providerThreadId,
+        itemId: "turn_1:user:0",
+        itemKind: "userMessage",
+        parentToolCallId: null,
+        data: JSON.stringify({
+          providerThreadId,
+          item: {
+            type: "userMessage",
+            id: "turn_1:user:0",
+            initiator: "user",
+            content: [
+              { type: "text", text: "Highlight all KPI numbers" },
+              { type: "localImage", path: "/tmp/mockup.png" },
+            ],
+          },
+        }),
+      },
+      {
+        threadId: thread.id,
+        sequence: 3,
+        type: "item/completed",
+        scope: turnScope("turn_1"),
+        providerThreadId,
+        itemId: "turn_1:tool:1",
+        itemKind: "toolCall",
+        parentToolCallId: null,
+        data: JSON.stringify({
+          providerThreadId,
+          item: {
+            type: "toolCall",
+            id: "turn_1:tool:1",
+            tool: "read_file",
+            status: "completed",
+          },
+        }),
+      },
+      {
+        threadId: thread.id,
+        sequence: 4,
+        type: "item/completed",
+        scope: turnScope("turn_1"),
+        providerThreadId,
+        itemId: "turn_1:agent:2",
+        itemKind: "agentMessage",
+        parentToolCallId: null,
+        data: JSON.stringify({
+          providerThreadId,
+          item: {
+            type: "agentMessage",
+            id: "turn_1:agent:2",
+            text: "Updated the KPI cards.",
+          },
+        }),
+      },
+      {
+        threadId: thread.id,
+        sequence: 5,
+        type: "turn/completed",
+        scope: turnScope("turn_1"),
+        providerThreadId,
+        itemId: null,
+        itemKind: null,
+        parentToolCallId: null,
+        data: JSON.stringify({ status: "completed", providerThreadId }),
+      },
+    ]);
+
+    const { response } = buildThreadTimelineWithProfile(db, thread, {
+      completedTurnDisplay: "collapse",
+      eventBudget: 1_000_000,
+      includeClearedContextHistory: false,
+      includeDiagnosticOperations: false,
+      compactionOfferEnabled: false,
+      summarizeShellCommands: true,
+      includeNestedRows: true,
+      maxInlineOutputChars: 32_000,
+      maxSeq: 0,
+      page: { kind: "latest", segmentLimit: 20 },
+    });
+
+    expect(response.rows.map((row) => row.kind)).toEqual([
+      "conversation",
+      "turn",
+      "conversation",
+    ]);
+    expect(response.rows[0]).toMatchObject({
+      kind: "conversation",
+      role: "user",
+      initiator: "user",
+      turnRequest: { isGrouped: false, kind: "message", status: "accepted" },
+      text: "Highlight all KPI numbers",
+      attachments: {
+        localImages: 1,
+        localImagePaths: ["/tmp/mockup.png"],
+      },
+    });
+    expect(response.rows[2]).toMatchObject({
+      kind: "conversation",
+      role: "assistant",
+      text: "Updated the KPI cards.",
+    });
+  });
 });

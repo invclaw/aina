@@ -43,9 +43,13 @@ import {
 } from "./thread-runtime-config.js";
 import {
   buildExistingThreadExecutionInput,
+  isMissingThreadExecutionModelError,
   resolveExistingThreadExecutionPlan,
   type ExistingThreadExecutionInputRequest,
 } from "./thread-execution-plan.js";
+import { resolveServerPlacedDefaultModel } from "./project-execution-defaults.js";
+import { isServerPlacedProvider } from "./server-placed-thread.js";
+import { resolveSystemProviderModels } from "../system/execution-options.js";
 import { clampPermissionModeToHost } from "../hosts/permission-ceiling.js";
 import type { ProviderRegistryService } from "../providers/provider-registry.js";
 import { resolveProviderPlanCommand } from "../providers/provider-plan-command.js";
@@ -313,21 +317,103 @@ export function buildServerPlacedExecutionOptions(
   });
 }
 
+async function resolveFallbackCatalogModelForExistingThread(
+  deps: Pick<AppDeps, "db" | "hub" | "providerRegistry"> &
+    Partial<LoggedWorkSessionDeps>,
+  args: {
+    hostId?: string | null;
+    requestModel?: string;
+    threadId: string;
+  },
+): Promise<string | null> {
+  if (
+    typeof args.requestModel === "string" &&
+    args.requestModel.trim().length > 0
+  ) {
+    return args.requestModel.trim();
+  }
+  const thread = getThread(deps.db, args.threadId);
+  if (thread === null) {
+    return null;
+  }
+  if (isServerPlacedProvider(deps, thread.providerId)) {
+    return resolveServerPlacedDefaultModel(deps, {
+      defaultModel: null,
+      providerId: thread.providerId,
+      requestedModel: null,
+    });
+  }
+  if (deps.config === undefined || deps.logger === undefined) {
+    return null;
+  }
+  const environment =
+    thread.environmentId !== null
+      ? getEnvironment(deps.db, thread.environmentId)
+      : null;
+  const hostId = args.hostId ?? environment?.hostId ?? null;
+  if (hostId === null) {
+    return null;
+  }
+  try {
+    const catalog = await resolveSystemProviderModels(
+      deps as LoggedWorkSessionDeps,
+      {
+        ...(environment?.path ? { cwd: environment.path } : {}),
+        hostId,
+        providerId: thread.providerId,
+      },
+    );
+    return (
+      (catalog.models.find((model) => model.isDefault) ?? catalog.models[0])
+        ?.model ?? null
+    );
+  } catch {
+    return null;
+  }
+}
+
 export async function buildExecutionOptions(
-  deps: Pick<AppDeps, "db" | "hub" | "providerRegistry">,
+  deps: Pick<AppDeps, "db" | "hub" | "providerRegistry"> &
+    Partial<LoggedWorkSessionDeps>,
   request: ExecutionOptionsRequest,
   args: BuildExecutionOptionsArgs,
 ): Promise<ResolvedThreadExecutionOptions> {
-  const plan = await resolveExistingThreadExecutionPlan(deps, {
-    ...(args.defaultModel !== undefined
-      ? { defaultModel: args.defaultModel }
-      : {}),
-    ...(args.hostId !== undefined ? { hostId: args.hostId } : {}),
-    executionSource: "client/turn/requested",
-    input: buildExistingThreadExecutionInput(request),
-    threadId: args.threadId,
-  });
-  return plan.resolvedExecution;
+  const input = buildExistingThreadExecutionInput(request);
+  try {
+    const plan = await resolveExistingThreadExecutionPlan(deps, {
+      ...(args.defaultModel !== undefined
+        ? { defaultModel: args.defaultModel }
+        : {}),
+      ...(args.hostId !== undefined ? { hostId: args.hostId } : {}),
+      executionSource: "client/turn/requested",
+      input,
+      threadId: args.threadId,
+    });
+    return plan.resolvedExecution;
+  } catch (error) {
+    if (!isMissingThreadExecutionModelError(error, args.threadId)) {
+      throw error;
+    }
+    const fallbackModel = await resolveFallbackCatalogModelForExistingThread(
+      deps,
+      {
+        hostId: args.hostId,
+        requestModel: request.model,
+        threadId: args.threadId,
+      },
+    );
+    if (fallbackModel === null) {
+      throw error;
+    }
+    const plan = await resolveExistingThreadExecutionPlan(deps, {
+      defaultModel: fallbackModel,
+      ...(args.hostId !== undefined ? { hostId: args.hostId } : {}),
+      executionSource: "client/turn/requested",
+      input,
+      threadId: args.threadId,
+    });
+    return plan.resolvedExecution;
+  }
 }
 
 export async function buildThreadStartCommand(

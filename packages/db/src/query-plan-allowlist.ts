@@ -50,6 +50,10 @@ export const QUERY_PLAN_ALLOWLIST: readonly QueryPlanAllowlistEntry[] = [
     `${EVENTS}#wouldRemoveSharedProviderSessionClaim`,
     "the partial thread/identity index holds one row per provider session",
   ),
+  acceptedEventsIndex(
+    "packages/db/src/data/session-import.ts#findImportedThreadsBatch",
+    "the partial thread/identity index holds one row per provider session",
+  ),
   boundedCorrelatedEvents(
     `${EVENTS}#queryBatch`,
     "ORDER BY sequence DESC LIMIT 1 reads one index entry per requested thread",

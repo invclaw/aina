@@ -43,6 +43,7 @@ import { parseSocketValue } from "./decode-payload.js";
 import { DaemonChannel, type RawDaemonSocket } from "./daemon-channel.js";
 import type { PluginService } from "../services/plugins/plugin-service.js";
 import type { ServerMoveCoordinator } from "../services/server-move/coordinator.js";
+import type { NativeSessionAutoSyncCoordinator } from "../services/session-import-auto-sync.js";
 import {
   isServerMoveFrozen,
   isServerMoveSnapshotFenced,
@@ -158,13 +159,21 @@ export function createDaemonSocketEvents(
     "handleHostSignal" | "handleHostWorkerExit" | "handleHostWorkerOutput"
   >,
   serverMove?: Pick<ServerMoveCoordinator, "handleProgress">,
+  nativeSessionAutoSync?: Pick<
+    NativeSessionAutoSyncCoordinator,
+    "reconcileHost" | "handleNativeSessionChange"
+  >,
 ): DaemonSocketEvents {
   let channel: DaemonChannel | null = null;
   return {
     onOpen: (socket) => {
       if (target.kind === "open") {
         channel = new DaemonChannel(socket);
-        onDaemonSocketOpen(deps, { ...target, socket: channel });
+        onDaemonSocketOpen(
+          deps,
+          { ...target, socket: channel },
+          nativeSessionAutoSync,
+        );
         return;
       }
       if (
@@ -201,6 +210,7 @@ export function createDaemonSocketEvents(
         },
         plugins,
         serverMove,
+        nativeSessionAutoSync,
       );
     },
     onClose: (socket, reason) => {
@@ -233,6 +243,7 @@ export const SERVER_MOVE_FENCED_DAEMON_MESSAGE_TYPES: ReadonlySet<
 > = new Set([
   "environment-metadata-change",
   "desktop-browser.changed",
+  "native-session-change",
   "plugin-host.signal",
   "plugin-host.worker-exited",
   "session.route",
@@ -244,6 +255,10 @@ export function onDaemonSocketOpen(
   deps: LoggedPendingInteractionWorkSessionDeps &
     Pick<AppDeps, "hub" | "logger" | "sharedPorts" | "terminalSessions">,
   args: { hostId: string; sessionId: string; socket: DaemonSocket },
+  nativeSessionAutoSync?: Pick<
+    NativeSessionAutoSyncCoordinator,
+    "reconcileHost"
+  >,
 ): void {
   deps.logger.info(
     { sessionId: args.sessionId, hostId: args.hostId },
@@ -261,6 +276,7 @@ export function onDaemonSocketOpen(
   if (isServerMoveFrozen(deps.db)) {
     return;
   }
+  nativeSessionAutoSync?.reconcileHost(args.hostId);
   // A dispatch that arrived while this machine was away parked its row on a
   // `host-offline` wait with no schedule, so no sweep can see it — the
   // machine coming back is that wait's release signal, and this socket
@@ -291,6 +307,10 @@ export function onDaemonSocketMessage(
     "handleHostSignal" | "handleHostWorkerExit" | "handleHostWorkerOutput"
   >,
   serverMove?: Pick<ServerMoveCoordinator, "handleProgress">,
+  nativeSessionAutoSync?: Pick<
+    NativeSessionAutoSyncCoordinator,
+    "handleNativeSessionChange"
+  >,
 ): void {
   deps.hub.recordDaemonActivity(args.sessionId);
   const message = parseSocketValue(
@@ -364,6 +384,14 @@ export function onDaemonSocketMessage(
         notifyDaemonThreadStorageChange(deps, {
           hostId: args.hostId,
           threadId: message.threadId,
+        });
+        return;
+      }
+      if (message.type === "native-session-change") {
+        nativeSessionAutoSync?.handleNativeSessionChange({
+          hostId: args.hostId,
+          providerId: message.providerId,
+          rootPath: message.rootPath,
         });
         return;
       }
