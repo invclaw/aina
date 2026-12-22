@@ -142,6 +142,7 @@ export type AcpStopBackgroundTaskResult =
   | { outcome: "failed"; error: string };
 
 export interface AcpDialect {
+  readonly consumedUpdates?: readonly string[];
   readonly id: string;
   toolIdentity?(event: AcpToolCallUpdateEvent): AcpToolIdentity | undefined;
   classifyToolCall?(

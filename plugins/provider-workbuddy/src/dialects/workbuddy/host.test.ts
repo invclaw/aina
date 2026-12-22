@@ -80,6 +80,45 @@ it("routes a full-access question through the user, forks its checkpoint and sto
     await expect
       .poll(() => JSON.stringify(rpc.messages))
       .toContain("checkpoint-A");
+    for (const action of ["skip", "cancel"]) {
+      const from = rpc.messages.length;
+      await turn(action);
+      await expect
+        .poll(() =>
+          rpc.messages
+            .slice(from)
+            .find((m) => m.method === "interaction/request"),
+        )
+        .toBeDefined();
+      const question = rpc.messages
+        .slice(from)
+        .find((m) => m.method === "interaction/request");
+      bridge.handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: question?.id,
+          ...(action === "skip"
+            ? { result: { kind: "user_answer", answers: {} } }
+            : { error: { code: -32800, message: "Cancelled" } }),
+        }),
+      );
+      await expect
+        .poll(() => JSON.stringify(rpc.messages.slice(from)))
+        .toContain("checkpoint-A");
+    }
+    for (const checkpoint of ["broken", "unremovable", "duplicate"]) {
+      const key = ++id;
+      rpc.sendRequest(key, "thread/fork", {
+        ...launch,
+        threadId: "bad-" + checkpoint,
+        sourceProviderThreadId: "source",
+        sourceProviderCheckpointId: checkpoint,
+      });
+      const failure = await rpc.waitForResponse(key);
+      expect(failure.error?.message).toContain(
+        checkpoint === "duplicate" ? "active session ID" : "load refused",
+      );
+    }
     const fork = z.object({ providerThreadId: z.string() }).parse(
       await request("thread/fork", {
         ...launch,
@@ -103,6 +142,15 @@ it("routes a full-access question through the user, forks its checkpoint and sto
         familyId: "shell-A",
       }),
     ).toEqual({});
+    await turn("expire");
+    await expect
+      .poll(() => JSON.stringify(rpc.messages))
+      .toContain("Authentication required");
+    const count = rpc.messages.length;
+    await turn("after-login");
+    await expect
+      .poll(() => JSON.stringify(rpc.messages.slice(count)))
+      .toContain("checkpoint-A");
   } finally {
     try {
       await request("thread/stop", {

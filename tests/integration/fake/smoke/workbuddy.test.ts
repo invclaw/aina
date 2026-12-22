@@ -1,3 +1,4 @@
+import { installWorkBuddy } from "../../helpers/workbuddy.js";
 import { fileURLToPath } from "node:url";
 import { isUserQuestionPendingInteraction } from "@bb/domain";
 import { expect, it } from "vitest";
@@ -16,24 +17,26 @@ import { createIntegrationHarness } from "../../helpers/harness.js";
 
 it("pauses a full-access WorkBuddy turn for a single question and resumes on the selected answer", async () => {
   const harness = await createIntegrationHarness({
-    builtinPlugins: ["provider-acp", "ask-user-question"],
+    builtinPlugins: ["ask-user-question"],
   });
   try {
+    await installWorkBuddy(harness.serverUrl);
     const agent = {
       id: "workbuddy",
+      supportsNativeUserQuestion: true,
       displayName: "WorkBuddy",
       command: process.execPath,
       args: [
         fileURLToPath(
           new URL(
-            "../../../../plugins/provider-acp/src/dialects/workbuddy/agent.fixture.mjs",
+            "../../../../plugins/provider-workbuddy/src/dialects/workbuddy/agent.fixture.mjs",
             import.meta.url,
           ),
         ),
       ],
     };
     const settings = await fetch(
-      harness.serverUrl + "/api/v1/plugins/provider-acp/settings",
+      harness.serverUrl + "/api/v1/plugins/provider-workbuddy/settings",
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

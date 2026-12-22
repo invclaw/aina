@@ -249,3 +249,62 @@ it("does not request a second native question tool when the plugin has injected 
     dialect.clientCapabilitiesMeta({ hasInjectedUserQuestion: true }),
   ).toEqual({ "codebuddy.ai": { terminalOutput: true } });
 });
+
+it("reports compact failures instead of showing success", () => {
+  expect(
+    dialect.compactionOutcome({
+      _meta: { compact: { status: "failed", message: "Too large" } },
+    }),
+  ).toEqual({ status: "failed", error: "Too large" });
+});
+
+it.each([
+  [0, "completed"],
+  [2, "failed"],
+] as const)("converts terminal exit %i to %s", (exitCode, status) => {
+  expect(
+    dialect.backgroundTaskEvent({
+      sessionUpdate: "terminal_update",
+      terminalId: "t",
+      exitStatus: { exitCode },
+    }),
+  ).toMatchObject({ familyId: "t", kind: "completed", taskStatus: status });
+});
+
+it.each(["interruption_request", "session_info_update"])(
+  "handles multiple questions from %s",
+  (sessionUpdate) => {
+    const request = {
+      interruptionId: "ir-task",
+      toolName: "AskUserQuestion",
+      toolInput: {
+        questions: [
+          { question: "Database?", options: ["SQLite", "Postgres"] },
+          { question: "Name?" },
+        ],
+      },
+    };
+    const match = dialect.interruptionQuestion.fromSessionUpdate?.(
+      sessionUpdate === "interruption_request"
+        ? { sessionUpdate, ...request }
+        : {
+            sessionUpdate,
+            _meta: { "codebuddy.ai/interruptionRequest": request },
+          },
+    );
+    if (match?.kind !== "question") throw new Error("Expected a question");
+    expect(match.plan.toolCallId).toBe("task");
+    expect(
+      match.plan.mapResolution({
+        kind: "user_answer",
+        answers: {
+          q_0: { selected: ["SQLite"] },
+          q_1: { selected: [], freeText: "staging" },
+        },
+      }),
+    ).toEqual({
+      kind: "answered",
+      answers: { "Database?": "SQLite", "Name?": "staging" },
+    });
+  },
+);

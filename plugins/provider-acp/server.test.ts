@@ -486,54 +486,6 @@ describe("the ACP plugin's capability probe", () => {
     await vi.waitFor(() => expect(forkOf(host, "acp-opencode")).toBe("none"));
     expect(attempts).toBe(2);
   });
-
-  it("passes dialectId when probing WorkBuddy and keeps or downgrades checkpoint fork based on the probe result", async () => {
-    const supported = await loadPlugin({
-      customAgents: customAgents({
-        id: "workbuddy",
-        displayName: "WorkBuddy",
-        command: "node",
-        args: ["codebuddy-lite-wb.mjs", "--serve", "--acp"],
-      }),
-      probe: () => ({ reachable: true, fork: true, checkpointFork: true }),
-    });
-    expect(forkOf(supported, "acp-workbuddy")).toBe("checkpoint");
-
-    await supported.harness.emitThreadEvent(
-      "thread.active",
-      activeThread("acp-workbuddy"),
-    );
-    await vi.waitFor(() =>
-      expect(supported.harness.experimental_hostRpcCalls).toHaveLength(1),
-    );
-    expect(supported.harness.experimental_hostRpcCalls[0]).toMatchObject({
-      method: "probeAgent",
-      input: {
-        command: "node",
-        dialectId: "workbuddy",
-      },
-    });
-    expect(forkOf(supported, "acp-workbuddy")).toBe("checkpoint");
-
-    const unsupported = await loadPlugin({
-      customAgents: customAgents({
-        id: "workbuddy",
-        displayName: "WorkBuddy",
-        command: "node",
-        args: ["old-codebuddy.mjs", "--acp"],
-      }),
-      probe: () => ({ reachable: true, fork: false, checkpointFork: false }),
-    });
-    expect(forkOf(unsupported, "acp-workbuddy")).toBe("checkpoint");
-
-    await unsupported.harness.emitThreadEvent(
-      "thread.active",
-      activeThread("acp-workbuddy"),
-    );
-    await vi.waitFor(() =>
-      expect(forkOf(unsupported, "acp-workbuddy")).toBe("none"),
-    );
-  });
 });
 
 describe("known agent logos", () => {

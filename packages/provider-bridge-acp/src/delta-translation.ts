@@ -1301,6 +1301,7 @@ export function createAcpDeltaTranslator(
         if (bgEvent !== undefined) {
           return applyBackgroundTaskEvent(context, bgEvent, rawEvent);
         }
+        if (dialect.consumedUpdates?.includes(update.sessionUpdate)) return [];
         return unhandledDeltas(rawEvent);
       }
     }

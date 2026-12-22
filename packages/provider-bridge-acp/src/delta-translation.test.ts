@@ -3904,3 +3904,57 @@ describe("acp dialect tool call event normalization", () => {
     expect(close).not.toHaveProperty("resultText");
   });
 });
+
+it("suppresses a private update only for the dialect that consumes it", () => {
+  const translate = (dialect: AcpDialect) => {
+    const translator = createAcpDeltaTranslator({ cwd: SESSION_CWD, dialect });
+    translator.translateAcpEvent(turnStartedEvent(), { threadId: THREAD_ID });
+    return translator.translateAcpEvent(
+      updateEvent({ sessionUpdate: "fixture_notice" }),
+      { threadId: THREAD_ID },
+    );
+  };
+  expect(translate({ id: "base" })).toMatchObject([{ kind: "unhandled" }]);
+  expect(
+    translate({ id: "extension", consumedUpdates: ["fixture_notice"] }),
+  ).toEqual([]);
+});
+
+it("settles a task once across turns and ignores a duplicate exit", () => {
+  const translator = createAcpDeltaTranslator({
+    cwd: SESSION_CWD,
+    dialect: {
+      id: "background-fixture",
+      backgroundTaskEvent(update) {
+        if (update.sessionUpdate === "begin")
+          return {
+            kind: "started",
+            familyId: "a",
+            taskType: "shell",
+            description: "test",
+            stoppable: true,
+          };
+        if (update.sessionUpdate === "end")
+          return {
+            kind: "completed",
+            familyId: "a",
+            taskStatus: "failed",
+            error: "exit 1",
+          };
+        return undefined;
+      },
+    },
+  });
+  const send = (event: ProviderRuntimeEvent) =>
+    translator.translateAcpEvent(event, { threadId: THREAD_ID });
+  send(turnStartedEvent());
+  expect(send(updateEvent({ sessionUpdate: "begin" }))).toMatchObject([
+    { kind: "item.open", item: { taskStatus: "running" } },
+  ]);
+  send(turnCompletedEvent("end_turn"));
+  send(turnStartedEvent());
+  expect(send(updateEvent({ sessionUpdate: "end" }))).toMatchObject([
+    { kind: "item.close", item: { taskStatus: "failed", error: "exit 1" } },
+  ]);
+  expect(send(updateEvent({ sessionUpdate: "end" }))).toEqual([]);
+});

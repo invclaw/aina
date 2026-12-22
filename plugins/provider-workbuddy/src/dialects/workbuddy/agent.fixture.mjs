@@ -2,6 +2,9 @@ import { createInterface } from "node:readline";
 const send = (message) =>
   console.log(JSON.stringify({ jsonrpc: "2.0", ...message }));
 let prompt;
+let expectDenial = false;
+let pendingDiscard;
+let restored = false;
 let caps;
 const done = () =>
   send({
@@ -26,13 +29,44 @@ for await (const line of createInterface({ input: process.stdin })) {
       reply({ sessionId: "source" });
       break;
     case "session/load":
+      if (params.sessionId === "broken" || params.sessionId === "unremovable") {
+        send({ id, error: { code: -32603, message: "load refused" } });
+        break;
+      }
+      restored = true;
       reply({});
       break;
     case "session/prompt": {
       prompt = id;
+      if (params.prompt.some((b) => b.text === "expire")) {
+        reply({
+          stopReason: "end_turn",
+          _meta: { "codebuddy.ai/errorMessage": "Authentication required" },
+        });
+        break;
+      }
+      if (params.prompt.some((b) => b.text === "after-login") && !restored) {
+        send({
+          id,
+          error: { code: -32603, message: "session was not rebuilt" },
+        });
+        break;
+      }
       const sessionId = params.sessionId;
       const update = (update) =>
         send({ method: "session/update", params: { sessionId, update } });
+      if (params.prompt.some((b) => ["skip", "cancel"].includes(b.text))) {
+        expectDenial = true;
+        update({
+          sessionUpdate: "interruption_request",
+          toolCallId: "skip-" + id,
+          toolName: "AskUserQuestion",
+          toolInput: {
+            questions: [{ question: "Continue?", options: ["Yes", "No"] }],
+          },
+        });
+        break;
+      }
       if (
         params.prompt.some((block) => block.text === "question") &&
         caps?.question
@@ -79,6 +113,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
     case "_codebuddy.ai/resolveInterruption":
       reply({ resolved: true });
+      if (expectDenial) {
+        expectDenial = false;
+        if (params.decision === "deny") done();
+        break;
+      }
       if (
         params.decision === "allow" &&
         Object.values(params.answers).includes("SQLite")
@@ -91,7 +130,22 @@ for await (const line of createInterface({ input: process.stdin })) {
       });
       break;
     case "_codebuddy.ai/conversations/fork":
-      if (params.sessionId === "source" && params.requestId === "checkpoint-A")
+      if (params.discardSessionId === pendingDiscard && pendingDiscard) {
+        pendingDiscard = undefined;
+        if (params.discardSessionId === "unremovable")
+          send({ id, error: { code: -32603, message: "cleanup refused" } });
+        else reply({});
+      } else if (pendingDiscard)
+        send({ id, error: { code: -32603, message: "unclean fork" } });
+      else if (["broken", "unremovable"].includes(params.requestId)) {
+        pendingDiscard = params.requestId;
+        reply({ sessionId: pendingDiscard });
+      } else if (params.requestId === "duplicate")
+        reply({ sessionId: "source" });
+      else if (
+        params.sessionId === "source" &&
+        params.requestId === "checkpoint-A"
+      )
         reply({ sessionId: "branch" });
       else send({ id, error: { code: -32602, message: "invalid source" } });
       break;

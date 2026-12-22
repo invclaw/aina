@@ -1,33 +1,71 @@
-# WorkBuddy and ACP dialects
+# WorkBuddy and CodeBuddy Code
 
-[Design and acceptance checklist](https://github.com/invclaw/aina/pull/2#issuecomment-7917321139) · [Operator guide](../plugins/provider-acp/skills/acp-provider/SKILL.md#workbuddy-and-codebuddy-code)
+[Original scope](https://github.com/invclaw/aina/pull/2#issuecomment-7917321139) · [V2 acceptance matrix](https://github.com/invclaw/aina/pull/2#issuecomment-7933763481) · [Operator guide](../plugins/provider-workbuddy/skills/workbuddy/SKILL.md)
 
-## Adding a provider
+## Ownership
 
-1. Start with a standard ACP launch. Use the existing provider declaration, execution options, model discovery and native roots.
-2. For vendor extensions, register a dialect with `experimental_registerAcpDialect` in the **same Host artifact** that exports the bridge. Pass its ID in `experimental_bridgeOptions.acpDialect` and to the capability probe. Registration is local to the loaded SDK instance. Unknown IDs fall back to generic ACP. Avoid registering a second provider for the same CLI.
-3. Extend the generic bridge and experimental SDK only for missing lifecycle or translation hooks. Exercise the public Host with a controlled process and an actual CLI before migrating a live launch.
+WorkBuddy is an optional official plugin maintained in this repository. It has its own version and install source. Built-in IDs are reserved by the server and cannot be updated through managed plugin releases.
 
-The official provider-acp plugin owns [WorkBuddy](../plugins/provider-acp/src/dialects/workbuddy/index.ts), its configuration and native root discovery. CodeBuddy Code shares the dialect. The plugin translates vendor metadata, model effort options, prompt errors, steering, compaction, tool identity, question answers, terminal events and fork requests. Wire keys keep the vendor's `codebuddy.ai` spelling. The CLI owns sign-in, credentials and background processes. A failed authentication prompt can trigger session reconstruction on the next turn after external login. There is no embedded login flow or new Auto or Plan policy.
+Before the split, provider-acp owned the vendor dialect alongside generic ACP launches.
 
-Core owns transport, session reconstruction, staging and cleanup of forks, cross-turn task state and pending interactions. A dialect can probe a private fork method when standard fork is missing. A source-owned fork uses the live connection or loads the source temporarily, then loads the new session on its own connection. Failed loads discard the staged fork. Checkpoints use root turn identity. The server owns thread history and policy. The standard app, SDK and CLI surfaces consume the existing events. Disabling provider-acp removes its registrations. Other ACP providers can continue using the bridge.
+```mermaid
+flowchart LR
+  BB --> ACP[provider-acp]
+  ACP --> Generic[Generic launch] --> Bridge[ACP Bridge]
+  ACP --> WorkBuddy[Vendor dialect] --> Bridge
+```
 
-SDK 0.6.260 adds the experimental ACP dialect lifecycle types, native reasoning, tool presentation and question payload helpers used by the official plugin. The plugin declares that minimum SDK version. Older plugins can omit the new hooks.
+After the split, each Host exports the shared Bridge from its own SDK instance.
+
+```mermaid
+flowchart LR
+  BB --> API[Provider API]
+  API --> ACP[provider-acp] --> Standard[Generic Host]
+  API --> W[provider-workbuddy] --> Host[WorkBuddy Host and dialect] --> CLI[Vendor CLI]
+  Standard -. imports .-> SDK[ACP Bridge SDK]
+  Host -. imports .-> SDK
+```
+
+The [Host](../plugins/provider-workbuddy/src/host.ts) registers its dialect using experimental_registerAcpDialect in the same module that exports the Bridge. The server supplies the dialect ID in experimental_bridgeOptions.acpDialect and probes the same ID. Unknown dialects fall back to generic ACP. A standard agent only needs a generic launch. An agent with private protocol extensions can register its own provider and reuse the SDK without importing provider-acp.
+
+The plugin owns model discovery, reasoning choices, tool and delegation presentation, Steering, Compact, native skill discovery, private questions, terminal updates and vendor fork requests. The wire spelling remains codebuddy.ai. The CLI owns login, credentials and background processes. BB does not add browser authentication, Auto or Plan policy.
+
+The shared Bridge retains session reconstruction after authentication errors, source connection ownership during a fork, temporary loading, best-effort staged fork cleanup, pending interaction handling and cross-turn task state. These operations require access to the transport and session lifecycle. The dialect supplies the actual requests. A failed discard is logged and may leave remote state. SDK 0.6.261 adds the optional consumedUpdates list for private updates already handled by the dialect. Unknown updates remain observable for other providers. The plugin ships its own Bridge implementation and uses the host API introduced in SDK 0.6.260.
+
+## Install and update
+
+For development, install the workspace dependencies and run `bb plugin install ./plugins/provider-workbuddy` from a stable checkout. Path installs use `bb plugin reload provider-workbuddy` after source changes. Do not install from a temporary worktree on a long-lived server.
+
+For independent releases, build the SDK and stage a standalone Git root from the repository root. Use a new destination outside the checkout.
+
+```sh
+scripts/run-resource-isolated -- pnpm exec turbo run build build:types --filter=@get-bb/plugin-sdk
+node plugins/provider-workbuddy/scripts/stage-release.mjs /absolute/path/to/new-release
+```
+
+The staging script includes the plugin sources, guide and matching SDK tarball. Git installs run npm outside the workspace. The source checkout's workspace dependency cannot be resolved there. Commit the staged contents at the root of the release source and tag the manifest version as vX.Y.Z. No publish or remote push is performed by staging. Install the resulting Git source with a compatible range, for example `bb plugin install 'git:/absolute/path/to/releases@semver:^0.1.0'`. Use `bb plugin source provider-workbuddy` to inspect the resolution and `bb plugin update provider-workbuddy` to update. Host API changes outside the declared compatibility range can require a BB upgrade.
 
 ## Migration and rollback
 
-Back up the complete provider-acp customAgents setting. Upgrade the runtime and its bundled plugin together. Modify only the selected entry in the latest list. Preserve its ID, environment, display preferences and any intentional capability limits. For a legacy acp-codebuddy proxy launch, select dialect workbuddy, replace node and the runner arguments with codebuddy and ["--acp"], and remove the wrapper-specific permissionCli.insertAfterArgs. Remove a legacy fork cap of none only if enabling forks. Keep explicit skill roots or omit them to use the dialect defaults. Keep a copy of the old runner for rollback. DSH and other proxy users remain unchanged.
+Back up the complete customAgents settings for both plugins, the resolved plugin versions and the existing launch. Remove only the migrated entry from the latest provider-acp array before installing the independent plugin. The default ID is acp-codebuddy. Restore the original slug, environment, permission flags, display options, skill roots and intentional capability limits in provider-workbuddy. Do not register the same ID twice. A generic ACP launch does not supply WorkBuddy extensions after the split.
 
-Verify discovery and two real turns before accepting the change. On failure restore the previous entry, preserving concurrent changes to other entries. Restore the old launch before downgrading BB. Existing thread IDs and history require no data migration. Older runtimes may lack actions and may not resume vendor-specific fork state. New and old clients should not rely on an unknown dialect being rejected.
+Use codebuddy with args ["--acp"] and omit the proxy's permissionCli.insertAfterArgs. For a Node launcher keep insertAfterArgs at 1. Verify the vendor version before enabling supportsManualCompaction and supportsNativeUserQuestion. These are explicit overrides because initialize does not reliably advertise either feature. Fork support is probed on an active thread. DSH and other proxy users keep acp-compat.
 
-## Verification layers
+Verify provider ownership, models, two live turns and an existing thread. On failure remove the new registration, restore the saved launch at its previous owner and verify again. Removing a plugin deletes its settings. To roll back an independent release, reinstall a previously verified version and restore its settings. A pre-split provider-acp build is required to restore the former embedded dialect. No thread ID rewrite is needed.
 
-- Plugin tests in plugins/provider-acp/src/dialects/workbuddy cover vendor translation, old CLI probe responses and JSON-RPC scenarios using the SDK bridge harness. Core tests cover shared behavior independently. These tests require no account.
-- The opt-in tests/integration/real/workbuddy.test.ts runs a fresh server and daemon with the built-in plugin. It uses the real signed-in codebuddy CLI with hy4std, restarts the isolated daemon, forks at an earlier turn, and checks distinct answers in parent and child. With native dependencies and the SDK built, run the following targeted test to avoid invoking other live providers.
+## Verification
+
+Package tests exercise the public Host with a controlled ACP process, including invalid forks, load and cleanup failures, authentication recovery, questions and task stop. Shared translation tests exercise cross-turn completion and private update isolation. The fake smoke test installs WorkBuddy without provider-acp. Real tests require an authenticated CLI and explicitly select hy4std.
 
 ```sh
-BB_TEST_WORKBUDDY=1 scripts/run-resource-isolated --profile package -- \
-  pnpm exec turbo run test:integration --filter=@bb/integration-tests --only --force -- real/workbuddy.test.ts
+scripts/run-resource-isolated -- pnpm exec turbo run test typecheck --filter=bb-plugin-provider-workbuddy --filter=@bb/provider-bridge-acp --filter=bb-plugin-provider-acp
+scripts/run-resource-isolated -- pnpm exec turbo run test --filter=@bb/integration-tests -- fake/smoke/workbuddy.test.ts
+BB_TEST_WORKBUDDY=1 scripts/run-resource-isolated --profile package -- pnpm exec turbo run test:integration --filter=@bb/integration-tests --only --force -- real/workbuddy.test.ts
+node tests/qa/scripts/workbuddy.mjs PROJECT_ID ENVIRONMENT_ID
+node tests/qa/scripts/workbuddy-protocol.mjs
+node tests/qa/scripts/workbuddy-protocol.mjs /absolute/path/to/codebuddy-lite-wb.mjs
 ```
 
-- Run `node tests/qa/scripts/workbuddy.mjs <project-id> <environment-id>` against the installed runtime after migration. It checks the direct launch and model list, sends two hy4std messages, validates turn outcomes and remembered context, then archives the test thread. This is a separate operational check. No live model is required for normal unit tests. Record the installed revision, CLI version and results separately from simulated capability checks.
+For the managed upgrade scenario set BB_WORKBUDDY_SOURCE to a Git source with the exact semver range 0.1.0 and BB_WORKBUDDY_UPGRADE_RANGE to ^0.1.0. The two test releases expose different launch labels. The test checks the new label, historical context, an offline fork, disabling, removal and reinstalling the original release. The daemon restart for the offline fork occurs after the upgrade and continuity assertion.
+
+Set BB_WORKBUDDY_INTERACTIVE=1 only for the optional vendor wire test that requests a native question, a short background sleep and compaction in a temporary workspace. A method returning successfully alone does not prove terminal exit or compaction semantics. Report the observed events separately from controlled fixtures.

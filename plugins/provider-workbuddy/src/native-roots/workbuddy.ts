@@ -132,11 +132,3 @@ export const resolveWorkBuddyNativeRoots: AcpNativeRootsResolver = async (
 
   return { skills };
 };
-
-export const WORKBUDDY_NATIVE_ROOTS_RESOLVERS: Readonly<
-  Record<string, AcpNativeRootsResolver>
-> = {
-  "acp-codebuddy": resolveWorkBuddyNativeRoots,
-  "acp-codebuddy-code": resolveWorkBuddyNativeRoots,
-  "acp-workbuddy": resolveWorkBuddyNativeRoots,
-};
