@@ -129,3 +129,12 @@ export function createSdkMcpServer() {
 export function tool() {
   return {};
 }
+export async function listSessions() {
+  return [];
+}
+export async function getSessionInfo() {
+  return undefined;
+}
+export async function getSessionMessages() {
+  return [];
+}

@@ -12,6 +12,10 @@ it("keeps the SDK review mode", () => {
     acpProviderDeclaration(cursor).capabilities
       .experimental_strictHistoricalFork,
   ).toBeUndefined();
+  expect(
+    acpProviderDeclaration(cursor).capabilities
+      .experimental_supportsSessionImport,
+  ).toBe(true);
   expect(cursor.launch.args).toEqual([]);
   expect(cursor.fork).toBe("checkpoint");
   expect(cursor.signInCommand).toBe("'/runtime/bin/bb-cursor' login");

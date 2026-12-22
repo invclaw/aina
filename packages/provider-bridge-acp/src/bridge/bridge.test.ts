@@ -3771,6 +3771,122 @@ describe("acp bridge", () => {
     );
   });
 
+  it("passes --app-data-dir antigravity when resuming or forking an Antigravity Desktop session", async () => {
+    const desktopSessionId = "60b2f40e-fdd6-47df-af09-e25b84d36b91";
+    const cliSessionId = "0f5719ea-8336-4f70-beb8-36f351f589f1";
+    const fakeGeminiRoot = join(workspaceDir, "fake-gemini");
+    mkdirSync(join(fakeGeminiRoot, "antigravity", "conversations"), {
+      recursive: true,
+    });
+    mkdirSync(join(fakeGeminiRoot, "antigravity-cli", "conversations"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(
+        fakeGeminiRoot,
+        "antigravity",
+        "conversations",
+        `${desktopSessionId}.db`,
+      ),
+      "desktop-db",
+      "utf8",
+    );
+    writeFileSync(
+      join(
+        fakeGeminiRoot,
+        "antigravity-cli",
+        "conversations",
+        `${cliSessionId}.db`,
+      ),
+      "cli-db",
+      "utf8",
+    );
+
+    const desktopThreadId = "thread-agy-desktop-resume";
+    const resumeDesktopId = sendRequest("thread/resume", {
+      threadId: desktopThreadId,
+      cwd: workspaceDir,
+      providerThreadId: desktopSessionId,
+      instructionMode: "append",
+      options: executionOptions({
+        providerOptions: launchProviderOptions({
+          dialectId: "agy",
+          envVars: {
+            GEMINI_DIR: fakeGeminiRoot,
+            FAKE_ACP_RESUME_SESSION: "1",
+          },
+        }),
+      }),
+    });
+    const resumeDesktopResponse = await waitForResponse(resumeDesktopId);
+    expect(resumeDesktopResponse.error).toBeUndefined();
+    bbThreadIdByProviderThreadId.set(desktopSessionId, desktopThreadId);
+
+    const desktopTurnId = sendTurnRequest("turn/start", desktopSessionId, {
+      input: [{ type: "text", text: "echo-argv", mentions: [] }],
+    });
+    await waitForResponse(desktopTurnId);
+    await waitForTurnCompleted();
+    expect(agentMessageTexts().at(-1)).toContain("--app-data-dir antigravity");
+
+    const cliThreadId = "thread-agy-cli-resume";
+    const resumeCliId = sendRequest("thread/resume", {
+      threadId: cliThreadId,
+      cwd: workspaceDir,
+      providerThreadId: cliSessionId,
+      instructionMode: "append",
+      options: executionOptions({
+        providerOptions: launchProviderOptions({
+          dialectId: "agy",
+          envVars: {
+            GEMINI_DIR: fakeGeminiRoot,
+            FAKE_ACP_RESUME_SESSION: "1",
+          },
+        }),
+      }),
+    });
+    const resumeCliResponse = await waitForResponse(resumeCliId);
+    expect(resumeCliResponse.error).toBeUndefined();
+    bbThreadIdByProviderThreadId.set(cliSessionId, cliThreadId);
+
+    const cliTurnId = sendTurnRequest("turn/start", cliSessionId, {
+      input: [{ type: "text", text: "echo-argv", mentions: [] }],
+    });
+    await waitForResponse(cliTurnId);
+    await waitForTurnCompleted();
+    expect(agentMessageTexts().at(-1)).not.toContain("--app-data-dir");
+
+    const forkThreadId = "thread-agy-desktop-fork";
+    const forkId = sendRequest("thread/fork", {
+      threadId: forkThreadId,
+      cwd: workspaceDir,
+      sourceProviderThreadId: desktopSessionId,
+      instructionMode: "append",
+      options: executionOptions({
+        providerOptions: launchProviderOptions({
+          dialectId: "agy",
+          envVars: {
+            GEMINI_DIR: fakeGeminiRoot,
+            FAKE_ACP_FORK_SESSION: "1",
+            FAKE_ACP_RESUME_SESSION: "1",
+          },
+        }),
+      }),
+    });
+    const forkResponse = await waitForResponse(forkId);
+    expect(forkResponse.error).toBeUndefined();
+    const forkedProviderThreadId = (
+      forkResponse.result as { providerThreadId: string }
+    ).providerThreadId;
+    bbThreadIdByProviderThreadId.set(forkedProviderThreadId, forkThreadId);
+
+    const forkTurnId = sendTurnRequest("turn/start", forkedProviderThreadId, {
+      input: [{ type: "text", text: "echo-argv", mentions: [] }],
+    });
+    await waitForResponse(forkTurnId);
+    await waitForTurnCompleted();
+    expect(agentMessageTexts().at(-1)).toContain("--app-data-dir antigravity");
+  });
   it("auto-allows permission requests in full mode", async () => {
     const { providerThreadId } = await startThread({ permissionMode: "full" });
     const turnId = sendTurnRequest("turn/start", providerThreadId, {
