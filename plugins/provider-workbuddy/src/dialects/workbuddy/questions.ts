@@ -216,7 +216,7 @@ function buildWorkBuddyAskUserQuestionPlan(
           }
         : {}),
       allowFreeText: true,
-      required: true,
+      required: parsed.data.questions.length > 1,
     });
   }
 

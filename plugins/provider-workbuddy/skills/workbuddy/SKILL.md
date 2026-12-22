@@ -33,6 +33,6 @@ For a WorkBuddy installation exposing the Node launcher, configure an additional
 
 Check `bb provider models acp-workbuddy` for that launch or `bb provider models acp-codebuddy` for the default. Each ID is `acp-` followed by the configured slug. Select a model from that provider. Keep explicit environment, nativeSkillRoots, permissionCli and capability limits when migrating. Set supportsNativeUserQuestion and supportsManualCompaction to true only on verified launches. The defaults allow the generic question tool and hide manual compaction. Set fork to none for unsupported clients. Set steeringMode to prompt for clients without live steering.
 
-Use `bb thread tell` for live input, `bb thread compact` for compression and `bb thread fork` for a branch. Questions require an answer even with full access. The CLI owns background processes. Stop a task through the existing thread controls.
+Use `bb thread tell` for live input, `bb thread compact` for compression and `bb thread fork` for a branch. Full access still waits for user input. Skipping a single question declines the request. Multi-question requests require complete answers. The CLI owns background processes. Stop a task through the existing thread controls.
 
 For managed Git releases use `bb plugin update provider-workbuddy`. Back up the launch array before removing a plugin. Removal deletes its settings. Reinstall the previous tagged release and restore those settings to roll back.
