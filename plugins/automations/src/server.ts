@@ -5,6 +5,7 @@ import { pluginDataDirFromDb } from "./path.js";
 import { automationRpcContract, createRpcHandlers } from "./rpc.js";
 import {
   errorMessage,
+  markAutomationWaitingForInteraction,
   reconcileRunningAutomationRuns,
   settleAutomationRunsForThread,
 } from "./run.js";
@@ -33,6 +34,10 @@ export default async function plugin(bb: BbPluginApi) {
 
   bb.events.on("experimental_thread.settled", (event) => {
     settleAutomationRunsForThread(bb, db, event);
+  });
+
+  bb.events.on("interaction.pending", (event) => {
+    markAutomationWaitingForInteraction(bb, db, event);
   });
 
   bb.background.service("automation-sweep", {

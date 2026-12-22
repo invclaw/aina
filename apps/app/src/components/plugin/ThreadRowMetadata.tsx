@@ -7,6 +7,7 @@ import { PluginSlotMount } from "@/components/plugin/PluginSlotMount";
 import { compareGroupedPlacement } from "@/lib/grouped-placement";
 import {
   collectedStore,
+  normalizePlacement,
   slotKey,
   useRegisterLineThread,
 } from "@/lib/thread-row-metadata-store";
@@ -39,6 +40,44 @@ function recordItemContent(container: HTMLElement): void {
   );
 }
 
+function MountedBeforeTitleMetadata({
+  thread,
+  slots,
+}: {
+  thread: PluginSidebarThread;
+  slots: readonly PluginThreadRowMetadataSlot[];
+}) {
+  useRegisterLineThread(thread, "before-title");
+  const collected = useSyncExternalStore(
+    collectedStore.subscribe,
+    collectedStore.getSnapshot,
+  );
+  return (
+    <span
+      data-thread-row-before-title=""
+      className="pointer-events-auto relative z-[31] mr-1.5 hidden shrink-0 items-center gap-1 has-[>_[data-bb-plugin-root]:not(:empty)]:inline-flex"
+    >
+      {slots.map((slot) => {
+        const entry = collected.get(slotKey(slot));
+        if (slot.useData !== undefined && entry === undefined) return null;
+        const Component = slot.component;
+        return (
+          <PluginSlotMount
+            key={slotKey(slot)}
+            pluginId={slot.pluginId}
+            slotKind="threadRowMetadata"
+            slotId={slot.id}
+            instanceId={thread.id}
+            crashFallback={null}
+          >
+            <Component thread={thread} data={entry?.data} />
+          </PluginSlotMount>
+        );
+      })}
+    </span>
+  );
+}
+
 function MountedThreadRowMetadata({
   thread,
   slots,
@@ -47,7 +86,7 @@ function MountedThreadRowMetadata({
   slots: readonly PluginThreadRowMetadataSlot[];
 }) {
   const anchor = useRef<HTMLSpanElement>(null);
-  useRegisterLineThread(thread);
+  useRegisterLineThread(thread, "metadata");
   const collected = useSyncExternalStore(
     collectedStore.subscribe,
     collectedStore.getSnapshot,
@@ -91,13 +130,17 @@ function MountedThreadRowMetadata({
 
 export const ThreadRowMetadata = memo(function ThreadRowMetadata({
   thread,
+  placement,
 }: ExperimentalThreadRowMetadataLineProps) {
-  const threadRowMetadata = usePluginSlotKind("threadRowMetadata");
+  const resolvedPlacement = normalizePlacement(placement);
+  const threadRowMetadata = usePluginSlotKind("threadRowMetadata").filter(
+    (slot) => normalizePlacement(slot.placement) === resolvedPlacement,
+  );
   if (threadRowMetadata.length === 0) return null;
-  return (
-    <MountedThreadRowMetadata
-      thread={thread}
-      slots={sortThreadRowMetadata(threadRowMetadata)}
-    />
+  const sorted = sortThreadRowMetadata(threadRowMetadata);
+  return resolvedPlacement === "before-title" ? (
+    <MountedBeforeTitleMetadata thread={thread} slots={sorted} />
+  ) : (
+    <MountedThreadRowMetadata thread={thread} slots={sorted} />
   );
 });

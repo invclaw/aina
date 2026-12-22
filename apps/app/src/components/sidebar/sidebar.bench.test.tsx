@@ -10,9 +10,12 @@ import type { ThreadListEntry } from "@bb/domain";
 import type { SidebarBootstrapResponse } from "@bb/server-contract";
 import { sidebarNavigationQueryKey } from "@/hooks/queries/query-keys";
 import { updateCachedThreadListStatusState } from "@/hooks/cache-owners/query-cache";
+import { ThreadRowMetadataCollectorsView } from "@/components/plugin/ThreadRowMetadataCollectorsView";
 import { CORE_THREAD_ACTIONS } from "@/lib/thread-actions/core-thread-actions";
 import { ThreadActionCollectors } from "@/lib/thread-actions/thread-action-registry";
+import { removePluginSlotRegistrations } from "@/lib/plugin-slots";
 import {
+  loadPluginAppThreadRowMetadata,
   loadPluginThreadListReplacement,
   seedSidebarQueryClient,
   SidebarThreadListHarness,
@@ -21,6 +24,7 @@ import {
 import { SidebarThreadListContent } from "./PluginThreadList";
 
 const BENCH_ENABLED = process.env.BB_SIDEBAR_BENCH === "1";
+const BENCH_SCENARIO = process.env.BB_SIDEBAR_BENCH_SCENARIO ?? "all";
 const THREAD_COUNT = Number(process.env.BB_SIDEBAR_BENCH_THREADS ?? 3000);
 const ITERATIONS = 5;
 
@@ -56,6 +60,7 @@ vi.mock("@/lib/ws", () => ({
 }));
 
 const notificationListRequests: string[][] = [];
+let automationLinksRequests = 0;
 
 const CONFIGURED_NOTIFICATION_LEVELS = new Map(
   Array.from({ length: 100 }, (_, index) => [
@@ -64,11 +69,78 @@ const CONFIGURED_NOTIFICATION_LEVELS = new Map(
   ]),
 );
 
+const LINKED_AUTOMATIONS_BY_THREAD = Object.fromEntries(
+  Array.from({ length: 100 }, (_, index) => {
+    const threadId = `thr_${index * 13}`;
+    const variant = index % 4;
+    return [
+      threadId,
+      [
+        {
+          automation: {
+            id: `auto_${index}`,
+            projectId: `proj_${index % 40}`,
+            name: `Automation ${index}`,
+            enabled: true,
+            trigger: {
+              triggerType: "schedule",
+              cron: "0 9 * * *",
+              timezone: "UTC",
+            },
+            execution: {
+              executionType: "agent",
+              prompt: "Check status",
+              agentId: null,
+              model: null,
+              effort: null,
+              threadPolicy: "reuse",
+              targetThreadId: threadId,
+              environmentPolicy: "local",
+              branchName: null,
+              branchPrefix: null,
+              baseBranch: null,
+              hostId: null,
+              cwd: null,
+              environmentName: null,
+              reuseStrategy: "existing-or-create",
+              deleteWorktreeAfterRun: false,
+            },
+            origin: "human",
+            createdByThreadId: threadId,
+            environmentId: null,
+            nextRunAt: 9_000_000,
+            lastRunAt: 2_000_000,
+            lastRunStatus:
+              variant === 1
+                ? "running"
+                : variant === 2
+                  ? "failed"
+                  : "completed",
+            lastRunThreadId: threadId,
+            lastError: variant === 2 ? "Exit code 1" : null,
+            attentionState: variant === 3 ? "needs-attention" : null,
+            attentionMessage:
+              variant === 3 ? "Please verify rollout status" : null,
+            attentionUpdatedAt: variant === 3 ? 2_000_000 : null,
+            runningRunId: variant === 1 ? `run_${index}` : null,
+            createdAt: 1_000_000,
+            updatedAt: 2_000_000,
+          },
+          relations: ["target", "created"],
+        },
+      ],
+    ];
+  }),
+);
+
 function stubNotificationRpcFetch(): void {
   stubPluginRpcFetch((method, body) => {
     let result: unknown = null;
     if (method === "listPreferences") {
       result = { preferences: {} };
+    } else if (method === "automations_thread_links") {
+      automationLinksRequests += 1;
+      result = { threads: LINKED_AUTOMATIONS_BY_THREAD };
     } else if (method === "threadNotifications.list") {
       const { threadIds } = z
         .object({ threadIds: z.array(z.string()) })
@@ -232,6 +304,7 @@ async function runScenario(
   list: string,
   queryClient: QueryClient,
   body: ReactNode,
+  beforeUnmount?: (container: HTMLElement) => void,
 ): Promise<BenchResults> {
   const restoreViewport = installViewport();
   const mountStart = performance.now();
@@ -342,6 +415,7 @@ async function runScenario(
     );
   }
 
+  beforeUnmount?.(rendered.container);
   rendered.unmount();
   restoreViewport();
   const results: BenchResults = {
@@ -364,7 +438,7 @@ async function runScenario(
 describe.skipIf(!BENCH_ENABLED)("sidebar thread list benchmark", () => {
   const collected: BenchResults[] = [];
 
-  it(
+  it.skipIf(BENCH_SCENARIO !== "all" && BENCH_SCENARIO !== "plugin")(
     `mounts and updates the plugin list with ${THREAD_COUNT} threads`,
     { timeout: 180_000 },
     async () => {
@@ -398,6 +472,58 @@ describe.skipIf(!BENCH_ENABLED)("sidebar thread list benchmark", () => {
         })}\n`,
       );
       vi.unstubAllGlobals();
+    },
+  );
+
+  it.skipIf(
+    BENCH_SCENARIO !== "all" && BENCH_SCENARIO !== "plugin+before-title",
+  )(
+    `mounts and updates the plugin list with ${THREAD_COUNT} threads and before-title automation badges`,
+    { timeout: 180_000 },
+    async () => {
+      automationLinksRequests = 0;
+      let renderedBadges = 0;
+      stubNotificationRpcFetch();
+      const replacement = await loadPluginThreadListReplacement({
+        withNotifications: true,
+      });
+      await loadPluginAppThreadRowMetadata("automations");
+      try {
+        collected.push(
+          await runScenario(
+            "plugin+before-title",
+            seedSidebarQueryClient(THREAD_COUNT),
+            <>
+              <ThreadRowMetadataCollectorsView />
+              <ThreadActionCollectors
+                coreRegistrations={CORE_THREAD_ACTIONS}
+                requestRename={() => {}}
+              />
+              <SidebarThreadListContent
+                replacement={replacement}
+                onNavigate={() => {}}
+              />
+            </>,
+            (container) => {
+              renderedBadges = container.querySelectorAll(
+                "[data-automation-row-badge]",
+              ).length;
+            },
+          ),
+        );
+        expect(renderedBadges).toBeGreaterThan(0);
+        expect(automationLinksRequests).toBe(1);
+        process.stdout.write(
+          `SIDEBAR_BENCH_AUTOMATIONS ${JSON.stringify({
+            threadLinksCalls: automationLinksRequests,
+            linkedThreads: Object.keys(LINKED_AUTOMATIONS_BY_THREAD).length,
+            renderedBadges,
+          })}\n`,
+        );
+      } finally {
+        removePluginSlotRegistrations("automations");
+        vi.unstubAllGlobals();
+      }
     },
   );
 

@@ -642,7 +642,7 @@ function ThreadRowComponent({
         if (!(event.target instanceof Element)) return;
         if (
           !event.target.closest(
-            "[data-sidebar-thread-trailing], [data-thread-row-metadata]",
+            "[data-sidebar-thread-trailing], [data-thread-row-metadata], [data-thread-row-before-title]",
           )
         )
           return;
@@ -837,6 +837,9 @@ function ThreadRowComponent({
                 </TooltipContent>
               </Tooltip>
             ) : null}
+            {!isEditing && !isCustomizingActions ? (
+              <ThreadRowMetadata thread={thread} placement="before-title" />
+            ) : null}
             {isEditing ? (
               <span className="pointer-events-auto relative z-10 min-w-0 flex-1 overflow-visible">
                 {editor}
@@ -929,6 +932,7 @@ function ThreadRowComponent({
         </span>
         {!showRowMetadata || isEditing || isCustomizingActions ? null : (
           <span
+            data-sidebar-thread-metadata-line=""
             className={cn(
               "mt-px hidden min-w-0 basis-full has-[[data-thread-row-metadata][data-has-items]]:flex",
               provider !== undefined && "pl-6 max-md:pointer-coarse:pl-7",

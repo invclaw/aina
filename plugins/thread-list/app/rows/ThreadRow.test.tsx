@@ -710,7 +710,9 @@ describe("ThreadRow", () => {
     const slot = renderThreadRow({});
     const link = screen.getByRole("link", { name: "Open Thread" });
     const row = link.closest("[data-sidebar-rename-row]");
-    const items = row?.querySelector("[data-thread-row-metadata]");
+    const items = row?.querySelector(
+      "[data-sidebar-thread-metadata-line] [data-thread-row-metadata]",
+    );
     expect(items).not.toBeNull();
     const clickLink = vi.spyOn(link, "click");
 
@@ -722,6 +724,17 @@ describe("ThreadRow", () => {
     fireEvent.click(items!);
     expect(row?.hasAttribute("data-sidebar-thread-selected")).toBe(false);
     expect(clickLink).toHaveBeenCalledOnce();
+  });
+
+  it("renders the before-title slot even when row metadata is off and skips the metadata line", () => {
+    getDefaultStore().set(sidebarShowRowMetadataAtom, false);
+    renderThreadRow({});
+    const link = screen.getByRole("link", { name: "Open Thread" });
+    const row = link.closest("[data-sidebar-rename-row]");
+    expect(
+      row?.querySelector("[data-sidebar-thread-metadata-line]"),
+    ).toBeNull();
+    expect(row?.querySelectorAll("[data-thread-row-metadata]")).toHaveLength(1);
   });
 
   it("does not route a suppressed drag click on the trailing area", () => {

@@ -85,6 +85,27 @@ async function loadPluginAppThreadActions(pluginId: string) {
   return collected;
 }
 
+export async function loadPluginAppThreadRowMetadata(pluginId: string) {
+  installPluginRuntime();
+  const module: { default?: unknown } = await import(
+    /* @vite-ignore */ resolve(
+      __dirname,
+      `../../../../../plugins/${pluginId}/app.tsx`,
+    )
+  );
+  if (!isPluginAppDefinition(module.default)) {
+    throw new Error(`${pluginId}'s app.tsx exports no plugin app definition`);
+  }
+  const collected = collectPluginAppRegistrations(module.default);
+  setPluginSlotRegistrations(
+    pluginId,
+    makePluginRegistrationSet({
+      threadRowMetadata: collected.threadRowMetadata,
+    }),
+  );
+  return collected;
+}
+
 export async function loadPluginThreadListReplacement({
   withNotifications,
 }: {

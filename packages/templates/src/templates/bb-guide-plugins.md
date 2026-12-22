@@ -209,7 +209,7 @@ Each bundled plugin documents its commands and behavior in its own skill.
   and machine storage cleanup through its sidebar panel and `bb storage`
   commands; see the `storage-retention` skill.
 - Automations (builtin): recurring or one-shot agent prompts and stored
-  server scripts. `bb automation create|list|show|update|pause|resume|run|runs|delete`;
+  server scripts. `bb automation create|list|show|update|pause|resume|attention|run|runs|delete`;
   see the `automations` skill.
 - Workflows (builtin, off by default): durable JavaScript orchestration of
   worker threads. Run `bb plugin enable workflows`, then

@@ -3,6 +3,8 @@ import KeyboardIcon from "@hugeicons/core-free-icons/KeyboardIcon";
 import AiBrain01Icon from "@hugeicons/core-free-icons/AiBrain01Icon";
 import AiBrowserIcon from "@hugeicons/core-free-icons/AiBrowserIcon";
 import AiContentGenerator01Icon from "@hugeicons/core-free-icons/AiContentGenerator01Icon";
+import AlarmClockCheckIcon from "@hugeicons/core-free-icons/AlarmClockCheckIcon";
+import AlarmClockIcon from "@hugeicons/core-free-icons/AlarmClockIcon";
 import ArrowDown02Icon from "@hugeicons/core-free-icons/ArrowDown02Icon";
 import ArrowDownDoubleIcon from "@hugeicons/core-free-icons/ArrowDownDoubleIcon";
 import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
@@ -236,6 +238,8 @@ export const EXTENDED_ICON_MAP: ExtendedIconMap = {
   AiBrain01: AiBrain01Icon,
   AiBrowser: AiBrowserIcon,
   AiContentGenerator01: AiContentGenerator01Icon,
+  AlarmClock: AlarmClockIcon,
+  AlarmClockCheck: AlarmClockCheckIcon,
   AlignLeft: Menu02Icon,
   AppWindow: BrowserIcon,
   ArchiveRestore: Unarchive03Icon,

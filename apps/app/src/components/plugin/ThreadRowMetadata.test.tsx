@@ -31,7 +31,9 @@ const archivedThread = toPluginSidebarThread(
 );
 
 function item(label: string) {
-  return function Item({ thread }: ExperimentalThreadRowMetadataProps<unknown>) {
+  return function Item({
+    thread,
+  }: ExperimentalThreadRowMetadataProps<unknown>) {
     return <span data-testid={label}>{thread.id}</span>;
   };
 }
@@ -105,7 +107,11 @@ describe("thread row metadata", () => {
     const line = render(<ThreadRowMetadata thread={archivedThread} />);
     expect(screen.queryByTestId("badge")).toBeNull();
     await act(async () => {});
-    expect(calls.at(-1)).toEqual([thread.id, otherThread.id, archivedThread.id]);
+    expect(calls.at(-1)).toEqual([
+      thread.id,
+      otherThread.id,
+      archivedThread.id,
+    ]);
     expect(screen.getByTestId("badge").textContent).toBe("pr:thr_archived");
 
     line.unmount();
@@ -164,5 +170,64 @@ describe("thread row metadata", () => {
         element.getAttribute("data-testid"),
       ),
     ).toEqual(["first", "second", "unordered"]);
+  });
+
+  it("isolates before-title placement collectors and DOM from metadata line slots", async () => {
+    const metadataDataCalls: string[][] = [];
+    const beforeTitleDataCalls: string[][] = [];
+    setPluginSlotRegistrations(
+      "demo",
+      makePluginRegistrationSet({
+        threadRowMetadata: [
+          {
+            id: "pr",
+            placement: "metadata",
+            useData({ threads }: ExperimentalThreadRowMetadataDataInput) {
+              metadataDataCalls.push(threads.map((listed) => listed.id));
+              return "pr-data";
+            },
+            component: item("pr-badge"),
+          },
+          {
+            id: "alarm",
+            placement: "before-title",
+            useData({ threads }: ExperimentalThreadRowMetadataDataInput) {
+              beforeTitleDataCalls.push(threads.map((listed) => listed.id));
+              return "alarm-data";
+            },
+            component: item("alarm-badge"),
+          },
+        ],
+      }),
+    );
+
+    render(<ThreadRowMetadataCollectorsView />);
+    const observeSpy = vi.spyOn(MutationObserver.prototype, "observe");
+    const beforeTitle = render(
+      <div data-testid="row-before">
+        <ThreadRowMetadata thread={thread} placement="before-title" />
+      </div>,
+    );
+    await act(async () => {});
+
+    expect(observeSpy).not.toHaveBeenCalled();
+    observeSpy.mockRestore();
+    expect(beforeTitleDataCalls.at(-1)).toEqual([thread.id, otherThread.id]);
+    expect(metadataDataCalls).toEqual([]);
+    const container = screen
+      .getByTestId("row-before")
+      .querySelector("[data-thread-row-before-title]");
+    expect(container).not.toBeNull();
+    expect(container?.className).toContain(
+      "has-[>_[data-bb-plugin-root]:not(:empty)]:inline-flex",
+    );
+    expect(
+      screen
+        .getByTestId("row-before")
+        .querySelector("[data-thread-row-metadata]"),
+    ).toBeNull();
+    expect(screen.getByTestId("alarm-badge").textContent).toBe(thread.id);
+    expect(screen.queryByTestId("pr-badge")).toBeNull();
+    beforeTitle.unmount();
   });
 });

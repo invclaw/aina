@@ -1496,6 +1496,14 @@ export function collectPluginAppRegistrations(
         const id = requireSlotId(kind, registration?.id);
         requireUniqueId(kind, seenIds.threadRowMetadata, id);
         if (
+          registration.placement !== undefined &&
+          registration.placement !== "metadata" &&
+          registration.placement !== "before-title"
+        )
+          throw new Error(
+            `${kind}: "placement" must be "metadata" or "before-title"`,
+          );
+        if (
           registration.useData !== undefined &&
           typeof registration.useData !== "function"
         )
@@ -1503,6 +1511,9 @@ export function collectPluginAppRegistrations(
         collected.threadRowMetadata.push({
           id,
           ...requireOptionalOrder(kind, registration.order),
+          ...(registration.placement !== undefined
+            ? { placement: registration.placement }
+            : {}),
           ...(registration.useData !== undefined
             ? { useData: registration.useData }
             : {}),

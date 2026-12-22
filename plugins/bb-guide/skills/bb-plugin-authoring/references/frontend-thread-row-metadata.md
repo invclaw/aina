@@ -1,12 +1,20 @@
 # Thread row metadata
 
-`app.slots.experimental_threadRowMetadata` adds a small item to the metadata
-line under each thread row's title in bb's sidebar. The sidebar draws that line
-when the user turns on
-Organize → Rows → Metadata (both off by default), and only on rows where an
-item shows something. Plugin-built lists draw the same
-items with `experimental_ThreadRowMetadata` (see "bb's row metadata on your
-row"). The GitHub PR Status plugin's pull request badge is one.
+`app.slots.experimental_threadRowMetadata` adds a small item to a thread row in
+bb's sidebar:
+
+- `placement: "metadata"` (default): renders on the metadata line under each
+  thread row's title when the user turns on Organize → Rows → Metadata (off by
+  default), and only on rows where an item shows something. The GitHub PR
+  Status plugin's pull request badge uses this placement.
+- `placement: "before-title"`: renders a compact inline icon or interactive
+  control between the provider icon and the thread title, always active when
+  registered. Clickable controls inside it should stop propagation so they do
+  not open the thread row. The Automations plugin's status alarm badge uses
+  this placement.
+
+Plugin-built lists draw each placement with `experimental_ThreadRowMetadata`
+(see "bb's row metadata on your row").
 
 ```tsx
 type Deploys = Record<string, Deploy> | undefined;

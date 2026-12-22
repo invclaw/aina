@@ -1,6 +1,8 @@
 import {
   experimental_BbHttpError,
+  experimental_sliceUtf16Head as sliceUtf16Head,
   type BbPluginApi,
+  type PluginThreadEventPayloads,
   type PluginThreadSettledEvent,
 } from "@get-bb/plugin-sdk";
 import { z } from "zod";
@@ -10,12 +12,14 @@ import {
   getAutomation,
   listRunningAutomationRuns,
   listRunningAutomationRunsByThread,
+  markAutomationsWaitingForInteraction,
   setAutomationEnabled,
   setAutomationRunThread,
   type AutomationRow,
   type AutomationRunRow,
   type Db,
 } from "./data.js";
+import { AUTOMATION_ATTENTION_MESSAGE_MAX_LENGTH } from "./limits.js";
 import { publishAutomationChange } from "./realtime.js";
 import {
   executeStoredScript,
@@ -547,5 +551,62 @@ export function disableAutomationsForDeletedThreadEvent(
   });
   for (const automation of disabled) {
     publishAutomationChange(bb, automation.projectId, "automations-changed");
+  }
+}
+
+function firstNonEmptyLine(text: string): string {
+  for (const line of text.split(/\r?\n/u)) {
+    const trimmed = line.trim();
+    if (trimmed.length > 0) return trimmed;
+  }
+  return "";
+}
+
+function describePendingInteraction(
+  interaction: PluginThreadEventPayloads["interaction.pending"]["interaction"],
+): string {
+  const payload = interaction.payload;
+  let summary: string;
+  if (payload.kind === "user_question") {
+    summary =
+      firstNonEmptyLine(payload.questions[0]?.prompt ?? "") ||
+      "Waiting for your answer";
+  } else if (payload.kind === "approval") {
+    const subject = payload.subject;
+    if (subject.kind === "command") {
+      const cmd = firstNonEmptyLine(subject.command);
+      summary = cmd ? `Approve command: ${cmd}` : "Approve command";
+    } else if (subject.kind === "file_change") {
+      summary = "Approve file changes";
+    } else if (subject.kind === "permission_grant") {
+      summary = subject.toolName
+        ? `Grant permissions to ${subject.toolName}`
+        : "Grant additional permissions";
+    } else {
+      summary = "Review plan before continuing";
+    }
+  } else if ("title" in payload && typeof payload.title === "string") {
+    summary = firstNonEmptyLine(payload.title) || "Waiting for your input";
+  } else {
+    summary = "Waiting for your input";
+  }
+  return summary.length > AUTOMATION_ATTENTION_MESSAGE_MAX_LENGTH
+    ? `${sliceUtf16Head(summary, AUTOMATION_ATTENTION_MESSAGE_MAX_LENGTH - 1)}…`
+    : summary;
+}
+
+export function markAutomationWaitingForInteraction(
+  bb: Pick<BbPluginApi, "realtime">,
+  db: Db,
+  event: PluginThreadEventPayloads["interaction.pending"],
+): void {
+  const updated = markAutomationsWaitingForInteraction(db, {
+    threadId: event.thread.id,
+    message: describePendingInteraction(event.interaction),
+    now: Date.now(),
+  });
+  const changedProjects = new Set(updated.map((row) => row.projectId));
+  for (const projectId of changedProjects) {
+    publishAutomationChange(bb, projectId, "automations-changed");
   }
 }

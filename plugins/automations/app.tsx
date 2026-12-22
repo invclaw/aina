@@ -7,6 +7,10 @@ import {
 import { composerCustomization } from "./composer";
 import { PANEL_PATH, parseSubPath, useAutomation } from "./automation-route.js";
 import { automationsI18n } from "./i18n.js";
+import {
+  ThreadRowAutomationBadge,
+  useThreadAutomationsBatch,
+} from "./thread-row-badge.js";
 
 const loadPanel = () => import("./panel.js");
 
@@ -17,6 +21,12 @@ const AutomationsPanel = experimental_lazy(() =>
 const AutomationsThreadInfoSection = experimental_lazy(() =>
   loadPanel().then((module) => ({
     default: module.AutomationsThreadInfoSection,
+  })),
+);
+
+const AutomationsThreadContextSection = experimental_lazy(() =>
+  loadPanel().then((module) => ({
+    default: module.AutomationsThreadContextSection,
   })),
 );
 
@@ -43,6 +53,20 @@ export default definePluginApp((app) => {
     path: PANEL_PATH,
     component: AutomationsPanel,
     experimental_usePageTitle: useAutomationsPageTitle,
+  });
+  app.slots.experimental_threadRowMetadata({
+    id: "automation-status",
+    placement: "before-title",
+    order: 0,
+    useData: useThreadAutomationsBatch,
+    component: ThreadRowAutomationBadge,
+  });
+  app.slots.experimental_threadContextItem({
+    id: "automations",
+    title: "Automations",
+    group: experimental_THREAD_INFO_SECTION_GROUPS.related,
+    order: 0,
+    card: { section: AutomationsThreadContextSection },
   });
   app.slots.experimental_threadInfoSection({
     id: "automations",

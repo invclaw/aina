@@ -1,5 +1,7 @@
 import { z } from "zod";
 import {
+  AUTOMATION_ATTENTION_MESSAGE_MAX_LENGTH,
+  AUTOMATION_FOR_THREADS_MAX_IDS,
   AUTOMATION_IDEMPOTENCY_KEY_MAX_LENGTH,
   AUTOMATION_NAME_MAX_LENGTH,
   AUTOMATION_RUNS_LIMIT_DEFAULT,
@@ -15,6 +17,8 @@ import {
 } from "./limits.js";
 
 export {
+  AUTOMATION_ATTENTION_MESSAGE_MAX_LENGTH,
+  AUTOMATION_FOR_THREADS_MAX_IDS,
   AUTOMATION_RUNS_LIMIT_MAX,
   AUTOMATION_SCRIPT_TIMEOUT_MAX_MS,
 } from "./limits.js";
@@ -99,6 +103,21 @@ export const automationRunStatusSchema = z.enum([
   "skipped",
 ]);
 export type AutomationRunStatus = z.infer<typeof automationRunStatusSchema>;
+export const automationAttentionStateSchema = z.enum([
+  "needs-attention",
+  "waiting-interaction",
+]);
+export type AutomationAttentionState = z.infer<
+  typeof automationAttentionStateSchema
+>;
+export const automationThreadRelationSchema = z.enum([
+  "target",
+  "created",
+  "run",
+]);
+export type AutomationThreadRelation = z.infer<
+  typeof automationThreadRelationSchema
+>;
 export const automationRunTriggerSchema = z.enum(["schedule", "manual"]);
 export type AutomationRunTrigger = z.infer<typeof automationRunTriggerSchema>;
 export const automationScriptInterpreterSchema = z.enum([
@@ -361,6 +380,9 @@ export const automationResponseSchema = z
     lastRunStatus: automationRunStatusSchema.nullable(),
     lastRunThreadId: z.string().min(1).nullable(),
     lastError: z.string().nullable(),
+    attentionState: automationAttentionStateSchema.nullable(),
+    attentionMessage: z.string().nullable(),
+    attentionUpdatedAt: z.number().nullable(),
     createdAt: z.number(),
     updatedAt: z.number(),
   })
@@ -438,9 +460,50 @@ export const projectAutomationInputSchema = z
 export const listAutomationsInputSchema = z.union([
   z.object({ projectId: z.string().min(1) }).strict(),
   z.object({ targetThreadId: z.string().min(1) }).strict(),
+  z.object({ threadId: z.string().min(1) }).strict(),
   z.object({ allProjects: z.literal(true) }).strict(),
 ]);
 export type ListAutomationsInput = z.infer<typeof listAutomationsInputSchema>;
+
+export const automationsForThreadsInputSchema = z
+  .object({
+    threadIds: z.array(z.string().min(1)).max(AUTOMATION_FOR_THREADS_MAX_IDS),
+  })
+  .strict();
+export type AutomationsForThreadsInput = z.infer<
+  typeof automationsForThreadsInputSchema
+>;
+
+export const threadAutomationEntrySchema = z
+  .object({
+    automation: automationReadResultSchema,
+    relations: z.array(automationThreadRelationSchema).min(1),
+  })
+  .strict();
+export type ThreadAutomationEntry = z.infer<typeof threadAutomationEntrySchema>;
+
+export const automationsForThreadsResponseSchema = z
+  .object({
+    threads: z.record(z.string(), z.array(threadAutomationEntrySchema)),
+  })
+  .strict();
+export type AutomationsForThreadsResponse = z.infer<
+  typeof automationsForThreadsResponseSchema
+>;
+
+export const setAutomationAttentionInputSchema = projectAutomationInputSchema
+  .extend({
+    state: z.literal("needs-attention").nullable(),
+    message: z
+      .string()
+      .max(AUTOMATION_ATTENTION_MESSAGE_MAX_LENGTH)
+      .nullable()
+      .optional(),
+  })
+  .strict();
+export type SetAutomationAttentionInput = z.infer<
+  typeof setAutomationAttentionInputSchema
+>;
 
 export const createAutomationInputSchema = z
   .object({

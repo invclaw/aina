@@ -32,11 +32,15 @@ import {
   decodeAutomationRow,
   getAutomation,
   getRunningAutomationRun,
+  listActiveSidebarThreadAutomations,
   listAutomationsForProject,
+  listAutomationsForThread,
+  listAutomationsForThreads,
   listDueAutomations,
   listAutomationRuns,
   migrations,
   parseAutomationExecution,
+  setAutomationAttention,
   setAutomationEnabled,
   setAutomationRunThread,
   AUTOMATION_QUICK_RETRY_LIMIT,
@@ -55,7 +59,12 @@ import {
   isWakeAgentSuppressed,
   mapScriptResultToRun,
 } from "./script-runner.js";
-import { executeScriptRun, reconcileRunningAutomationRuns } from "./run.js";
+import {
+  executeScriptRun,
+  markAutomationWaitingForInteraction,
+  reconcileRunningAutomationRuns,
+  settleAutomationRunsForThread,
+} from "./run.js";
 import { createScriptWorkingDirectoryResolver } from "./working-directory.js";
 import { sweepDueAutomations } from "./sweep.js";
 import { createAutomationService } from "./service.js";
@@ -3198,6 +3207,487 @@ describe("automation CLI agent provider and model defaults", () => {
       ).rejects.toThrow("Sign in required");
     } finally {
       await t.cleanup();
+    }
+  });
+});
+
+describe("thread association across target, created, and run relations plus attention state", () => {
+  it("lists script and agent automations associated via createdByThreadId, targetThreadId, and automation_runs.thread_id", () => {
+    const db = createTestDb();
+    try {
+      const targetAuto = createAutomation(db, {
+        id: "auto_target",
+        projectId: "proj_a",
+        name: "Reprompt target",
+        enabled: true,
+        trigger: {
+          triggerType: "schedule",
+          cron: "0 9 * * *",
+          timezone: "UTC",
+        },
+        runMode: "agent",
+        execution: {
+          mode: "agent",
+          prompt: "Check status",
+          providerId: "codex",
+          model: "gpt-5",
+          reasoningLevel: "medium",
+          permissionMode: "auto",
+          environment: { type: "project-default" },
+          targetThreadId: "thr_main",
+        },
+        origin: "agent",
+        createdByThreadId: "thr_other",
+        nextRunAt: Date.now() + 60_000,
+      });
+
+      const scriptAuto = createAutomation(db, {
+        id: "auto_script",
+        projectId: "proj_b",
+        name: "Watch pipeline",
+        enabled: true,
+        trigger: {
+          triggerType: "schedule",
+          cron: "*/2 * * * *",
+          timezone: "UTC",
+        },
+        runMode: "script",
+        execution: {
+          mode: "script",
+          scriptFile: "watch.py",
+          interpreter: "python3",
+          timeoutMs: 60_000,
+          workingDirectory: { type: "automation-storage" },
+        },
+        origin: "agent",
+        createdByThreadId: "thr_main",
+        nextRunAt: Date.now() + 60_000,
+      });
+
+      const spawnedAuto = createAutomation(db, {
+        id: "auto_spawn",
+        projectId: "proj_c",
+        name: "Spawned check",
+        enabled: true,
+        trigger: {
+          triggerType: "schedule",
+          cron: "0 10 * * *",
+          timezone: "UTC",
+        },
+        runMode: "agent",
+        execution: {
+          mode: "agent",
+          prompt: "Run audit",
+          providerId: "codex",
+          model: "gpt-5",
+          reasoningLevel: "medium",
+          permissionMode: "auto",
+          environment: { type: "project-default" },
+        },
+        origin: "human",
+        createdByThreadId: null,
+        nextRunAt: Date.now() + 60_000,
+      });
+      const { run } = createManualRun(db, {
+        automationId: spawnedAuto.id,
+        runMode: "agent",
+        now: Date.now(),
+      });
+      setAutomationRunThread(db, { runId: run.id, threadId: "thr_spawned" });
+
+      const mainLinks = listAutomationsForThread(db, "thr_main");
+      expect(
+        mainLinks.map((entry) => ({
+          id: entry.row.id,
+          relations: entry.relations,
+        })),
+      ).toEqual(
+        expect.arrayContaining([
+          { id: targetAuto.id, relations: ["target"] },
+          { id: scriptAuto.id, relations: ["created"] },
+        ]),
+      );
+      expect(mainLinks).toHaveLength(2);
+
+      const batch = listAutomationsForThreads(db, [
+        "thr_main",
+        "thr_spawned",
+        "thr_unrelated",
+      ]);
+      expect(
+        batch
+          .get("thr_main")
+          ?.map((e) => e.row.id)
+          .sort(),
+      ).toEqual(["auto_script", "auto_target"]);
+      expect(batch.get("thr_spawned")).toEqual([
+        expect.objectContaining({
+          row: expect.objectContaining({ id: "auto_spawn" }),
+          relations: ["run"],
+        }),
+      ]);
+      expect(batch.has("thr_unrelated")).toBe(false);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("marks waiting-interaction on interaction.pending, clears it on settle, and preserves explicit needs-attention until cleared or resumed", () => {
+    const db = createTestDb();
+    try {
+      const auto = createScheduledAutomation(
+        db,
+        Date.now() + 60_000,
+        "auto_int",
+      );
+      const { run } = createManualRun(db, {
+        automationId: auto.id,
+        runMode: "agent",
+        now: Date.now(),
+      });
+      setAutomationRunThread(db, { runId: run.id, threadId: "thr_run" });
+
+      const published: unknown[] = [];
+      const bb = {
+        pluginId: "automations",
+        realtime: {
+          publish: (channel: string, payload: unknown) => {
+            published.push({ channel, payload });
+          },
+        },
+      };
+
+      markAutomationWaitingForInteraction(bb, db, {
+        thread: makeThreadResponse({ id: "thr_run", projectId: "proj_test" }),
+        interaction: {
+          id: "int_1",
+          threadId: "thr_run",
+          turnId: "turn_1",
+          providerId: "codex",
+          providerThreadId: "pthr_1",
+          providerRequestId: "req_1",
+          status: "pending",
+          statusReason: null,
+          createdAt: Date.now(),
+          resolvedAt: null,
+          resolution: null,
+          payload: {
+            kind: "approval",
+            reason: null,
+            availableDecisions: ["allow_once", "deny"],
+            subject: {
+              kind: "command",
+              command: "git push origin main",
+              actions: [],
+              cwd: "/repo",
+              itemId: "item_1",
+              sessionGrant: null,
+            },
+          },
+        },
+      });
+
+      const waiting = getAutomation(db, auto.id);
+      expect(waiting?.attentionState).toBe("waiting-interaction");
+      expect(waiting?.attentionMessage).toBe(
+        "Approve command: git push origin main",
+      );
+      expect(published.length).toBeGreaterThan(0);
+
+      settleAutomationRunsForThread(bb, db, {
+        outcome: "completed",
+        thread: makeThreadResponse({ id: "thr_run", projectId: "proj_test" }),
+        lastAssistantText: "Done",
+      });
+      expect(getAutomation(db, auto.id)?.attentionState).toBeNull();
+
+      const { run: run2 } = createManualRun(db, {
+        automationId: auto.id,
+        runMode: "agent",
+        now: Date.now(),
+      });
+      setAutomationRunThread(db, { runId: run2.id, threadId: "thr_run2" });
+      setAutomationAttention(db, {
+        projectId: "proj_test",
+        automationId: auto.id,
+        attentionState: "needs-attention",
+        attentionMessage: "Pipeline failed at stage 3",
+        now: Date.now(),
+      });
+      settleAutomationRunsForThread(bb, db, {
+        outcome: "completed",
+        thread: makeThreadResponse({ id: "thr_run2", projectId: "proj_test" }),
+        lastAssistantText: "Reported issue",
+      });
+      expect(getAutomation(db, auto.id)?.attentionState).toBe(
+        "needs-attention",
+      );
+      expect(getAutomation(db, auto.id)?.attentionMessage).toBe(
+        "Pipeline failed at stage 3",
+      );
+
+      setAutomationEnabled(db, {
+        projectId: "proj_test",
+        automationId: auto.id,
+        enabled: true,
+        nextRunAt: Date.now() + 60_000,
+        clearAttention: true,
+      });
+      expect(getAutomation(db, auto.id)?.attentionState).toBeNull();
+      expect(getAutomation(db, auto.id)?.attentionMessage).toBeNull();
+    } finally {
+      db.close();
+    }
+  });
+
+  it("supports bb automation list --thread and bb automation attention CLI commands", async () => {
+    const db = createTestDb();
+    const pluginDataDir = await mkdtemp(join(tmpdir(), "bb-auto-cli-"));
+    onTestFinished(() => rm(pluginDataDir, { recursive: true, force: true }));
+    onTestFinished(() => {
+      db.close();
+    });
+
+    const scriptRuns = createScriptRunScope();
+    const published: unknown[] = [];
+    let registeredCli: PluginCliRegistration | undefined;
+    const bb = {
+      realtime: {
+        publish: (channel: string, payload: unknown) => {
+          published.push({ channel, payload });
+        },
+      },
+      log: {
+        debug: () => {},
+        info: () => {},
+        warn: () => {},
+        error: () => {},
+      },
+      server: {
+        loopbackBaseUrl: "http://127.0.0.1:4242",
+        experimental_dataDir: pluginDataDir,
+      },
+      cli: {
+        register: (registration: PluginCliRegistration) => {
+          registeredCli = registration;
+        },
+      },
+      sdk: {
+        system: { config: async () => ({ primaryHostId: "host_1" }) },
+        projects: {
+          get: async () => ({
+            id: "proj_test",
+            kind: "standard",
+            sources: [],
+          }),
+          list: async () => [],
+          newThreadExecution: async () => ({
+            providerId: "codex",
+            model: "gpt-5",
+          }),
+        },
+        providers: {
+          list: async () => [
+            {
+              id: "codex",
+              available: true,
+              capabilities: {
+                permissionModes: ["accept-edits", "auto", "full"],
+              },
+            },
+          ],
+        },
+        threads: {
+          get: async () => makeThreadResponse({ id: "thr_creator" }),
+          send: async () => ({}),
+          spawn: async () => makeThreadResponse({ id: "thr_new" }),
+        },
+        hosts: { list: async () => [] },
+        files: { read: async () => ({ contentEncoding: "utf8", content: "" }) },
+      },
+    };
+    const service = createAutomationService({
+      bb: bb as never,
+      db,
+      pluginDataDir,
+      scriptRuns,
+    });
+    registerAutomationCli({ bb: bb as never, service });
+    if (!registeredCli) throw new Error("CLI not registered");
+
+    const runCli = (argv: string[], threadId?: string) =>
+      registeredCli!.run(argv, {
+        cwd: pluginDataDir,
+        ...(threadId ? { threadId } : {}),
+        projectId: "proj_test",
+      });
+
+    const created = await runCli(
+      [
+        "create",
+        "--project",
+        "proj_test",
+        "--name",
+        "Watch build",
+        "--cron",
+        "*/5 * * * *",
+        "--timezone",
+        "UTC",
+        "--script",
+        "echo hi",
+        "--json",
+      ],
+      "thr_creator",
+    );
+    expect(created.exitCode, created.stderr).toBe(0);
+    const createdAuto = JSON.parse(created.stdout ?? "");
+
+    const byThread = await runCli([
+      "list",
+      "--thread",
+      "thr_creator",
+      "--json",
+    ]);
+    expect(byThread.exitCode, byThread.stderr).toBe(0);
+    expect(JSON.parse(byThread.stdout ?? "")).toEqual([
+      expect.objectContaining({ id: createdAuto.id, name: "Watch build" }),
+    ]);
+
+    const marked = await runCli([
+      "attention",
+      createdAuto.id,
+      "--project",
+      "proj_test",
+      "--message",
+      "Build failed, manual check needed",
+      "--json",
+    ]);
+    expect(marked.exitCode, marked.stderr).toBe(0);
+    expect(JSON.parse(marked.stdout ?? "")).toMatchObject({
+      id: createdAuto.id,
+      attentionState: "needs-attention",
+      attentionMessage: "Build failed, manual check needed",
+    });
+
+    const shown = await runCli([
+      "show",
+      createdAuto.id,
+      "--project",
+      "proj_test",
+    ]);
+    expect(shown.stdout).toContain(
+      "Attention: needs-attention (Build failed, manual check needed)",
+    );
+
+    const cleared = await runCli([
+      "attention",
+      createdAuto.id,
+      "--project",
+      "proj_test",
+      "--clear",
+      "--json",
+    ]);
+    expect(cleared.exitCode, cleared.stderr).toBe(0);
+    expect(JSON.parse(cleared.stdout ?? "")).toMatchObject({
+      id: createdAuto.id,
+      attentionState: null,
+      attentionMessage: null,
+    });
+  });
+
+  it("upgrades an existing pre-migration-5 SQLite database, reads old rows, persists attention, and reopens cleanly", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "bb-auto-upgrade-"));
+    onTestFinished(() => rm(dir, { recursive: true, force: true }));
+    const dbPath = join(dir, "automations.sqlite");
+
+    const preUpgrade = new Database(dbPath);
+    for (const migration of migrations.slice(0, 4)) {
+      preUpgrade.exec(migration);
+    }
+    const now = 1_750_000_000_000;
+    preUpgrade
+      .prepare(
+        `INSERT INTO automations (
+           id, project_id, target_thread_id, name, enabled, trigger_type,
+           trigger_config, run_mode, execution, origin, created_by_thread_id,
+           next_run_at, last_run_at, run_count, consecutive_failures,
+           last_run_status, last_run_thread_id, last_error, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        "auto_pre5_script",
+        "proj_legacy",
+        null,
+        "Watch pipeline",
+        1,
+        "schedule",
+        JSON.stringify({
+          triggerType: "schedule",
+          cron: "*/2 * * * *",
+          timezone: "UTC",
+        }),
+        "script",
+        JSON.stringify({
+          mode: "script",
+          scriptFile: "watch.py",
+          interpreter: "python3",
+          timeoutMs: 60_000,
+          workingDirectory: { type: "automation-storage" },
+        }),
+        "agent",
+        "thr_origin",
+        now + 120_000,
+        now,
+        12,
+        0,
+        "skipped",
+        null,
+        null,
+        now - 3_600_000,
+        now,
+      );
+    preUpgrade.close();
+
+    const upgraded = new Database(dbPath);
+    for (const migration of migrations.slice(4)) {
+      upgraded.exec(migration);
+    }
+    const beforeMark = getAutomation(upgraded, "auto_pre5_script");
+    expect(beforeMark).toMatchObject({
+      id: "auto_pre5_script",
+      createdByThreadId: "thr_origin",
+      attentionState: null,
+      attentionMessage: null,
+      attentionUpdatedAt: null,
+    });
+    const sidebarLinks = listActiveSidebarThreadAutomations(upgraded);
+    expect(sidebarLinks.get("thr_origin")).toEqual([
+      expect.objectContaining({
+        row: expect.objectContaining({ id: "auto_pre5_script" }),
+        relations: ["created"],
+      }),
+    ]);
+
+    setAutomationAttention(upgraded, {
+      projectId: "proj_legacy",
+      automationId: "auto_pre5_script",
+      attentionState: "needs-attention",
+      attentionMessage: "Pipeline blocked on stage 4",
+      now: now + 5_000,
+    });
+    upgraded.close();
+
+    const reopened = new Database(dbPath);
+    try {
+      const persisted = getAutomation(reopened, "auto_pre5_script");
+      expect(persisted).toMatchObject({
+        id: "auto_pre5_script",
+        attentionState: "needs-attention",
+        attentionMessage: "Pipeline blocked on stage 4",
+        attentionUpdatedAt: now + 5_000,
+      });
+    } finally {
+      reopened.close();
     }
   });
 });

@@ -8,6 +8,7 @@ import {
   legacyEmptyPromptAutomationResponseSchema,
   persistedAutomationExecutionSchema,
   repairableAutomationExecutionSchema,
+  type AutomationAttentionState,
   type AutomationExecution,
   type AutomationOrigin,
   type AutomationReadProblem,
@@ -16,6 +17,7 @@ import {
   type AutomationRunResponse,
   type AutomationRunStatus,
   type AutomationRunTrigger,
+  type AutomationThreadRelation,
   type AutomationTrigger,
 } from "./rpc-types.js";
 
@@ -27,7 +29,23 @@ const AUTOMATION_COLUMNS = `id, project_id AS projectId, target_thread_id AS tar
   run_count AS runCount, consecutive_failures AS consecutiveFailures,
   last_run_status AS lastRunStatus,
   last_run_thread_id AS lastRunThreadId, last_error AS lastError,
+  attention_state AS attentionState,
+  attention_message AS attentionMessage,
+  attention_updated_at AS attentionUpdatedAt,
   created_at AS createdAt, updated_at AS updatedAt`;
+
+const AUTOMATION_COLUMNS_ALIASED = `a.id, a.project_id AS projectId, a.target_thread_id AS targetThreadId,
+  a.name, a.enabled, a.trigger_type AS triggerType,
+  a.trigger_config AS triggerConfig, a.run_mode AS runMode, a.execution, a.origin,
+  a.created_by_thread_id AS createdByThreadId,
+  a.next_run_at AS nextRunAt, a.last_run_at AS lastRunAt,
+  a.run_count AS runCount, a.consecutive_failures AS consecutiveFailures,
+  a.last_run_status AS lastRunStatus,
+  a.last_run_thread_id AS lastRunThreadId, a.last_error AS lastError,
+  a.attention_state AS attentionState,
+  a.attention_message AS attentionMessage,
+  a.attention_updated_at AS attentionUpdatedAt,
+  a.created_at AS createdAt, a.updated_at AS updatedAt`;
 
 const AUTOMATION_RUN_COLUMNS = `id, automation_id AS automationId, run_mode AS runMode,
   thread_id AS threadId, status, trigger, skip_reason AS skipReason,
@@ -75,8 +93,16 @@ export interface AutomationRow {
   lastRunStatus: AutomationRunStatus | null;
   lastRunThreadId: string | null;
   lastError: string | null;
+  attentionState: AutomationAttentionState | null;
+  attentionMessage: string | null;
+  attentionUpdatedAt: number | null;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface ThreadAutomationRow {
+  row: AutomationRow;
+  relations: AutomationThreadRelation[];
 }
 
 export interface AutomationRunRow {
@@ -234,6 +260,14 @@ export const migrations = [
      ON automation_runs(automation_id)
      WHERE status = 'running';`,
   `DROP TABLE IF EXISTS automation_thread_marks;`,
+  `CREATE INDEX IF NOT EXISTS automations_created_by_thread_idx
+     ON automations(created_by_thread_id);
+   ALTER TABLE automations
+     ADD COLUMN attention_state TEXT;
+   ALTER TABLE automations
+     ADD COLUMN attention_message TEXT;
+   ALTER TABLE automations
+     ADD COLUMN attention_updated_at INTEGER;`,
 ];
 
 function automationRetryDelayMs(consecutiveFailures: number): number {
@@ -331,6 +365,9 @@ function automationResponseValue(
     lastRunStatus: row.lastRunStatus,
     lastRunThreadId: row.lastRunThreadId,
     lastError: row.lastError,
+    attentionState: row.attentionState,
+    attentionMessage: row.attentionMessage,
+    attentionUpdatedAt: row.attentionUpdatedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -518,6 +555,226 @@ export function listAutomationsTargetingThread(
     .map(requiredAutomationRow);
 }
 
+const THREAD_RELATION_ORDER: Record<AutomationThreadRelation, number> = {
+  target: 0,
+  created: 1,
+  run: 2,
+};
+
+function mergeThreadAutomationRelation(
+  byThread: Map<
+    string,
+    Map<
+      string,
+      { row: AutomationRow; relations: Set<AutomationThreadRelation> }
+    >
+  >,
+  threadId: string,
+  row: AutomationRow,
+  relation: AutomationThreadRelation,
+): void {
+  let byAutomation = byThread.get(threadId);
+  if (byAutomation === undefined) {
+    byAutomation = new Map();
+    byThread.set(threadId, byAutomation);
+  }
+  const existing = byAutomation.get(row.id);
+  if (existing !== undefined) {
+    existing.relations.add(relation);
+    return;
+  }
+  byAutomation.set(row.id, { row, relations: new Set([relation]) });
+}
+
+function finalizeThreadAutomationMap(
+  byThread: Map<
+    string,
+    Map<
+      string,
+      { row: AutomationRow; relations: Set<AutomationThreadRelation> }
+    >
+  >,
+): Map<string, ThreadAutomationRow[]> {
+  const result = new Map<string, ThreadAutomationRow[]>();
+  for (const [threadId, entries] of byThread) {
+    const sorted = [...entries.values()]
+      .sort(
+        (left, right) =>
+          right.row.createdAt - left.row.createdAt ||
+          (right.row.id < left.row.id
+            ? -1
+            : right.row.id > left.row.id
+              ? 1
+              : 0),
+      )
+      .map(({ row, relations }) => ({
+        row,
+        relations: [...relations].sort(
+          (left, right) =>
+            THREAD_RELATION_ORDER[left] - THREAD_RELATION_ORDER[right],
+        ),
+      }));
+    result.set(threadId, sorted);
+  }
+  return result;
+}
+
+const SQLITE_IN_CHUNK_SIZE = 200;
+
+interface RunJoinedRawAutomationRow extends RawAutomationRow {
+  matchedThreadId: string;
+}
+
+export function listAutomationsForThreads(
+  db: Db,
+  threadIds: readonly string[],
+): Map<string, ThreadAutomationRow[]> {
+  const uniqueIds = [...new Set(threadIds)].filter((id) => id.length > 0);
+  if (uniqueIds.length === 0) return new Map();
+  const byThread = new Map<
+    string,
+    Map<
+      string,
+      { row: AutomationRow; relations: Set<AutomationThreadRelation> }
+    >
+  >();
+
+  for (let start = 0; start < uniqueIds.length; start += SQLITE_IN_CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(start, start + SQLITE_IN_CHUNK_SIZE);
+    const placeholders = chunk.map(() => "?").join(", ");
+
+    const targeted = db
+      .prepare(
+        `SELECT ${AUTOMATION_COLUMNS}
+         FROM automations
+         WHERE target_thread_id IN (${placeholders})`,
+      )
+      .all(...chunk)
+      .map(requiredAutomationRow);
+    for (const row of targeted) {
+      if (row.targetThreadId !== null) {
+        mergeThreadAutomationRelation(
+          byThread,
+          row.targetThreadId,
+          row,
+          "target",
+        );
+      }
+    }
+
+    const created = db
+      .prepare(
+        `SELECT ${AUTOMATION_COLUMNS}
+         FROM automations
+         WHERE created_by_thread_id IN (${placeholders})`,
+      )
+      .all(...chunk)
+      .map(requiredAutomationRow);
+    for (const row of created) {
+      if (row.createdByThreadId !== null) {
+        mergeThreadAutomationRelation(
+          byThread,
+          row.createdByThreadId,
+          row,
+          "created",
+        );
+      }
+    }
+
+    const runJoined = db
+      .prepare(
+        `SELECT DISTINCT r.thread_id AS matchedThreadId, ${AUTOMATION_COLUMNS_ALIASED}
+         FROM automation_runs r
+         JOIN automations a ON a.id = r.automation_id
+         WHERE r.thread_id IN (${placeholders})`,
+      )
+      .all(...chunk) as RunJoinedRawAutomationRow[];
+    for (const raw of runJoined) {
+      const { matchedThreadId, ...rest } = raw;
+      mergeThreadAutomationRelation(
+        byThread,
+        matchedThreadId,
+        automationRow(rest),
+        "run",
+      );
+    }
+  }
+
+  return finalizeThreadAutomationMap(byThread);
+}
+
+export function listAutomationsForThread(
+  db: Db,
+  threadId: string,
+): ThreadAutomationRow[] {
+  return listAutomationsForThreads(db, [threadId]).get(threadId) ?? [];
+}
+
+export function listActiveSidebarThreadAutomations(
+  db: Db,
+): Map<string, ThreadAutomationRow[]> {
+  const byThread = new Map<
+    string,
+    Map<
+      string,
+      { row: AutomationRow; relations: Set<AutomationThreadRelation> }
+    >
+  >();
+
+  const linked = statement(
+    db,
+    `SELECT ${AUTOMATION_COLUMNS}
+     FROM automations
+     WHERE target_thread_id IS NOT NULL
+        OR created_by_thread_id IS NOT NULL
+        OR last_run_thread_id IS NOT NULL`,
+  )
+    .all()
+    .map(requiredAutomationRow);
+
+  for (const row of linked) {
+    if (row.targetThreadId !== null) {
+      mergeThreadAutomationRelation(
+        byThread,
+        row.targetThreadId,
+        row,
+        "target",
+      );
+    }
+    if (row.createdByThreadId !== null) {
+      mergeThreadAutomationRelation(
+        byThread,
+        row.createdByThreadId,
+        row,
+        "created",
+      );
+    }
+    if (row.lastRunThreadId !== null) {
+      mergeThreadAutomationRelation(byThread, row.lastRunThreadId, row, "run");
+    }
+  }
+
+  const running = statement(
+    db,
+    `SELECT DISTINCT r.thread_id AS matchedThreadId, ${AUTOMATION_COLUMNS_ALIASED}
+     FROM automation_runs r
+     JOIN automations a ON a.id = r.automation_id
+     WHERE r.status = 'running' AND r.thread_id IS NOT NULL`,
+  ).all() as RunJoinedRawAutomationRow[];
+
+  for (const raw of running) {
+    const { matchedThreadId, ...rest } = raw;
+    mergeThreadAutomationRelation(
+      byThread,
+      matchedThreadId,
+      automationRow(rest),
+      "run",
+    );
+  }
+
+  return finalizeThreadAutomationMap(byThread);
+}
+
 export function listAllAutomations(db: Db): AutomationRow[] {
   return statement(
     db,
@@ -590,6 +847,7 @@ export function setAutomationEnabled(
     nextRunAt: number | null;
     lastError?: string | null;
     resetConsecutiveFailures?: boolean;
+    clearAttention?: boolean;
   },
 ): AutomationRow | null {
   statement(
@@ -602,6 +860,18 @@ export function setAutomationEnabled(
          WHEN @resetConsecutiveFailures = 1 THEN 0
          ELSE consecutive_failures
        END,
+       attention_state = CASE
+         WHEN @clearAttention = 1 THEN NULL
+         ELSE attention_state
+       END,
+       attention_message = CASE
+         WHEN @clearAttention = 1 THEN NULL
+         ELSE attention_message
+       END,
+       attention_updated_at = CASE
+         WHEN @clearAttention = 1 THEN NULL
+         ELSE attention_updated_at
+       END,
        updated_at = @now
      WHERE id = @automationId AND project_id = @projectId`,
   ).run({
@@ -612,9 +882,70 @@ export function setAutomationEnabled(
     hasLastError: args.lastError === undefined ? 0 : 1,
     lastError: args.lastError ?? null,
     resetConsecutiveFailures: boolToInt(args.resetConsecutiveFailures ?? false),
+    clearAttention: boolToInt(args.clearAttention ?? false),
     now: Date.now(),
   });
   return getAutomationForProject(db, args);
+}
+
+export function setAutomationAttention(
+  db: Db,
+  args: {
+    projectId: string;
+    automationId: string;
+    attentionState: AutomationAttentionState | null;
+    attentionMessage: string | null;
+    now: number;
+  },
+): AutomationRow | null {
+  const message =
+    args.attentionState === null ? null : args.attentionMessage?.trim() || null;
+  const updatedAt = args.attentionState === null ? null : args.now;
+  statement(
+    db,
+    `UPDATE automations SET
+       attention_state = @attentionState,
+       attention_message = @attentionMessage,
+       attention_updated_at = @attentionUpdatedAt,
+       updated_at = @now
+     WHERE id = @automationId AND project_id = @projectId`,
+  ).run({
+    automationId: args.automationId,
+    projectId: args.projectId,
+    attentionState: args.attentionState,
+    attentionMessage: message,
+    attentionUpdatedAt: updatedAt,
+    now: args.now,
+  });
+  return getAutomationForProject(db, args);
+}
+
+export function markAutomationsWaitingForInteraction(
+  db: Db,
+  args: { threadId: string; message: string | null; now: number },
+): AutomationRow[] {
+  return statement(
+    db,
+    `UPDATE automations SET
+       attention_state = 'waiting-interaction',
+       attention_message = @message,
+       attention_updated_at = @now,
+       updated_at = @now
+     WHERE id IN (
+       SELECT DISTINCT automation_id
+       FROM automation_runs
+       WHERE thread_id = @threadId AND status = 'running'
+     )
+       AND (attention_state IS NULL OR attention_state = 'waiting-interaction')
+     RETURNING
+       ${AUTOMATION_COLUMNS}`,
+  )
+    .all({
+      threadId: args.threadId,
+      message: args.message?.trim() || null,
+      now: args.now,
+    })
+    .map(requiredAutomationRow);
 }
 
 export function deleteAutomation(
@@ -859,6 +1190,18 @@ export function closeAutomationRun(
            last_run_thread_id = CASE
              WHEN @threadId IS NOT NULL THEN @threadId
              ELSE last_run_thread_id
+           END,
+           attention_state = CASE
+             WHEN attention_state = 'waiting-interaction' THEN NULL
+             ELSE attention_state
+           END,
+           attention_message = CASE
+             WHEN attention_state = 'waiting-interaction' THEN NULL
+             ELSE attention_message
+           END,
+           attention_updated_at = CASE
+             WHEN attention_state = 'waiting-interaction' THEN NULL
+             ELSE attention_updated_at
            END
          WHERE id = @automationId`,
       ).run({
@@ -876,6 +1219,18 @@ export function closeAutomationRun(
              ELSE last_run_thread_id
            END,
            last_error = NULL,
+           attention_state = CASE
+             WHEN attention_state = 'waiting-interaction' THEN NULL
+             ELSE attention_state
+           END,
+           attention_message = CASE
+             WHEN attention_state = 'waiting-interaction' THEN NULL
+             ELSE attention_message
+           END,
+           attention_updated_at = CASE
+             WHEN attention_state = 'waiting-interaction' THEN NULL
+             ELSE attention_updated_at
+           END,
            updated_at = @now
          WHERE id = @automationId`,
       ).run({

@@ -6,11 +6,14 @@ import {
   automationRunListResponseSchema,
   automationRunRpcResponseSchema,
   automationRunsInputSchema,
+  automationsForThreadsInputSchema,
+  automationsForThreadsResponseSchema,
   automationsOverviewResponseSchema,
   createAutomationInputSchema,
   listAutomationsInputSchema,
   projectAutomationInputSchema,
   runAutomationInputSchema,
+  setAutomationAttentionInputSchema,
   updateAutomationInputSchema,
 } from "./rpc-types.js";
 import { z } from "zod";
@@ -25,6 +28,14 @@ export const automationRpcContract = defineRpcContract({
   automations_list: {
     input: listAutomationsInputSchema,
     output: automationListResponseSchema,
+  },
+  automations_for_threads: {
+    input: automationsForThreadsInputSchema,
+    output: automationsForThreadsResponseSchema,
+  },
+  automations_thread_links: {
+    input: z.null(),
+    output: automationsForThreadsResponseSchema,
   },
   automations_get: {
     input: projectAutomationInputSchema,
@@ -50,6 +61,10 @@ export const automationRpcContract = defineRpcContract({
     input: projectAutomationInputSchema,
     output: automationResponseSchema,
   },
+  automations_set_attention: {
+    input: setAutomationAttentionInputSchema,
+    output: automationResponseSchema,
+  },
   automations_run: {
     input: runAutomationInputSchema,
     output: automationRunRpcResponseSchema,
@@ -68,6 +83,14 @@ export function createRpcHandlers(service: AutomationService) {
     automations_list(input: z.output<typeof listAutomationsInputSchema>) {
       return service.list(input);
     },
+    automations_for_threads(
+      input: z.output<typeof automationsForThreadsInputSchema>,
+    ) {
+      return service.forThreads(input);
+    },
+    automations_thread_links() {
+      return service.threadLinks();
+    },
     automations_get(input: z.output<typeof projectAutomationInputSchema>) {
       return service.get(input);
     },
@@ -85,6 +108,11 @@ export function createRpcHandlers(service: AutomationService) {
     },
     automations_resume(input: z.output<typeof projectAutomationInputSchema>) {
       return service.resume(input);
+    },
+    automations_set_attention(
+      input: z.output<typeof setAutomationAttentionInputSchema>,
+    ) {
+      return service.setAttention(input);
     },
     automations_run(input: z.output<typeof runAutomationInputSchema>) {
       return service.run(input);
