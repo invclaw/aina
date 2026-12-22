@@ -342,6 +342,14 @@ export function AutomationsThreadInfoSection({
           state: null,
           message: null,
         });
+        void automationQueryClient.invalidateQueries(
+          { queryKey: ["automations-for-thread", threadId] },
+          { cancelRefetch: false },
+        );
+        void automationQueryClient.invalidateQueries(
+          { queryKey: ["automations-thread-links"] },
+          { cancelRefetch: false },
+        );
         toast.success(t("attentionCleared"));
       } catch (error: unknown) {
         toast.error(t("failedToClearAttention", { error: errorText(error) }));
@@ -349,7 +357,7 @@ export function AutomationsThreadInfoSection({
         setBusyId(null);
       }
     },
-    [rpc, t],
+    [rpc, t, threadId],
   );
 
   if (automations.length === 0) return null;

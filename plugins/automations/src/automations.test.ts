@@ -32,6 +32,7 @@ import {
   decodeAutomationRow,
   getAutomation,
   getRunningAutomationRun,
+  listActiveSidebarThreadAutomations,
   listAutomationsForProject,
   listAutomationsForThread,
   listAutomationsForThreads,
@@ -3592,5 +3593,101 @@ describe("thread association across target, created, and run relations plus atte
       attentionState: null,
       attentionMessage: null,
     });
+  });
+
+  it("upgrades an existing pre-migration-5 SQLite database, reads old rows, persists attention, and reopens cleanly", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "bb-auto-upgrade-"));
+    onTestFinished(() => rm(dir, { recursive: true, force: true }));
+    const dbPath = join(dir, "automations.sqlite");
+
+    const preUpgrade = new Database(dbPath);
+    for (const migration of migrations.slice(0, 4)) {
+      preUpgrade.exec(migration);
+    }
+    const now = 1_750_000_000_000;
+    preUpgrade
+      .prepare(
+        `INSERT INTO automations (
+           id, project_id, target_thread_id, name, enabled, trigger_type,
+           trigger_config, run_mode, execution, origin, created_by_thread_id,
+           next_run_at, last_run_at, run_count, consecutive_failures,
+           last_run_status, last_run_thread_id, last_error, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        "auto_pre5_script",
+        "proj_legacy",
+        null,
+        "Watch pipeline",
+        1,
+        "schedule",
+        JSON.stringify({
+          triggerType: "schedule",
+          cron: "*/2 * * * *",
+          timezone: "UTC",
+        }),
+        "script",
+        JSON.stringify({
+          mode: "script",
+          scriptFile: "watch.py",
+          interpreter: "python3",
+          timeoutMs: 60_000,
+          workingDirectory: { type: "automation-storage" },
+        }),
+        "agent",
+        "thr_origin",
+        now + 120_000,
+        now,
+        12,
+        0,
+        "skipped",
+        null,
+        null,
+        now - 3_600_000,
+        now,
+      );
+    preUpgrade.close();
+
+    const upgraded = new Database(dbPath);
+    for (const migration of migrations.slice(4)) {
+      upgraded.exec(migration);
+    }
+    const beforeMark = getAutomation(upgraded, "auto_pre5_script");
+    expect(beforeMark).toMatchObject({
+      id: "auto_pre5_script",
+      createdByThreadId: "thr_origin",
+      attentionState: null,
+      attentionMessage: null,
+      attentionUpdatedAt: null,
+    });
+    const sidebarLinks = listActiveSidebarThreadAutomations(upgraded);
+    expect(sidebarLinks.get("thr_origin")).toEqual([
+      expect.objectContaining({
+        row: expect.objectContaining({ id: "auto_pre5_script" }),
+        relations: ["created"],
+      }),
+    ]);
+
+    setAutomationAttention(upgraded, {
+      projectId: "proj_legacy",
+      automationId: "auto_pre5_script",
+      attentionState: "needs-attention",
+      attentionMessage: "Pipeline blocked on stage 4",
+      now: now + 5_000,
+    });
+    upgraded.close();
+
+    const reopened = new Database(dbPath);
+    try {
+      const persisted = getAutomation(reopened, "auto_pre5_script");
+      expect(persisted).toMatchObject({
+        id: "auto_pre5_script",
+        attentionState: "needs-attention",
+        attentionMessage: "Pipeline blocked on stage 4",
+        attentionUpdatedAt: now + 5_000,
+      });
+    } finally {
+      reopened.close();
+    }
   });
 });

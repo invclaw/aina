@@ -2061,29 +2061,31 @@ export interface ExperimentalThreadRowMetadataDataInput {
   threads: readonly PluginSidebarThread[];
 }
 
-/**
- * A small item on a thread row's metadata line, under the title: a badge, not
- * a control. Items share one line, left to right, and the line clips at the
- * row's edge. bb's sidebar draws the line when the user turns on Organize → Rows → Metadata, and only
- * on rows where an item shows something.
- * Load the line's data in `useData`, a React hook bb calls once for the
- * whole app while any list draws a metadata line, never per row; it
- * receives every thread a list may show, so read them in one batch (for
- * example one `experimental_useRpcKeyedQuery` over their keys). The
- * component is then a pure render of its thread and `data`; with `useData`
- * it first renders once `useData` has returned. A row that renders already
- * has its data, so rows keep their height as they scroll into view.
- * It hides the line while the row is renamed or customized and keeps it
- * visible on hover. Render null to show nothing for a thread. Keep
- * it to an icon and a few characters with a tooltip; clicks on it open the
- * thread like the rest of the row. A crash removes only this item for that
- * row.
- */
 /** Where an `experimental_threadRowMetadata` item renders on a thread row. */
 export type ExperimentalThreadRowMetadataPlacement =
   | "metadata"
   | "before-title";
 
+/**
+ * A small item rendered on a thread row in bb's sidebar (and any list that
+ * draws {@link PluginSdkApp.experimental_ThreadRowMetadata}):
+ * - `placement: "metadata"` (default): renders on the second-line metadata row
+ *   under the title when the user turns on Organize → Rows → Metadata, and
+ *   only on rows where an item shows something. Keep it to a non-interactive
+ *   badge (an icon and a few characters with a tooltip); clicks on it open the
+ *   thread like the rest of the row.
+ * - `placement: "before-title"`: renders a compact inline status icon or
+ *   control between the provider icon and the thread title, always active when
+ *   registered. Interactive buttons or popovers inside it should stop click
+ *   propagation so they do not open the thread row.
+ *
+ * Load data in `useData`, a React hook bb calls once for the whole app while
+ * any list mounts that placement, never per row; each placement's collectors
+ * stay idle until that placement is mounted. The component is then a pure
+ * render of its thread and `data`; with `useData` it first renders once
+ * `useData` has returned. Render null to show nothing for a thread. A crash
+ * removes only this item for that row.
+ */
 export interface ExperimentalThreadRowMetadataRegistration<Data = undefined> {
   /** Unique within the plugin; letters, digits, `-`, `_`. */
   id: string;
@@ -2092,13 +2094,7 @@ export interface ExperimentalThreadRowMetadataRegistration<Data = undefined> {
    * first item starts the line.
    */
   order?: number;
-  /**
-   * Where the item renders on the row. Defaults to `"metadata"` (the second
-   * line under the title when Organize → Rows → Metadata is enabled).
-   * `"before-title"` places a compact inline item between the provider icon
-   * and the thread title, always rendered when present; clickable controls
-   * inside it stop propagation to avoid opening the thread row.
-   */
+  /** Where the item renders on the row. Defaults to `"metadata"`. */
   placement?: ExperimentalThreadRowMetadataPlacement;
   useData?(input: ExperimentalThreadRowMetadataDataInput): Data;
   component: ComponentType<ExperimentalThreadRowMetadataProps<Data>>;

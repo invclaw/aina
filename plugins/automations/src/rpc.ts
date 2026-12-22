@@ -33,6 +33,10 @@ export const automationRpcContract = defineRpcContract({
     input: automationsForThreadsInputSchema,
     output: automationsForThreadsResponseSchema,
   },
+  automations_thread_links: {
+    input: z.null(),
+    output: automationsForThreadsResponseSchema,
+  },
   automations_get: {
     input: projectAutomationInputSchema,
     output: automationDetailReadResultSchema,
@@ -83,6 +87,9 @@ export function createRpcHandlers(service: AutomationService) {
       input: z.output<typeof automationsForThreadsInputSchema>,
     ) {
       return service.forThreads(input);
+    },
+    automations_thread_links() {
+      return service.threadLinks();
     },
     automations_get(input: z.output<typeof projectAutomationInputSchema>) {
       return service.get(input);

@@ -202,6 +202,7 @@ describe("thread row metadata", () => {
     );
 
     render(<ThreadRowMetadataCollectorsView />);
+    const observeSpy = vi.spyOn(MutationObserver.prototype, "observe");
     const beforeTitle = render(
       <div data-testid="row-before">
         <ThreadRowMetadata thread={thread} placement="before-title" />
@@ -209,13 +210,17 @@ describe("thread row metadata", () => {
     );
     await act(async () => {});
 
+    expect(observeSpy).not.toHaveBeenCalled();
+    observeSpy.mockRestore();
     expect(beforeTitleDataCalls.at(-1)).toEqual([thread.id, otherThread.id]);
     expect(metadataDataCalls).toEqual([]);
-    expect(
-      screen
-        .getByTestId("row-before")
-        .querySelector("[data-thread-row-before-title]"),
-    ).not.toBeNull();
+    const container = screen
+      .getByTestId("row-before")
+      .querySelector("[data-thread-row-before-title]");
+    expect(container).not.toBeNull();
+    expect(container?.className).toContain(
+      "has-[>_[data-bb-plugin-root]:not(:empty)]:inline-flex",
+    );
     expect(
       screen
         .getByTestId("row-before")

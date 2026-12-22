@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { useState } from "react";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
@@ -424,5 +425,118 @@ describe("sidebar before-title automation alarm badge", () => {
         options: { subPath: "proj_2/auto_2" },
       },
     ]);
+  });
+
+  it("hides idle scheduled badges on run-only spawned threads while keeping active/attention/triggered states", () => {
+    if (badgeRegistration === undefined) {
+      throw new Error("missing automation-status registration");
+    }
+    const readThread = makeSidebarThread({ lastReadAt: 1_700_000_050_000 });
+    renderSlot(badgeRegistration, {
+      thread: readThread,
+      data: {
+        thr_1: [
+          {
+            automation: automation({
+              enabled: true,
+              lastRunStatus: "succeeded",
+              lastRunAt: 1_700_000_000_000,
+            }),
+            relations: ["run"],
+          },
+        ],
+      },
+    });
+    expect(document.querySelector("[data-automation-row-badge]")).toBeNull();
+
+    cleanup();
+    const unreadThread = makeSidebarThread({ lastReadAt: 1_699_000_000_000 });
+    renderSlot(badgeRegistration, {
+      thread: unreadThread,
+      data: {
+        thr_1: [
+          {
+            automation: automation({
+              enabled: true,
+              lastRunStatus: "succeeded",
+              lastRunAt: 1_700_000_000_000,
+            }),
+            relations: ["run"],
+          },
+        ],
+      },
+    });
+    expect(
+      document
+        .querySelector("[data-automation-row-badge]")
+        ?.getAttribute("data-automation-row-badge"),
+    ).toBe("triggered");
+  });
+
+  it("loads sidebar links once via automations_thread_links without refetching on unrelated thread churn", async () => {
+    const useData = badgeRegistration?.useData;
+    if (useData === undefined) {
+      throw new Error("missing automation-status useData");
+    }
+    const useBadgeData = useData;
+    function CollectorHarness() {
+      const [threads, setThreads] = useState<PluginSidebarThread[]>(() => [
+        makeSidebarThread({ id: "thr_1" }),
+      ]);
+      const result = useBadgeData({ threads });
+      return (
+        <div>
+          <span data-testid="thread-count">{threads.length}</span>
+          <span data-testid="links-count">
+            {Object.keys(result ?? {}).length}
+          </span>
+          <button
+            type="button"
+            data-testid="add-unrelated"
+            onClick={() =>
+              setThreads((prev) => [
+                ...prev,
+                makeSidebarThread({ id: "thr_unrelated_2" }),
+              ])
+            }
+          >
+            Add
+          </button>
+        </div>
+      );
+    }
+    const slot = renderSlot(
+      {
+        component: CollectorHarness,
+      },
+      {},
+      {
+        rpc: {
+          automations_thread_links: (): AutomationsForThreadsResponse => ({
+            threads: {
+              thr_1: [
+                {
+                  automation: automation({ createdByThreadId: "thr_1" }),
+                  relations: ["created"],
+                },
+              ],
+            },
+          }),
+        },
+      },
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("links-count").textContent).toBe("1");
+    });
+    expect(slot.inspection.rpcCalls).toEqual([
+      { method: "automations_thread_links", input: null },
+    ]);
+
+    fireEvent.click(screen.getByTestId("add-unrelated"));
+    await waitFor(() => {
+      expect(screen.getByTestId("thread-count").textContent).toBe("2");
+    });
+    expect(screen.getByTestId("links-count").textContent).toBe("1");
+    expect(slot.inspection.rpcCalls).toHaveLength(1);
   });
 });

@@ -47,8 +47,8 @@ export type ThreadAutomationsMap = Readonly<
   Record<string, readonly ThreadAutomationEntry[]>
 >;
 
-const BATCH_CHUNK_SIZE = 500;
 const REALTIME_INVALIDATE_DELAY_MS = 75;
+const THREAD_LINKS_QUERY_KEY = ["automations-thread-links"] as const;
 
 function automationDetailSubPath(automation: AutomationReadResult): string {
   const repairable =
@@ -186,39 +186,16 @@ export function useThreadAutomationsBatch({
   threads,
 }: ExperimentalThreadRowMetadataDataInput): ThreadAutomationsMap | undefined {
   const rpc = useRpc<typeof automationRpcContract>();
-  const threadIdsKey = useMemo(() => {
-    const ids = [...new Set(threads.map((thread) => thread.id))].sort();
-    return ids.join("\0");
-  }, [threads]);
-  const threadIds = useMemo(
-    () => (threadIdsKey.length === 0 ? [] : threadIdsKey.split("\0")),
-    [threadIdsKey],
-  );
-  const queryKey = useMemo(
-    () => ["automations-for-threads-batch", threadIdsKey],
-    [threadIdsKey],
-  );
+  const hasThreads = threads.length > 0;
 
   const query = useQuery<ThreadAutomationsMap>(
     {
-      queryKey,
+      queryKey: THREAD_LINKS_QUERY_KEY,
       queryFn: async () => {
-        if (threadIds.length === 0) return {};
-        const merged: Record<string, readonly ThreadAutomationEntry[]> = {};
-        for (
-          let start = 0;
-          start < threadIds.length;
-          start += BATCH_CHUNK_SIZE
-        ) {
-          const chunk = threadIds.slice(start, start + BATCH_CHUNK_SIZE);
-          const response = await rpc.call("automations_for_threads", {
-            threadIds: chunk,
-          });
-          Object.assign(merged, response.threads);
-        }
-        return merged;
+        const response = await rpc.call("automations_thread_links", null);
+        return response.threads;
       },
-      enabled: threadIds.length > 0,
+      enabled: hasThreads,
       staleTime: 30_000,
       placeholderData: (previous) => previous,
       retry: false,
@@ -235,12 +212,12 @@ export function useThreadAutomationsBatch({
   );
 
   useRealtime("automations", (payload) => {
-    if (asSignal(payload) === null || threadIds.length === 0) return;
+    if (asSignal(payload) === null || !hasThreads) return;
     if (timerRef.current !== null) return;
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       void automationQueryClient.invalidateQueries(
-        { queryKey: ["automations-for-threads-batch"] },
+        { queryKey: THREAD_LINKS_QUERY_KEY },
         { cancelRefetch: false },
       );
     }, REALTIME_INVALIDATE_DELAY_MS);
@@ -326,10 +303,15 @@ function MultiAutomationPopoverItem({
   );
 }
 
-export function ThreadRowAutomationBadge({
+function LinkedThreadRowAutomationBadge({
   thread,
-  data,
-}: ExperimentalThreadRowMetadataProps<ThreadAutomationsMap | undefined>) {
+  entries: rawEntries,
+}: {
+  thread: ExperimentalThreadRowMetadataProps<
+    ThreadAutomationsMap | undefined
+  >["thread"];
+  entries: readonly ThreadAutomationEntry[];
+}) {
   const { t } = automationsI18n.useI18n();
   const navigate = useBbNavigate();
   const rpc = useRpc<typeof automationRpcContract>();
@@ -337,8 +319,8 @@ export function ThreadRowAutomationBadge({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const summary = useMemo(
-    () => summarizeSidebarThreadAutomations(data?.[thread.id], thread),
-    [data, thread],
+    () => summarizeSidebarThreadAutomations(rawEntries, thread),
+    [rawEntries, thread],
   );
 
   const openAutomation = useCallback(
@@ -362,6 +344,14 @@ export function ThreadRowAutomationBadge({
           state: null,
           message: null,
         });
+        void automationQueryClient.invalidateQueries(
+          { queryKey: THREAD_LINKS_QUERY_KEY },
+          { cancelRefetch: false },
+        );
+        void automationQueryClient.invalidateQueries(
+          { queryKey: ["automations-for-thread", thread.id] },
+          { cancelRefetch: false },
+        );
         toast.success(t("attentionCleared"));
       } catch (error: unknown) {
         toast.error(t("failedToClearAttention", { error: errorText(error) }));
@@ -369,7 +359,7 @@ export function ThreadRowAutomationBadge({
         setBusyId(null);
       }
     },
-    [rpc, t],
+    [rpc, t, thread.id],
   );
 
   if (summary === null) return null;
@@ -394,7 +384,7 @@ export function ThreadRowAutomationBadge({
                 event.stopPropagation();
                 openAutomation(automation);
               }}
-              className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="inline-flex size-4 max-md:pointer-coarse:size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <AutomationStatusAlarmIcon
                 status={status}
@@ -436,7 +426,7 @@ export function ThreadRowAutomationBadge({
                 aria-label={ariaLabel}
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={(event) => event.stopPropagation()}
-                className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="inline-flex size-4 max-md:pointer-coarse:size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <AutomationStatusAlarmIcon
                   status={status}
@@ -487,4 +477,13 @@ export function ThreadRowAutomationBadge({
       </Popover>
     </TooltipProvider>
   );
+}
+
+export function ThreadRowAutomationBadge({
+  thread,
+  data,
+}: ExperimentalThreadRowMetadataProps<ThreadAutomationsMap | undefined>) {
+  const entries = data?.[thread.id];
+  if (entries === undefined || entries.length === 0) return null;
+  return <LinkedThreadRowAutomationBadge thread={thread} entries={entries} />;
 }

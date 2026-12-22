@@ -125,6 +125,7 @@ const rpcMethods = [
   "automations_overview",
   "automations_list",
   "automations_for_threads",
+  "automations_thread_links",
   "automations_get",
   "automations_create",
   "automations_update",
@@ -293,6 +294,7 @@ async function createAgentAutomation(
       | ReturnType<typeof oneShotTrigger>
       | { triggerType: "schedule"; cron: string; timezone: string };
     targetThreadId?: string;
+    createdByThreadId?: string;
   } = {},
 ) {
   return automationDetailResponseSchema.parse(
@@ -303,6 +305,9 @@ async function createAgentAutomation(
       trigger: options.trigger ?? oneShotTrigger(),
       execution: agentExecution(options.targetThreadId),
       origin: "human",
+      ...(options.createdByThreadId !== undefined
+        ? { createdByThreadId: options.createdByThreadId }
+        : {}),
     }),
   );
 }
@@ -2579,6 +2584,153 @@ describe("automations server plugin harness", () => {
       nextRunAt: null,
       lastError: "Target thread thr_target was deleted",
     });
+
+    await harness.dispose();
+  });
+
+  it("tracks interaction.pending through server.ts and exposes linked automations via automations_thread_links", async () => {
+    const { harness } = await bootAutomationsPlugin();
+    harness.sdk.stub("threads.spawn", async () =>
+      makeThreadResponse({
+        id: "thr_spawned_int",
+        projectId: PROJECT_ID,
+        status: "active",
+      }),
+    );
+    harness.sdk.stub("threads.get", async ({ threadId }) =>
+      makeThreadResponse({
+        id: threadId,
+        projectId: PROJECT_ID,
+        status: "idle",
+      }),
+    );
+
+    const created = await createAgentAutomation(harness, {
+      name: "Pipeline watcher",
+      createdByThreadId: "thr_origin",
+    });
+
+    await harness.callRpc("automations_run", {
+      projectId: PROJECT_ID,
+      automationId: created.id,
+    });
+    await vi.waitFor(async () => {
+      const links = (await harness.callRpc(
+        "automations_thread_links",
+        null,
+      )) as { threads: Record<string, unknown[]> };
+      expect(links.threads.thr_spawned_int).toHaveLength(1);
+    });
+
+    await harness.emitThreadEvent("interaction.pending", {
+      thread: makeThreadResponse({
+        id: "thr_spawned_int",
+        projectId: PROJECT_ID,
+      }),
+      interaction: {
+        id: "int_harness",
+        threadId: "thr_spawned_int",
+        turnId: "turn_1",
+        providerId: "codex",
+        providerThreadId: "pthr_1",
+        providerRequestId: "req_1",
+        status: "pending",
+        statusReason: null,
+        createdAt: Date.now(),
+        resolvedAt: null,
+        resolution: null,
+        payload: {
+          kind: "user_question",
+          questions: [
+            {
+              id: "q1",
+              shortLabel: "Deploy",
+              prompt: "Proceed with canary rollout?",
+              options: [],
+              multiSelect: false,
+              allowFreeText: true,
+              required: true,
+            },
+          ],
+        },
+      },
+    });
+
+    const waitingLinks = (await harness.callRpc(
+      "automations_thread_links",
+      null,
+    )) as {
+      threads: Record<
+        string,
+        Array<{
+          automation: {
+            id: string;
+            attentionState: string | null;
+            attentionMessage: string | null;
+          };
+          relations: string[];
+        }>
+      >;
+    };
+    expect(waitingLinks.threads.thr_origin?.[0]).toMatchObject({
+      automation: {
+        id: created.id,
+        attentionState: "waiting-interaction",
+        attentionMessage: "Proceed with canary rollout?",
+      },
+      relations: ["created"],
+    });
+    expect(waitingLinks.threads.thr_spawned_int?.[0]).toMatchObject({
+      automation: {
+        id: created.id,
+        attentionState: "waiting-interaction",
+      },
+      relations: ["run"],
+    });
+
+    await harness.emitThreadEvent("experimental_thread.settled", {
+      outcome: "completed",
+      thread: makeThreadResponse({
+        id: "thr_spawned_int",
+        projectId: PROJECT_ID,
+      }),
+      lastAssistantText: "Completed",
+    });
+
+    const settled = automationDetailResponseSchema.parse(
+      await harness.callRpc("automations_get", {
+        projectId: PROJECT_ID,
+        automationId: created.id,
+      }),
+    );
+    expect(settled.attentionState).toBeNull();
+
+    await harness.callRpc("automations_set_attention", {
+      projectId: PROJECT_ID,
+      automationId: created.id,
+      state: "needs-attention",
+      message: "Manual check required",
+    });
+    const flagged = automationDetailResponseSchema.parse(
+      await harness.callRpc("automations_get", {
+        projectId: PROJECT_ID,
+        automationId: created.id,
+      }),
+    );
+    expect(flagged.attentionState).toBe("needs-attention");
+    expect(flagged.attentionMessage).toBe("Manual check required");
+
+    await harness.callRpc("automations_resume", {
+      projectId: PROJECT_ID,
+      automationId: created.id,
+    });
+    const resumed = automationDetailResponseSchema.parse(
+      await harness.callRpc("automations_get", {
+        projectId: PROJECT_ID,
+        automationId: created.id,
+      }),
+    );
+    expect(resumed.attentionState).toBeNull();
 
     await harness.dispose();
   });

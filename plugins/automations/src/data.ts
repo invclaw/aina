@@ -710,6 +710,71 @@ export function listAutomationsForThread(
   return listAutomationsForThreads(db, [threadId]).get(threadId) ?? [];
 }
 
+export function listActiveSidebarThreadAutomations(
+  db: Db,
+): Map<string, ThreadAutomationRow[]> {
+  const byThread = new Map<
+    string,
+    Map<
+      string,
+      { row: AutomationRow; relations: Set<AutomationThreadRelation> }
+    >
+  >();
+
+  const linked = statement(
+    db,
+    `SELECT ${AUTOMATION_COLUMNS}
+     FROM automations
+     WHERE target_thread_id IS NOT NULL
+        OR created_by_thread_id IS NOT NULL
+        OR last_run_thread_id IS NOT NULL`,
+  )
+    .all()
+    .map(requiredAutomationRow);
+
+  for (const row of linked) {
+    if (row.targetThreadId !== null) {
+      mergeThreadAutomationRelation(
+        byThread,
+        row.targetThreadId,
+        row,
+        "target",
+      );
+    }
+    if (row.createdByThreadId !== null) {
+      mergeThreadAutomationRelation(
+        byThread,
+        row.createdByThreadId,
+        row,
+        "created",
+      );
+    }
+    if (row.lastRunThreadId !== null) {
+      mergeThreadAutomationRelation(byThread, row.lastRunThreadId, row, "run");
+    }
+  }
+
+  const running = statement(
+    db,
+    `SELECT DISTINCT r.thread_id AS matchedThreadId, ${AUTOMATION_COLUMNS_ALIASED}
+     FROM automation_runs r
+     JOIN automations a ON a.id = r.automation_id
+     WHERE r.status = 'running' AND r.thread_id IS NOT NULL`,
+  ).all() as RunJoinedRawAutomationRow[];
+
+  for (const raw of running) {
+    const { matchedThreadId, ...rest } = raw;
+    mergeThreadAutomationRelation(
+      byThread,
+      matchedThreadId,
+      automationRow(rest),
+      "run",
+    );
+  }
+
+  return finalizeThreadAutomationMap(byThread);
+}
+
 export function listAllAutomations(db: Db): AutomationRow[] {
   return statement(
     db,

@@ -838,9 +838,7 @@ function ThreadRowComponent({
               </Tooltip>
             ) : null}
             {!isEditing && !isCustomizingActions ? (
-              <span data-thread-row-before-title-slot="" className="contents">
-                <ThreadRowMetadata thread={thread} placement="before-title" />
-              </span>
+              <ThreadRowMetadata thread={thread} placement="before-title" />
             ) : null}
             {isEditing ? (
               <span className="pointer-events-auto relative z-10 min-w-0 flex-1 overflow-visible">
@@ -934,6 +932,7 @@ function ThreadRowComponent({
         </span>
         {!showRowMetadata || isEditing || isCustomizingActions ? null : (
           <span
+            data-sidebar-thread-metadata-line=""
             className={cn(
               "mt-px hidden min-w-0 basis-full has-[[data-thread-row-metadata][data-has-items]]:flex",
               provider !== undefined && "pl-6 max-md:pointer-coarse:pl-7",

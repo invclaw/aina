@@ -65,7 +65,10 @@ export function resolveAutomationThreadStatus(
   ) {
     return "triggered";
   }
-  if (automation.enabled) {
+  if (
+    automation.enabled &&
+    (entry.relations.includes("target") || entry.relations.includes("created"))
+  ) {
     return "scheduled";
   }
   return "inactive";

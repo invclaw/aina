@@ -7,6 +7,7 @@ import {
   decodeAutomationRow,
   deleteAutomation,
   getAutomationForProject,
+  listActiveSidebarThreadAutomations,
   listAllAutomations,
   listAutomationRuns,
   listAutomationsForProject,
@@ -95,6 +96,7 @@ export interface AutomationService {
   overview(): Promise<AutomationsOverviewResponse>;
   list(input: ListAutomationsInput): AutomationReadResult[];
   forThreads(input: AutomationsForThreadsInput): AutomationsForThreadsResponse;
+  threadLinks(): AutomationsForThreadsResponse;
   get(input: {
     projectId: string;
     automationId: string;
@@ -666,6 +668,18 @@ export function createAutomationService(args: {
 
     forThreads(input) {
       const grouped = listAutomationsForThreads(db, input.threadIds);
+      const threads: AutomationsForThreadsResponse["threads"] = {};
+      for (const [threadId, entries] of grouped) {
+        threads[threadId] = entries.map(({ row, relations }) => ({
+          automation: toStoredAutomationReadResult(bb, pluginDataDir, row),
+          relations,
+        }));
+      }
+      return automationsForThreadsResponseSchema.parse({ threads });
+    },
+
+    threadLinks() {
+      const grouped = listActiveSidebarThreadAutomations(db);
       const threads: AutomationsForThreadsResponse["threads"] = {};
       for (const [threadId, entries] of grouped) {
         threads[threadId] = entries.map(({ row, relations }) => ({
