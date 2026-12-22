@@ -32,7 +32,7 @@ function orderedNames(
   suggestions: readonly ProviderCommandSuggestion[],
   query: string,
 ): string[] {
-  return orderCommandSuggestions(suggestions, query).map(
+  return orderCommandSuggestions(suggestions, query, []).map(
     (suggestion) => suggestion.name,
   );
 }
@@ -41,6 +41,7 @@ function search(suggestions: ProviderCommandSuggestion[], query: string) {
   return orderCommandSuggestions(
     filterCommandSuggestions(suggestions, query),
     query,
+    [],
   );
 }
 
@@ -247,7 +248,7 @@ describe("orderCommandSuggestions", () => {
 
   it("falls back to section order when several sections match exactly", () => {
     expect(
-      orderCommandSuggestions([command("plan"), skill("plan")], "plan").map(
+      orderCommandSuggestions([command("plan"), skill("plan")], "plan", []).map(
         (suggestion) => `${suggestion.source}:${suggestion.name}`,
       ),
     ).toEqual(["skill:plan", "command:plan"]);
@@ -267,5 +268,39 @@ describe("filterCommandSuggestions", () => {
     ).map((suggestion) => suggestion.name);
 
     expect(names).toEqual(["deploy-service", "deploy-helper", "review-helper"]);
+  });
+});
+
+describe("orderCommandSuggestions with frequent skills", () => {
+  const names = (
+    suggestions: ProviderCommandSuggestion[],
+    query: string,
+    frequentSkills: string[],
+  ) =>
+    orderCommandSuggestions(suggestions, query, frequentSkills).map(
+      (suggestion) => suggestion.name,
+    );
+
+  it("puts them first in rank order and leaves the rest in place", () => {
+    expect(
+      names([skill("a"), skill("b"), skill("c"), skill("d")], "", ["d", "b"]),
+    ).toEqual(["d", "b", "a", "c"]);
+  });
+
+  it("keeps a closer match above a frequent skill", () => {
+    expect(
+      names(
+        [skill("my-review"), skill("review-b"), skill("review-a")],
+        "review",
+        ["my-review", "review-a"],
+      ),
+    ).toEqual(["review-a", "review-b", "my-review"]);
+  });
+
+  it("leaves a command that shares a frequent skill's name in place", () => {
+    expect(names([command("one"), command("two")], "", ["two"])).toEqual([
+      "one",
+      "two",
+    ]);
   });
 });

@@ -1,4 +1,5 @@
 import {
+  providerCommandSection,
   providerCommandSectionRank,
   type CommandListResponse,
   type ProviderCommand,
@@ -106,11 +107,14 @@ function toLiveCommand(command: ThreadProviderCommand): ProviderCommand {
   };
 }
 
+const FREQUENT_SKILL_LIMIT = 5;
+
 interface BuildCommandListResponseArgs {
   commands: HostProviderCommand[];
   liveCommands: readonly ThreadProviderCommand[];
   includeBuiltinCompact: boolean;
   skillCatalog: readonly ResolvedSkillCatalogEntry[];
+  rankedSkills: readonly string[];
 }
 
 export function buildCommandListResponse(
@@ -124,6 +128,14 @@ export function buildCommandListResponse(
     ...args.commands.map(toProviderCommand),
   ]);
   const scannedNames = new Set(scanned.map((command) => command.name));
+  const skillNames = new Set(
+    scanned
+      .filter((command) => providerCommandSection(command) === "skill")
+      .map((command) => command.name),
+  );
+  const frequentSkills = args.rankedSkills
+    .filter((name) => skillNames.has(name))
+    .slice(0, FREQUENT_SKILL_LIMIT);
   return {
     commands: [
       ...scanned,
@@ -131,5 +143,6 @@ export function buildCommandListResponse(
         .filter((command) => !scannedNames.has(command.name))
         .map(toLiveCommand),
     ].sort(compareCommands),
+    frequentSkills,
   };
 }

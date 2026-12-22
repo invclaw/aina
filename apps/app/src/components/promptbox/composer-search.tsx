@@ -109,7 +109,11 @@ export const ComposerSearchProvider = memo(function ComposerSearchProvider({
         commandQuery === null
           ? []
           : groupCommandSuggestions(
-              orderCommandSuggestions(command.suggestions, commandQuery.text),
+              orderCommandSuggestions(
+                command.suggestions,
+                commandQuery.text,
+                command.frequentSkills,
+              ),
             ),
       search: (query) =>
         setCommandQuery((current) =>

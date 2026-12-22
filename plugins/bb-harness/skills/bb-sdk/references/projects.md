@@ -90,7 +90,7 @@ Returns: `{ checkout: { kind: "branch"; branchName: string; headSha: string | nu
 }
 ```
 
-Returns: `{ commands: { name: string; source: "command" | "skill"; origin: "project" | "builtin" | "user"; description: string | null; argumentHint: string | null; submitOnSelect: boolean; pluginId?: string | undefined; }[]; }`
+Returns: `{ commands: { name: string; source: "command" | "skill"; origin: "project" | "builtin" | "user"; description: string | null; argumentHint: string | null; submitOnSelect: boolean; pluginId?: string | undefined; }[]; frequentSkills: string[]; }`
 
 ## projects.create
 

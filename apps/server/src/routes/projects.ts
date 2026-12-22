@@ -99,7 +99,10 @@ import {
   beginProjectDeletion,
   requestProjectDeletionAdvance,
 } from "../services/projects/project-deletion.js";
-import { listProjectPromptHistory } from "../services/prompt-history.js";
+import {
+  listProjectPromptHistory,
+  rankRecentlyUsedSkills,
+} from "../services/prompt-history.js";
 import { parsePathKindInclusion } from "./path-list-inclusion.js";
 import {
   DEFAULT_PATH_LIST_EXCLUDE_NAMES,
@@ -884,7 +887,7 @@ export function registerProjectRoutes(app: Hono, deps: AppDeps): void {
 
     const registration = deps.providerRegistry.get(query.provider);
     if (registration === null || !providerHasCommandSurface(registration)) {
-      return context.json({ commands: [] });
+      return context.json({ commands: [], frequentSkills: [] });
     }
 
     const workspace = resolveProjectCommandWorkspace(deps, {
@@ -940,6 +943,7 @@ export function registerProjectRoutes(app: Hono, deps: AppDeps): void {
           query.provider,
         ),
         skillCatalog,
+        rankedSkills: rankRecentlyUsedSkills(deps, { projectId }),
       }),
     );
   });
