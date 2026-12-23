@@ -31,6 +31,7 @@ Each machine builds only its own native platform artifact (`linux-x64`, `linux-a
      ```sh
      node scripts/local-release.mjs --install
      ```
+   - When the database migrations differ from the installed release, the cutover copies the stopped `bb.db` to `<dataDir>/db-backups/<cutover-id>` before upgrading. Allow downtime and free space for that copy. Rollback restores it and keeps the failed upgrade's database beside it. Only the newest backup is kept, and the next successful install removes it.
    - After BB restarts and resumes this thread, inspect the cutover result JSON, `/health`, `/api/v1/system/version`, clean-env `bb --version`, `bb status`, and `bb plugin list`, then remove the completed transient systemd unit and cutover script (see the `local-aggregate-deploy` skill for post-cutover checks).
 4. **Publish to GitHub Releases (when requested/authorized)**:
    - The tag goes to `origin`. The release defaults to `invclaw/aina`. For a different fork, pass `--repo <owner/repo>` matching that checkout's origin.

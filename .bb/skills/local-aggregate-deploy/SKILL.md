@@ -32,7 +32,7 @@ Include the release URL and verified SHA in the handoff. Deployment does not cre
 
 For the first consolidated upgrade, check whether the installation uses DSH Auto Review. Verify its independent external adapter before upgrading those installations. The official ACP provider takes over from the external copy on first start.
 
-Include a stopped backup in the cutover script for schema changes and plugin succession. After stopping the old unit and before starting the new one, save the data directory including the database and sidecars, configuration and plugin stores, plus any external stores affected by the upgrade. Verify the backup before continuing. Succession changes settings and enablement even without schema changes. See the [restore rehearsal](../../../docs/migration/rehearsals.md).
+Include a stopped backup in the cutover script for schema changes and plugin succession. `local-release.mjs --install` backs up only `bb.db`, and only when migrations changed; add plugin stores and external stores yourself. After stopping the old unit and before starting the new one, save the data directory including the database and sidecars, configuration and plugin stores, plus any external stores affected by the upgrade. Verify the backup before continuing. Succession changes settings and enablement even without schema changes. See the [restore rehearsal](../../../docs/migration/rehearsals.md).
 
 ## 3. Cutover from BB or an external agent
 
