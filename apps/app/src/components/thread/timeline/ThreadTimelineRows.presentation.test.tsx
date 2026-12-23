@@ -1,6 +1,15 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { getLocalePreference, setPreferredLocale } from "@/hooks/useAppLocale";
+import { settleLazyModules } from "@/test/lazy-modules";
+import { loadCoreLocaleBundle } from "@/lib/i18n/i18next";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ReactElement } from "react";
@@ -9,6 +18,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PluginTimelineRendererProps } from "@get-bb/plugin-sdk";
 import {
   ECHO_RECEIPT_PRESENTATION,
+  commandRow,
+  fileChangeRow,
+  turnRow,
   extensionRow,
   toolRow,
 } from "@/test/fixtures/thread-timeline-rows";
@@ -55,6 +67,45 @@ afterEach(() => {
 });
 
 describe("presentation-driven timeline rows", () => {
+  it("updates completed turn, activity and summary titles in place when the language changes", async () => {
+    const original = getLocalePreference();
+    const command = commandRow({ command: "git status" });
+    const file = fileChangeRow({ path: "user-agents.md" });
+    try {
+      setPreferredLocale("en");
+      const { container } = renderRows(
+        <ThreadTimelineRows
+          threadId="thr_main"
+          threadRuntimeDisplayStatus="idle"
+          initialExpanded={new Set(["turn"])}
+          timelineRows={[
+            turnRow({
+              id: "turn",
+              durationMs: 50_000,
+              children: [command, file],
+            }),
+          ]}
+        />,
+      );
+      expect(container.textContent).toContain("Worked for");
+      act(() => {
+        setPreferredLocale("zh-CN");
+      });
+      await settleLazyModules(loadCoreLocaleBundle("zh-CN"));
+      const text = container.textContent?.replaceAll(/\s/gu, "");
+      expect(text).toContain("工作了50秒");
+      fireEvent.click(screen.getByText("执行了 1 条命令，已编辑 1 个文件"));
+      expect(await screen.findByText("执行了")).toBeTruthy();
+      expect(await screen.findByText("git status")).toBeTruthy();
+      expect(screen.getByText("已编辑")).toBeTruthy();
+      expect(screen.getByText("user-agents.md")).toBeTruthy();
+    } finally {
+      act(() => {
+        setPreferredLocale(original);
+      });
+    }
+  });
+
   it("falls back to the per-kind glyph when the presentation names an unknown glyph", () => {
     const markup = toMarkup(
       <ThreadTimelineRows

@@ -1197,6 +1197,16 @@
     "parent": "父對話",
     "parentThread": "父對話"
   },
+  "core-contributions-parent-thread": {
+    "collapseFork": "收合來源對話",
+    "collapseParent": "收合父對話",
+    "fork": "分支自 {title}",
+    "forkCard": "分支自：{title}",
+    "forkDetails": "此對話分支自 {title}。",
+    "parent": "父對話 {title}",
+    "parentCard": "父對話：{title}",
+    "parentDetails": "此對話的父對話是 {title}。"
+  },
   "core-contributions-parent-thread-picker": {
     "assignParentThread": "指派父對話",
     "loadingThreads": "正在載入對話…",

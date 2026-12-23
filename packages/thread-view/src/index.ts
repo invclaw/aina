@@ -14,17 +14,12 @@ export {
 } from "./timeline-row-title.js";
 export {
   EN_TIMELINE_TEXT,
-  englishTimelineText,
   formatTimelineDuration,
-  resolveTimelineText,
-  timelineCountText,
   timelineStatusText,
   timelineSummaryStatusText,
 } from "./timeline-text.js";
 export type {
-  TimelineCountNoun,
   TimelineTextKey,
-  TimelineTextParams,
   TimelineTextTranslate,
 } from "./timeline-text.js";
 export { hasTimelineExplorationIntent } from "./timeline-activity-intents.js";

@@ -1197,6 +1197,16 @@
     "parent": "父会话",
     "parentThread": "父会话"
   },
+  "core-contributions-parent-thread": {
+    "collapseFork": "收起来源会话",
+    "collapseParent": "收起父会话",
+    "fork": "复刻自 {title}",
+    "forkCard": "复刻自：{title}",
+    "forkDetails": "此会话复刻自 {title}。",
+    "parent": "父会话 {title}",
+    "parentCard": "父会话：{title}",
+    "parentDetails": "此会话的父会话是 {title}。"
+  },
   "core-contributions-parent-thread-picker": {
     "assignParentThread": "分配父会话",
     "loadingThreads": "正在加载会话…",

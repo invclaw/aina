@@ -1014,15 +1014,19 @@ describe("localized timeline titles", () => {
   it("uses the supplied translator for compact exploration activity titles", () => {
     const translate = translator({
       "activity.read.completed": "已读取",
+      "status.error": "错误",
+      "status.decoration.statusOnly": "（{status}）",
     });
     const row = {
       ...commandRow(),
+      status: "error",
       activityIntents: [readIntent("src/app.ts")],
     } satisfies TimelineCommandWorkRow;
 
     const titles = buildTimelineActivityIntentTitles(row, { translate });
 
     expect(titles[0]?.title.segments[0]?.text).toBe("已读取");
+    expect(titles[0]?.title.plain).toContain("（错误）");
   });
 
   it("uses the supplied translator for status decoration text", () => {

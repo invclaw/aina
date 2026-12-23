@@ -371,23 +371,19 @@ interface MakeTitleArgs {
   action?: TimelineTitleAction | null;
 }
 
+type TimelineTitleParts = Omit<TimelineTitle, "plain">;
+
 function makeTitle({
   segments,
   decorations = [],
   tone = "default",
   action = null,
-}: MakeTitleArgs): TimelineTitle {
-  return {
-    segments,
-    decorations,
-    tone,
-    action,
-    plain: renderTitlePlain(segments, decorations),
-  };
+}: MakeTitleArgs): TimelineTitleParts {
+  return { segments, decorations, tone, action };
 }
 
-function localizeTitlePlain(
-  title: TimelineTitle,
+function withPlainText(
+  title: TimelineTitleParts,
   translate: TimelineTextTranslate,
 ): TimelineTitle {
   return {
@@ -486,7 +482,7 @@ function presentedTitle({
   content,
   plainContent,
   em = true,
-}: PresentedTitleArgs): TimelineTitle {
+}: PresentedTitleArgs): TimelineTitleParts {
   const resolvedContent = content === undefined ? presentation.title : content;
   const segments: TimelineTitleSegment[] = [
     segment(presentationLabel(presentation, status), {
@@ -526,7 +522,7 @@ function describedCommandTitle(
   row: TimelineCommandWorkRow,
   description: string,
   status: TimelineRowStatus,
-): TimelineTitle {
+): TimelineTitleParts {
   return makeTitle({
     segments: [
       segment(description, { shimmer: status === "pending", truncate: true }),
@@ -541,7 +537,7 @@ function describedCommandTitle(
 function mapExecutionTitle(
   row: TimelineExecutionWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   const status = displayStatus({
     approvalStatus: row.approvalStatus,
     status: row.status,
@@ -680,7 +676,7 @@ function mapExecutionTitle(
 function mapSingleExplorationIntentTitle(
   row: TimelineExplorationWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle | null {
+): TimelineTitleParts | null {
   if (!hasTimelineExplorationIntent(row)) {
     return null;
   }
@@ -779,7 +775,7 @@ function mapSingleExplorationIntentTitle(
 function mapFileChangeTitle(
   row: TimelineFileChangeWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   const status = displayStatus({
     approvalStatus: row.approvalStatus,
     status: row.status,
@@ -870,7 +866,7 @@ function mapFileChangeTitle(
 function mapWebSearchTitle(
   row: TimelineWebSearchWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   if (row.presentation) {
     return presentedTitle({
       presentation: row.presentation,
@@ -921,7 +917,7 @@ function mapWebSearchTitle(
 function mapWebFetchTitle(
   row: TimelineWebFetchWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   if (row.presentation) {
     return presentedTitle({
       presentation: row.presentation,
@@ -968,7 +964,7 @@ function mapWebFetchTitle(
 function mapImageViewTitle(
   row: TimelineImageViewWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   const fallbackPresentation: TimelineRowPresentation = {
     label: {
       pending: text("image.view.pending"),
@@ -989,7 +985,7 @@ function mapImageViewTitle(
 function mapImageGenerationTitle(
   row: TimelineImageGenerationWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   if (row.presentation) {
     return presentedTitle({
       presentation: row.presentation,
@@ -1068,7 +1064,7 @@ function toolWithCallsVerbForStatus(
 function mapToolWithCallsTitle(
   row: TimelineViewDelegationWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   if (row.presentation) {
     return presentedTitle({
       presentation: row.presentation,
@@ -1094,7 +1090,7 @@ function mapBackgroundScriptCallTitle(
   row: TimelineViewDelegationWorkRow,
   script: NonNullable<TimelineViewDelegationWorkRow["backgroundScript"]>,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   if (script.status === "pending") {
     const about =
       row.presentation === undefined
@@ -1134,7 +1130,7 @@ function mapBackgroundScriptCallTitle(
 function mapDelegationTitle(
   row: TimelineViewDelegationWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   if (row.backgroundScript !== null) {
     return mapBackgroundScriptCallTitle(row, row.backgroundScript, text);
   }
@@ -1255,7 +1251,7 @@ function backgroundAgentVerbForStatus(
 function mapBackgroundCommandTitle(
   row: TimelineViewWorkflowWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   const verb = backgroundCommandVerbForStatus(row.status, text);
   return makeTitle({
     segments: [
@@ -1271,7 +1267,7 @@ function mapBackgroundCommandTitle(
 function mapBackgroundAgentTitle(
   row: TimelineViewWorkflowWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   const verb = backgroundAgentVerbForStatus(row.status, text);
   return makeTitle({
     segments: [
@@ -1287,7 +1283,7 @@ function mapBackgroundAgentTitle(
 function mapWorkflowTitle(
   row: TimelineViewWorkflowWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   if (isBackgroundCommandTaskType(row.taskType)) {
     return mapBackgroundCommandTitle(row, text);
   }
@@ -1315,7 +1311,7 @@ function mapWorkflowTitle(
 function mapFileEditApprovalTitle(
   row: TimelineFileEditApprovalWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   switch (row.lifecycle) {
     case "waiting":
       return makeTitle({
@@ -1342,7 +1338,7 @@ function mapFileEditApprovalTitle(
 function mapPermissionGrantApprovalTitle(
   row: TimelinePermissionGrantApprovalWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   const toolName = row.target.toolName;
   const reason =
     row.statusReason !== null && row.statusReason.trim().length > 0
@@ -1432,7 +1428,7 @@ function mapPermissionGrantApprovalTitle(
 function mapApprovalTitle(
   row: TimelineApprovalWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   switch (row.approvalKind) {
     case "file-edit":
       return mapFileEditApprovalTitle(row, text);
@@ -1473,7 +1469,7 @@ function singleQuestionAnswerSummary(
 function mapQuestionTitle(
   row: TimelineQuestionViewWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   const question = singleQuestion(row);
   const subject = question
     ? segment(question.prompt, { em: true, truncate: true })
@@ -1534,7 +1530,7 @@ function mapQuestionTitle(
   }
 }
 
-function mapFormTitle(row: TimelineFormViewWorkRow): TimelineTitle {
+function mapFormTitle(row: TimelineFormViewWorkRow): TimelineTitleParts {
   const { presentation } = row;
   switch (row.lifecycle) {
     case "pending":
@@ -1562,7 +1558,7 @@ function mapFormTitle(row: TimelineFormViewWorkRow): TimelineTitle {
 function mapFileReadTitle(
   row: TimelineFileReadWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   if (row.presentation) {
     return presentedTitle({
       presentation: row.presentation,
@@ -1627,7 +1623,7 @@ function searchContent(
 function mapSearchTitle(
   row: TimelineSearchWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   if (row.presentation) {
     return presentedTitle({
       presentation: row.presentation,
@@ -1664,7 +1660,7 @@ function activePlanStep(row: TimelinePlanStepsWorkRow): string | null {
 function mapPlanStepsTitle(
   row: TimelinePlanStepsWorkRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   const content = activePlanStep(row);
   if (row.presentation) {
     return presentedTitle({
@@ -1704,7 +1700,7 @@ function mapPlanStepsTitle(
   });
 }
 
-function mapExtensionTitle(row: TimelineExtensionWorkRow): TimelineTitle {
+function mapExtensionTitle(row: TimelineExtensionWorkRow): TimelineTitleParts {
   return presentedTitle({
     presentation: row.presentation,
     status: row.status,
@@ -1717,7 +1713,7 @@ function mapExtensionTitle(row: TimelineExtensionWorkRow): TimelineTitle {
 function mapWorkTitle(
   row: TimelineViewWorkRow,
   options: BuildTimelineRowTitleOptions,
-): TimelineTitle {
+): TimelineTitleParts {
   const text = resolveTimelineText(options.translate);
   const title = (() => {
     switch (row.workKind) {
@@ -1768,7 +1764,7 @@ function mapWorkTitle(
 function mapWorkSummaryTitle(
   row: TimelineWorkSummaryRow,
   options: BuildTimelineRowTitleOptions,
-): TimelineTitle {
+): TimelineTitleParts {
   const isActive =
     row.kind === "bundle-summary" && options.isActiveLatestBundle === true;
   const current =
@@ -1829,7 +1825,7 @@ function mapWorkSummaryTitle(
 function mapTurnTitle(
   row: TimelineViewTurnRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   const isPending = row.status === "pending";
   const durationDeco = isPending
     ? durationDecoration(row.startedAt, row.completedAt, { em: true })
@@ -1924,7 +1920,7 @@ function parentChangeThreadName(row: TimelineParentChangeSystemRow): string {
 function mapParentChangeSystemTitle(
   row: TimelineParentChangeSystemRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   const assignment = row.parentChange;
   const shimmer = row.status === "pending";
   const verb = ownershipChangeVerbText(assignment.action, text);
@@ -1975,7 +1971,7 @@ function mapParentChangeSystemTitle(
 function mapSystemTitle(
   row: TimelineSystemViewRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   const hasError = row.systemKind === "error" || row.status === "error";
   if (row.systemKind === "operation" && row.operationKind === "parent-change") {
     return mapParentChangeSystemTitle(row, text);
@@ -2030,7 +2026,7 @@ function mapSystemTitle(
 function mapConversationTitle(
   row: TimelineConversationViewRow,
   text: TimelineTextTranslate,
-): TimelineTitle {
+): TimelineTitleParts {
   return makeTitle({
     segments: [
       segment(
@@ -2050,9 +2046,8 @@ function mapTimelineActivityIntentTitle({
   pending,
   failureStatus,
   badges,
-  translate,
+  translate: text,
 }: BuildTimelineActivityIntentTitleArgs): TimelineTitle {
-  const text = resolveTimelineText(translate);
   const detail = formatTimelineActivityIntentDetailParts({
     intent,
     pathMode: "compact",
@@ -2080,7 +2075,7 @@ function mapTimelineActivityIntentTitle({
     ...badges,
     ...(failureStatus ? [statusDecoration(failureStatus, null)] : []),
   ];
-  return makeTitle({ segments, decorations });
+  return withPlainText(makeTitle({ segments, decorations }), text);
 }
 
 export function buildTimelineActivityIntentTitles(
@@ -2173,7 +2168,5 @@ export function buildTimelineRowTitle(
         return assertNever(row);
     }
   })();
-  return options.translate === undefined
-    ? title
-    : localizeTitlePlain(title, text);
+  return withPlainText(title, text);
 }

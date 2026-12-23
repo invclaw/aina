@@ -210,13 +210,13 @@ export const EN_TIMELINE_TEXT = {
 } as const;
 
 export type TimelineTextKey = keyof typeof EN_TIMELINE_TEXT;
-export type TimelineTextParams = Readonly<Record<string, string | number>>;
+type TimelineTextParams = Readonly<Record<string, string | number>>;
 export type TimelineTextTranslate = (
   key: TimelineTextKey,
   params?: TimelineTextParams,
 ) => string;
 
-export const englishTimelineText: TimelineTextTranslate = (key, params) =>
+const englishTimelineText: TimelineTextTranslate = (key, params) =>
   formatMessage(EN_TIMELINE_TEXT[key], params);
 
 export function resolveTimelineText(
@@ -225,7 +225,7 @@ export function resolveTimelineText(
   return translate ?? englishTimelineText;
 }
 
-export type TimelineCountNoun =
+type TimelineCountNoun =
   | "command"
   | "error"
   | "file"

@@ -12,7 +12,11 @@ import {
 import type { ComponentProps, CSSProperties } from "react";
 import { useComposedRefs } from "@radix-ui/react-compose-refs";
 import { TimelineImageGallery } from "./TimelineImageGallery";
-import { useThreadTimelineTextTranslate } from "./thread-timeline-text-i18n";
+import {
+  TimelineTextContext,
+  threadTimelineTextI18n,
+  useThreadTimelineTextTranslate,
+} from "./thread-timeline-text-i18n";
 import type {
   ActiveTurnDisplay,
   PromptInput,
@@ -312,7 +316,7 @@ interface ActiveSummaryTreatmentArgs {
 interface TimelineRowTitleRenderStateArgs extends ActiveSummaryTreatmentArgs {
   compactActivityIntents: boolean;
   rollUpIdleLabel: string | undefined;
-  translate?: TimelineTextTranslate;
+  translate: TimelineTextTranslate;
 }
 
 const TimelineRollUpIdleLabelContext = createContext<string | undefined>(
@@ -406,7 +410,7 @@ function buildTimelineRowTitleRenderState({
 }: TimelineRowTitleRenderStateArgs): TimelineRowTitleRenderState {
   if (compactActivityIntents && shouldRenderCompactActivityIntentRows(row)) {
     const titles = buildTimelineActivityIntentTitles(row, {
-      ...(translate !== undefined ? { translate } : {}),
+      translate,
     });
     if (titles.length > 0) {
       return {
@@ -423,7 +427,7 @@ function buildTimelineRowTitleRenderState({
       scopeActive,
     }),
     rollUpIdleLabel,
-    ...(translate !== undefined ? { translate } : {}),
+    translate,
   });
   return {
     kind: "row-title",
@@ -2378,10 +2382,13 @@ function TimelineRowsList({
 }
 
 function ThreadTimelineRowsComponent(props: ThreadTimelineRowsProps) {
+  const { t } = threadTimelineTextI18n.useTranslate();
   const ownerKey = props.threadId ?? props.timelineRows[0]?.threadId ?? "";
   return (
     <TimelineImageGallery key={ownerKey}>
-      <ThreadTimelineRowsForTimelineView {...props} />
+      <TimelineTextContext.Provider value={t}>
+        <ThreadTimelineRowsForTimelineView {...props} />
+      </TimelineTextContext.Provider>
     </TimelineImageGallery>
   );
 }
