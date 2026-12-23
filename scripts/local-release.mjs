@@ -675,6 +675,180 @@ function publishToGitHub({
   ).trim();
 }
 
+function installedSource(installDir) {
+  try {
+    return JSON.parse(readFileSync(join(installDir, "release.json"), "utf8"))
+      .source;
+  } catch {
+    return null;
+  }
+}
+
+export function databaseMigrationsChanged(repoRoot, fromSha, toSha) {
+  if (!fromSha) return true;
+  return (
+    spawnSync(
+      "git",
+      ["diff", "--quiet", fromSha, toSha, "--", "packages/db/drizzle"],
+      { cwd: repoRoot, stdio: "ignore" },
+    ).status !== 0
+  );
+}
+
+export function buildCutoverScript({
+  unit,
+  dropInPath,
+  configPath,
+  cliScript,
+  targetDir,
+  sourceSha,
+  expectedVer,
+  cliBackup,
+  resultFile,
+  logFile,
+  cliHome,
+  dataDir,
+  bindHost,
+  serverPort,
+  daemonPort,
+  cutoverId,
+  backupDatabase,
+}) {
+  return `#!/usr/bin/env bash
+set -euo pipefail
+UNIT=${shellQuote(unit)}
+DROPIN=${shellQuote(dropInPath)}
+CONFIG=${shellQuote(configPath)}
+CLI_SCRIPT=${shellQuote(cliScript)}
+NEW_DIR=${shellQuote(targetDir)}
+EXPECTED_SHA=${shellQuote(sourceSha)}
+EXPECTED_VER=${shellQuote(expectedVer)}
+CLI_BACKUP=${shellQuote(cliBackup)}
+RESULT_FILE=${shellQuote(resultFile)}
+LOG_FILE=${shellQuote(logFile)}
+CLI_HOME=${shellQuote(cliHome)}
+DATA_DIR=${shellQuote(dataDir)}
+DB_BACKUPS=${shellQuote(join(dataDir, "db-backups"))}
+DB_BACKUP=${shellQuote(join(dataDir, "db-backups", cutoverId))}
+BACKUP_DATABASE=${backupDatabase ? 1 : 0}
+DB_BACKED_UP=0
+NEW_SERVICE_STARTED=0
+
+exec > >(tee -a "$LOG_FILE") 2>&1
+UNIT_CGROUP="$(systemctl show "$UNIT" -p ControlGroup --value)"
+SELF_CGROUP="$(cat /proc/self/cgroup)"
+if [ -n "$UNIT_CGROUP" ] && printf '%s\\n' "$SELF_CGROUP" | grep -Fq "$UNIT_CGROUP"; then
+  echo "Refusing cutover from inside target unit cgroup: $UNIT_CGROUP"
+  exit 1
+fi
+
+OLD_DROPIN="$(cat "$DROPIN")"
+NEW_DROPIN="[Service]
+WorkingDirectory=${targetDir}
+ExecStart=
+ExecStart=${targetDir}/bin/bb-app --data-dir ${dataDir} --server-bind-host ${bindHost} --server-port ${serverPort} --host-daemon-port ${daemonPort}
+OOMPolicy=continue
+"
+
+backup_database() {
+  mkdir -p "$DB_BACKUPS" && chmod 700 "$DB_BACKUPS" && mkdir "$DB_BACKUP" || return 1
+  local file
+  for file in bb.db bb.db-wal; do
+    if [ "$file" = bb.db ] || [ -e "$DATA_DIR/$file" ]; then
+      cp --reflink=auto --preserve=all "$DATA_DIR/$file" "$DB_BACKUP/$file" || return 1
+    fi
+  done
+  DB_BACKED_UP=1
+}
+
+restore_database() {
+  mkdir "$DB_BACKUP/failed-upgrade" || return 1
+  local file
+  for file in bb.db-shm bb.db-wal bb.db; do
+    if [ -e "$DATA_DIR/$file" ]; then
+      mv "$DATA_DIR/$file" "$DB_BACKUP/failed-upgrade/$file" || return 1
+    fi
+  done
+  for file in bb.db-wal bb.db; do
+    if [ -e "$DB_BACKUP/$file" ]; then
+      mv "$DB_BACKUP/$file" "$DATA_DIR/$file" || return 1
+    fi
+  done
+}
+
+prune_database_backups() {
+  [ -d "$DB_BACKUPS" ] || return 0
+  find "$DB_BACKUPS" -mindepth 1 -maxdepth 1 ! -name "$(basename "$DB_BACKUP")" -exec rm -rf {} + || echo "Could not remove older database backups in $DB_BACKUPS"
+}
+
+rollback() {
+  local reason="$1"
+  systemctl stop "$UNIT" || true
+  local cli_restore="ok"
+  if ! "${targetDir}/bin/node" "$CLI_SCRIPT" restore "$CONFIG" "$NEW_DIR" "$CLI_BACKUP"; then
+    cli_restore="failed"
+  fi
+  printf '%s\\n' "$OLD_DROPIN" > "$DROPIN"
+  systemctl daemon-reload
+  local db_restore="not_needed"
+  if [ "$DB_BACKED_UP" -eq 1 ] && [ "$NEW_SERVICE_STARTED" -eq 1 ]; then
+    db_restore="ok"
+    restore_database || db_restore="failed"
+  elif [ "$BACKUP_DATABASE" -eq 1 ]; then
+    rm -rf "$DB_BACKUP" || true
+  fi
+  if [ "$db_restore" != "failed" ]; then
+    systemctl start "$UNIT" || true
+  fi
+  sleep 5
+  local old_active
+  old_active="$(systemctl is-active "$UNIT" || true)"
+  printf '{"status":"rolled_back","reason":"%s","cliRestore":"%s","databaseRestore":"%s","oldServiceState":"%s"}\\n' "$reason" "$cli_restore" "$db_restore" "$old_active" > "$RESULT_FILE"
+  exit 1
+}
+
+mkdir -p "$(dirname "$CLI_BACKUP")"
+rm -rf "$CLI_BACKUP"
+systemctl stop "$UNIT"
+if [ "$BACKUP_DATABASE" -eq 1 ]; then
+  backup_database || rollback "database_backup_failed"
+  prune_database_backups
+fi
+"${targetDir}/bin/node" "$CLI_SCRIPT" install "$CONFIG" "$NEW_DIR" "$CLI_BACKUP" || rollback "machine_cli_install_failed"
+printf '%s\\n' "$NEW_DROPIN" > "$DROPIN"
+systemctl daemon-reload
+NEW_SERVICE_STARTED=1
+systemctl start "$UNIT" || rollback "systemd_start_failed"
+
+HEALTH_OK=0
+for i in $(seq 1 45); do
+  if curl -fsS "http://${bindHost}:${serverPort}/health" >/dev/null 2>&1 && curl -fsS "http://${bindHost}:${daemonPort}/health" >/dev/null 2>&1; then
+    HEALTH_OK=1
+    break
+  fi
+  sleep 2
+done
+[ "$HEALTH_OK" -eq 1 ] || rollback "health_check_timeout"
+
+VERSION_JSON="$(curl -fsS "http://${bindHost}:${serverPort}/api/v1/system/version")" || rollback "version_endpoint_failed"
+"${targetDir}/bin/node" -e 'const v=JSON.parse(process.argv[1]); if(v.currentCommit!==process.argv[2]||v.currentVersion!==process.argv[3]) process.exit(1);' "$VERSION_JSON" "$EXPECTED_SHA" "$EXPECTED_VER" || rollback "version_mismatch"
+"${targetDir}/bin/node" "$CLI_SCRIPT" verify "$CONFIG" "$NEW_DIR" || rollback "machine_cli_verify_failed"
+CLEAN_CLI_VER="$(env -i HOME="$CLI_HOME" PATH="$CLI_HOME/.local/bin:/usr/bin:/bin" bb --version 2>&1 || true)"
+printf '%s\\n' "$CLEAN_CLI_VER" | grep -Fq "$EXPECTED_VER" || rollback "clean_env_cli_version_mismatch"
+
+sleep 5
+ACTIVE_STATE="$(systemctl show "$UNIT" -p ActiveState --value)"
+NRESTARTS="$(systemctl show "$UNIT" -p NRestarts --value)"
+WORKDIR="$(systemctl show "$UNIT" -p WorkingDirectory --value)"
+[ "$ACTIVE_STATE" = "active" ] && [ "$NRESTARTS" = "0" ] && [ "$WORKDIR" = "$NEW_DIR" ] || rollback "systemd_post_gate_failed"
+
+"${targetDir}/bin/node" -e 'const fs=require("node:fs"); const p=process.argv[1]; const c=JSON.parse(fs.readFileSync(p,"utf8")); c.service.repoPath=process.argv[2]; fs.writeFileSync(p,JSON.stringify(c,null,2)+"\\n");' "$CONFIG" "$NEW_DIR"
+prune_database_backups
+[ "$DB_BACKED_UP" -eq 1 ] || DB_BACKUP=""
+printf '{"status":"succeeded","targetDir":"%s","expectedSha":"%s","expectedVersion":"%s","cleanCliVersion":"%s","databaseBackup":"%s"}\\n' "$NEW_DIR" "$EXPECTED_SHA" "$EXPECTED_VER" "$CLEAN_CLI_VER" "$DB_BACKUP" > "$RESULT_FILE"
+`;
+}
+
 function scheduleLinuxInstall({
   repoRoot,
   outputDir,
@@ -719,86 +893,29 @@ function scheduleLinuxInstall({
   const cliBackup = join(installBaseDir, "rollback", `cli-backup-${cutoverId}`);
   const unitName = `bb-cutover-${cutoverId}`;
 
-  const scriptBody = `#!/usr/bin/env bash
-set -euo pipefail
-UNIT=${shellQuote(unit)}
-DROPIN=${shellQuote(dropInPath)}
-CONFIG=${shellQuote(configPath)}
-CLI_SCRIPT=${shellQuote(cliScript)}
-NEW_DIR=${shellQuote(targetDir)}
-EXPECTED_SHA=${shellQuote(sourceSha)}
-EXPECTED_VER=${shellQuote(expectedVer)}
-CLI_BACKUP=${shellQuote(cliBackup)}
-RESULT_FILE=${shellQuote(resultFile)}
-LOG_FILE=${shellQuote(logFile)}
-CLI_HOME=${shellQuote(cliHome)}
-
-exec > >(tee -a "$LOG_FILE") 2>&1
-UNIT_CGROUP="$(systemctl show "$UNIT" -p ControlGroup --value)"
-SELF_CGROUP="$(cat /proc/self/cgroup)"
-if [ -n "$UNIT_CGROUP" ] && printf '%s\\n' "$SELF_CGROUP" | grep -Fq "$UNIT_CGROUP"; then
-  echo "Refusing cutover from inside target unit cgroup: $UNIT_CGROUP"
-  exit 1
-fi
-
-OLD_DROPIN="$(cat "$DROPIN")"
-NEW_DROPIN="[Service]
-WorkingDirectory=${targetDir}
-ExecStart=
-ExecStart=${targetDir}/bin/bb-app --data-dir ${dataDir} --server-bind-host ${bindHost} --server-port ${serverPort} --host-daemon-port ${daemonPort}
-OOMPolicy=continue
-"
-
-rollback() {
-  local reason="$1"
-  systemctl stop "$UNIT" || true
-  local cli_restore="ok"
-  if ! "${targetDir}/bin/node" "$CLI_SCRIPT" restore "$CONFIG" "$NEW_DIR" "$CLI_BACKUP"; then
-    cli_restore="failed"
-  fi
-  printf '%s\\n' "$OLD_DROPIN" > "$DROPIN"
-  systemctl daemon-reload
-  systemctl start "$UNIT" || true
-  sleep 5
-  local old_active
-  old_active="$(systemctl is-active "$UNIT" || true)"
-  printf '{"status":"rolled_back","reason":"%s","cliRestore":"%s","oldServiceState":"%s"}\\n' "$reason" "$cli_restore" "$old_active" > "$RESULT_FILE"
-  exit 1
-}
-
-mkdir -p "$(dirname "$CLI_BACKUP")"
-rm -rf "$CLI_BACKUP"
-systemctl stop "$UNIT"
-"${targetDir}/bin/node" "$CLI_SCRIPT" install "$CONFIG" "$NEW_DIR" "$CLI_BACKUP" || rollback "machine_cli_install_failed"
-printf '%s\\n' "$NEW_DROPIN" > "$DROPIN"
-systemctl daemon-reload
-systemctl start "$UNIT" || rollback "systemd_start_failed"
-
-HEALTH_OK=0
-for i in $(seq 1 45); do
-  if curl -fsS "http://${bindHost}:${serverPort}/health" >/dev/null 2>&1 && curl -fsS "http://${bindHost}:${daemonPort}/health" >/dev/null 2>&1; then
-    HEALTH_OK=1
-    break
-  fi
-  sleep 2
-done
-[ "$HEALTH_OK" -eq 1 ] || rollback "health_check_timeout"
-
-VERSION_JSON="$(curl -fsS "http://${bindHost}:${serverPort}/api/v1/system/version")" || rollback "version_endpoint_failed"
-"${targetDir}/bin/node" -e 'const v=JSON.parse(process.argv[1]); if(v.currentCommit!==process.argv[2]||v.currentVersion!==process.argv[3]) process.exit(1);' "$VERSION_JSON" "$EXPECTED_SHA" "$EXPECTED_VER" || rollback "version_mismatch"
-"${targetDir}/bin/node" "$CLI_SCRIPT" verify "$CONFIG" "$NEW_DIR" || rollback "machine_cli_verify_failed"
-CLEAN_CLI_VER="$(env -i HOME="$CLI_HOME" PATH="$CLI_HOME/.local/bin:/usr/bin:/bin" bb --version 2>&1 || true)"
-printf '%s\\n' "$CLEAN_CLI_VER" | grep -Fq "$EXPECTED_VER" || rollback "clean_env_cli_version_mismatch"
-
-sleep 5
-ACTIVE_STATE="$(systemctl show "$UNIT" -p ActiveState --value)"
-NRESTARTS="$(systemctl show "$UNIT" -p NRestarts --value)"
-WORKDIR="$(systemctl show "$UNIT" -p WorkingDirectory --value)"
-[ "$ACTIVE_STATE" = "active" ] && [ "$NRESTARTS" = "0" ] && [ "$WORKDIR" = "$NEW_DIR" ] || rollback "systemd_post_gate_failed"
-
-"${targetDir}/bin/node" -e 'const fs=require("node:fs"); const p=process.argv[1]; const c=JSON.parse(fs.readFileSync(p,"utf8")); c.service.repoPath=process.argv[2]; fs.writeFileSync(p,JSON.stringify(c,null,2)+"\\n");' "$CONFIG" "$NEW_DIR"
-printf '{"status":"succeeded","targetDir":"%s","expectedSha":"%s","expectedVersion":"%s","cleanCliVersion":"%s"}\\n' "$NEW_DIR" "$EXPECTED_SHA" "$EXPECTED_VER" "$CLEAN_CLI_VER" > "$RESULT_FILE"
-`;
+  const scriptBody = buildCutoverScript({
+    unit,
+    dropInPath,
+    configPath,
+    cliScript,
+    targetDir,
+    sourceSha,
+    expectedVer,
+    cliBackup,
+    resultFile,
+    logFile,
+    cliHome,
+    dataDir,
+    bindHost,
+    serverPort,
+    daemonPort,
+    cutoverId,
+    backupDatabase: databaseMigrationsChanged(
+      repoRoot,
+      installedSource(cfg.service.repoPath),
+      sourceSha,
+    ),
+  });
 
   writeFileSync(cutoverScript, scriptBody);
   chmodSync(cutoverScript, 0o755);
