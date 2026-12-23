@@ -1,14 +1,21 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { Provider } from "jotai";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { defaultAppSettings } from "@bb/domain";
 import type { PluginHomepageSectionProps } from "@get-bb/plugin-sdk/app";
-import { makeProjectWithThreadsResponse } from "@/test/fixtures/projects";
+import { applyProjectCreateResult } from "@/hooks/cache-owners/project-cache-owner";
+import { compactSidebarNavigationQueryKey } from "@/hooks/queries/query-keys";
+import { selectRootComposeProject } from "@/lib/root-compose-selection";
+import {
+  makeProjectResponse,
+  makeSidebarBootstrapResponse,
+  makeProjectWithThreadsResponse,
+} from "@/test/fixtures/projects";
 import { resetFixedPanelTabsStateForTest } from "@/lib/fixed-panel-tabs";
 import {
   resetPluginSlotStoreForTest,
@@ -131,32 +138,6 @@ vi.mock("@/lib/bb-desktop", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/bb-desktop")>()),
   isDesktopBrowserAvailable: () => true,
 }));
-vi.mock("@/hooks/queries/sidebar-navigation-query", () => ({
-  useSidebarNavigation: () => ({
-    data: {
-      sections: [],
-      projects: [
-        makeProjectWithThreadsResponse({
-          id: "proj_alpha",
-          name: "Alpha",
-          sources: [],
-        }),
-      ],
-      personalProject: makeProjectWithThreadsResponse({
-        id: "personal",
-        kind: "personal",
-        name: "Personal",
-        sources: [],
-        threads: [],
-      }),
-    },
-    isError: false,
-    isLoading: false,
-    isPending: false,
-    isSuccess: true,
-    isPlaceholderData: false,
-  }),
-}));
 vi.mock("@/hooks/queries/host-queries", () => ({
   useHosts: () => ({ data: [] }),
   selectHosts: <T,>(hosts: T[] | undefined) => hosts ?? [],
@@ -172,7 +153,7 @@ vi.mock("@/hooks/queries/system-queries", () => ({
     data: {
       primaryHostId: "host_contract",
       generalSettings: defaultAppSettings,
-      experiments: { serverRoutes: false },
+      experiments: { serverRoutes: false, sidebarPagination: true },
     },
   }),
   useSystemExecutionOptions: () => ({
@@ -291,17 +272,26 @@ function renderNewThreadScreen(sink: ContractStateSink) {
     ],
     { initialEntries: ["/"] },
   );
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(
+    compactSidebarNavigationQueryKey(),
+    makeSidebarBootstrapResponse({
+      projects: [
+        makeProjectWithThreadsResponse({ id: "proj_alpha", name: "Alpha" }),
+      ],
+    }),
+  );
+  const store = createStore();
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      <Provider>
+    <QueryClientProvider client={queryClient}>
+      <Provider store={store}>
         <RouterProvider router={router} />
       </Provider>
     </QueryClientProvider>,
   );
+  return { queryClient, store };
 }
 
 function HomepageProjectProbe({ projectId }: PluginHomepageSectionProps) {
@@ -322,6 +312,17 @@ describe("New thread screen homepage sections", () => {
         }),
       ),
     );
+  });
+
+  it("keeps the newly created project selected before the paginated sidebar refreshes", async () => {
+    const { queryClient, store } = renderNewThreadScreen({ current: null });
+    const homepage = await screen.findByTestId("homepage-project");
+    const project = makeProjectResponse({ id: "proj_new" });
+    act(() => {
+      applyProjectCreateResult({ queryClient, project });
+      selectRootComposeProject(store, project.id);
+    });
+    await waitFor(() => expect(homepage.textContent).toBe(project.id));
   });
 
   it.each([
