@@ -26,13 +26,17 @@ Each machine builds only its own native platform artifact (`linux-x64`, `linux-a
    - Pass `--tag fork-vX.Y.Z-YYYYMMDD.N` to target a specific tag (required when appending a second machine's native build to an existing release).
    - On Linux, pass `--no-sdk` to skip the universal Plugin SDK tarball if only upgrading the local host runtime.
 3. **Install onto the local Linux service (when requested/authorized)**:
+   - On a new machine, copy `config/local-aggregate-web.example.json` to the ignored `config/local-aggregate-web.json` and fill in the running service's values.
+   - Set `machineCli.home` and `machineCli.dataDir` to the CLI user's home and enrollment directory when `bb` came from the machine installer. Omit `machineCli` when `~/.local/bin/bb` runs the release package directly and you install as that user.
    - Confirm `bb settings show --json` has `generalSettings.resumeThreadsAfterRestart == true` before scheduling a cutover from inside a BB thread.
    - Run with `--install` to extract to `~/.local/opt/bb/bb-<tag>-linux-<arch>`, validate via `scripts/fork-cutover.mjs` and `scripts/fork-machine-cli.mjs check`, and schedule an independent `systemd-run` cutover with automatic rollback:
      ```sh
      node scripts/local-release.mjs --install
      ```
    - When the database migrations differ from the installed release, the cutover copies the stopped `bb.db` to `<dataDir>/db-backups/<cutover-id>` before upgrading. Allow downtime and free space for that copy. Rollback restores it and keeps the failed upgrade's database beside it. Only the newest backup is kept, and the next successful install removes it.
-   - After BB restarts and resumes this thread, inspect the cutover result JSON, `/health`, `/api/v1/system/version`, clean-env `bb --version`, `bb status`, and `bb plugin list`, then remove the completed transient systemd unit and cutover script (see the `local-aggregate-deploy` skill for post-cutover checks).
+   - The automatic backup leaves out plugin data and configuration. If the upgrade changes them, back them up before running `--install`.
+   - After BB restarts and resumes this thread, inspect the cutover result JSON, `/health`, `/api/v1/system/version`, clean-env `bb --version`, `bb status`, and `bb plugin list`, then remove the completed transient systemd unit and cutover script.
+   - Then follow the [external plugin update checklist](../../../docs/feature-index.md#updating-external-plugins).
 4. **Publish to GitHub Releases (when requested/authorized)**:
    - The tag goes to `origin`. The release defaults to `invclaw/aina`. For a different fork, pass `--repo <owner/repo>` matching that checkout's origin.
    - Run with `--publish` (optionally `--draft` while assembling assets across Linux, macOS, and Windows machines):

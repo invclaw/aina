@@ -271,7 +271,7 @@ it("falls back to full Linux coverage for unknown PR paths and reports unmapped 
 }, 30_000);
 
 it.each([
-  ".bb/skills/local-aggregate-deploy/SKILL.md",
+  ".bb/skills/local-release/SKILL.md",
   "docs/migration/capability-disposition.md",
   "scripts/safari/rule.mjs",
   "scripts/fork-release/smoke-webkit16.mjs",

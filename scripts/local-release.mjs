@@ -16,6 +16,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { desktopVersion } from "./fork-release/windows-desktop.mjs";
 
+const PROGRESS_STDIO = ["inherit", 2, 2];
 const TAG_PATTERN =
   /^fork-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-([1-9][0-9]{7})\.([1-9][0-9]*)$/u;
 
@@ -557,7 +558,7 @@ function collectProducedAssets({
     execFileSync(
       process.execPath,
       ["scripts/fork-release/verify-sdk.mjs", outputDir, tag, sourceSha],
-      { cwd: worktreeDir, stdio: "inherit" },
+      { cwd: worktreeDir, stdio: PROGRESS_STDIO },
     );
     const stem = `bb-plugin-sdk-${tag}`;
     assets.push(
@@ -588,7 +589,7 @@ function publishToGitHub({
       GITHUB_SHA: sourceSha,
       RELEASE_TAG: tag,
     },
-    stdio: "inherit",
+    stdio: PROGRESS_STDIO,
   });
   const notesPath = join(outputDir, "release-notes.md");
   writeFileSync(
@@ -629,13 +630,13 @@ function publishToGitHub({
         "--notes-file",
         notesPath,
       ],
-      { stdio: "inherit" },
+      { stdio: PROGRESS_STDIO },
     );
   }
   execFileSync(
     "gh",
     ["release", "upload", tag, "-R", repoSlug, ...assets, "--clobber"],
-    { stdio: "inherit" },
+    { stdio: PROGRESS_STDIO },
   );
   if (!draft) {
     execFileSync(
@@ -649,7 +650,7 @@ function publishToGitHub({
         "--draft=false",
         "--latest=false",
       ],
-      { stdio: "inherit" },
+      { stdio: PROGRESS_STDIO },
     );
   }
   if (hostTarget.kind === "windows-desktop" && !draft) {
@@ -664,7 +665,7 @@ function publishToGitHub({
       {
         cwd: repoRoot,
         env: { ...process.env, GH_REPO: repoSlug },
-        stdio: "inherit",
+        stdio: PROGRESS_STDIO,
       },
     );
   }
@@ -864,17 +865,17 @@ function scheduleLinuxInstall({
   mkdirSync(installBaseDir, { recursive: true });
   rmSync(targetDir, { recursive: true, force: true });
   execFileSync("tar", ["-xzf", archive, "-C", installBaseDir], {
-    stdio: "inherit",
+    stdio: PROGRESS_STDIO,
   });
   execFileSync(
     process.execPath,
     ["scripts/fork-cutover.mjs", configPath, targetDir, sourceSha],
-    { cwd: repoRoot, stdio: "inherit" },
+    { cwd: repoRoot, stdio: PROGRESS_STDIO },
   );
   const cliNode = join(targetDir, "bin/node");
   const cliScript = resolve(repoRoot, "scripts/fork-machine-cli.mjs");
   execFileSync(cliNode, [cliScript, "check", configPath, targetDir], {
-    stdio: "inherit",
+    stdio: PROGRESS_STDIO,
   });
 
   const cfg = JSON.parse(readFileSync(configPath, "utf8"));
@@ -929,7 +930,7 @@ function scheduleLinuxInstall({
       "/bin/bash",
       cutoverScript,
     ],
-    { stdio: "inherit" },
+    { stdio: PROGRESS_STDIO },
   );
   return {
     unitName,
@@ -1067,7 +1068,7 @@ function main() {
     execFileSync(
       "git",
       ["worktree", "add", "--detach", worktreeDir, sourceSha],
-      { cwd: repoRoot, stdio: "inherit" },
+      { cwd: repoRoot, stdio: PROGRESS_STDIO },
     );
     const useIsolated =
       process.platform === "linux" &&

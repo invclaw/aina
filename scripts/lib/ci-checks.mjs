@@ -6,7 +6,6 @@ export const FORK_MAINTENANCE_PATTERNS = [
   "scripts/**",
   ".github/workflows/fork-*.yml",
   ".github/actions/**",
-  ".bb/skills/local-aggregate-deploy/**",
   "apps/desktop/**",
   "packages/bb-app/**",
   "packages/plugin-sdk/**",
@@ -540,7 +539,6 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
         node([
           "--test",
           "scripts/upstream-review.test.mjs",
-          ".bb/skills/local-aggregate-deploy/scripts/verify-package-source.test.mjs",
           "scripts/daily-security.test.mjs",
           "scripts/ci-status.test.mjs",
           "scripts/local-ci.test.mjs",
@@ -558,7 +556,6 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       semantic: semanticCheck({
         scripts: [
           "scripts/upstream-review.test.mjs",
-          ".bb/skills/local-aggregate-deploy/scripts/verify-package-source.test.mjs",
           "scripts/daily-security.test.mjs",
           "scripts/ci-status.test.mjs",
           "scripts/local-ci.test.mjs",
