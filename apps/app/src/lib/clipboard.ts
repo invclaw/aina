@@ -4,7 +4,10 @@ import { useCopiedFeedback } from "@bb/shared-ui/copy-button";
 import { appToast } from "@/components/ui/app-toast";
 import { getBbDesktopInfo } from "@/lib/bb-desktop";
 import { getNativeShell } from "@/lib/native-shell/native-shell";
-import { buildMessageClipboardHtml } from "./message-clipboard";
+import {
+  buildMessageClipboardHtml,
+  isSafeMessageClipboardImageUrl,
+} from "./message-clipboard";
 
 interface CopyToClipboardOptions {
   successMessage?: string | null;
@@ -64,26 +67,23 @@ export interface ClipboardContent {
   imageUrls?: readonly string[];
 }
 
+function normalizeClipboardImageUrls(urls: readonly string[]): string[] {
+  return urls.map((url) => url.trim()).filter((url) => url.length > 0);
+}
+
 function resolveClipboardImageUrls(content: {
   imageUrl?: string;
   imageUrls?: readonly string[];
 }): string[] {
-  if (content.imageUrls && content.imageUrls.length > 0) {
-    return [...content.imageUrls];
+  const fromList =
+    content.imageUrls !== undefined
+      ? normalizeClipboardImageUrls(content.imageUrls)
+      : [];
+  if (fromList.length > 0) {
+    return fromList;
   }
-  if (content.imageUrl !== undefined) {
-    return [content.imageUrl];
-  }
-  return [];
-}
-
-function isSameOriginHttpImageUrl(image: URL): boolean {
-  return (
-    image.origin === window.location.origin &&
-    ["http:", "https:"].includes(image.protocol) &&
-    !image.username &&
-    !image.password
-  );
+  const single = content.imageUrl?.trim();
+  return single ? [single] : [];
 }
 
 async function writeWithDesktopClipboard(
@@ -174,25 +174,33 @@ async function copyTextAndImagesToClipboard(
   text: string,
   imageUrls: readonly string[],
 ): Promise<boolean> {
-  const firstImageUrl = imageUrls[0];
-  if (firstImageUrl === undefined) {
+  if (imageUrls.length === 0) {
     return false;
   }
   const shell = getNativeShell();
-  let parsedImages: URL[];
+  let parsedEntries: Array<{ raw: string; parsed: URL }>;
   try {
-    parsedImages = imageUrls.map((url) => new URL(url, window.location.href));
+    parsedEntries = imageUrls.map((raw) => ({
+      raw,
+      parsed: new URL(raw, window.location.href),
+    }));
   } catch {
     return false;
   }
-  const absoluteImageUrls = parsedImages.map((image) => image.href);
+  const absoluteImageUrls = parsedEntries.map((entry) => entry.parsed.href);
   const firstAbsoluteImageUrl = absoluteImageUrls[0]!;
   const shouldWriteHtml = text.length > 0 || absoluteImageUrls.length > 1;
   const html = shouldWriteHtml
     ? buildMessageClipboardHtml(text, absoluteImageUrls)
     : "";
   if (html && shell?.copyRichText) {
-    if (!parsedImages.every(isSameOriginHttpImageUrl)) return false;
+    if (
+      !parsedEntries.every((entry) =>
+        isSafeMessageClipboardImageUrl(entry.parsed),
+      )
+    ) {
+      return false;
+    }
     try {
       const result = await shell.copyRichText(text, html);
       return z.object({ copied: z.literal(true) }).safeParse(result).success;
@@ -217,7 +225,11 @@ async function copyTextAndImagesToClipboard(
   }
 
   try {
-    const imageBlob = fetchClipboardImage(firstImageUrl);
+    const sameOriginEntries = parsedEntries.filter((entry) =>
+      isSafeMessageClipboardImageUrl(entry.parsed),
+    );
+    const primaryEntry = sameOriginEntries[0] ?? parsedEntries[0]!;
+    const imageBlob = fetchClipboardImage(primaryEntry.raw);
     void imageBlob.catch(() => undefined);
     const clipboardData: Record<string, Blob | Promise<Blob>> = {
       "image/png": imageBlob,
@@ -225,12 +237,12 @@ async function copyTextAndImagesToClipboard(
     if (text.length > 0) {
       clipboardData["text/plain"] = new Blob([text], { type: "text/plain" });
     }
-    const sameOriginImageUrls = parsedImages
-      .filter(isSameOriginHttpImageUrl)
-      .map((image) => image.href);
     const webHtmlUrls =
-      sameOriginImageUrls.length > 0 ? sameOriginImageUrls : absoluteImageUrls;
-    const webHtml = shouldWriteHtml
+      sameOriginEntries.length > 0
+        ? sameOriginEntries.map((entry) => entry.parsed.href)
+        : absoluteImageUrls;
+    const shouldWriteWebHtml = text.length > 0 || webHtmlUrls.length > 1;
+    const webHtml = shouldWriteWebHtml
       ? buildMessageClipboardHtml(text, webHtmlUrls)
       : "";
     if (webHtml.length > 0) {

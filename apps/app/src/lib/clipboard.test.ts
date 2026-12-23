@@ -445,6 +445,101 @@ describe("copyToClipboardWithToast", () => {
     expect(writeText).toHaveBeenCalledWith("Mixed");
   });
 
+  it("prefers the first same-origin image for web clipboard PNG and HTML when a message mixes foreign and local images", async () => {
+    const clipboardData: Record<string, Blob | Promise<Blob>>[] = [];
+    class TestClipboardItem {
+      constructor(data: Record<string, Blob | Promise<Blob>>) {
+        clipboardData.push(data);
+      }
+    }
+    const write = vi.fn(async () => {
+      await Promise.all(
+        Object.values(clipboardData[0] ?? {}).map((value) =>
+          Promise.resolve(value),
+        ),
+      );
+    });
+    vi.stubGlobal("ClipboardItem", TestClipboardItem);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response("local-first", {
+        headers: { "Content-Type": "image/png" },
+        status: 200,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write },
+    });
+
+    await expect(
+      copyToClipboardWithToast("Mixed web copy", {
+        imageUrls: [
+          "https://other.example/remote.png",
+          "/attachments/local-1.png",
+          "/attachments/local-2.png",
+        ],
+      }),
+    ).resolves.toBe(true);
+
+    expect(write).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith("/attachments/local-1.png");
+    const htmlBlob = await Promise.resolve(clipboardData[0]?.["text/html"]);
+    const expectedLocalUrls = [
+      new URL("/attachments/local-1.png", window.location.href).href,
+      new URL("/attachments/local-2.png", window.location.href).href,
+    ];
+    expect(readMessageClipboardHtml((await htmlBlob?.text()) ?? "")).toEqual({
+      version: 1,
+      text: "Mixed web copy",
+      imageUrl: expectedLocalUrls[0],
+      imageUrls: expectedLocalUrls,
+    });
+  });
+
+  it("ignores blank image URLs instead of resolving the current page URL", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    installClipboard(writeText);
+
+    await expect(
+      copyToClipboardWithToast("Only text", { imageUrl: "   " }),
+    ).resolves.toBe(true);
+    expect(writeText).toHaveBeenCalledWith("Only text");
+
+    const clipboardData: Record<string, Blob | Promise<Blob>>[] = [];
+    class TestClipboardItem {
+      constructor(data: Record<string, Blob | Promise<Blob>>) {
+        clipboardData.push(data);
+      }
+    }
+    const write = vi.fn(async () => {
+      await Promise.all(
+        Object.values(clipboardData[0] ?? {}).map((value) =>
+          Promise.resolve(value),
+        ),
+      );
+    });
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response("img", {
+        headers: { "Content-Type": "image/png" },
+        status: 200,
+      }),
+    );
+    vi.stubGlobal("ClipboardItem", TestClipboardItem);
+    vi.stubGlobal("fetch", fetchMock);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write, writeText },
+    });
+
+    await expect(
+      copyToClipboardWithToast("Cleaned", {
+        imageUrls: ["", "   ", "/attachments/valid.png"],
+      }),
+    ).resolves.toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith("/attachments/valid.png");
+  });
+
   it("writes an attached image when the message has no text", async () => {
     const clipboardData: Record<string, Blob | Promise<Blob>>[] = [];
     const write = vi.fn(async () => {
