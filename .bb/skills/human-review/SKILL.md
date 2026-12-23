@@ -1,6 +1,6 @@
 ---
 name: human-review
-description: Help a person review someone else's PR by explaining the top-level design, challenging whether the need is real and the complexity is justified, then judging platform fit and release risk. Excludes implementation-level bug hunting.
+description: Review someone else's PR at the level of top-level design. Use when the user wants to decide whether a PR is worth doing, should merge or is ready to release. Not for bug hunting or line-by-line code review.
 disable-model-invocation: true
 triggers: [user]
 ---
