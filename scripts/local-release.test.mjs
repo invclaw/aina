@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { parseNpmPackFilename } from "./fork-release/package-runtime.mjs";
 import {
   buildCutoverScript,
@@ -352,3 +353,114 @@ await test("databaseMigrationsChanged backs up unless migrations are known to ma
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+await test(
+  "--json --install prints only the report on stdout",
+  linuxOnly,
+  () => {
+    const root = mkdtempSync(join(tmpdir(), "bb-release-json-test-"));
+    const repo = join(root, "repo");
+    const bin = join(root, "home/.local/bin");
+    const tag = "fork-v1.0.0-20260101.1";
+    const release = `bb-${tag}-linux-${process.arch}`;
+    const files = {
+      "packages/bb-app/package.json": '{"version":"1.0.0"}',
+      "scripts/fork-release/tag.sh": "",
+      "scripts/ensure-native-modules.mjs": "",
+      "scripts/fork-release/enhanced/launch.test.mjs": "",
+      "scripts/fork-release/smoke-runtime.mjs": "",
+      "scripts/fork-cutover.mjs": 'console.log("cutover plan");',
+      "scripts/fork-machine-cli.mjs": "",
+      "scripts/fork-release/package-runtime.mjs": `
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+const out = process.argv[3];
+const archive = out + "/${release}.tar.gz";
+mkdirSync("${release}/bin", { recursive: true });
+writeFileSync("${release}/bin/node", "#!/bin/sh\\necho cli check\\n");
+chmodSync("${release}/bin/node", 0o755);
+execFileSync("tar", ["-czf", archive, "${release}"]);
+const hash = createHash("sha256").update(readFileSync(archive)).digest("hex");
+writeFileSync(archive + ".sha256", hash + "  ${release}.tar.gz\\n");
+`,
+    };
+    const env = {
+      ...process.env,
+      HOME: join(root, "home"),
+      PATH: `${bin}:${process.env.PATH}`,
+      GIT_CONFIG_GLOBAL: "/dev/null",
+    };
+    delete env.WEBKIT16_PLAYWRIGHT_PATH;
+    const git = (...args) => {
+      const child = spawnSync(
+        "git",
+        [
+          "-c",
+          "user.name=t",
+          "-c",
+          "user.email=t@example.com",
+          "-c",
+          "core.hooksPath=/dev/null",
+          ...args,
+        ],
+        { cwd: repo, env, encoding: "utf8" },
+      );
+      assert.equal(child.status, 0, child.stderr);
+    };
+    try {
+      mkdirSync(bin, { recursive: true });
+      for (const name of ["claude", "pnpm", "systemd-run"]) {
+        writeFileSync(join(bin, name), `#!/bin/sh\necho ${name} output\n`);
+        chmodSync(join(bin, name), 0o755);
+      }
+      for (const [file, content] of Object.entries(files)) {
+        mkdirSync(join(repo, file, ".."), { recursive: true });
+        writeFileSync(join(repo, file), content);
+      }
+      const config = join(root, "config.json");
+      writeFileSync(
+        config,
+        JSON.stringify({
+          service: {
+            systemdUnit: "bb-test.service",
+            systemdDropInPath: join(root, "dropin"),
+            repoPath: join(root, "old"),
+            dataDir: join(root, "data"),
+            serverPort: 1,
+            hostDaemonPort: 2,
+          },
+        }),
+      );
+      git("init", "-q");
+      git("add", ".");
+      git("commit", "-qm", "fixture");
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+      const child = spawnSync(
+        process.execPath,
+        [
+          fileURLToPath(new URL("./local-release.mjs", import.meta.url)),
+          "--json",
+          "--install",
+          "--no-sdk",
+          "--skip-maintenance-tests",
+          "--tag",
+          tag,
+          "--config",
+          config,
+          "--install-dir",
+          join(root, "install"),
+        ],
+        { cwd: repo, env, encoding: "utf8" },
+      );
+      assert.equal(child.status, 0, child.stderr);
+      const report = JSON.parse(child.stdout);
+      assert.equal(report.ok, true);
+      assert.match(report.installPlan.unitName, /^bb-cutover-/);
+      assert.match(child.stderr, /cutover plan/);
+      assert.match(child.stderr, /systemd-run output/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);

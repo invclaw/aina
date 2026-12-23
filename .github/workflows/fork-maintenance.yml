@@ -6,7 +6,6 @@ on:
       - "scripts/**"
       - ".github/workflows/fork-*.yml"
       - ".github/actions/**"
-      - ".bb/skills/local-aggregate-deploy/**"
       - "apps/desktop/**"
       - "packages/bb-app/**"
       - "packages/plugin-sdk/**"
