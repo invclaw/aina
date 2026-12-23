@@ -26,7 +26,16 @@ Reach this section's conclusion before judging design details. A thorough propos
 - **Is the need real?** Who hits the problem, in what situation, how often, and on what evidence? What happens if nothing is done? Can an existing capability, setting or document solve it? Separate real pain from speculative needs and scope added along the way. Say so when evidence is thin.
 - **Is the complexity necessary?** Map each new state, abstraction, public interface, setting and parallel path to the problem it solves, and list anything unmatched as removable. Compare with doing nothing, reusing an existing mechanism and shipping the smallest useful scope, and state what each gives up. If no simpler path works, explain why the complexity is worth it.
 
-Choose one conclusion: worth doing, reduce the scope, use a simpler approach, or do not do it now. If the need does not hold up, lead with that and keep only what still affects the decision.
+Choose one conclusion: worth doing, reduce the scope, use a simpler approach, take the upstream implementation, or do not do it now. If the need does not hold up, lead with that and keep only what still affects the decision.
+
+### Forks: compare with upstream
+
+When the target repository is a fork, refresh the upstream refs, answer both questions and name the upstream revision checked. If upstream is unreachable, say this is unverified.
+
+- **Does upstream have an equivalent?** Search upstream's default branch, recent releases and open PRs by behavior, not just by name. Report equivalent, partly equivalent or none found, with commits or PRs. If something usable exists, compare picking it directly, picking it with small adaptations and building separately, including prerequisite commits and behavior differences.
+- **Will this make future upstream picks harder?** Check whether the change touches files upstream edits often, changes the meaning of an upstream interface, or takes version numbers or migration indexes that upstream also increments. Name the specific conflict points and consequences, and ways to diverge less, such as a separate plugin or new files.
+
+Present both conclusions, the options, their costs and your recommendation as a separate decision for the user. The user decides whether to take upstream's version or accept the divergence.
 
 ## Judge the design
 
@@ -40,7 +49,7 @@ Choose one conclusion: worth doing, reduce the scope, use a simpler approach, or
 
 ## Reply to the reviewer
 
-Open with the background, purpose and top-level design so someone who has not read the diff can restate the proposal. Follow immediately with whether the need is worth serving and the complexity necessary. Then judge platform fit, ownership and maintenance cost, followed by tests, compatibility and release risk. Cite the target repository's documents, contracts or verification records beside each key judgment and explain how they support it.
+Open with the background, purpose and top-level design so someone who has not read the diff can restate the proposal. Follow immediately with whether the need is worth serving and the complexity necessary. For a fork, include the upstream comparison and the trade-offs awaiting the user's decision. Then judge platform fit, ownership and maintenance cost, followed by tests, compatibility and release risk. Cite the target repository's documents, contracts or verification records beside each key judgment and explain how they support it.
 
 End with separate recommendations on merging and releasing, and the conditions that would change them. Keep only disputes that affect the decision, each with a recommendation and reason. Phrase clarifications as questions the user can send directly to the author. If there is no substantive conflict, say so. On a repeat review, check the latest revision and focus on why the previous conclusion changed.
 
