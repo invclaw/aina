@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createPortal } from "react-dom";
 import { buildMessageClipboardHtml } from "@/lib/message-clipboard";
+import { appToast } from "@/components/ui/app-toast";
 
 import { focusPaneComposer } from "@/lib/pane-composer-focus";
 import {
@@ -5251,15 +5252,19 @@ describe("ComposerBox prompt actions", () => {
     }
   });
 
-  it("attaches available images and falls back to the clipboard PNG when the first copied image fetch fails", async () => {
+  it("attaches available images, falls back to the clipboard PNG, and reports partial or full failure", async () => {
     const onAttachFiles = vi.fn().mockResolvedValue([]);
+    const errorToastSpy = vi
+      .spyOn(appToast, "error")
+      .mockImplementation(() => "");
     const imageUrls = [
       new URL("/attachments/1.png", window.location.href).href,
       new URL("/attachments/2.png", window.location.href).href,
       new URL("/attachments/3.png", window.location.href).href,
     ];
+    let failAll = false;
     const fetchImage = vi.fn().mockImplementation(async (input: string) => {
-      if (input === imageUrls[0] || input === imageUrls[1]) {
+      if (failAll || input === imageUrls[0] || input === imageUrls[1]) {
         return new Response("Not found", {
           status: 404,
           headers: { "content-type": "text/plain" },
@@ -5289,7 +5294,25 @@ describe("ComposerBox prompt actions", () => {
           expect.objectContaining({ name: "3.png", type: "image/png" }),
         ]),
       );
+      expect(errorToastSpy).toHaveBeenCalledWith(
+        "Some copied images could not be attached",
+      );
+
+      onAttachFiles.mockClear();
+      errorToastSpy.mockClear();
+      failAll = true;
+      pasteClipboard({
+        plainText: "All missing",
+        html: buildMessageClipboardHtml("All missing", imageUrls),
+      });
+      await waitFor(() =>
+        expect(errorToastSpy).toHaveBeenCalledWith(
+          "The copied images could not be attached",
+        ),
+      );
+      expect(onAttachFiles).not.toHaveBeenCalled();
     } finally {
+      errorToastSpy.mockRestore();
       globalThis.fetch = originalFetch;
     }
   });

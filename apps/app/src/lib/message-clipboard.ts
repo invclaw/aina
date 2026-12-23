@@ -17,9 +17,9 @@ const messageClipboardSchema = z
   })
   .strict();
 
-function isSafeSameOriginImageUrl(rawUrl: string): boolean {
+export function isSafeMessageClipboardImageUrl(rawUrl: string | URL): boolean {
   try {
-    const image = new URL(rawUrl);
+    const image = rawUrl instanceof URL ? rawUrl : new URL(rawUrl);
     return (
       image.origin === window.location.origin &&
       ["http:", "https:"].includes(image.protocol) &&
@@ -78,7 +78,7 @@ export function readMessageClipboardHtml(html: string) {
     if (!parsed.success) return null;
     const imageUrls = parsed.data.imageUrls ?? [parsed.data.imageUrl];
     if (imageUrls[0] !== parsed.data.imageUrl) return null;
-    if (!imageUrls.every(isSafeSameOriginImageUrl)) return null;
+    if (!imageUrls.every(isSafeMessageClipboardImageUrl)) return null;
     return {
       version: parsed.data.version,
       text: parsed.data.text,
