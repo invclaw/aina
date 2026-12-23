@@ -10,6 +10,7 @@ interface CopyToClipboardOptions {
   successMessage?: string | null;
   errorMessage?: string | null;
   imageUrl?: string;
+  imageUrls?: readonly string[];
 }
 
 async function convertImageBlobToPng(blob: Blob): Promise<Blob> {
@@ -60,6 +61,29 @@ export interface ClipboardContent {
   text: string;
   html?: string;
   imageUrl?: string;
+  imageUrls?: readonly string[];
+}
+
+function resolveClipboardImageUrls(content: {
+  imageUrl?: string;
+  imageUrls?: readonly string[];
+}): string[] {
+  if (content.imageUrls && content.imageUrls.length > 0) {
+    return [...content.imageUrls];
+  }
+  if (content.imageUrl !== undefined) {
+    return [content.imageUrl];
+  }
+  return [];
+}
+
+function isSameOriginHttpImageUrl(image: URL): boolean {
+  return (
+    image.origin === window.location.origin &&
+    ["http:", "https:"].includes(image.protocol) &&
+    !image.username &&
+    !image.password
+  );
 }
 
 async function writeWithDesktopClipboard(
@@ -135,8 +159,9 @@ function writeWithCopyCommand({ text, html }: ClipboardContent): boolean {
 export async function copyToClipboard(
   content: ClipboardContent,
 ): Promise<boolean> {
-  if (content.imageUrl !== undefined) {
-    return copyTextAndImageToClipboard(content.text, content.imageUrl);
+  const imageUrls = resolveClipboardImageUrls(content);
+  if (imageUrls.length > 0) {
+    return copyTextAndImagesToClipboard(content.text, imageUrls);
   }
   return (
     (await writeWithDesktopClipboard(content)) ||
@@ -145,22 +170,29 @@ export async function copyToClipboard(
   );
 }
 
-async function copyTextAndImageToClipboard(
+async function copyTextAndImagesToClipboard(
   text: string,
-  imageUrl: string,
+  imageUrls: readonly string[],
 ): Promise<boolean> {
+  const firstImageUrl = imageUrls[0];
+  if (firstImageUrl === undefined) {
+    return false;
+  }
   const shell = getNativeShell();
-  const image = new URL(imageUrl, window.location.href);
-  const absoluteImageUrl = image.href;
-  const html = text ? buildMessageClipboardHtml(text, absoluteImageUrl) : "";
+  let parsedImages: URL[];
+  try {
+    parsedImages = imageUrls.map((url) => new URL(url, window.location.href));
+  } catch {
+    return false;
+  }
+  const absoluteImageUrls = parsedImages.map((image) => image.href);
+  const firstAbsoluteImageUrl = absoluteImageUrls[0]!;
+  const shouldWriteHtml = text.length > 0 || absoluteImageUrls.length > 1;
+  const html = shouldWriteHtml
+    ? buildMessageClipboardHtml(text, absoluteImageUrls)
+    : "";
   if (html && shell?.copyRichText) {
-    if (
-      image.origin !== window.location.origin ||
-      !["http:", "https:"].includes(image.protocol) ||
-      image.username ||
-      image.password
-    )
-      return false;
+    if (!parsedImages.every(isSameOriginHttpImageUrl)) return false;
     try {
       const result = await shell.copyRichText(text, html);
       return z.object({ copied: z.literal(true) }).safeParse(result).success;
@@ -170,7 +202,7 @@ async function copyTextAndImageToClipboard(
   }
   if (shell?.copyTextAndImage) {
     try {
-      const result = await shell.copyTextAndImage(text, absoluteImageUrl);
+      const result = await shell.copyTextAndImage(text, firstAbsoluteImageUrl);
       return z.object({ copied: z.literal(true) }).safeParse(result).success;
     } catch {
       return false;
@@ -185,14 +217,24 @@ async function copyTextAndImageToClipboard(
   }
 
   try {
-    const imageBlob = fetchClipboardImage(imageUrl);
+    const imageBlob = fetchClipboardImage(firstImageUrl);
     void imageBlob.catch(() => undefined);
     const clipboardData: Record<string, Blob | Promise<Blob>> = {
       "image/png": imageBlob,
     };
     if (text.length > 0) {
       clipboardData["text/plain"] = new Blob([text], { type: "text/plain" });
-      clipboardData["text/html"] = new Blob([html], { type: "text/html" });
+    }
+    const sameOriginImageUrls = parsedImages
+      .filter(isSameOriginHttpImageUrl)
+      .map((image) => image.href);
+    const webHtmlUrls =
+      sameOriginImageUrls.length > 0 ? sameOriginImageUrls : absoluteImageUrls;
+    const webHtml = shouldWriteHtml
+      ? buildMessageClipboardHtml(text, webHtmlUrls)
+      : "";
+    if (webHtml.length > 0) {
+      clipboardData["text/html"] = new Blob([webHtml], { type: "text/html" });
     }
     await navigator.clipboard.write([new ClipboardItem(clipboardData)]);
     return true;
@@ -207,16 +249,26 @@ export async function copyToClipboardWithToast(
     successMessage = "Copied",
     errorMessage = "Failed to copy",
     imageUrl,
+    imageUrls,
   }: CopyToClipboardOptions = {},
 ): Promise<boolean> {
+  const resolvedImageUrls = resolveClipboardImageUrls({ imageUrl, imageUrls });
   const copied = await copyToClipboard(
-    imageUrl === undefined ? { text } : { text, imageUrl },
+    resolvedImageUrls.length === 0
+      ? { text }
+      : resolvedImageUrls.length === 1
+        ? { text, imageUrl: resolvedImageUrls[0] }
+        : { text, imageUrls: resolvedImageUrls },
   );
   if (copied) {
     if (successMessage) appToast.success(successMessage);
     return true;
   }
-  if (imageUrl && text && (await copyToClipboard({ text }))) {
+  if (
+    resolvedImageUrls.length > 0 &&
+    text &&
+    (await copyToClipboard({ text }))
+  ) {
     appToast.success("Copied text; image could not be copied");
     return true;
   }
@@ -233,18 +285,30 @@ export function useClipboardCopy({
   successMessage = null,
   errorMessage = "Failed to copy",
   imageUrl,
+  imageUrls,
 }: ClipboardCopyOptions) {
   const { copied, markCopied } = useCopiedFeedback();
 
   const copy = useCallback(async () => {
-    if ((!text && !imageUrl) || copied) return;
+    const hasImages =
+      resolveClipboardImageUrls({ imageUrl, imageUrls }).length > 0;
+    if ((!text && !hasImages) || copied) return;
     const success = await copyToClipboardWithToast(text, {
       successMessage,
       errorMessage,
       imageUrl,
+      imageUrls,
     });
     if (success) markCopied();
-  }, [text, imageUrl, copied, successMessage, errorMessage, markCopied]);
+  }, [
+    text,
+    imageUrl,
+    imageUrls,
+    copied,
+    successMessage,
+    errorMessage,
+    markCopied,
+  ]);
 
   return { copied, copy };
 }

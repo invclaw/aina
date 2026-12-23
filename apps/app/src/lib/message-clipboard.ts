@@ -2,40 +2,89 @@ import { PROMPT_ATTACHMENT_MAX_BYTES } from "@bb/domain";
 import { escapeHtmlText } from "@bb/text-utils";
 import { z } from "zod";
 
+const MAX_MESSAGE_CLIPBOARD_IMAGES = 50;
+
 const messageClipboardSchema = z
   .object({
     version: z.literal(1),
-    text: z.string().min(1).max(100000),
+    text: z.string().max(100000),
     imageUrl: z.url().max(4096),
+    imageUrls: z
+      .array(z.url().max(4096))
+      .min(1)
+      .max(MAX_MESSAGE_CLIPBOARD_IMAGES)
+      .optional(),
   })
   .strict();
 
+function isSafeSameOriginImageUrl(rawUrl: string): boolean {
+  try {
+    const image = new URL(rawUrl);
+    return (
+      image.origin === window.location.origin &&
+      ["http:", "https:"].includes(image.protocol) &&
+      !image.username &&
+      !image.password
+    );
+  } catch {
+    return false;
+  }
+}
+
+function decodePathnameSafely(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
 export function buildMessageClipboardHtml(
   text: string,
-  imageUrl: string,
+  imageUrlOrUrls: string | readonly string[],
 ): string {
-  const payload = JSON.stringify({ version: 1, text, imageUrl });
-  return `<meta name="bb-message" content="${escapeHtmlText(payload)}"><pre>${escapeHtmlText(text)}</pre><img src="${escapeHtmlText(imageUrl)}">`;
+  const imageUrls =
+    typeof imageUrlOrUrls === "string"
+      ? [imageUrlOrUrls]
+      : imageUrlOrUrls.slice(0, MAX_MESSAGE_CLIPBOARD_IMAGES);
+  const firstImageUrl = imageUrls[0];
+  if (firstImageUrl === undefined) {
+    return "";
+  }
+  const payload = JSON.stringify({
+    version: 1,
+    text,
+    imageUrl: firstImageUrl,
+    imageUrls,
+  });
+  const textHtml = text.length > 0 ? `<pre>${escapeHtmlText(text)}</pre>` : "";
+  const imagesHtml = imageUrls
+    .map((url) => `<img src="${escapeHtmlText(url)}">`)
+    .join("");
+  return `<div data-bb-message="${escapeHtmlText(payload)}">${textHtml}${imagesHtml}</div>`;
 }
 
 export function readMessageClipboardHtml(html: string) {
   if (html.length > 1000000) return null;
   const document = new DOMParser().parseFromString(html, "text/html");
-  const metadata = document.querySelector('meta[name="bb-message"]');
-  const raw = metadata?.getAttribute("content");
+  const raw =
+    document
+      .querySelector("[data-bb-message]")
+      ?.getAttribute("data-bb-message") ??
+    document.querySelector('meta[name="bb-message"]')?.getAttribute("content");
   if (!raw) return null;
   try {
     const parsed = messageClipboardSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return null;
-    const image = new URL(parsed.data.imageUrl);
-    if (
-      image.origin !== window.location.origin ||
-      !["http:", "https:"].includes(image.protocol) ||
-      image.username ||
-      image.password
-    )
-      return null;
-    return parsed.data;
+    const imageUrls = parsed.data.imageUrls ?? [parsed.data.imageUrl];
+    if (imageUrls[0] !== parsed.data.imageUrl) return null;
+    if (!imageUrls.every(isSafeSameOriginImageUrl)) return null;
+    return {
+      version: parsed.data.version,
+      text: parsed.data.text,
+      imageUrl: parsed.data.imageUrl,
+      imageUrls,
+    };
   } catch {
     return null;
   }
@@ -74,7 +123,8 @@ export async function readMessageClipboardImage(
   }
   if (size === 0) throw new Error("Copied image is empty");
   const url = new URL(imageUrl);
-  const path = url.searchParams.get("path") ?? url.pathname;
+  const path =
+    url.searchParams.get("path") ?? decodePathnameSafely(url.pathname);
   const name = path.split("/").at(-1) || "copied-image";
   return new File(chunks, name, { type });
 }

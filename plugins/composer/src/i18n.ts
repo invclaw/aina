@@ -36,6 +36,9 @@ export const EN_COMPOSER_MESSAGES = {
   searchingMentions: "Searching mentions…",
   failedLoadCommands: "Failed to load commands",
   failedLoadSuggestions: "Failed to load suggestions",
+  copiedImageAttachFailed: "The copied image could not be attached",
+  copiedImagesAttachFailed: "The copied images could not be attached",
+  someCopiedImagesAttachFailed: "Some copied images could not be attached",
 } satisfies Record<string, string>;
 
 export type ComposerMessages = Readonly<typeof EN_COMPOSER_MESSAGES>;
