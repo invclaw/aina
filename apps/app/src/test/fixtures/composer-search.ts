@@ -107,6 +107,7 @@ function useFakeCommandSuggestions(
   composerSearchQueries.command(args.query, args.activeTrigger);
   return {
     suggestions: [...commandSuggestions],
+    frequentSkills: [],
     isLoading: false,
     isRefreshing: false,
     isError: false,

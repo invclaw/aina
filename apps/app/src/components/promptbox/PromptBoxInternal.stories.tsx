@@ -793,7 +793,11 @@ function WithLiveSkillsRow() {
           ...IDLE_STORY_COMMAND_SEARCH,
           status: "ready",
           groups: groupCommandSuggestions(
-            orderCommandSuggestions(filterLiveCommands(query.text), query.text),
+            orderCommandSuggestions(
+              filterLiveCommands(query.text),
+              query.text,
+              [],
+            ),
           ),
         };
       }}

@@ -1282,6 +1282,13 @@
       "when": 1797693013069,
       "tag": "0182_antigravity_upgrades",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "6",
+      "when": 1797995489590,
+      "tag": "0183_skill_prompt_history_index",
+      "breakpoints": true
     }
   ]
 }

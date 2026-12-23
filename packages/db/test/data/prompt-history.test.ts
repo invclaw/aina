@@ -1,11 +1,12 @@
 import { createMigratedConnection } from "../../src/testing.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PromptHistoryScope, PromptInput } from "@bb/domain";
 import {
   createProject,
   createPromptHistoryEntry,
   createThread,
   listPromptHistoryPage,
+  listSkillPromptHistoryRows,
   listStoredProjectPromptHistoryRows,
   listStoredThreadPromptHistoryRows,
   markThreadDeleted,
@@ -70,6 +71,65 @@ function insert(
 ) {
   return createPromptHistoryEntry(db, args);
 }
+
+describe("skill prompt history query", () => {
+  it("reads only messages that mention a skill, through the partial index", () => {
+    const { db, firstProject, firstThread } = setup();
+    const mention = (source: "skill" | "command"): PromptInput => ({
+      type: "text",
+      text: "/retro",
+      mentions: [
+        {
+          start: 0,
+          end: 6,
+          resource: {
+            kind: "command",
+            trigger: "/",
+            name: "retro",
+            source,
+            origin: "user",
+            label: "retro",
+            argumentHint: null,
+          },
+        },
+      ],
+    });
+    [
+      mention("skill"),
+      mention("skill"),
+      mention("command"),
+      text('"source":"skill"'),
+    ].forEach((input, index) =>
+      insert(db, {
+        projectId: firstProject.id,
+        threadId: firstThread.id,
+        scope: "thread",
+        requestSequence: index + 1,
+        createdAt: (index + 1) * 10,
+        input: [input],
+      }),
+    );
+
+    const prepare = vi.spyOn(db.$client, "prepare");
+    expect(
+      listSkillPromptHistoryRows(db, { since: 15 }).map((row) => row.createdAt),
+    ).toEqual([20]);
+    const query = prepare.mock.calls
+      .map(([statement]) => statement)
+      .find((statement) => statement.includes("instr("));
+    prepare.mockRestore();
+
+    expect(
+      db.$client.prepare(`EXPLAIN QUERY PLAN ${query}`).all(15, PROMPT_HISTORY_ENTRY_MAX_BYTES),
+    ).toEqual([
+      expect.objectContaining({
+        detail: expect.stringContaining(
+          "USING INDEX prompt_history_entries_skill_created_idx",
+        ),
+      }),
+    ]);
+  });
+});
 
 describe("prompt history page query", () => {
   it("pages every project and thread newest first, breaking ties by sequence and id", () => {

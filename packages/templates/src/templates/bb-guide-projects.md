@@ -53,6 +53,9 @@ Discovery:
                                           --json reports contentEncoding)
   bb project commands <id> --provider <id>
                                           List commands and skills
+                                          (frequentSkills: up to five skills
+                                          you picked in the most threads
+                                          lately, first in the / menu)
     --machine <id-or-name>                Target project source machine
     --host <id-or-name>                   Alias for --machine
     --environment <id>                    Target environment folder

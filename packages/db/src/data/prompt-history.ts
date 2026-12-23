@@ -1,6 +1,6 @@
 import { acquireProjectAttachmentOwnership } from "./project-attachments.js";
 import { projectAttachmentPaths } from "@bb/domain";
-import { and, desc, eq, isNull, placeholder, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, placeholder, sql } from "drizzle-orm";
 import {
   PROMPT_HISTORY_ENTRY_LIMIT,
   type PromptHistoryScope,
@@ -160,6 +160,36 @@ export function listStoredThreadPromptHistoryRows(
   return prepareCachedQuery(db, prepareStoredThreadPromptHistoryRows).all({
     limit: rawPromptHistoryRowLimit(args.limit),
     threadId: args.threadId,
+  });
+}
+
+const prepareSkillPromptHistoryRows = (db: DbQueryConnection) =>
+  db
+    .select({
+      createdAt: promptHistoryEntries.createdAt,
+      input: promptHistoryEntries.input,
+      projectId: promptHistoryEntries.projectId,
+      threadId: promptHistoryEntries.threadId,
+    })
+    .from(promptHistoryEntries)
+    .where(
+      and(
+        gte(promptHistoryEntries.createdAt, placeholder("since")),
+        promptHistoryEntryWithinSizeLimit,
+        sql`instr(${promptHistoryEntries.input}, '"source":"skill"') > 0`,
+      ),
+    )
+    .prepare();
+
+export function listSkillPromptHistoryRows(
+  db: DbQueryConnection,
+  args: { since: number },
+): Pick<
+  StoredPromptHistoryEntryRow,
+  "createdAt" | "input" | "projectId" | "threadId"
+>[] {
+  return prepareCachedQuery(db, prepareSkillPromptHistoryRows).all({
+    since: args.since,
   });
 }
 
