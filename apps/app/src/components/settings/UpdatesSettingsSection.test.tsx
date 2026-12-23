@@ -1503,6 +1503,46 @@ The published lede.
     });
   });
 
+  it("updates provider profiles that share an executable once", () => {
+    useDesktopUpdateInfoMock.mockReturnValue({
+      desktopApi: null,
+      desktopInfo: null,
+      isDesktop: false,
+    });
+    const laptop = makeHost({ id: "host_1", name: "laptop" });
+    const codex = makeUpdateIssue({ provider: "codex" });
+    const work: ProviderCliActionableIssue = {
+      ...codex,
+      provider: "codex-work",
+      status: { ...codex.status, displayName: "Codex · Work" },
+      fingerprint: "codex-work:outdated",
+    };
+    const machine = makeMachine({ host: laptop, issues: [codex, work] });
+    useUpdateInventoryMock.mockReturnValue(
+      makeInventory({
+        machines: [
+          {
+            ...machine,
+            providerStatus: {
+              ...machine.providerStatus,
+              "codex-work": work.status,
+            },
+          },
+        ],
+        actionableCount: 2,
+        hasAttention: true,
+      }),
+    );
+
+    renderSection();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Update all 1 CLI tool" }),
+    );
+    expect(startInstallMock.mock.calls).toEqual([
+      [{ hostId: "host_1", issue: codex }],
+    ]);
+  });
+
   it("updates tracking plugins from the Plugins section and leaves blocked ones alone", async () => {
     useWebApp();
     startPluginUpdateMock.mockImplementation(async (pluginId: string) => ({
