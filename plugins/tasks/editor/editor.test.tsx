@@ -39,6 +39,13 @@ function getEditorSurface(container: HTMLElement): HTMLElement {
   return surface;
 }
 
+function callHandlePaste(editor: Editor, event: ClipboardEvent): boolean {
+  const { handlePaste } = editor.options.editorProps;
+  return Boolean(
+    Reflect.apply(handlePaste!, editor.view, [editor.view, event, null]),
+  );
+}
+
 function roundTrip(markdown: string): string {
   const editor = new Editor({
     extensions: createEditorExtensions(),
@@ -513,24 +520,20 @@ describe("TasksEditor component", () => {
         onEditorReady={(ready) => (editor = ready)}
       />,
     );
-    const { handlePaste, handleDrop } = editor!.options.editorProps;
+    const { handleDrop } = editor!.options.editorProps;
     const file = new File(["png"], "shot.png", { type: "image/png" });
 
     const pasteEvent = {
       clipboardData: { files: [file] },
     } as unknown as ClipboardEvent;
-    expect(
-      handlePaste!.call(editor!.view, editor!.view, pasteEvent, null as never),
-    ).toBe(true);
+    expect(callHandlePaste(editor!, pasteEvent)).toBe(true);
     expect(onAttachFiles).toHaveBeenCalledWith([file]);
     expect(onUploadImage).not.toHaveBeenCalled();
 
     const textPaste = {
       clipboardData: { files: [] },
     } as unknown as ClipboardEvent;
-    expect(
-      handlePaste!.call(editor!.view, editor!.view, textPaste, null as never),
-    ).toBe(false);
+    expect(callHandlePaste(editor!, textPaste)).toBe(false);
 
     const preventDefault = vi.fn();
     const dropEvent = {
