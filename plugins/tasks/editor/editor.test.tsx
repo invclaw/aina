@@ -504,7 +504,7 @@ describe("TasksEditor component", () => {
     const onAttachFiles = vi.fn();
     const onUploadImage = vi.fn();
     let editor: Editor | null = null;
-    renderEditor(
+    const screen = renderEditor(
       <TasksEditor
         value=""
         onChange={() => undefined}
@@ -513,41 +513,33 @@ describe("TasksEditor component", () => {
         onEditorReady={(ready) => (editor = ready)}
       />,
     );
-    const { handlePaste, handleDrop } = editor!.options.editorProps;
+    const surface = getEditorSurface(screen.container);
     const file = new File(["png"], "shot.png", { type: "image/png" });
 
-    const pasteEvent = {
-      clipboardData: { files: [file] },
-    } as unknown as ClipboardEvent;
-    expect(
-      handlePaste!.call(editor!.view, editor!.view, pasteEvent, null as never),
-    ).toBe(true);
-    expect(onAttachFiles).toHaveBeenCalledWith([file]);
-    expect(onUploadImage).not.toHaveBeenCalled();
+    fireEvent.paste(surface, {
+      clipboardData: { files: [file], getData: () => "" },
+    });
+    expect(onAttachFiles).toHaveBeenCalledTimes(1);
+    expect(onAttachFiles).toHaveBeenLastCalledWith([file]);
 
-    const textPaste = {
-      clipboardData: { files: [] },
-    } as unknown as ClipboardEvent;
-    expect(
-      handlePaste!.call(editor!.view, editor!.view, textPaste, null as never),
-    ).toBe(false);
+    fireEvent.paste(surface, {
+      clipboardData: {
+        files: [],
+        getData: (type: string) => (type === "text/plain" ? "plain text" : ""),
+      },
+    });
+    expect(surface.textContent).toContain("plain text");
+    expect(onAttachFiles).toHaveBeenCalledTimes(1);
 
-    const preventDefault = vi.fn();
-    const dropEvent = {
-      dataTransfer: { files: [file] },
-      preventDefault,
-    } as unknown as DragEvent;
-    expect(
-      handleDrop!.call(
-        editor!.view,
-        editor!.view,
-        dropEvent,
-        null as never,
-        false,
-      ),
-    ).toBe(true);
-    expect(preventDefault).toHaveBeenCalled();
+    const dropPosition = { pos: 1, inside: -1, affinity: 1 as const };
+    vi.spyOn(editor!.view, "posAtCoords").mockReturnValue(dropPosition);
+    const dropAllowed = fireEvent.drop(surface, {
+      dataTransfer: { files: [file], getData: () => "" },
+    });
+    expect(dropAllowed).toBe(false);
     expect(onAttachFiles).toHaveBeenCalledTimes(2);
+    expect(onAttachFiles).toHaveBeenLastCalledWith([file]);
+    expect(onUploadImage).not.toHaveBeenCalled();
   });
 
   it("replaces the document when the value prop changes externally", async () => {
