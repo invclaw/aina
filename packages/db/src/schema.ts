@@ -1238,6 +1238,9 @@ export const promptHistoryEntries = sqliteTable(
       table.requestSequence,
       table.id,
     ),
+    index("prompt_history_entries_skill_created_idx")
+      .on(table.createdAt)
+      .where(sql`instr(${table.input}, '"source":"skill"') > 0`),
     index("prompt_history_entries_thread_scope_created_idx").on(
       table.threadId,
       table.scope,
