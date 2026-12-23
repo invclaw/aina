@@ -209,10 +209,13 @@ describe("copyToClipboardWithToast", () => {
 
     const [text, html] = request.mock.calls[0] ?? [];
     expect(text).toBe("A photo");
+    const expectedUrl = new URL("/attachments/photo.png", window.location.href)
+      .href;
     expect(readMessageClipboardHtml(html)).toEqual({
       version: 1,
       text: "A photo",
-      imageUrl: new URL("/attachments/photo.png", window.location.href).href,
+      imageUrl: expectedUrl,
+      imageUrls: [expectedUrl],
     });
     expect(write).not.toHaveBeenCalled();
     expect(toastMocks.success).toHaveBeenCalledWith("Copied");
@@ -307,6 +310,139 @@ describe("copyToClipboardWithToast", () => {
     expect(await copiedImageBlob?.text()).toBe("image");
     const textBlob = await Promise.resolve(clipboardData[0]?.["text/plain"]);
     expect(await textBlob?.text()).toBe("A photo");
+  });
+
+  it("writes message text and all attached image URLs in HTML alongside the first PNG", async () => {
+    const clipboardData: Record<string, Blob | Promise<Blob>>[] = [];
+    class TestClipboardItem {
+      constructor(data: Record<string, Blob | Promise<Blob>>) {
+        clipboardData.push(data);
+      }
+    }
+    const write = vi.fn(async () => {
+      await Promise.all(
+        Object.values(clipboardData[0] ?? {}).map((value) =>
+          Promise.resolve(value),
+        ),
+      );
+    });
+    vi.stubGlobal("ClipboardItem", TestClipboardItem);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response("first-image", {
+        headers: { "Content-Type": "image/png" },
+        status: 200,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write },
+    });
+
+    const urls = [
+      "/attachments/1.png",
+      "/attachments/2.png",
+      "/attachments/3.png",
+      "/attachments/4.png",
+    ];
+    await expect(
+      copyToClipboardWithToast("Compare all four", { imageUrls: urls }),
+    ).resolves.toBe(true);
+
+    expect(write).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith("/attachments/1.png");
+    const htmlBlob = await Promise.resolve(clipboardData[0]?.["text/html"]);
+    const html = await htmlBlob?.text();
+    const expectedUrls = urls.map(
+      (url) => new URL(url, window.location.href).href,
+    );
+    expect(readMessageClipboardHtml(html ?? "")).toEqual({
+      version: 1,
+      text: "Compare all four",
+      imageUrl: expectedUrls[0],
+      imageUrls: expectedUrls,
+    });
+  });
+
+  it("writes multi-image HTML metadata even when message text is empty", async () => {
+    const clipboardData: Record<string, Blob | Promise<Blob>>[] = [];
+    class TestClipboardItem {
+      constructor(data: Record<string, Blob | Promise<Blob>>) {
+        clipboardData.push(data);
+      }
+    }
+    const write = vi.fn(async () => {
+      await Promise.all(
+        Object.values(clipboardData[0] ?? {}).map((value) =>
+          Promise.resolve(value),
+        ),
+      );
+    });
+    vi.stubGlobal("ClipboardItem", TestClipboardItem);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("image", {
+          headers: { "Content-Type": "image/png" },
+          status: 200,
+        }),
+      ),
+    );
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write },
+    });
+
+    const urls = ["/attachments/1.png", "/attachments/2.png"];
+    await expect(
+      copyToClipboardWithToast("", { imageUrls: urls }),
+    ).resolves.toBe(true);
+
+    expect(write).toHaveBeenCalledOnce();
+    expect(clipboardData[0]?.["text/plain"]).toBeUndefined();
+    const htmlBlob = await Promise.resolve(clipboardData[0]?.["text/html"]);
+    const expectedUrls = urls.map(
+      (url) => new URL(url, window.location.href).href,
+    );
+    expect(readMessageClipboardHtml((await htmlBlob?.text()) ?? "")).toEqual({
+      version: 1,
+      text: "",
+      imageUrl: expectedUrls[0],
+      imageUrls: expectedUrls,
+    });
+  });
+
+  it("copies all same-origin images through Android copyRichText and rejects mixed foreign images", async () => {
+    const request = vi.fn().mockResolvedValue({ copied: true });
+    nativeMocks.getNativeShell.mockReturnValue({ copyRichText: request });
+
+    const urls = ["/attachments/1.png", "/attachments/2.png"];
+    await expect(
+      copyToClipboardWithToast("Two photos", { imageUrls: urls }),
+    ).resolves.toBe(true);
+
+    const [text, html] = request.mock.calls[0] ?? [];
+    const expectedUrls = urls.map(
+      (url) => new URL(url, window.location.href).href,
+    );
+    expect(text).toBe("Two photos");
+    expect(readMessageClipboardHtml(html)).toEqual({
+      version: 1,
+      text: "Two photos",
+      imageUrl: expectedUrls[0],
+      imageUrls: expectedUrls,
+    });
+
+    request.mockClear();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    installClipboard(writeText);
+    await expect(
+      copyToClipboardWithToast("Mixed", {
+        imageUrls: ["/attachments/1.png", "https://other.example/2.png"],
+      }),
+    ).resolves.toBe(true);
+    expect(request).not.toHaveBeenCalled();
+    expect(writeText).toHaveBeenCalledWith("Mixed");
   });
 
   it("writes an attached image when the message has no text", async () => {
