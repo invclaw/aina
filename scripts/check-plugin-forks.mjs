@@ -26,12 +26,15 @@ import {
 
 const run = promisify(execFile);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const DEPENDENCY_CUTOFF = "2026-12-20T00:00:00Z";
 const USAGE =
   "Usage: node scripts/check-plugin-forks.mjs [plugins/<name> ...] [--keep] [--concurrency=<n>] [--changed-from=<sha>] [--shard=<index>/<count>] [--list]\n\n" +
   "Copies each forkable built-in plugin (scripts/forkable-plugins.json) out of\n" +
   "the monorepo the way a fork would: the component registry items its @/\n" +
   "imports name are written into the copy, and it installs published packages\n" +
-  "plus a packed @get-bb/plugin-sdk. Then it runs the copy's typecheck, tests,\n" +
+  "plus a packed @get-bb/plugin-sdk. Published packages resolve to versions\n" +
+  `released before ${DEPENDENCY_CUTOFF}; move DEPENDENCY_CUTOFF forward when\n` +
+  "upgrading dependencies. Then it runs the copy's typecheck, tests,\n" +
   "and `bb plugin build`. Plugins run --concurrency at a time (default: up to\n" +
   "4), and every failure is reported at the end. --changed-from selects changed\n" +
   "plugins only when every changed file belongs to a forkable plugin; shared or\n" +
@@ -283,6 +286,7 @@ async function checkPlugin(pluginDir, workDir, sdkTarball, log) {
     [
       "install",
       "--package-lock-only",
+      `--before=${DEPENDENCY_CUTOFF}`,
       "--ignore-scripts",
       "--no-audit",
       "--no-fund",
