@@ -26,17 +26,9 @@ import type {
 } from "@bb/server-contract";
 import { assertNever } from "./assert-never.js";
 import { OWNERSHIP_CHANGE_VERBS } from "./family-a-verbs.js";
-import { getFileChangeAction } from "@bb/text-utils";
-import {
-  formatFileChangePath,
-  getFileChangeActionInfinitive,
-  getFileChangeActionPastTense,
-  getFileChangeActionPresentTense,
-} from "./file-change-summary.js";
-import {
-  durationToCompactString,
-  formatDiffStatsText,
-} from "./format-helpers.js";
+import { getFileChangeAction, type FileChangeAction } from "@bb/text-utils";
+import { formatFileChangePath } from "./file-change-summary.js";
+import { formatDiffStatsText } from "./format-helpers.js";
 import {
   formatTimelineActivityIntentDetailParts,
   getTimelineActivityIntentDetailDedupeKey,
@@ -60,6 +52,14 @@ import {
   type TimelineViewWorkRow,
   type TimelineViewWorkflowWorkRow,
 } from "./timeline-view.js";
+import {
+  formatTimelineDuration,
+  resolveTimelineText,
+  timelineStatusText,
+  timelineSummaryStatusText,
+  type TimelineTextKey,
+  type TimelineTextTranslate,
+} from "./timeline-text.js";
 
 export type TimelineTitleTone = "default" | "summary" | "warning";
 type TimelineStatusDecorationStatus = "denied" | "error" | "interrupted";
@@ -132,6 +132,7 @@ export interface BuildTimelineRowTitleOptions {
   workStyle: "default" | "summary";
   isActiveLatestBundle?: boolean;
   rollUpIdleLabel?: string;
+  translate?: TimelineTextTranslate;
 }
 
 export interface TimelineActivityIntentTitle {
@@ -146,6 +147,7 @@ interface BuildTimelineActivityIntentTitleArgs {
   pending: boolean;
   failureStatus?: "error" | "interrupted";
   badges: readonly TimelineTitleDecoration[];
+  translate: TimelineTextTranslate;
 }
 
 interface DisplayStatusArgs {
@@ -302,25 +304,34 @@ function diffStatsDecoration(
 
 export function formatTimelineDecorationText(
   d: TimelineTitleDecoration,
+  translate?: TimelineTextTranslate,
 ): string {
+  const text = resolveTimelineText(translate);
   switch (d.kind) {
     case "duration": {
       if (d.completedAt === null) return "";
-      return `(${durationToCompactString(d.completedAt - d.startedAt)})`;
+      return text("decoration.parenthesized", {
+        text: formatTimelineDuration(d.completedAt - d.startedAt, text),
+      });
     }
-    case "status":
-      return d.durationMs !== null
-        ? `(${durationToCompactString(d.durationMs)}, ${d.status})`
-        : `(${d.status})`;
+    case "status": {
+      const status = timelineStatusText(d.status, text);
+      if (d.durationMs === null) {
+        return text("status.decoration.statusOnly", { status });
+      }
+      return text("status.decoration.withDuration", {
+        duration: formatTimelineDuration(d.durationMs, text),
+        status,
+      });
+    }
     case "summary-status": {
-      const parts: string[] = [];
-      if (d.errorCount > 0) {
-        parts.push(`${d.errorCount} error${d.errorCount > 1 ? "s" : ""}`);
-      }
-      if (d.interruptedCount > 0) {
-        parts.push(`${d.interruptedCount} interrupted`);
-      }
-      return parts.length === 0 ? "" : `(${parts.join(", ")})`;
+      const detail = timelineSummaryStatusText(
+        { errorCount: d.errorCount, interruptedCount: d.interruptedCount },
+        text,
+      );
+      return detail.length === 0
+        ? ""
+        : text("decoration.parenthesized", { text: detail });
     }
     case "diff-stats":
       return formatDiffStatsText({
@@ -329,7 +340,7 @@ export function formatTimelineDecorationText(
         hideZero: true,
       });
     case "badge":
-      return `(${d.label})`;
+      return text("decoration.parenthesized", { text: d.label });
     default:
       return assertNever(d);
   }
@@ -338,13 +349,14 @@ export function formatTimelineDecorationText(
 function renderTitlePlain(
   segments: readonly TimelineTitleSegment[],
   decorations: readonly TimelineTitleDecoration[],
+  translate?: TimelineTextTranslate,
 ): string {
   const segmentsText = segments
     .map((s) => s.plainText ?? s.text)
     .filter((t) => t.length > 0)
     .join(" ");
   const decorationsText = decorations
-    .map(formatTimelineDecorationText)
+    .map((decoration) => formatTimelineDecorationText(decoration, translate))
     .filter((t) => t.length > 0)
     .join(" ");
   if (decorationsText.length === 0) return segmentsText;
@@ -372,6 +384,66 @@ function makeTitle({
     action,
     plain: renderTitlePlain(segments, decorations),
   };
+}
+
+function localizeTitlePlain(
+  title: TimelineTitle,
+  translate: TimelineTextTranslate,
+): TimelineTitle {
+  return {
+    ...title,
+    plain: renderTitlePlain(title.segments, title.decorations, translate),
+  };
+}
+
+function fileChangeTextKey(
+  action: FileChangeAction,
+  kind: "completed" | "pending" | "failed" | "interrupted",
+): TimelineTextKey {
+  if (kind === "failed") {
+    switch (action) {
+      case "created":
+        return "fileChange.failed.created";
+      case "deleted":
+        return "fileChange.failed.deleted";
+      case "edited":
+        return "fileChange.failed.edited";
+      case "renamed":
+        return "fileChange.failed.renamed";
+    }
+  }
+  if (kind === "interrupted") {
+    switch (action) {
+      case "created":
+        return "fileChange.interrupted.created";
+      case "deleted":
+        return "fileChange.interrupted.deleted";
+      case "edited":
+        return "fileChange.interrupted.edited";
+      case "renamed":
+        return "fileChange.interrupted.renamed";
+    }
+  }
+  switch (`${action}.${kind}`) {
+    case "created.completed":
+      return "fileChange.created.completed";
+    case "created.pending":
+      return "fileChange.created.pending";
+    case "deleted.completed":
+      return "fileChange.deleted.completed";
+    case "deleted.pending":
+      return "fileChange.deleted.pending";
+    case "edited.completed":
+      return "fileChange.edited.completed";
+    case "edited.pending":
+      return "fileChange.edited.pending";
+    case "renamed.completed":
+      return "fileChange.renamed.completed";
+    case "renamed.pending":
+      return "fileChange.renamed.pending";
+    default:
+      throw new Error(`Unsupported file change title: ${action}.${kind}`);
+  }
 }
 
 function displayStatus({
@@ -466,14 +538,17 @@ function describedCommandTitle(
   });
 }
 
-function mapExecutionTitle(row: TimelineExecutionWorkRow): TimelineTitle {
+function mapExecutionTitle(
+  row: TimelineExecutionWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   const status = displayStatus({
     approvalStatus: row.approvalStatus,
     status: row.status,
   });
   const isCommand = row.workKind === "command";
   const explorationTitle = isCommand
-    ? mapSingleExplorationIntentTitle(row)
+    ? mapSingleExplorationIntentTitle(row, text)
     : null;
   if (explorationTitle !== null) {
     return explorationTitle;
@@ -499,8 +574,14 @@ function mapExecutionTitle(row: TimelineExecutionWorkRow): TimelineTitle {
     case "waiting":
       return makeTitle({
         segments: [
-          segment("Waiting for approval", { shimmer: true }),
-          segment(isCommand ? "to run" : "to use"),
+          segment(
+            text(
+              isCommand
+                ? "execution.waiting.commandPrefix"
+                : "execution.waiting.toolPrefix",
+            ),
+            { shimmer: true },
+          ),
           segment(content, { em: true, truncate: true }),
         ],
         decorations: badges,
@@ -508,7 +589,7 @@ function mapExecutionTitle(row: TimelineExecutionWorkRow): TimelineTitle {
     case "denied":
       return makeTitle({
         segments: [
-          segment("Permission denied:"),
+          segment(text("approval.permissionDeniedPrefix")),
           segment(content, { em: true, truncate: true }),
         ],
         decorations: [
@@ -519,7 +600,14 @@ function mapExecutionTitle(row: TimelineExecutionWorkRow): TimelineTitle {
     case "pending":
       return makeTitle({
         segments: [
-          segment(isCommand ? "Running" : "Running tool:", { shimmer: true }),
+          segment(
+            text(
+              isCommand
+                ? "execution.command.pending"
+                : "execution.tool.pending",
+            ),
+            { shimmer: true },
+          ),
           segment(content, { em: true, truncate: true }),
         ],
         decorations: [
@@ -530,7 +618,13 @@ function mapExecutionTitle(row: TimelineExecutionWorkRow): TimelineTitle {
     case "completed":
       return makeTitle({
         segments: [
-          segment(isCommand ? "Ran" : "Ran tool"),
+          segment(
+            text(
+              isCommand
+                ? "execution.command.completed"
+                : "execution.tool.completed",
+            ),
+          ),
           segment(content, { em: true, truncate: true }),
         ],
         decorations: [
@@ -541,7 +635,13 @@ function mapExecutionTitle(row: TimelineExecutionWorkRow): TimelineTitle {
     case "error":
       return makeTitle({
         segments: [
-          segment(isCommand ? "Ran" : "Ran tool"),
+          segment(
+            text(
+              isCommand
+                ? "execution.command.completed"
+                : "execution.tool.completed",
+            ),
+          ),
           segment(content, { em: true, truncate: true }),
         ],
         decorations: [
@@ -555,7 +655,13 @@ function mapExecutionTitle(row: TimelineExecutionWorkRow): TimelineTitle {
     case "interrupted":
       return makeTitle({
         segments: [
-          segment(isCommand ? "Ran" : "Ran tool"),
+          segment(
+            text(
+              isCommand
+                ? "execution.command.completed"
+                : "execution.tool.completed",
+            ),
+          ),
           segment(content, { em: true, truncate: true }),
         ],
         decorations: [
@@ -573,6 +679,7 @@ function mapExecutionTitle(row: TimelineExecutionWorkRow): TimelineTitle {
 
 function mapSingleExplorationIntentTitle(
   row: TimelineExplorationWorkRow,
+  text: TimelineTextTranslate,
 ): TimelineTitle | null {
   if (!hasTimelineExplorationIntent(row)) {
     return null;
@@ -596,11 +703,13 @@ function mapSingleExplorationIntentTitle(
     intent,
     pathMode: "compact",
     pending,
+    translate: text,
   });
   const plainDetail = formatTimelineActivityIntentDetailParts({
     intent,
     pathMode: "full",
     pending,
+    translate: text,
   });
 
   const badges = badgeDecorations(row);
@@ -613,7 +722,7 @@ function mapSingleExplorationIntentTitle(
       : plainDetail.content;
     return makeTitle({
       segments: [
-        segment("Permission denied:"),
+        segment(text("approval.permissionDeniedPrefix")),
         segment(verbContent, {
           em: true,
           truncate: true,
@@ -632,8 +741,7 @@ function mapSingleExplorationIntentTitle(
       : plainDetail.content;
     return makeTitle({
       segments: [
-        segment("Waiting for approval", { shimmer: true }),
-        segment("to use"),
+        segment(text("execution.waiting.toolPrefix"), { shimmer: true }),
         segment(verbContent, {
           em: true,
           truncate: true,
@@ -668,7 +776,10 @@ function mapSingleExplorationIntentTitle(
   return makeTitle({ segments, decorations });
 }
 
-function mapFileChangeTitle(row: TimelineFileChangeWorkRow): TimelineTitle {
+function mapFileChangeTitle(
+  row: TimelineFileChangeWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   const status = displayStatus({
     approvalStatus: row.approvalStatus,
     status: row.status,
@@ -697,8 +808,9 @@ function mapFileChangeTitle(row: TimelineFileChangeWorkRow): TimelineTitle {
     case "waiting":
       return makeTitle({
         segments: [
-          segment("Waiting for approval", { shimmer: true }),
-          segment("to edit"),
+          segment(text("execution.waiting.fileChangePrefix"), {
+            shimmer: true,
+          }),
           pathSegment,
         ],
         decorations: filterNull([diffStatsDecoration(row.change)]),
@@ -706,14 +818,19 @@ function mapFileChangeTitle(row: TimelineFileChangeWorkRow): TimelineTitle {
       });
     case "denied":
       return makeTitle({
-        segments: [segment("Permission denied:"), pathSegment],
+        segments: [
+          segment(text("approval.permissionDeniedPrefix")),
+          pathSegment,
+        ],
         decorations: filterNull([diffStatsDecoration(row.change)]),
         action: titleAction,
       });
     case "pending":
       return makeTitle({
         segments: [
-          segment(getFileChangeActionPresentTense(action), { shimmer: true }),
+          segment(text(fileChangeTextKey(action, "pending")), {
+            shimmer: true,
+          }),
           pathSegment,
         ],
         decorations: filterNull([diffStatsDecoration(row.change)]),
@@ -721,14 +838,17 @@ function mapFileChangeTitle(row: TimelineFileChangeWorkRow): TimelineTitle {
       });
     case "completed":
       return makeTitle({
-        segments: [segment(getFileChangeActionPastTense(action)), pathSegment],
+        segments: [
+          segment(text(fileChangeTextKey(action, "completed"))),
+          pathSegment,
+        ],
         decorations: filterNull([diffStatsDecoration(row.change)]),
         action: titleAction,
       });
     case "error":
       return makeTitle({
         segments: [
-          segment(`Failed to ${getFileChangeActionInfinitive(action)}`),
+          segment(text(fileChangeTextKey(action, "failed"))),
           pathSegment,
         ],
         decorations: [statusDecoration("error", null)],
@@ -737,9 +857,7 @@ function mapFileChangeTitle(row: TimelineFileChangeWorkRow): TimelineTitle {
     case "interrupted":
       return makeTitle({
         segments: [
-          segment(
-            `Interrupted while ${getFileChangeActionPresentTense(action).toLowerCase()}`,
-          ),
+          segment(text(fileChangeTextKey(action, "interrupted"))),
           pathSegment,
         ],
         action: titleAction,
@@ -749,7 +867,10 @@ function mapFileChangeTitle(row: TimelineFileChangeWorkRow): TimelineTitle {
   }
 }
 
-function mapWebSearchTitle(row: TimelineWebSearchWorkRow): TimelineTitle {
+function mapWebSearchTitle(
+  row: TimelineWebSearchWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   if (row.presentation) {
     return presentedTitle({
       presentation: row.presentation,
@@ -760,52 +881,47 @@ function mapWebSearchTitle(row: TimelineWebSearchWorkRow): TimelineTitle {
       em: false,
     });
   }
-  const query = row.queries.join(", ") || "web search";
+  const query = row.queries.join(", ") || text("webSearch.fallback");
   const querySegment = segment(query, {
     em: false,
     truncate: true,
   });
+  const durationMs =
+    row.completedAt !== null ? row.completedAt - row.startedAt : null;
   switch (row.status) {
     case "pending":
       return makeTitle({
         segments: [
-          segment("Running web search:", { shimmer: true }),
+          segment(text("webSearch.pending"), { shimmer: true }),
           querySegment,
         ],
       });
     case "completed":
       return makeTitle({
-        segments: [segment("Ran web search:"), querySegment],
+        segments: [segment(text("webSearch.completed")), querySegment],
         decorations: filterNull([
           durationDecoration(row.startedAt, row.completedAt),
         ]),
       });
     case "error":
       return makeTitle({
-        segments: [segment("Ran web search:"), querySegment],
-        decorations: [
-          statusDecoration(
-            "error",
-            row.completedAt !== null ? row.completedAt - row.startedAt : null,
-          ),
-        ],
+        segments: [segment(text("webSearch.completed")), querySegment],
+        decorations: [statusDecoration("error", durationMs)],
       });
     case "interrupted":
       return makeTitle({
-        segments: [segment("Interrupted web search:"), querySegment],
-        decorations: [
-          statusDecoration(
-            "interrupted",
-            row.completedAt !== null ? row.completedAt - row.startedAt : null,
-          ),
-        ],
+        segments: [segment(text("webSearch.interrupted")), querySegment],
+        decorations: [statusDecoration("interrupted", durationMs)],
       });
     default:
       return assertNever(row.status);
   }
 }
 
-function mapWebFetchTitle(row: TimelineWebFetchWorkRow): TimelineTitle {
+function mapWebFetchTitle(
+  row: TimelineWebFetchWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   if (row.presentation) {
     return presentedTitle({
       presentation: row.presentation,
@@ -817,51 +933,51 @@ function mapWebFetchTitle(row: TimelineWebFetchWorkRow): TimelineTitle {
     });
   }
   const urlSegment = segment(row.url, { em: false, truncate: true });
+  const durationMs =
+    row.completedAt !== null ? row.completedAt - row.startedAt : null;
   switch (row.status) {
     case "pending":
       return makeTitle({
-        segments: [segment("Fetching:", { shimmer: true }), urlSegment],
+        segments: [
+          segment(text("webFetch.pending"), { shimmer: true }),
+          urlSegment,
+        ],
       });
     case "completed":
       return makeTitle({
-        segments: [segment("Fetched:"), urlSegment],
+        segments: [segment(text("webFetch.completed")), urlSegment],
         decorations: filterNull([
           durationDecoration(row.startedAt, row.completedAt),
         ]),
       });
     case "error":
       return makeTitle({
-        segments: [segment("Fetched:"), urlSegment],
-        decorations: [
-          statusDecoration(
-            "error",
-            row.completedAt !== null ? row.completedAt - row.startedAt : null,
-          ),
-        ],
+        segments: [segment(text("webFetch.completed")), urlSegment],
+        decorations: [statusDecoration("error", durationMs)],
       });
     case "interrupted":
       return makeTitle({
-        segments: [segment("Interrupted fetch:"), urlSegment],
-        decorations: [
-          statusDecoration(
-            "interrupted",
-            row.completedAt !== null ? row.completedAt - row.startedAt : null,
-          ),
-        ],
+        segments: [segment(text("webFetch.interrupted")), urlSegment],
+        decorations: [statusDecoration("interrupted", durationMs)],
       });
     default:
       return assertNever(row.status);
   }
 }
 
-const IMAGE_VIEW_PRESENTATION: TimelineRowPresentation = {
-  label: { pending: "Viewing image", completed: "Viewed image" },
-  icon: { glyph: "Eye" },
-};
-
-function mapImageViewTitle(row: TimelineImageViewWorkRow): TimelineTitle {
+function mapImageViewTitle(
+  row: TimelineImageViewWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
+  const fallbackPresentation: TimelineRowPresentation = {
+    label: {
+      pending: text("image.view.pending"),
+      completed: text("image.view.completed"),
+    },
+    icon: { glyph: "Eye" },
+  };
   return presentedTitle({
-    presentation: row.presentation ?? IMAGE_VIEW_PRESENTATION,
+    presentation: row.presentation ?? fallbackPresentation,
     status: row.status,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
@@ -872,6 +988,7 @@ function mapImageViewTitle(row: TimelineImageViewWorkRow): TimelineTitle {
 
 function mapImageGenerationTitle(
   row: TimelineImageGenerationWorkRow,
+  text: TimelineTextTranslate,
 ): TimelineTitle {
   if (row.presentation) {
     return presentedTitle({
@@ -884,13 +1001,13 @@ function mapImageGenerationTitle(
   const label = (() => {
     switch (row.status) {
       case "pending":
-        return "Generating image";
+        return text("image.generate.pending");
       case "completed":
-        return "Generated image";
+        return text("image.generate.completed");
       case "error":
-        return "Image generation failed";
+        return text("image.generate.error");
       case "interrupted":
-        return "Interrupted image generation";
+        return text("image.generate.interrupted");
       default:
         return assertNever(row.status);
     }
@@ -906,37 +1023,43 @@ function mapImageGenerationTitle(
   });
 }
 
-function delegationVerbForStatus(status: TimelineRowStatus): {
+function delegationVerbForStatus(
+  status: TimelineRowStatus,
+  translate: TimelineTextTranslate,
+): {
   text: string;
   shimmer: boolean;
 } {
   switch (status) {
     case "pending":
-      return { text: "Running subagent:", shimmer: true };
+      return { text: translate("subagent.pending"), shimmer: true };
     case "completed":
-      return { text: "Ran subagent:", shimmer: false };
+      return { text: translate("subagent.completed"), shimmer: false };
     case "error":
-      return { text: "Failed subagent:", shimmer: false };
+      return { text: translate("subagent.error"), shimmer: false };
     case "interrupted":
-      return { text: "Interrupted subagent:", shimmer: false };
+      return { text: translate("subagent.interrupted"), shimmer: false };
     default:
       return assertNever(status);
   }
 }
 
-function toolWithCallsVerbForStatus(status: TimelineRowStatus): {
+function toolWithCallsVerbForStatus(
+  status: TimelineRowStatus,
+  translate: TimelineTextTranslate,
+): {
   text: string;
   shimmer: boolean;
 } {
   switch (status) {
     case "pending":
-      return { text: "Running tool:", shimmer: true };
+      return { text: translate("toolCall.pending"), shimmer: true };
     case "completed":
-      return { text: "Ran tool:", shimmer: false };
+      return { text: translate("toolCall.completed"), shimmer: false };
     case "error":
-      return { text: "Failed tool:", shimmer: false };
+      return { text: translate("toolCall.error"), shimmer: false };
     case "interrupted":
-      return { text: "Interrupted tool:", shimmer: false };
+      return { text: translate("toolCall.interrupted"), shimmer: false };
     default:
       return assertNever(status);
   }
@@ -944,6 +1067,7 @@ function toolWithCallsVerbForStatus(status: TimelineRowStatus): {
 
 function mapToolWithCallsTitle(
   row: TimelineViewDelegationWorkRow,
+  text: TimelineTextTranslate,
 ): TimelineTitle {
   if (row.presentation) {
     return presentedTitle({
@@ -954,7 +1078,7 @@ function mapToolWithCallsTitle(
       content: row.presentation.title ?? "",
     });
   }
-  const verb = toolWithCallsVerbForStatus(row.status);
+  const verb = toolWithCallsVerbForStatus(row.status, text);
   return makeTitle({
     segments: [
       segment(verb.text, { shimmer: verb.shimmer }),
@@ -966,11 +1090,10 @@ function mapToolWithCallsTitle(
   });
 }
 
-export const RUNNING_IN_BACKGROUND_LABEL = "Running in background:";
-
 function mapBackgroundScriptCallTitle(
   row: TimelineViewDelegationWorkRow,
   script: NonNullable<TimelineViewDelegationWorkRow["backgroundScript"]>,
+  text: TimelineTextTranslate,
 ): TimelineTitle {
   if (script.status === "pending") {
     const about =
@@ -980,7 +1103,7 @@ function mapBackgroundScriptCallTitle(
           presentationLabel(row.presentation, "pending"));
     return makeTitle({
       segments: [
-        segment(RUNNING_IN_BACKGROUND_LABEL, { shimmer: true }),
+        segment(text("background.running"), { shimmer: true }),
         segment(about, { em: true, truncate: true }),
       ],
       decorations: filterNull([durationDecoration(row.startedAt, null)]),
@@ -994,7 +1117,7 @@ function mapBackgroundScriptCallTitle(
       completedAt: script.completedAt,
     });
   }
-  const verb = toolWithCallsVerbForStatus(script.status);
+  const verb = toolWithCallsVerbForStatus(script.status, text);
   return makeTitle({
     segments: [
       segment(verb.text, { shimmer: verb.shimmer }),
@@ -1008,12 +1131,15 @@ function mapBackgroundScriptCallTitle(
   });
 }
 
-function mapDelegationTitle(row: TimelineViewDelegationWorkRow): TimelineTitle {
+function mapDelegationTitle(
+  row: TimelineViewDelegationWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   if (row.backgroundScript !== null) {
-    return mapBackgroundScriptCallTitle(row, row.backgroundScript);
+    return mapBackgroundScriptCallTitle(row, row.backgroundScript, text);
   }
   if (row.toolArgs !== undefined) {
-    return mapToolWithCallsTitle(row);
+    return mapToolWithCallsTitle(row, text);
   }
   const description = row.description ?? (row.output.trim() || row.toolName);
   if (row.presentation) {
@@ -1025,7 +1151,7 @@ function mapDelegationTitle(row: TimelineViewDelegationWorkRow): TimelineTitle {
       content: row.presentation.title ?? description,
     });
   }
-  const verb = delegationVerbForStatus(row.status);
+  const verb = delegationVerbForStatus(row.status, text);
   const segments: TimelineTitleSegment[] = [
     segment(verb.text, { shimmer: verb.shimmer }),
     segment(description, { em: true, truncate: true }),
@@ -1043,19 +1169,22 @@ function mapDelegationTitle(row: TimelineViewDelegationWorkRow): TimelineTitle {
   });
 }
 
-function workflowVerbForStatus(status: TimelineRowStatus): {
+function workflowVerbForStatus(
+  status: TimelineRowStatus,
+  translate: TimelineTextTranslate,
+): {
   text: string;
   shimmer: boolean;
 } {
   switch (status) {
     case "pending":
-      return { text: "Running workflow:", shimmer: true };
+      return { text: translate("workflow.pending"), shimmer: true };
     case "completed":
-      return { text: "Ran workflow:", shimmer: false };
+      return { text: translate("workflow.completed"), shimmer: false };
     case "error":
-      return { text: "Failed workflow:", shimmer: false };
+      return { text: translate("workflow.error"), shimmer: false };
     case "interrupted":
-      return { text: "Interrupted workflow:", shimmer: false };
+      return { text: translate("workflow.interrupted"), shimmer: false };
     default:
       return assertNever(status);
   }
@@ -1063,6 +1192,7 @@ function workflowVerbForStatus(status: TimelineRowStatus): {
 
 function formatWorkflowAgentProgress(
   row: TimelineViewWorkflowWorkRow,
+  text: TimelineTextTranslate,
 ): string | null {
   const agents = row.workflow?.agents ?? [];
   if (agents.length === 0) {
@@ -1071,40 +1201,52 @@ function formatWorkflowAgentProgress(
   const done = agents.filter((agent) =>
     isSettledWorkflowAgentState(agent.state),
   ).length;
-  return `(${done}/${agents.length} agents)`;
+  return text("workflow.agentsProgress", {
+    done,
+    total: agents.length,
+  });
 }
 
-function backgroundCommandVerbForStatus(status: TimelineRowStatus): {
+function backgroundCommandVerbForStatus(
+  status: TimelineRowStatus,
+  translate: TimelineTextTranslate,
+): {
   text: string;
   shimmer: boolean;
 } {
   switch (status) {
     case "pending":
-      return { text: "Running background command:", shimmer: true };
+      return { text: translate("backgroundCommand.pending"), shimmer: true };
     case "completed":
-      return { text: "Ran background command:", shimmer: false };
+      return { text: translate("backgroundCommand.completed"), shimmer: false };
     case "error":
-      return { text: "Background command failed:", shimmer: false };
+      return { text: translate("backgroundCommand.error"), shimmer: false };
     case "interrupted":
-      return { text: "Background command interrupted:", shimmer: false };
+      return {
+        text: translate("backgroundCommand.interrupted"),
+        shimmer: false,
+      };
     default:
       return assertNever(status);
   }
 }
 
-function backgroundAgentVerbForStatus(status: TimelineRowStatus): {
+function backgroundAgentVerbForStatus(
+  status: TimelineRowStatus,
+  translate: TimelineTextTranslate,
+): {
   text: string;
   shimmer: boolean;
 } {
   switch (status) {
     case "pending":
-      return { text: "Running background agent:", shimmer: true };
+      return { text: translate("backgroundAgent.pending"), shimmer: true };
     case "completed":
-      return { text: "Ran background agent:", shimmer: false };
+      return { text: translate("backgroundAgent.completed"), shimmer: false };
     case "error":
-      return { text: "Background agent failed:", shimmer: false };
+      return { text: translate("backgroundAgent.error"), shimmer: false };
     case "interrupted":
-      return { text: "Background agent interrupted:", shimmer: false };
+      return { text: translate("backgroundAgent.interrupted"), shimmer: false };
     default:
       return assertNever(status);
   }
@@ -1112,8 +1254,9 @@ function backgroundAgentVerbForStatus(status: TimelineRowStatus): {
 
 function mapBackgroundCommandTitle(
   row: TimelineViewWorkflowWorkRow,
+  text: TimelineTextTranslate,
 ): TimelineTitle {
-  const verb = backgroundCommandVerbForStatus(row.status);
+  const verb = backgroundCommandVerbForStatus(row.status, text);
   return makeTitle({
     segments: [
       segment(verb.text, { shimmer: verb.shimmer }),
@@ -1127,8 +1270,9 @@ function mapBackgroundCommandTitle(
 
 function mapBackgroundAgentTitle(
   row: TimelineViewWorkflowWorkRow,
+  text: TimelineTextTranslate,
 ): TimelineTitle {
-  const verb = backgroundAgentVerbForStatus(row.status);
+  const verb = backgroundAgentVerbForStatus(row.status, text);
   return makeTitle({
     segments: [
       segment(verb.text, { shimmer: verb.shimmer }),
@@ -1140,20 +1284,23 @@ function mapBackgroundAgentTitle(
   });
 }
 
-function mapWorkflowTitle(row: TimelineViewWorkflowWorkRow): TimelineTitle {
+function mapWorkflowTitle(
+  row: TimelineViewWorkflowWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   if (isBackgroundCommandTaskType(row.taskType)) {
-    return mapBackgroundCommandTitle(row);
+    return mapBackgroundCommandTitle(row, text);
   }
   if (isBackgroundAgentTaskType(row.taskType)) {
-    return mapBackgroundAgentTitle(row);
+    return mapBackgroundAgentTitle(row, text);
   }
-  const verb = workflowVerbForStatus(row.status);
+  const verb = workflowVerbForStatus(row.status, text);
   const name = row.workflowName ?? row.description;
   const segments: TimelineTitleSegment[] = [
     segment(verb.text, { shimmer: verb.shimmer }),
     segment(name, { em: true, truncate: true }),
   ];
-  const agentProgress = formatWorkflowAgentProgress(row);
+  const agentProgress = formatWorkflowAgentProgress(row, text);
   if (agentProgress) {
     segments.push(segment(agentProgress, { em: false }));
   }
@@ -1167,20 +1314,24 @@ function mapWorkflowTitle(row: TimelineViewWorkflowWorkRow): TimelineTitle {
 
 function mapFileEditApprovalTitle(
   row: TimelineFileEditApprovalWorkRow,
+  text: TimelineTextTranslate,
 ): TimelineTitle {
   switch (row.lifecycle) {
     case "waiting":
       return makeTitle({
         segments: [
-          segment("Waiting for approval to edit", { shimmer: true }),
-          segment("files", { em: true, truncate: true }),
+          segment(text("fileEditApproval.waiting"), { shimmer: true }),
+          segment(text("fileEditApproval.files"), { em: true, truncate: true }),
         ],
       });
     case "denied":
       return makeTitle({
         segments: [
-          segment("Permission denied:"),
-          segment("file changes", { em: true, truncate: true }),
+          segment(text("approval.permissionDeniedPrefix")),
+          segment(text("fileEditApproval.deniedTarget"), {
+            em: true,
+            truncate: true,
+          }),
         ],
       });
     default:
@@ -1190,6 +1341,7 @@ function mapFileEditApprovalTitle(
 
 function mapPermissionGrantApprovalTitle(
   row: TimelinePermissionGrantApprovalWorkRow,
+  text: TimelineTextTranslate,
 ): TimelineTitle {
   const toolName = row.target.toolName;
   const reason =
@@ -1203,11 +1355,11 @@ function mapPermissionGrantApprovalTitle(
       const segments =
         toolName !== null
           ? [
-              segment("Waiting for permission", { shimmer: true }),
-              segment("to use"),
+              segment(text("permission.waiting"), { shimmer: true }),
+              segment(text("approval.toUse")),
               segment(toolName, { em: true, truncate: true }),
             ]
-          : [segment("Waiting for permissions", { shimmer: true })];
+          : [segment(text("permission.waitingPlural"), { shimmer: true })];
       return makeTitle({
         segments,
       });
@@ -1216,11 +1368,11 @@ function mapPermissionGrantApprovalTitle(
       const segments =
         toolName !== null
           ? [
-              segment("Delivering permission", { shimmer: true }),
-              segment("to use"),
+              segment(text("permission.delivering"), { shimmer: true }),
+              segment(text("approval.toUse")),
               segment(toolName, { em: true, truncate: true }),
             ]
-          : [segment("Delivering permissions", { shimmer: true })];
+          : [segment(text("permission.deliveringPlural"), { shimmer: true })];
       return makeTitle({
         segments,
       });
@@ -1228,22 +1380,22 @@ function mapPermissionGrantApprovalTitle(
     case "granted": {
       const scopeText =
         row.grantScope === "turn"
-          ? "for this turn"
+          ? text("permission.scope.turn")
           : row.grantScope === "session"
-            ? "for this session"
+            ? text("permission.scope.session")
             : null;
       const prefix =
         scopeText !== null
-          ? `Permission granted ${scopeText}:`
-          : "Permission granted:";
+          ? text("permission.granted.scopedPrefix", { scope: scopeText })
+          : text("permission.granted.prefix");
       const segments =
         toolName !== null
           ? [segment(prefix), segment(toolName, { em: true, truncate: true })]
           : [
               segment(
                 scopeText !== null
-                  ? `Permission granted ${scopeText}`
-                  : "Permission granted",
+                  ? text("permission.granted.scoped", { scope: scopeText })
+                  : text("permission.granted"),
               ),
             ];
       return makeTitle({
@@ -1255,17 +1407,17 @@ function mapPermissionGrantApprovalTitle(
         segments:
           toolName !== null
             ? [
-                segment("Permission denied:"),
+                segment(text("approval.permissionDeniedPrefix")),
                 segment(toolName, { em: true, truncate: true }),
               ]
-            : [segment("Permission denied")],
+            : [segment(text("approval.permissionDenied"))],
       });
     case "interrupted":
       return makeTitle({
         segments: filterNull([
           toolName !== null
-            ? segment("Permission grant interrupted:")
-            : segment("Permission grant interrupted"),
+            ? segment(text("permission.grantInterruptedPrefix"))
+            : segment(text("permission.grantInterrupted")),
           toolName !== null
             ? segment(toolName, { em: true, truncate: true })
             : null,
@@ -1277,12 +1429,15 @@ function mapPermissionGrantApprovalTitle(
   }
 }
 
-function mapApprovalTitle(row: TimelineApprovalWorkRow): TimelineTitle {
+function mapApprovalTitle(
+  row: TimelineApprovalWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   switch (row.approvalKind) {
     case "file-edit":
-      return mapFileEditApprovalTitle(row);
+      return mapFileEditApprovalTitle(row, text);
     case "permission-grant":
-      return mapPermissionGrantApprovalTitle(row);
+      return mapPermissionGrantApprovalTitle(row, text);
     default:
       return assertNever(row);
   }
@@ -1315,28 +1470,41 @@ function singleQuestionAnswerSummary(
   return text.length > 0 ? text : null;
 }
 
-function mapQuestionTitle(row: TimelineQuestionViewWorkRow): TimelineTitle {
+function mapQuestionTitle(
+  row: TimelineQuestionViewWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   const question = singleQuestion(row);
   const subject = question
     ? segment(question.prompt, { em: true, truncate: true })
-    : segment(`${row.questions.length} questions`, { em: true });
+    : segment(text("question.count", { count: row.questions.length }), {
+        em: true,
+      });
 
   switch (row.lifecycle) {
     case "pending":
       return makeTitle({
         segments: [
-          segment(question ? "Waiting for answer" : "Waiting for answers to", {
-            shimmer: true,
-          }),
+          segment(
+            text(question ? "question.waiting.one" : "question.waiting.many"),
+            {
+              shimmer: true,
+            },
+          ),
           subject,
         ],
       });
     case "resolving":
       return makeTitle({
         segments: [
-          segment(question ? "Delivering answer" : "Delivering answers to", {
-            shimmer: true,
-          }),
+          segment(
+            text(
+              question ? "question.delivering.one" : "question.delivering.many",
+            ),
+            {
+              shimmer: true,
+            },
+          ),
           subject,
         ],
       });
@@ -1346,17 +1514,19 @@ function mapQuestionTitle(row: TimelineQuestionViewWorkRow): TimelineTitle {
         : null;
       return makeTitle({
         segments: filterNull([
-          segment("Answered"),
+          segment(text("question.answered")),
           subject,
           answerSummary
-            ? segment(`— ${answerSummary}`, { truncate: true })
+            ? segment(text("question.answerSummary", { text: answerSummary }), {
+                truncate: true,
+              })
             : null,
         ]),
       });
     }
     case "interrupted":
       return makeTitle({
-        segments: [segment("Asked"), subject],
+        segments: [segment(text("question.asked")), subject],
         decorations: [statusDecoration("interrupted", null)],
       });
     default:
@@ -1389,7 +1559,10 @@ function mapFormTitle(row: TimelineFormViewWorkRow): TimelineTitle {
   }
 }
 
-function mapFileReadTitle(row: TimelineFileReadWorkRow): TimelineTitle {
+function mapFileReadTitle(
+  row: TimelineFileReadWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   if (row.presentation) {
     return presentedTitle({
       presentation: row.presentation,
@@ -1401,55 +1574,83 @@ function mapFileReadTitle(row: TimelineFileReadWorkRow): TimelineTitle {
     });
   }
   return (
-    mapSingleExplorationIntentTitle(row) ??
+    mapSingleExplorationIntentTitle(row, text) ??
     makeTitle({
       segments: [
-        segment(row.status === "pending" ? "Reading" : "Read", {
-          shimmer: row.status === "pending",
-        }),
+        segment(
+          text(
+            row.status === "pending"
+              ? "activity.read.pending"
+              : "activity.read.completed",
+          ),
+          {
+            shimmer: row.status === "pending",
+          },
+        ),
         segment(row.path, { em: true, truncate: true }),
       ],
     })
   );
 }
 
-function searchContent(row: TimelineSearchWorkRow): string {
-  const root = row.path ? ` in ${row.path}` : "";
+function searchContent(
+  row: TimelineSearchWorkRow,
+  text: TimelineTextTranslate,
+): string {
   switch (row.mode) {
     case "content":
-      return `for ${row.query}${root}`;
-    case "path":
-      return `matching ${row.query}${root}`;
-    case "list":
       return row.path
-        ? `in ${row.path}`
-        : row.query.length > 0
-          ? `in ${row.query}`
-          : "";
+        ? text("searchContent.contentInPath", {
+            query: row.query,
+            path: row.path,
+          })
+        : text("searchContent.content", { query: row.query });
+    case "path":
+      return row.path
+        ? text("searchContent.matchingInPath", {
+            query: row.query,
+            path: row.path,
+          })
+        : text("searchContent.matching", { query: row.query });
+    case "list":
+      if (row.path) {
+        return text("searchContent.inPath", { path: row.path });
+      }
+      return row.query.length > 0
+        ? text("searchContent.inPath", { path: row.query })
+        : "";
     default:
       return assertNever(row.mode);
   }
 }
 
-function mapSearchTitle(row: TimelineSearchWorkRow): TimelineTitle {
+function mapSearchTitle(
+  row: TimelineSearchWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   if (row.presentation) {
     return presentedTitle({
       presentation: row.presentation,
       status: row.status,
       startedAt: row.startedAt,
       completedAt: row.completedAt,
-      content: searchContent(row),
+      content: searchContent(row, text),
       em: false,
     });
   }
   return (
-    mapSingleExplorationIntentTitle(row) ??
+    mapSingleExplorationIntentTitle(row, text) ??
     makeTitle({
       segments: [
-        segment(row.status === "pending" ? "Searching" : "Searched", {
-          shimmer: row.status === "pending",
-        }),
-        segment(searchContent(row), { truncate: true }),
+        segment(
+          text(
+            row.status === "pending" ? "search.pending" : "search.completed",
+          ),
+          {
+            shimmer: row.status === "pending",
+          },
+        ),
+        segment(searchContent(row, text), { truncate: true }),
       ],
     })
   );
@@ -1460,7 +1661,10 @@ function activePlanStep(row: TimelinePlanStepsWorkRow): string | null {
   return active?.step ?? row.explanation;
 }
 
-function mapPlanStepsTitle(row: TimelinePlanStepsWorkRow): TimelineTitle {
+function mapPlanStepsTitle(
+  row: TimelinePlanStepsWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   const content = activePlanStep(row);
   if (row.presentation) {
     return presentedTitle({
@@ -1477,12 +1681,22 @@ function mapPlanStepsTitle(row: TimelinePlanStepsWorkRow): TimelineTitle {
   ).length;
   return makeTitle({
     segments: [
-      segment(row.status === "pending" ? "Updating plan" : "Updated plan", {
-        shimmer: row.status === "pending",
-      }),
-      segment(content ?? `${completedSteps}/${row.steps.length} steps done`, {
-        truncate: true,
-      }),
+      segment(
+        text(row.status === "pending" ? "plan.pending" : "plan.completed"),
+        {
+          shimmer: row.status === "pending",
+        },
+      ),
+      segment(
+        content ??
+          text("plan.stepsDone", {
+            completed: completedSteps,
+            total: row.steps.length,
+          }),
+        {
+          truncate: true,
+        },
+      ),
     ],
     decorations: filterNull([
       durationDecoration(row.startedAt, row.completedAt),
@@ -1504,37 +1718,38 @@ function mapWorkTitle(
   row: TimelineViewWorkRow,
   options: BuildTimelineRowTitleOptions,
 ): TimelineTitle {
+  const text = resolveTimelineText(options.translate);
   const title = (() => {
     switch (row.workKind) {
       case "command":
       case "tool":
-        return mapExecutionTitle(row);
+        return mapExecutionTitle(row, text);
       case "file-read":
-        return mapFileReadTitle(row);
+        return mapFileReadTitle(row, text);
       case "search":
-        return mapSearchTitle(row);
+        return mapSearchTitle(row, text);
       case "plan-steps":
-        return mapPlanStepsTitle(row);
+        return mapPlanStepsTitle(row, text);
       case "extension":
         return mapExtensionTitle(row);
       case "file-change":
-        return mapFileChangeTitle(row);
+        return mapFileChangeTitle(row, text);
       case "web-search":
-        return mapWebSearchTitle(row);
+        return mapWebSearchTitle(row, text);
       case "web-fetch":
-        return mapWebFetchTitle(row);
+        return mapWebFetchTitle(row, text);
       case "image-generation":
-        return mapImageGenerationTitle(row);
+        return mapImageGenerationTitle(row, text);
       case "image-view":
-        return mapImageViewTitle(row);
+        return mapImageViewTitle(row, text);
       case "delegation":
-        return mapDelegationTitle(row);
+        return mapDelegationTitle(row, text);
       case "workflow":
-        return mapWorkflowTitle(row);
+        return mapWorkflowTitle(row, text);
       case "approval":
-        return mapApprovalTitle(row);
+        return mapApprovalTitle(row, text);
       case "question":
-        return mapQuestionTitle(row);
+        return mapQuestionTitle(row, text);
       case "form":
         return mapFormTitle(row);
       default:
@@ -1576,6 +1791,9 @@ function mapWorkSummaryTitle(
   }
   const { verb, rest } = buildTimelineWorkSummaryLabelParts(row, {
     active: isActive,
+    ...(options.translate !== undefined
+      ? { translate: options.translate }
+      : {}),
   });
   const decorations = filterNull([summaryStatusDecoration(row)]);
   if (options.summaryStyle === "background") {
@@ -1608,7 +1826,10 @@ function mapWorkSummaryTitle(
   });
 }
 
-function mapTurnTitle(row: TimelineViewTurnRow): TimelineTitle {
+function mapTurnTitle(
+  row: TimelineViewTurnRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   const isPending = row.status === "pending";
   const durationDeco = isPending
     ? durationDecoration(row.startedAt, row.completedAt, { em: true })
@@ -1617,13 +1838,18 @@ function mapTurnTitle(row: TimelineViewTurnRow): TimelineTitle {
     !isPending && row.completedAt !== null && durationDeco !== null;
   if (hasCapturedDuration) {
     return makeTitle({
-      segments: [segment("Worked for", { shimmer: false, accent: "subtle" })],
+      segments: [
+        segment(text("turn.workedFor"), {
+          shimmer: false,
+          accent: "subtle",
+        }),
+      ],
       decorations: [durationDeco],
     });
   }
   return makeTitle({
     segments: [
-      segment(isPending ? "Working" : "Worked", {
+      segment(text(isPending ? "turn.working" : "turn.worked"), {
         shimmer: isPending,
         accent: isPending ? undefined : "subtle",
       }),
@@ -1650,15 +1876,32 @@ function parentChangeThreadSegment(
 function parentChangeParentSegment(
   threadId: string | null,
   title: string | null,
+  text: TimelineTextTranslate,
 ): TimelineTitleSegment {
   if (threadId === null) {
-    return segment("parent");
+    return segment(text("ownership.parentFallback"));
   }
   return segment(title ?? threadId, {
     em: true,
     truncate: true,
     link: { kind: "thread", threadId },
   });
+}
+
+function ownershipChangeVerbText(
+  action: keyof typeof OWNERSHIP_CHANGE_VERBS,
+  text: TimelineTextTranslate,
+): string {
+  switch (action) {
+    case "assign":
+      return text("ownership.verb.assign");
+    case "release":
+      return text("ownership.verb.release");
+    case "transfer":
+      return text("ownership.verb.transfer");
+    default:
+      return assertNever(action);
+  }
 }
 
 function parentChangeThreadName(row: TimelineParentChangeSystemRow): string {
@@ -1680,10 +1923,11 @@ function parentChangeThreadName(row: TimelineParentChangeSystemRow): string {
 
 function mapParentChangeSystemTitle(
   row: TimelineParentChangeSystemRow,
+  text: TimelineTextTranslate,
 ): TimelineTitle {
   const assignment = row.parentChange;
   const shimmer = row.status === "pending";
-  const verb = OWNERSHIP_CHANGE_VERBS[assignment.action];
+  const verb = ownershipChangeVerbText(assignment.action, text);
   const threadSegment = parentChangeThreadSegment(
     row,
     parentChangeThreadName(row),
@@ -1694,10 +1938,12 @@ function mapParentChangeSystemTitle(
       ? parentChangeParentSegment(
           assignment.previousParentThreadId,
           assignment.previousParentThreadTitle,
+          text,
         )
       : parentChangeParentSegment(
           assignment.nextParentThreadId,
           assignment.nextParentThreadTitle,
+          text,
         );
 
   const segments: TimelineTitleSegment[] = [
@@ -1726,10 +1972,13 @@ function mapParentChangeSystemTitle(
   });
 }
 
-function mapSystemTitle(row: TimelineSystemViewRow): TimelineTitle {
+function mapSystemTitle(
+  row: TimelineSystemViewRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   const hasError = row.systemKind === "error" || row.status === "error";
   if (row.systemKind === "operation" && row.operationKind === "parent-change") {
-    return mapParentChangeSystemTitle(row);
+    return mapParentChangeSystemTitle(row, text);
   }
   const isReasoning =
     row.systemKind === "operation" && row.operationKind === "reasoning";
@@ -1748,17 +1997,22 @@ function mapSystemTitle(row: TimelineSystemViewRow): TimelineTitle {
       segments:
         statusLine !== null
           ? [
-              segment("Thinking", { shimmer: true }),
+              segment(text("reasoning.thinking"), { shimmer: true }),
               segment("·", { accent: "subtle" }),
               segment(statusLine, { truncate: true }),
             ]
-          : [segment("Thinking…", { shimmer: true, truncate: true })],
+          : [
+              segment(text("reasoning.thinkingEllipsis"), {
+                shimmer: true,
+                truncate: true,
+              }),
+            ],
       decorations,
       tone: "default",
     });
   }
   const titleText = isReasoning
-    ? "Thought"
+    ? text("reasoning.thought")
     : isCompaction && row.status === "pending"
       ? `${row.title}…`
       : row.title;
@@ -1773,10 +2027,20 @@ function mapSystemTitle(row: TimelineSystemViewRow): TimelineTitle {
   });
 }
 
-function mapConversationTitle(row: TimelineConversationViewRow): TimelineTitle {
+function mapConversationTitle(
+  row: TimelineConversationViewRow,
+  text: TimelineTextTranslate,
+): TimelineTitle {
   return makeTitle({
     segments: [
-      segment(row.role === "user" ? "User" : "Assistant", { em: false }),
+      segment(
+        text(
+          row.role === "user" ? "conversation.user" : "conversation.assistant",
+        ),
+        {
+          em: false,
+        },
+      ),
     ],
   });
 }
@@ -1786,16 +2050,20 @@ function mapTimelineActivityIntentTitle({
   pending,
   failureStatus,
   badges,
+  translate,
 }: BuildTimelineActivityIntentTitleArgs): TimelineTitle {
+  const text = resolveTimelineText(translate);
   const detail = formatTimelineActivityIntentDetailParts({
     intent,
     pathMode: "compact",
     pending,
+    translate: text,
   });
   const plainDetail = formatTimelineActivityIntentDetailParts({
     intent,
     pathMode: "full",
     pending,
+    translate: text,
   });
   const segments: TimelineTitleSegment[] = [];
   if (detail.prefix) {
@@ -1817,7 +2085,9 @@ function mapTimelineActivityIntentTitle({
 
 export function buildTimelineActivityIntentTitles(
   row: TimelineExplorationWorkRow,
+  options: { translate?: TimelineTextTranslate } = {},
 ): TimelineActivityIntentTitle[] {
+  const text = resolveTimelineText(options.translate);
   if (!hasTimelineExplorationIntent(row)) {
     return [];
   }
@@ -1849,6 +2119,7 @@ export function buildTimelineActivityIntentTitles(
         pending: row.status === "pending",
         badges: titles.length === 0 ? badges : [],
         ...(failureStatus ? { failureStatus } : {}),
+        translate: text,
       }),
     });
     lastEmittedKey = dedupeKey;
@@ -1884,19 +2155,25 @@ export function buildTimelineRowTitle(
   row: ThreadTimelineViewRow,
   options: BuildTimelineRowTitleOptions,
 ): TimelineTitle {
-  switch (row.kind) {
-    case "conversation":
-      return mapConversationTitle(row);
-    case "system":
-      return mapSystemTitle(row);
-    case "work":
-      return mapWorkTitle(row, options);
-    case "bundle-summary":
-    case "step-summary":
-      return mapWorkSummaryTitle(row, options);
-    case "turn":
-      return mapTurnTitle(row);
-    default:
-      return assertNever(row);
-  }
+  const text = resolveTimelineText(options.translate);
+  const title = (() => {
+    switch (row.kind) {
+      case "conversation":
+        return mapConversationTitle(row, text);
+      case "system":
+        return mapSystemTitle(row, text);
+      case "work":
+        return mapWorkTitle(row, options);
+      case "bundle-summary":
+      case "step-summary":
+        return mapWorkSummaryTitle(row, options);
+      case "turn":
+        return mapTurnTitle(row, text);
+      default:
+        return assertNever(row);
+    }
+  })();
+  return options.translate === undefined
+    ? title
+    : localizeTitlePlain(title, text);
 }

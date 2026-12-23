@@ -12,6 +12,7 @@ import {
 import type { ComponentProps, CSSProperties } from "react";
 import { useComposedRefs } from "@radix-ui/react-compose-refs";
 import { TimelineImageGallery } from "./TimelineImageGallery";
+import { useThreadTimelineTextTranslate } from "./thread-timeline-text-i18n";
 import type {
   ActiveTurnDisplay,
   PromptInput,
@@ -41,6 +42,7 @@ import {
   type BuildTimelineViewRowsOptions,
   type ThreadTimelineViewRow,
   type TimelineActivityIntentTitle,
+  type TimelineTextTranslate,
   type TimelineTitle,
   type TimelineViewDelegationWorkRow,
   type TimelineViewTurnRow,
@@ -310,6 +312,7 @@ interface ActiveSummaryTreatmentArgs {
 interface TimelineRowTitleRenderStateArgs extends ActiveSummaryTreatmentArgs {
   compactActivityIntents: boolean;
   rollUpIdleLabel: string | undefined;
+  translate?: TimelineTextTranslate;
 }
 
 const TimelineRollUpIdleLabelContext = createContext<string | undefined>(
@@ -399,9 +402,12 @@ function buildTimelineRowTitleRenderState({
   rollUpIdleLabel,
   row,
   scopeActive,
+  translate,
 }: TimelineRowTitleRenderStateArgs): TimelineRowTitleRenderState {
   if (compactActivityIntents && shouldRenderCompactActivityIntentRows(row)) {
-    const titles = buildTimelineActivityIntentTitles(row);
+    const titles = buildTimelineActivityIntentTitles(row, {
+      ...(translate !== undefined ? { translate } : {}),
+    });
     if (titles.length > 0) {
       return {
         kind: "compact-activity-intents",
@@ -417,6 +423,7 @@ function buildTimelineRowTitleRenderState({
       scopeActive,
     }),
     rollUpIdleLabel,
+    ...(translate !== undefined ? { translate } : {}),
   });
   return {
     kind: "row-title",
@@ -1674,12 +1681,14 @@ function TimelineRowView({
   const horizontalPadding = timelineRowHorizontalPadding(spacing);
   const { onTitleAction } = useTimelineRendererStaticContext();
   const rollUpIdleLabel = useContext(TimelineRollUpIdleLabelContext);
+  const timelineTextTranslate = useThreadTimelineTextTranslate();
   const titleState = buildTimelineRowTitleRenderState({
     activeLatestBundleId,
     compactActivityIntents,
     rollUpIdleLabel,
     row,
     scopeActive,
+    translate: timelineTextTranslate,
   });
   const pluginRendererSlot = usePluginTimelineRenderer(
     row.kind === "work" ? row : null,

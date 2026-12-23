@@ -12,11 +12,15 @@ import type {
   TimelineWebSearchWorkRow,
 } from "@bb/server-contract";
 import {
+  EN_TIMELINE_TEXT,
   buildTimelineActivityIntentTitles,
   buildTimelineRowTitle,
   type BuildTimelineRowTitleOptions,
+  type TimelineTextKey,
+  type TimelineTextTranslate,
   type TimelineViewWorkRow,
 } from "../src/index.js";
+import { formatTimelineDecorationText } from "../src/timeline-row-title.js";
 import type { TimelineWorkSummaryRow } from "../src/timeline-view.js";
 
 const DEFAULT_OPTIONS: BuildTimelineRowTitleOptions = {
@@ -952,5 +956,114 @@ describe("buildTimelineRowTitle reasoning rows", () => {
       DEFAULT_OPTIONS,
     );
     expect(completed.plain).toBe("Thought (3s)");
+  });
+});
+
+describe("localized timeline titles", () => {
+  function translator(
+    overrides: Partial<Record<TimelineTextKey, string>>,
+  ): TimelineTextTranslate {
+    return (key, params) => {
+      const template = overrides[key] ?? EN_TIMELINE_TEXT[key];
+      return template.replaceAll(/\{([A-Za-z0-9_]+)\}/g, (match, name) => {
+        const value = params?.[name];
+        return value === undefined ? match : String(value);
+      });
+    };
+  }
+
+  it("uses the supplied translator for work summary verbs, counts, and joiners", () => {
+    const translate = translator({
+      "summary.verb.ran.first": "执行了",
+      "count.command.other": "{count} 条命令",
+    });
+
+    const title = buildTimelineRowTitle(
+      workSummaryRow([
+        commandRow(),
+        { ...commandRow(), id: "command-2", callId: "call-2" },
+      ]),
+      { ...DEFAULT_OPTIONS, translate },
+    );
+
+    expect(title.segments.map((part) => part.text)).toEqual([
+      "执行了",
+      "2 条命令",
+    ]);
+    expect(title.plain).toBe("执行了 2 条命令");
+  });
+
+  it("uses the supplied translator for execution labels and plain-text decorations", () => {
+    const translate = translator({
+      "execution.command.completed": "执行了",
+      "duration.second": "{count}秒",
+      "decoration.parenthesized": "（{text}）",
+    });
+
+    const title = buildTimelineRowTitle(commandRow(), {
+      ...DEFAULT_OPTIONS,
+      translate,
+    });
+
+    expect(title.segments[0]?.text).toBe("执行了");
+    expect(title.plain).toBe(
+      "执行了 pnpm exec turbo run test --filter=@bb/app （2秒）",
+    );
+  });
+
+  it("uses the supplied translator for compact exploration activity titles", () => {
+    const translate = translator({
+      "activity.read.completed": "已读取",
+    });
+    const row = {
+      ...commandRow(),
+      activityIntents: [readIntent("src/app.ts")],
+    } satisfies TimelineCommandWorkRow;
+
+    const titles = buildTimelineActivityIntentTitles(row, { translate });
+
+    expect(titles[0]?.title.segments[0]?.text).toBe("已读取");
+  });
+
+  it("uses the supplied translator for status decoration text", () => {
+    const translate = translator({
+      "status.denied": "已拒绝",
+    });
+
+    expect(
+      formatTimelineDecorationText(
+        {
+          kind: "status",
+          status: "denied",
+          durationMs: null,
+          emphasis: false,
+        },
+        translate,
+      ),
+    ).toBe("(已拒绝)");
+  });
+
+  it("uses the supplied translator for turn labels and duration text", () => {
+    const translate = translator({
+      "turn.workedFor": "工作了",
+      "duration.second": "{count}秒",
+      "decoration.parenthesized": "（{text}）",
+    });
+
+    const title = buildTimelineRowTitle(
+      {
+        ...baseRow("turn-1"),
+        kind: "turn",
+        turnId: "turn-1",
+        status: "completed",
+        summaryCount: 1,
+        children: null,
+        completedAt: 4_000,
+      },
+      { ...DEFAULT_OPTIONS, translate },
+    );
+
+    expect(title.segments[0]?.text).toBe("工作了");
+    expect(title.plain).toBe("工作了 （4秒）");
   });
 });

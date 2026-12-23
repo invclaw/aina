@@ -106,6 +106,16 @@ const KNOWN_EXTRA_CORE_NAMESPACES = new Set([
   "plugins-utilities",
 ]);
 
+const EXTERNAL_CORE_EN_NAMESPACE_SOURCES = new Map([
+  [
+    "thread-timeline",
+    {
+      path: "packages/thread-view/src/timeline-text.ts",
+      exportName: "EN_TIMELINE_TEXT",
+    },
+  ],
+]);
+
 const TECHNICAL_TOKEN_RE =
   /^(?:https?:\/\/|mailto:|\/[A-Za-z0-9_./:-]*|[A-Za-z0-9_.-]+\.[A-Za-z0-9_.-]+|\$[A-Za-z0-9_]+|#[0-9A-Fa-f]{3,8}|[A-Z0-9_./:+=-]{1,12}|(?:Cmd|Ctrl|Alt|Opt|Shift|Enter|Esc|Tab|Space|Meta)(?:\+[A-Za-z0-9]+)*|bb|Git|GitHub|SSH|HTTPS|HTTP|URL|API|CLI|MCP|JSON|YAML|HTML|CSS|JS|TS|SQL|PR|ID|OS|UI|UX|AI|LLM|OAuth|Token|localhost|127\.0\.0\.1|UTF-8|POSIX|Ctrl|Cmd|Shift|Alt|px|ms|KB|MB|GB)$/u;
 
@@ -796,6 +806,37 @@ function checkInlineCatalogCall(
   }
 }
 
+function collectExternalCoreNamespaces(rootDir, errors) {
+  const namespaces = new Map();
+  for (const [ns, source] of EXTERNAL_CORE_EN_NAMESPACE_SOURCES) {
+    const fullPath = join(rootDir, source.path);
+    if (!existsSync(fullPath)) {
+      continue;
+    }
+    const sf = parseSource(fullPath, readFileSync(fullPath, "utf8"));
+    let catalog = null;
+    for (const stmt of sf.statements) {
+      if (!ts.isVariableStatement(stmt)) continue;
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || decl.name.text !== source.exportName)
+          continue;
+        if (!decl.initializer) continue;
+        const initializer = unwrapExpression(decl.initializer);
+        if (!ts.isObjectLiteralExpression(initializer)) continue;
+        catalog = extractStringMapObject(initializer);
+      }
+    }
+    if (catalog === null) {
+      errors.push(
+        `External Core namespace "${ns}": ${source.path} does not define ${source.exportName} as a string map`,
+      );
+      continue;
+    }
+    namespaces.set(ns, catalog);
+  }
+  return namespaces;
+}
+
 function collectSharedUiNamespaces(
   rootDir,
   localeRegistry,
@@ -1393,8 +1434,8 @@ export function scanRepository(rootDir) {
   for (const extraNs of KNOWN_EXTRA_CORE_NAMESPACES) {
     seenNamespaces.set(extraNs, "built-in extra Core namespace");
   }
-  const appEnNamespaces = new Map();
   const localeRegistry = loadSupportedLocales(rootDir);
+  const appEnNamespaces = collectExternalCoreNamespaces(rootDir, errors);
 
   checkCoreAsyncNamespaces(rootDir, localeRegistry, seenNamespaces, errors);
   checkPluginSidecarLocales(rootDir, localeRegistry, errors);
