@@ -18,6 +18,7 @@
     "bb-plugin-bb--composer": "workspace:*",
     "bb-plugin-concurrency-limit": "workspace:*",
     "bb-plugin-bb-ai": "workspace:*",
+    "bb-plugin-bb--custom-ai": "workspace:*",
     "bb-plugin-connect": "workspace:*",
     "bb-plugin-custom-instructions": "workspace:*",
     "bb-plugin-bookmarks": "workspace:*",

@@ -73,6 +73,11 @@ export const BUILTIN_PLUGINS = [
     defaultEnabled: true,
   },
   {
+    name: "custom-ai",
+    pluginId: "bb--custom-ai",
+    defaultEnabled: false,
+  },
+  {
     name: "connect",
     pluginId: "connect",
     defaultEnabled: true,

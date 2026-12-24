@@ -165,6 +165,11 @@ Each bundled plugin documents its commands and behavior in its own skill.
   Settings → Custom instructions are added to every agent task on this host.
   `bb instructions get`, `bb instructions set <text...>`, and
   `bb instructions clear`.
+- Custom AI (builtin, disabled by default): enable with
+  `bb plugin enable bb--custom-ai` to generate thread titles and commit
+  messages through any OpenAI-compatible, Anthropic, or Gemini HTTP API
+  (including local Ollama or vLLM). Configure with
+  `bb custom-ai status|configure|test|reset`; see the `custom-ai` skill.
 - Account Pooler (builtin, off by default): pools Claude and Codex accounts
   behind the bb server with quota-aware failover. Run
   `bb plugin enable account-pool`, then `bb pool account add`,
