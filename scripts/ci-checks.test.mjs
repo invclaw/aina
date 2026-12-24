@@ -482,6 +482,29 @@ await test("narrow plugin-forks runs only explicit plugins under the verificatio
   }).checks.find((c) => c.id === "plugin-forks:1");
   assert.ok(actionsNarrow.commands[0].args.includes("plugins/thread-list"));
   assert.ok(actionsNarrow.commands[0].args.includes("--shard=1/2"));
+  assert.match(actionsNarrow.reason, /plugins\/thread-list/u);
+
+  const manyNarrow = select({
+    plan: selection({
+      forks: true,
+      forkPlugins: ["plugins/a", "plugins/b", "plugins/c"],
+    }),
+    changedFiles: ["plugins/a/app.tsx"],
+  }).checks.find((c) => c.id === "plugin-forks");
+  assert.equal(manyNarrow.profile, "package");
+  assert.ok(manyNarrow.commands[0].args.includes("plugins/a"));
+
+  const malformed = select({
+    plan: selection({
+      forks: true,
+      forkPlugins: ["../escape"],
+    }),
+    changedFiles: ["plugins/a/app.tsx"],
+  }).checks.find((c) => c.id === "plugin-forks");
+  assert.equal(malformed.profile, "package");
+  assert.ok(
+    malformed.commands[0].args.some((arg) => arg.startsWith("--changed-from=")),
+  );
 
   const broadLocal = select({
     plan: selection({ forks: true }),

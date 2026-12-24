@@ -21,7 +21,10 @@ const SKIP_DIRS = new Set([
   ".git",
 ]);
 const JS_TS_FILE = /\.[cm]?[jt]sx?$/u;
-const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
+const BENCH_TEST_FILE = /\.bench\.test\.[cm]?[jt]sx?$/u;
+const TEST_FILE = /\.test\.[cm]?[jt]sx?$/u;
+const SETUP_OR_CONFIG_FILE =
+  /(?:^|\/)(?:vitest(?:\.[^/]+)?\.config|vitest\.setup|global-setup|setup)\.[cm]?[jt]sx?$/iu;
 const SAFE_REL_PATH = /^[a-zA-Z0-9_][a-zA-Z0-9_./-]*\.[cm]?[jt]sx?$/u;
 
 const SPECIFIER_PATTERNS = [
@@ -29,6 +32,13 @@ const SPECIFIER_PATTERNS = [
   /(?:^|[\s;])import\s*["']([^"']+)["']/gu,
   /(?:^|[^\w$])(?:import|require|vi\.(?:mock|doMock|importActual|importMock))\s*\(\s*["']([^"']+)["']/gu,
 ];
+const META_GLOB_PATTERN =
+  /\bimport\.meta\.glob(?:<[^>]*>)?\s*\(\s*(\[[^\]]*\]|["'][^"']+["'])/gu;
+const QUOTED_LITERAL = /["']([^"']+)["']/gu;
+
+function isRunnableTestFile(path) {
+  return TEST_FILE.test(path) && !BENCH_TEST_FILE.test(path);
+}
 
 function toPosix(value) {
   return value.split(sep).join("/");
@@ -143,7 +153,7 @@ function collectPackageFiles(dir) {
       if (!entry.isFile() || !JS_TS_FILE.test(entry.name)) continue;
       const rel = toPosix(relative(dir, join(current, entry.name)));
       allJsTs.push(rel);
-      if (TEST_FILE.test(entry.name)) allTests.push(rel);
+      if (isRunnableTestFile(entry.name)) allTests.push(rel);
     }
   };
   walk(dir);
@@ -183,6 +193,53 @@ function resolveSpecifier(fromRel, spec, fileSet, aliases) {
   return null;
 }
 
+function globToRegExp(glob) {
+  let regex = "^";
+  for (let i = 0; i < glob.length; i += 1) {
+    const ch = glob[i];
+    if (ch === "*") {
+      if (glob[i + 1] === "*") {
+        if (glob[i + 2] === "/") {
+          regex += "(?:.*/)?";
+          i += 2;
+        } else {
+          regex += ".*";
+          i += 1;
+        }
+      } else {
+        regex += "[^/]*";
+      }
+    } else if (ch === "?") {
+      regex += "[^/]";
+    } else if (ch === "{") {
+      const close = glob.indexOf("}", i + 1);
+      if (close > i) {
+        const parts = glob
+          .slice(i + 1, close)
+          .split(",")
+          .map((part) => part.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+        regex += `(?:${parts.join("|")})`;
+        i = close;
+      } else {
+        regex += "\\{";
+      }
+    } else {
+      regex += ch.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    }
+  }
+  return new RegExp(`${regex}$`, "u");
+}
+
+function addReverseEdge(reverse, target, importer) {
+  if (!target || target === importer) return;
+  let importers = reverse.get(target);
+  if (!importers) {
+    importers = new Set();
+    reverse.set(target, importers);
+  }
+  importers.add(importer);
+}
+
 function buildReverseImportGraph(dir, allJsTs, fileSet, aliases) {
   const reverse = new Map();
   for (const rel of allJsTs) {
@@ -198,13 +255,24 @@ function buildReverseImportGraph(dir, allJsTs, fileSet, aliases) {
         const spec = match[1];
         if (!spec) continue;
         const target = resolveSpecifier(rel, spec, fileSet, aliases);
-        if (!target || target === rel) continue;
-        let importers = reverse.get(target);
-        if (!importers) {
-          importers = new Set();
-          reverse.set(target, importers);
+        addReverseEdge(reverse, target, rel);
+      }
+    }
+    META_GLOB_PATTERN.lastIndex = 0;
+    for (const match of source.matchAll(META_GLOB_PATTERN)) {
+      QUOTED_LITERAL.lastIndex = 0;
+      for (const literal of match[1].matchAll(QUOTED_LITERAL)) {
+        const rawGlob = literal[1];
+        if (!rawGlob || rawGlob.startsWith("!")) continue;
+        if (!rawGlob.startsWith("./") && !rawGlob.startsWith("../")) continue;
+        const normalized = posix.normalize(
+          posix.join(posix.dirname(rel), rawGlob),
+        );
+        if (normalized === ".." || normalized.startsWith("../")) continue;
+        const matcher = globToRegExp(normalized);
+        for (const candidate of allJsTs) {
+          if (matcher.test(candidate)) addReverseEdge(reverse, candidate, rel);
         }
-        importers.add(rel);
       }
     }
   }
@@ -251,6 +319,8 @@ export function relatedTests(
     if (
       !SAFE_REL_PATH.test(rel) ||
       rel.split("/").includes("..") ||
+      BENCH_TEST_FILE.test(rel) ||
+      SETUP_OR_CONFIG_FILE.test(rel) ||
       !existsSync(join(dir, rel))
     ) {
       return [];
@@ -261,7 +331,7 @@ export function relatedTests(
   const tests = new Set();
   const nonTestPaths = [];
   for (const rel of normalized) {
-    if (TEST_FILE.test(rel)) tests.add(rel);
+    if (isRunnableTestFile(rel)) tests.add(rel);
     else nonTestPaths.push(rel);
   }
   if (nonTestPaths.length === 0) return [...tests].sort();
@@ -283,7 +353,7 @@ export function relatedTests(
       for (const importer of importers) {
         if (visited.has(importer)) continue;
         visited.add(importer);
-        if (TEST_FILE.test(importer)) matchedForPath.add(importer);
+        if (isRunnableTestFile(importer)) matchedForPath.add(importer);
         queue.push(importer);
       }
     }

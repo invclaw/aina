@@ -616,6 +616,22 @@ await test("relatedTests resolves reverse-import consumers, suffix tests, and fa
   write("src/widget.dom.test.tsx", "export {};\n");
   write("src/untested.ts", "export const lonely = 1;\n");
   write("locales/en.json", '{"ok":"OK"}\n');
+  write("src/locales/en/core.ts", "export default { ok: 'OK' };\n");
+  write(
+    "src/locale-packs.ts",
+    'export const packs = import.meta.glob<unknown>("./locales/*/*.{ts,json}");\n',
+  );
+  write(
+    "src/locale-packs.test.ts",
+    'import { packs } from "./locale-packs";\nexport const p = packs;\n',
+  );
+  write("src/sidebar.bench.test.tsx", 'import { w } from "./widget";\n');
+  write("src/test/setup.ts", "export const setup = true;\n");
+  write(
+    "src/setup-user.test.ts",
+    'import { setup } from "./test/setup";\nexport const s = setup;\n',
+  );
+  write("src/e2e.spec.ts", "export {};\n");
 
   assert.deepEqual(
     relatedTests(dir, ["src/cache-owner.ts", "src/RootView.contract.test.tsx"]),
@@ -624,6 +640,12 @@ await test("relatedTests resolves reverse-import consumers, suffix tests, and fa
   assert.deepEqual(relatedTests(dir, ["src/widget.ts"]), [
     "src/widget.dom.test.tsx",
   ]);
+  assert.deepEqual(relatedTests(dir, ["src/locales/en/core.ts"]), [
+    "src/locale-packs.test.ts",
+  ]);
+  assert.deepEqual(relatedTests(dir, ["src/sidebar.bench.test.tsx"]), []);
+  assert.deepEqual(relatedTests(dir, ["src/test/setup.ts"]), []);
+  assert.deepEqual(relatedTests(dir, ["src/e2e.spec.ts"]), []);
   assert.deepEqual(relatedTests(dir, ["src/untested.ts"]), []);
   assert.deepEqual(relatedTests(dir, ["locales/en.json"]), []);
   assert.deepEqual(relatedTests(dir, ["src/deleted.ts"]), []);

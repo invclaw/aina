@@ -814,6 +814,14 @@ it("fast selection narrows non-src leaf plugins, scopes plugin-forks to the chan
   ]);
   expect(testHelper.reason).not.toBe("Fast owner checks");
   expect(testHelper.renderInvariants).toBe(true);
+
+  const benchTest = runPlan([
+    ["apps/app/src/components/sidebar/sidebar.bench.test.tsx", "export {};\n"],
+  ]);
+  expect(benchTest.reason).not.toBe("Fast owner checks");
+  expect(
+    benchTest.tests.include.every((job) => job.testFiles === undefined),
+  ).toBe(true);
 }, 30_000);
 
 it.each(["scripts/plan-ci.mjs", "packages/db/drizzle/0030_change.sql"])(

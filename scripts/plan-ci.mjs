@@ -175,14 +175,15 @@ function pluginHasPublicExports(name) {
 
 function isStandaloneTestPath(path) {
   return (
-    /^(?:apps|packages|plugins)\/[^/]+\/.+\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(
-      path,
-    ) && !STANDALONE_TEST_EXCLUDED.test(path)
+    /^(?:apps|packages|plugins)\/[^/]+\/.+\.test\.[cm]?[jt]sx?$/u.test(path) &&
+    !/\.bench\.test\.[cm]?[jt]sx?$/u.test(path) &&
+    !STANDALONE_TEST_EXCLUDED.test(path)
   );
 }
 
 function isLeafSourcePath(path) {
   if (isStandaloneTestPath(path)) return false;
+  if (/\.bench\.test\.[cm]?[jt]sx?$/u.test(path)) return false;
   if (TEST_SUPPORT_SEGMENT.test(path) || TEST_SUPPORT_FILE.test(path)) {
     return false;
   }

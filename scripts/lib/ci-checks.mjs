@@ -275,6 +275,23 @@ function semanticCheck(entry) {
   };
 }
 
+const FORK_PLUGIN_PATH = /^plugins\/[a-z0-9._-]+$/u;
+const MAX_VERIFICATION_FORK_PLUGINS = 2;
+
+function explicitForkPlugins(ctx) {
+  if (ctx.fullRun || !Array.isArray(ctx.selection.forkPlugins)) return null;
+  const plugins = ctx.selection.forkPlugins;
+  if (
+    plugins.length === 0 ||
+    !plugins.every(
+      (entry) => typeof entry === "string" && FORK_PLUGIN_PATH.test(entry),
+    )
+  ) {
+    return null;
+  }
+  return plugins;
+}
+
 function definition(entry) {
   if (!entry.id || !entry.title || !entry.gate)
     throw new Error("CI check definitions require id, title and gate");
@@ -839,12 +856,13 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       gate: "Required PR checks",
       dependencyScope: "workspace",
       resumable: false,
-      profile: (ctx) =>
-        !ctx.fullRun &&
-        Array.isArray(ctx.selection.forkPlugins) &&
-        ctx.selection.forkPlugins.length > 0
+      profile: (ctx) => {
+        const explicit = explicitForkPlugins(ctx);
+        return explicit !== null &&
+          explicit.length <= MAX_VERIFICATION_FORK_PLUGINS
           ? "verification"
-          : "package",
+          : "package";
+      },
       localOnly: true,
       actions: {
         workflow: ".github/workflows/ci.yml",
@@ -854,19 +872,14 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       },
       when: (ctx) => ctx.selection.forks,
       skipReason: () => "no forkable plugin inputs changed",
-      reason: (ctx) =>
-        !ctx.fullRun &&
-        Array.isArray(ctx.selection.forkPlugins) &&
-        ctx.selection.forkPlugins.length > 0
-          ? `forkable plugin(s) changed: ${ctx.selection.forkPlugins.join(", ")}`
-          : "plugin packages affected",
+      reason: (ctx) => {
+        const explicit = explicitForkPlugins(ctx);
+        return explicit !== null
+          ? `forkable plugin(s) changed: ${explicit.join(", ")}`
+          : "plugin packages affected";
+      },
       resolve: (ctx) => {
-        const explicit =
-          !ctx.fullRun &&
-          Array.isArray(ctx.selection.forkPlugins) &&
-          ctx.selection.forkPlugins.length > 0
-            ? ctx.selection.forkPlugins
-            : null;
+        const explicit = explicitForkPlugins(ctx);
         if (ctx.mode === "actions") {
           return node([
             "scripts/check-plugin-forks.mjs",
@@ -1279,14 +1292,14 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
         },
         when: (ctx) => ctx.mode === "actions" && ctx.selection.forks,
         local: false,
-        reason: () => "plugin packages affected",
+        reason: (ctx) => {
+          const explicit = explicitForkPlugins(ctx);
+          return explicit !== null
+            ? `forkable plugin(s) changed: ${explicit.join(", ")}`
+            : "plugin packages affected";
+        },
         resolve: (ctx) => {
-          const explicit =
-            !ctx.fullRun &&
-            Array.isArray(ctx.selection.forkPlugins) &&
-            ctx.selection.forkPlugins.length > 0
-              ? ctx.selection.forkPlugins
-              : null;
+          const explicit = explicitForkPlugins(ctx);
           return node([
             "scripts/check-plugin-forks.mjs",
             ...(explicit ?? [`--changed-from=${ctx.baseSha ?? ""}`]),
