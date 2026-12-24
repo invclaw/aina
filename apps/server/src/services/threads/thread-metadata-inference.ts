@@ -1,10 +1,23 @@
-import { getEnvironment, getThread } from "@bb/db";
+import { getAiServiceSelections, getEnvironment, getThread } from "@bb/db";
 import type { PromptInput } from "@bb/domain";
-import type { LoggedPendingInteractionWorkSessionDeps } from "../../types.js";
+import type {
+  AppDeps,
+  LoggedPendingInteractionWorkSessionDeps,
+} from "../../types.js";
 import {
   applyGeneratedThreadTitle,
+  clearAgentThreadTitleState,
+  clearDeferredAgentTitle,
   generateThreadMetadataWithOutcome,
+  getAgentAppliedTitle,
+  hasInjectedInstructionTitleSignature,
+  isInjectedInstructionLeakTitle,
+  readThreadUserPromptText,
   readTitleInput,
+  rememberAgentAppliedTitle,
+  sanitizeGeneratedTitle,
+  setDeferredAgentTitle,
+  takeDeferredAgentTitle,
 } from "./title-generation.js";
 import { dispatchThreadRenameCommand } from "./thread-commands.js";
 import { runtimeErrorLogFields } from "../lib/error-log-fields.js";
@@ -18,6 +31,61 @@ interface ThreadTitleGenerationArgs {
   threadId: string;
 }
 
+interface ApplyAgentThreadTitleArgs {
+  threadId: string;
+  threadName: string;
+}
+
+export function applyAgentThreadTitle(
+  deps: Pick<AppDeps, "db" | "hub">,
+  args: ApplyAgentThreadTitleArgs,
+): boolean {
+  if (getAiServiceSelections(deps.db)["thread-title"].mode === "off") {
+    return false;
+  }
+  const title = sanitizeGeneratedTitle(args.threadName);
+  if (title === null) {
+    return false;
+  }
+  const thread = getThread(deps.db, args.threadId);
+  if (!thread) {
+    return false;
+  }
+  if (
+    hasInjectedInstructionTitleSignature(title) &&
+    isInjectedInstructionLeakTitle(
+      title,
+      readThreadUserPromptText(deps, thread),
+    )
+  ) {
+    return false;
+  }
+
+  const previousAgentTitle = getAgentAppliedTitle(deps, args.threadId);
+  const canReplaceCurrent =
+    thread.title === null ||
+    (previousAgentTitle !== undefined && thread.title === previousAgentTitle);
+  if (!canReplaceCurrent) {
+    return false;
+  }
+
+  if (perDbRegistry(pendingTitles, deps.db).has(args.threadId)) {
+    setDeferredAgentTitle(deps, args.threadId, title);
+    return false;
+  }
+
+  const applied = applyGeneratedThreadTitle(deps, {
+    threadId: args.threadId,
+    title,
+    replaceExistingTitle: previousAgentTitle,
+  });
+  if (!applied) {
+    return false;
+  }
+  rememberAgentAppliedTitle(deps, args.threadId, title);
+  return true;
+}
+
 async function inferThreadTitle(
   deps: LoggedPendingInteractionWorkSessionDeps,
   args: ThreadTitleGenerationArgs,
@@ -26,12 +94,38 @@ async function inferThreadTitle(
     input: await readTitleInput(deps, args),
     threadId: args.threadId,
   });
+  const deferredTitle = takeDeferredAgentTitle(deps, args.threadId);
+  const previousAgentTitle = getAgentAppliedTitle(deps, args.threadId);
+
   const title = outcome.metadata?.title;
-  if (
-    !title ||
-    !applyGeneratedThreadTitle(deps, { threadId: args.threadId, title })
-  )
+  if (!title) {
+    if (
+      deferredTitle !== undefined &&
+      getAiServiceSelections(deps.db)["thread-title"].mode !== "off" &&
+      applyGeneratedThreadTitle(deps, {
+        threadId: args.threadId,
+        title: deferredTitle,
+        replaceExistingTitle: previousAgentTitle,
+      })
+    ) {
+      rememberAgentAppliedTitle(deps, args.threadId, deferredTitle);
+    }
     return;
+  }
+
+  const applied = applyGeneratedThreadTitle(deps, {
+    threadId: args.threadId,
+    title,
+    replaceExistingTitle: previousAgentTitle,
+  });
+  if (
+    applied ||
+    (previousAgentTitle !== undefined &&
+      getThread(deps.db, args.threadId)?.title === title)
+  ) {
+    clearAgentThreadTitleState(deps, args.threadId);
+  }
+  if (!applied) return;
   const thread = getThread(deps.db, args.threadId);
   const environment = thread?.environmentId
     ? getEnvironment(deps.db, thread.environmentId)
@@ -66,7 +160,10 @@ export function startThreadTitleGeneration(
         "Failed to generate thread title",
       ),
     )
-    .finally(() => pending.delete(args.threadId));
+    .finally(() => {
+      pending.delete(args.threadId);
+      clearDeferredAgentTitle(deps, args.threadId);
+    });
   pending.set(args.threadId, settled);
 }
 
