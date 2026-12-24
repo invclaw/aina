@@ -74,7 +74,7 @@ const TOAST_METHODS = new Set([
   "loading",
 ]);
 
-const LOCALE_BRANCH_ALLOWLIST = new Set([
+const LOCALE_INFRASTRUCTURE = new Set([
   "apps/app/src/hooks/useAppLocale.ts",
   "apps/app/src/lib/i18n/i18next.ts",
   "apps/app/src/lib/i18n/create-namespace.ts",
@@ -1266,6 +1266,38 @@ export function isUserVisibleTextLiteral(raw) {
   return /\p{L}{2,}/u.test(trimmed);
 }
 
+const DATE_OPTION_RE =
+  /^(dateStyle|timeStyle|weekday|year|month|day|hour|minute|second)$/u;
+
+function dateLocaleIssue(node) {
+  const callee = node.expression;
+  if (!ts.isPropertyAccessExpression(callee)) return null;
+  const method = callee.name.text;
+  const [locale, options] = node.arguments ?? [];
+  if (method === "DateTimeFormat" && callee.expression.getText() === "Intl") {
+    const access = node.parent;
+    if (
+      ts.isPropertyAccessExpression(access) &&
+      (access.name.text === "resolvedOptions" ||
+        (access.name.text === "format" &&
+          ts.isExpressionStatement(access.parent.parent)))
+    )
+      return null;
+  } else if (method === "toLocaleString") {
+    if (!options || !ts.isObjectLiteralExpression(options)) return null;
+    const hasDateOption = options.properties.some(
+      (prop) => prop.name && DATE_OPTION_RE.test(getPropertyKeyName(prop.name)),
+    );
+    if (!hasDateOption) return null;
+  } else if (method !== "toLocaleDateString" && method !== "toLocaleTimeString")
+    return null;
+
+  if (!locale || (ts.isIdentifier(locale) && locale.text === "undefined"))
+    return method + ": default";
+  const fixed = getStaticStringValue(locale);
+  return fixed === null ? null : method + ": " + fixed;
+}
+
 function getJsxTagName(tagNameNode) {
   if (ts.isIdentifier(tagNameNode)) return tagNameNode.text;
   if (ts.isPropertyAccessExpression(tagNameNode)) return tagNameNode.name.text;
@@ -1274,7 +1306,7 @@ function getJsxTagName(tagNameNode) {
 
 function scanUserVisibleLiteralsInFile(rel, sf) {
   const occurrences = [];
-  const checkBranches = !LOCALE_BRANCH_ALLOWLIST.has(rel);
+  const checkLocaleUsage = !LOCALE_INFRASTRUCTURE.has(rel);
 
   function record(node, kind, value) {
     const pos = sf.getLineAndCharacterOfPosition(node.getStart(sf));
@@ -1327,7 +1359,26 @@ function scanUserVisibleLiteralsInFile(rel, sf) {
   }
 
   function visit(node, inNonUiTag) {
-    if (checkBranches) {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      (node.name.text === "label" || node.name.text.endsWith("Label"))
+    )
+      scanValue(node.initializer, "label");
+
+    if (checkLocaleUsage) {
+      if (
+        ts.isReturnStatement(node) &&
+        node.expression &&
+        ts.isStringLiteralLike(node.expression) &&
+        /^(Today|Yesterday|Tomorrow)$/u.test(node.expression.text)
+      )
+        record(node.expression, "relative-day", node.expression.text);
+
+      if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+        const issue = dateLocaleIssue(node);
+        if (issue) record(node, "date-locale", issue);
+      }
       const branch = localeBranch(node);
       if (branch) record(node, "hardcoded locale branch", branch);
     }
@@ -1451,6 +1502,7 @@ export function scanRepository(rootDir) {
   const codeFiles = [
     "apps/app/src",
     "packages/shared-ui/src",
+    "packages/thread-view/src",
     "plugins",
   ].flatMap((dir) =>
     collectFiles(rootDir, join(rootDir, dir), (rel) => /\.[jt]sx?$/u.test(rel)),
