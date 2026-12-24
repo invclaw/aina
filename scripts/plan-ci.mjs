@@ -99,6 +99,10 @@ function touchesWindows(path) {
 function isStandaloneMaintenancePath(path) {
   return (
     [
+      "scripts/check-i18n.mjs",
+      "scripts/check-i18n.test.mjs",
+      "scripts/i18n-baseline.json",
+      "scripts/ci-stage.test.mjs",
       "scripts/daily-security",
       "scripts/daily-security.test.mjs",
       "scripts/upstream-review.mjs",
@@ -162,16 +166,36 @@ function select() {
   if (!values.full && changed.length > 0 && workspace.length === 0)
     return minimalPlan("bb box only: checked by its own workflow");
   const prose =
-    /^(?:README|CONTRIBUTING|GLOSSARY|AGENTS|CLAUDE|scripts\/safari\/README|docs\/(?:adr\/[^/]+|migration\/[^/]+|plugin-compatibility[^/]*|ROADMAP|VISION|DEVELOPMENT|ci-performance|windows-ci|debugging-and-qa|filing-issues|feature-index|fork-maintenance|cli-guide-and-skill))\.md$/u;
-  const paths = workspace.filter(
+    /^(?:README|CONTRIBUTING|GLOSSARY|AGENTS|CLAUDE|scripts\/safari\/README|docs\/(?:adr\/[^/]+|migration\/[^/]+|plugin-compatibility[^/]*|ROADMAP|VISION|DEVELOPMENT|ci-performance|windows-ci|debugging-and-qa|filing-issues|feature-index|fork-maintenance|cli-guide-and-skill|i18n-guide))\.md$/u;
+  const candidates = workspace.filter(
     (path) => !prose.test(path) && !isStandaloneMaintenancePath(path),
   );
-  if (!values.full && workspace.length > 0 && paths.length === 0)
+  if (!values.full && workspace.length > 0 && candidates.length === 0)
     return {
       ...minimalPlan("Standalone maintenance or documentation"),
       lightweight: true,
     };
-  const known = /^(?:apps|packages|plugins|examples\/plugins|tests)\//u;
+  const known =
+    /^(?:apps|packages|plugins|examples\/plugins|tests|\.github\/actions\/(?:setup-workspace(?:-tools)?|cache-pnpm))\//u;
+  const globalInputs = new Set([
+    "scripts/plan-ci.mjs",
+    "scripts/ci-test-shards.json",
+    ".github/workflows/ci.yml",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "turbo.json",
+    "docs/provider-plugin-api.md",
+    "docs/api_to_audit.md",
+    "docs/lifecycle-diagrams.md",
+  ]);
+  const globalPaths = candidates.filter((path) => globalInputs.has(path));
+  const unmapped = candidates.filter(
+    (path) => !known.test(path) && !globalInputs.has(path),
+  );
+  const paths = candidates.filter(
+    (path) => known.test(path) || globalInputs.has(path),
+  );
   const result = JSON.parse(readFileSync(values.affected, "utf8"));
   const items = result?.data?.affectedTasks?.items;
   if (!Array.isArray(items) || result.errors?.length)
@@ -205,7 +229,7 @@ function select() {
           path,
         ) && !/(?:test|helper|fixture|shared)/iu.test(path),
     );
-  const narrow = fast && (standalone || leaf);
+  const narrow = fast && tasks.length > 0 && (standalone || leaf);
   let files = [];
   if (narrow) {
     const dirs = new Set(
@@ -268,8 +292,13 @@ function select() {
   )
     throw new Error("Missing SDK checks");
   if (values.full) return { ...full, mcpGateway };
-  const unmapped = paths.filter((path) => !known.test(path));
-  if (unmapped.length > 0) {
+  if (!tasks.length && !globalPaths.length) unmapped.push(...paths);
+  const warning = unmapped.length
+    ? `Warning — unmapped CI paths ${JSON.stringify(unmapped)}. The agent should map these paths or run and report targeted checks.`
+    : "";
+  if (warning) console.warn(warning);
+  const explain = (reason) => (warning ? reason + ". " + warning : reason);
+  if (globalPaths.length > 0) {
     return {
       ...full,
       "windows-tests": windowsAffected
@@ -279,11 +308,13 @@ function select() {
       windowsPackaging: windowsAffected,
       packagingMacos: false,
       mcpGateway,
-      reason: `Full Linux coverage (unmapped paths: ${unmapped.slice(0, 5).join(", ")})`,
+      reason: explain(
+        `Full Linux coverage for global inputs ${globalPaths.join(", ")}`,
+      ),
     };
   }
-  if (paths.length > 0 && tasks.length === 0)
-    throw new Error("Changed files without affected tasks");
+  if (unmapped.length && !paths.length && !tasks.length)
+    return { ...minimalPlan(explain("Repository checks")), lightweight: true };
   const packagesFor = (names) =>
     [
       ...new Set(
@@ -375,9 +406,11 @@ function select() {
     renderInvariants: !narrow && paths.some(touchesRenderedClient),
     buildFilters: filtersFor(buildPackages),
     staticFilters: filtersFor(staticPackages),
-    reason: narrow
-      ? "Fast owner checks"
-      : `Affected checks for ${paths.length} changed paths`,
+    reason: explain(
+      narrow
+        ? "Fast owner checks"
+        : `Affected checks for ${paths.length} changed paths`,
+    ),
   };
 }
 

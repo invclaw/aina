@@ -131,6 +131,33 @@ await test("push covers first push and multiple commits, skips deletions and rej
   assert.notEqual(push(sha, "c".repeat(40)).status, 0);
 });
 
+await test("pre-push checks i18n once for UI and translation changes and propagates failure", (t) => {
+  const { cwd, git, commit } = fixture(t);
+  mkdirSync(join(cwd, "scripts"));
+  mkdirSync(join(cwd, "plugins/demo/app"), { recursive: true });
+  writeFileSync(
+    join(cwd, "scripts/check-i18n.mjs"),
+    'console.log("checking translations"); process.exit(1);',
+  );
+  git("add", ".");
+  const base = commit();
+  const push = (sha) =>
+    spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, "safari/push.mjs")],
+      {
+        cwd,
+        input: `HEAD ${sha} refs/heads/topic ${base}\n`,
+        encoding: "utf8",
+      },
+    );
+  assert.equal(push(commit("docs/ROADMAP.md")).status, 0);
+  commit("plugins/demo/app/i18n-locales.ts");
+  const checked = push(commit("plugins/demo/app/list.tsx"));
+  assert.notEqual(checked.status, 0);
+  assert.equal(checked.stdout.match(/checking translations/g)?.length, 1);
+});
+
 await test("nightly runs once per successful slot and retries missed work", (t) => {
   const { cwd, git, commit } = fixture(t);
   const sha = commit();
