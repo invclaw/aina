@@ -106,6 +106,9 @@ export const localeCatalogs = {
     noMachine: "无设备",
     environmentFallback: "环境",
     byDate: "按日期",
+    today: "今天",
+    yesterday: "昨天",
+    previous30Days: "过去 30 天",
     separateAutomationThreads: "将自动化会话单独分组",
     checkingThreadAncestry: "正在检查会话层级…",
     groupingUnavailableShowingCustom:
@@ -221,6 +224,9 @@ export const localeCatalogs = {
     noMachine: "無裝置",
     environmentFallback: "環境",
     byDate: "依日期",
+    today: "今天",
+    yesterday: "昨天",
+    previous30Days: "過去 30 天",
     separateAutomationThreads: "將自動化對話單獨分組",
     checkingThreadAncestry: "正在檢查對話層級…",
     groupingUnavailableShowingCustom:

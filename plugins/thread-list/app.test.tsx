@@ -952,7 +952,7 @@ it("reserves a heading row only for the first offscreen thread of each date", as
 
 it("renders date group headings with compact sidebar tokens aligned to pl-2", async () => {
   const today = new Date().setHours(12, 0, 0, 0);
-  renderList(
+  const view = renderList(
     { organizationMode: "chronological", dateGrouping: true },
     {
       sidebarThreads: {
@@ -986,4 +986,8 @@ it("renders date group headings with compact sidebar tokens aligned to pl-2", as
   expect(headings[0]?.className).not.toContain("mt-3");
   expect(headings[1]?.textContent).toBe("Yesterday");
   expect(headings[1]?.className).toContain("mt-3");
+
+  await view.experimental_setLocale("zh-CN");
+  expect(screen.getByText("今天")).toBeTruthy();
+  expect(screen.getByText("昨天")).toBeTruthy();
 });

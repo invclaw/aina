@@ -103,6 +103,25 @@ describe("date groups", () => {
     ]);
   });
 
+  it.each([
+    ["zh-CN", "过去 30 天"],
+    ["zh-TW", "過去 30 天"],
+  ])(
+    "localizes relative dates, weekdays and months in %s",
+    (locale, previous30Days) => {
+      const items = itemsAt(
+        new Date(2026, 9, 31),
+        new Date(2026, 9, 30),
+        new Date(2026, 9, 29),
+        new Date(2026, 9, 24),
+        new Date(2026, 9, 1),
+      );
+      expect(
+        getDateGroupLabels(items, "updated", new Date(2026, 9, 31), locale),
+      ).toEqual(["今天", "昨天", "星期四", previous30Days, "2026年10月"]);
+    },
+  );
+
   it("groups updated sorting by latest activity so metadata edits do not move a thread", () => {
     const now = new Date(2026, 9, 3, 12);
     const items = buildSectionThreadList(

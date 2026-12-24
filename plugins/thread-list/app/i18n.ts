@@ -110,6 +110,9 @@ export const threadListI18n = experimental_createPluginI18n({
     noMachine: "No machine",
     environmentFallback: "Environment",
     byDate: "By date",
+    today: "Today",
+    yesterday: "Yesterday",
+    previous30Days: "Previous 30 days",
     separateAutomationThreads: "Separate automation threads",
     checkingThreadAncestry: "Checking thread ancestry…",
     groupingUnavailableShowingCustom:
