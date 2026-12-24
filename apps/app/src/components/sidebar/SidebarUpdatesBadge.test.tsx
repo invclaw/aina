@@ -732,6 +732,47 @@ describe("SidebarUpdatesBadge", () => {
     expect(startPluginUpdateMock).toHaveBeenCalledWith("linear");
   });
 
+  it("lists one update for provider profiles that share an executable", async () => {
+    const sharedCodex = (provider: string, displayName: string) => {
+      const issue = providerIssue(provider, displayName);
+      return {
+        ...issue,
+        status: { ...issue.status, executablePath: "/usr/local/bin/codex" },
+      };
+    };
+    const codex = sharedCodex("codex", "Codex");
+    const work = sharedCodex("codex-work", "Codex · Work");
+    const other = providerIssue("codex-beta", "Codex · Beta");
+    renderBadge({ machines: [machine({ issues: [codex, work, other] })] });
+
+    expect(updateButton().getAttribute("aria-label")).toBe(
+      "2 updates available",
+    );
+    const card = await openCard();
+    expect(rowStates(card)).toEqual([
+      ["Codex1.0.0 → 1.1.0", "available"],
+      ["Codex · Beta1.0.0 → 1.1.0", "available"],
+    ]);
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Update 2 agent CLIs" }),
+    );
+    expect(startInstallMock.mock.calls).toEqual([
+      [{ hostId: "host-1", issue: codex }],
+      [{ hostId: "host-1", issue: other }],
+    ]);
+    cleanup();
+    startInstallMock.mockClear();
+
+    live.providerJobs = {
+      ...live.providerJobs,
+      runningJobKey: "host-1:codex-work",
+    };
+    renderBadge({ machines: [machine({ issues: [codex, work] })] });
+    expect(rowStates(await openCard())).toEqual([
+      ["CodexUpdating", "updating"],
+    ]);
+  });
+
   it("leaves out missing CLIs and names machines when a CLI is stale on several", async () => {
     renderBadge({
       machines: [

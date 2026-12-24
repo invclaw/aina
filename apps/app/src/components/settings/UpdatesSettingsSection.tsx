@@ -23,6 +23,7 @@ import {
   type MobileAppInstall,
 } from "@/lib/native-shell/mobile-app-update";
 import {
+  providerCliUpdateTargetKey,
   RETRY_ACTION_ICON,
   UPDATE_ACTION_ICON,
   UPDATE_STATE_PRESENTATION,
@@ -1167,6 +1168,23 @@ function itemIsStartable(
   );
 }
 
+function startableItems(
+  items: readonly MachineProviderItem[],
+  candidates: readonly MachineProviderItem[] = items,
+) {
+  const targetKey = (item: MachineProviderItem) =>
+    providerCliUpdateTargetKey(item.provider, item.status);
+  const claimed = new Set(
+    items.filter((item) => item.activity !== null).map(targetKey),
+  );
+  return candidates.filter(itemIsStartable).filter((item) => {
+    const key = targetKey(item);
+    if (claimed.has(key)) return false;
+    claimed.add(key);
+    return true;
+  });
+}
+
 const UPDATER_NAMES: Record<string, string> = {
   brew: "Homebrew",
   bun: "Bun",
@@ -1450,7 +1468,7 @@ function MachineRowNote({
   }
   const failed = items.filter((item) => item.failure !== null);
   if (failed.length > 0) {
-    const retryable = failed.filter(itemIsStartable);
+    const retryable = startableItems(items, failed);
     return (
       <>
         <RowStateCaption state="failed">
@@ -1517,7 +1535,7 @@ export function MachineUpdateRow({
     failuresByJobKey,
   });
   const outdated = items.filter((item) => item.issue !== null);
-  const startable = items.filter(itemIsStartable);
+  const startable = startableItems(items);
   const daemon = machineDaemonState(machine, now);
   const expandable = items.length > 0;
   const detailId = `updates-machine-detail-${host.id}`;
@@ -1925,9 +1943,10 @@ export function ProviderCliUpdatesSection({
   );
   const listed = showAll ? [...attention, ...quiet] : attention;
   const startable = machines.flatMap((machine) =>
-    machineProviderItems(machine, jobs)
-      .filter(itemIsStartable)
-      .map((item) => ({ hostId: machine.host.id, issue: item.issue })),
+    startableItems(machineProviderItems(machine, jobs)).map((item) => ({
+      hostId: machine.host.id,
+      issue: item.issue,
+    })),
   );
   const stalledHostIds = machines
     .filter((machine) => machineDaemonState(machine, now) === "stalled")

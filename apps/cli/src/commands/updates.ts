@@ -1,6 +1,7 @@
 import { Command } from "commander";
 import type { Host } from "@bb/domain";
 import {
+  providerCliUpdateTargetKey,
   UPDATE_STATE_PRESENTATION,
   type UpdateState,
 } from "@bb/domain/update-state";
@@ -136,8 +137,11 @@ function actionableTargets(
   const targets: ProviderUpdateTarget[] = [];
   for (const entry of entries) {
     if (entry.providerStatus === null) continue;
+    const seen = new Set<string>();
     for (const [provider, status] of Object.entries(entry.providerStatus)) {
-      if (isActionableProviderStatus(status)) {
+      const key = providerCliUpdateTargetKey(provider, status);
+      if (isActionableProviderStatus(status) && !seen.has(key)) {
+        seen.add(key);
         targets.push({ host: entry.host, provider, status });
       }
     }
