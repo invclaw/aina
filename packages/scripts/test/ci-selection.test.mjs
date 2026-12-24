@@ -616,15 +616,205 @@ it.each(["apps/app", "plugins/with-app"])(
     expect(standalone.tests.include.map((job) => job.testFiles)).toEqual([
       ["src/index.test.ts"],
     ]);
+    expect(standalone.buildNeeded).toBe(false);
+    expect(standalone.forks).toBe(false);
     const source = fixture().plan(dir + "/src/index.ts", { stage: "fast" });
     expect(source.renderInvariants).toBe(false);
     expect(source.tests.include.map((job) => job.testFiles)).toEqual([
       ["src/index.test.ts"],
     ]);
+    expect(source.buildNeeded).toBe(dir === "apps/app");
+    expect(source.appBuild).toBe(dir === "apps/app");
     expect(f.plan(dir + "/src/index.ts").renderInvariants).toBe(true);
   },
   30000,
 );
+
+it("fast selection keeps mixed leaf source and tests narrow, preserves owner app build, and resolves reverse-import tests", () => {
+  const f = fixture();
+  f.put("apps/app/src/hooks/cache-owner.ts", "export const owner = 1;\n");
+  f.put(
+    "apps/app/src/views/RootView.contract.test.tsx",
+    'import { owner } from "../hooks/cache-owner";\nexport const x = owner;\n',
+  );
+  f.put("apps/app/src/hooks/useRouteState.ts", "export const route = 1;\n");
+  f.put("apps/app/src/hooks/useRouteState.test.ts", "export {};\n");
+  f.git("add", ".");
+  f.git("commit", "-m", "add fixture files");
+  const base = f.git("rev-parse", "HEAD");
+
+  f.put("apps/app/src/hooks/cache-owner.ts", "export const owner = 2;\n");
+  f.put(
+    "apps/app/src/views/RootView.contract.test.tsx",
+    'import { owner } from "../hooks/cache-owner";\nexport const x = owner + 1;\n',
+  );
+  f.put("apps/app/src/hooks/useRouteState.ts", "export const route = 2;\n");
+  f.git("add", ".");
+  f.git("commit", "-m", "mixed leaf change");
+  const affected = execFileSync(
+    process.execPath,
+    [
+      join(root, "node_modules/turbo/bin/turbo"),
+      "query",
+      "affected",
+      "--base",
+      base,
+      "--head",
+      "HEAD",
+    ],
+    { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+  );
+  f.put("affected.json", affected);
+  const plan = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        join(root, "scripts/plan-ci.mjs"),
+        "--stage",
+        "fast",
+        "--base",
+        base,
+        "--affected",
+        "affected.json",
+      ],
+      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+    ),
+  );
+  expect(plan.reason).toBe("Fast owner checks");
+  expect(plan.buildNeeded).toBe(true);
+  expect(plan.buildFilters).toBe("--filter=@bb/app");
+  expect(plan.appBuild).toBe(true);
+  expect(plan.renderInvariants).toBe(false);
+  expect(plan.forks).toBe(false);
+  expect(plan.tests.include).toEqual([
+    expect.objectContaining({
+      shard: "app-1",
+      vitestShard: "",
+      filter: "--filter=@bb/app",
+      testFiles: [
+        "src/hooks/useRouteState.test.ts",
+        "src/views/RootView.contract.test.tsx",
+      ],
+    }),
+  ]);
+}, 30_000);
+
+it("fast selection narrows non-src leaf plugins, scopes plugin-forks to the changed plugin, and skips cross-package paths", () => {
+  const f = fixture();
+  f.put(
+    "scripts/forkable-plugins.json",
+    JSON.stringify({ plugins: ["plugins/with-app"] }),
+  );
+  f.put("plugins/with-app/app/list/dateGroups.ts", "export const g = 1;\n");
+  f.put(
+    "plugins/with-app/app/list/dateGroups.test.ts",
+    'import { g } from "./dateGroups";\nexport const x = g;\n',
+  );
+  f.put(
+    "plugins/exported-plugin/package.json",
+    JSON.stringify({
+      name: "bb-plugin-exported",
+      version: "1.0.0",
+      exports: { "./contract": "./src/contract.ts" },
+      scripts: { test: "vitest run", lint: "echo lint", typecheck: "echo tc" },
+    }),
+  );
+  f.put("plugins/exported-plugin/src/contract.ts", "export const c = 1;\n");
+  f.put("plugins/exported-plugin/src/contract.test.ts", "export {};\n");
+  f.put("apps/app/src/components/ui/theme.css", ":root {}\n");
+  f.git("add", ".");
+  f.git("commit", "-m", "setup plugin fixtures");
+  const base = f.git("rev-parse", "HEAD");
+
+  const runPlan = (edits, stage = "fast") => {
+    for (const [file, body] of edits) f.put(file, body);
+    f.git("add", ".");
+    f.git("commit", "-m", "edit");
+    const affected = execFileSync(
+      process.execPath,
+      [
+        join(root, "node_modules/turbo/bin/turbo"),
+        "query",
+        "affected",
+        "--base",
+        base,
+        "--head",
+        "HEAD",
+      ],
+      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+    );
+    const affectedPath = join(f.cwd, ".git", "affected.json");
+    writeFileSync(affectedPath, affected);
+    const out = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          join(root, "scripts/plan-ci.mjs"),
+          "--stage",
+          stage,
+          "--base",
+          base,
+          "--affected",
+          affectedPath,
+        ],
+        { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+      ),
+    );
+    f.git("reset", "--hard", base);
+    return out;
+  };
+
+  const narrowPlugin = runPlan([
+    ["plugins/with-app/app/list/dateGroups.ts", "export const g = 2;\n"],
+    [
+      "plugins/with-app/app/list/dateGroups.test.ts",
+      'import { g } from "./dateGroups";\nexport const x = g + 1;\n',
+    ],
+  ]);
+  expect(narrowPlugin.reason).toBe("Fast owner checks");
+  expect(narrowPlugin.renderInvariants).toBe(false);
+  expect(narrowPlugin.buildNeeded).toBe(false);
+  expect(narrowPlugin.forks).toBe(true);
+  expect(narrowPlugin.forkPlugins).toEqual(["plugins/with-app"]);
+  expect(narrowPlugin.tests.include).toEqual([
+    expect.objectContaining({
+      filter: "--filter=bb-plugin-with-app",
+      testFiles: ["app/list/dateGroups.test.ts"],
+    }),
+  ]);
+
+  const multiOwner = runPlan([
+    ["apps/app/src/index.ts", "export const value = 3;\n"],
+    ["plugins/with-app/app/list/dateGroups.ts", "export const g = 3;\n"],
+  ]);
+  expect(multiOwner.reason).toBe("Fast owner checks");
+  expect(multiOwner.buildFilters).toBe("--filter=@bb/app");
+  expect(multiOwner.appBuild).toBe(true);
+  expect(multiOwner.forks).toBe(true);
+  expect(multiOwner.forkPlugins).toEqual(["plugins/with-app"]);
+  expect(multiOwner.tests.include.map((j) => [j.filter, j.testFiles])).toEqual([
+    ["--filter=@bb/app", ["src/index.test.ts"]],
+    ["--filter=bb-plugin-with-app", ["app/list/dateGroups.test.ts"]],
+  ]);
+
+  const exported = runPlan([
+    ["plugins/exported-plugin/src/contract.ts", "export const c = 2;\n"],
+  ]);
+  expect(exported.reason).not.toBe("Fast owner checks");
+  expect(exported.forkPlugins).toBeUndefined();
+
+  const theme = runPlan([
+    ["apps/app/src/components/ui/theme.css", ":root { --a: 1; }\n"],
+  ]);
+  expect(theme.reason).not.toBe("Fast owner checks");
+  expect(theme.renderInvariants).toBe(true);
+
+  const testHelper = runPlan([
+    ["apps/app/src/test/fixtures/helper.ts", "export const h = 1;\n"],
+  ]);
+  expect(testHelper.reason).not.toBe("Fast owner checks");
+  expect(testHelper.renderInvariants).toBe(true);
+}, 30_000);
 
 it.each(["scripts/plan-ci.mjs", "packages/db/drizzle/0030_change.sql"])(
   "keeps broad checks on risk or incomplete evidence for %s",

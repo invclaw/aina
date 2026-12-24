@@ -84,10 +84,16 @@ Remove `--dry-run --json` and add `--report-file /absolute/path/run.json`
 for execution. Run Local CI directly so its queue can admit Docker and native checks. Scheduled runs supplement Docker with native package smoke (including AppImage lifecycle under Xvfb) and fork maintenance whenever selected. Full regression retains ordinary
 integration tests and recorded provider fixtures. It does not exercise live models. The input probe uses the Git index and real Turbo dry runs.
 Fast selection limits standalone tests and ordinary client or plugin leaf edits
-to their owner. Helpers, shared packages, mixed edits and risk paths retain
-affected coverage. Missing evidence expands coverage or stops planning.
-When all changed files have matching Vitest tests in one workspace, the test
-command passes those files to Turbo and clears the Vitest shard. Otherwise
+(including mixed source, test and locale edits within leaf owners) to their
+owners, while keeping owner-only app/web builds (and bundle budgets) and
+explicit single-plugin fork checks (under the verification profile) for changed
+forkable leaf plugins. Helpers, shared packages, exported plugin contracts,
+cross-package Turbo inputs, mixed non-leaf edits and risk paths retain affected
+coverage. Missing evidence expands coverage or stops planning.
+For each narrowed workspace using Vitest, static reverse-import and sibling/suffix
+matching selects the impacted test files (falling back to the full owner suite
+when a changed file has no static test coverage or impacts over half of a large
+suite), passes those files to Turbo and clears the Vitest shard. Otherwise
 the owner suite retains its normal Actions shards. Turbo keys include test
 arguments and `BB_CI_TEST_SHARD`.
 

@@ -839,7 +839,12 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       gate: "Required PR checks",
       dependencyScope: "workspace",
       resumable: false,
-      profile: "package",
+      profile: (ctx) =>
+        !ctx.fullRun &&
+        Array.isArray(ctx.selection.forkPlugins) &&
+        ctx.selection.forkPlugins.length > 0
+          ? "verification"
+          : "package",
       localOnly: true,
       actions: {
         workflow: ".github/workflows/ci.yml",
@@ -849,19 +854,31 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       },
       when: (ctx) => ctx.selection.forks,
       skipReason: () => "no forkable plugin inputs changed",
-      reason: () => "plugin packages affected",
+      reason: (ctx) =>
+        !ctx.fullRun &&
+        Array.isArray(ctx.selection.forkPlugins) &&
+        ctx.selection.forkPlugins.length > 0
+          ? `forkable plugin(s) changed: ${ctx.selection.forkPlugins.join(", ")}`
+          : "plugin packages affected",
       resolve: (ctx) => {
+        const explicit =
+          !ctx.fullRun &&
+          Array.isArray(ctx.selection.forkPlugins) &&
+          ctx.selection.forkPlugins.length > 0
+            ? ctx.selection.forkPlugins
+            : null;
         if (ctx.mode === "actions") {
           return node([
             "scripts/check-plugin-forks.mjs",
-            `--changed-from=${ctx.baseSha ?? ""}`,
+            ...(explicit ?? [`--changed-from=${ctx.baseSha ?? ""}`]),
             `--shard=${ctx.shard}/2`,
             "--concurrency=8",
           ]);
         }
         return node([
           "scripts/check-plugin-forks.mjs",
-          ...(ctx.fullRun ? [] : [`--changed-from=${ctx.baseSha}`]),
+          ...(explicit ??
+            (ctx.fullRun ? [] : [`--changed-from=${ctx.baseSha}`])),
           `--concurrency=${concurrency(ctx, 4)}`,
         ]);
       },
@@ -1263,13 +1280,20 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
         when: (ctx) => ctx.mode === "actions" && ctx.selection.forks,
         local: false,
         reason: () => "plugin packages affected",
-        resolve: (ctx) =>
-          node([
+        resolve: (ctx) => {
+          const explicit =
+            !ctx.fullRun &&
+            Array.isArray(ctx.selection.forkPlugins) &&
+            ctx.selection.forkPlugins.length > 0
+              ? ctx.selection.forkPlugins
+              : null;
+          return node([
             "scripts/check-plugin-forks.mjs",
-            `--changed-from=${ctx.baseSha ?? ""}`,
+            ...(explicit ?? [`--changed-from=${ctx.baseSha ?? ""}`]),
             `--shard=${shard}/2`,
             "--concurrency=8",
-          ]),
+          ]);
+        },
         semantic: semanticCheck({
           scripts: ["scripts/check-plugin-forks.mjs"],
         }),
@@ -1481,10 +1505,15 @@ export function selectCiChecks({
       }
       const resolved = check.resolve(ctx);
       const commands = resolved.sequence ?? [resolved];
+      const resolvedProfile =
+        typeof check.profile === "function"
+          ? check.profile(ctx)
+          : check.profile;
       selected.push({
         ...check,
+        profile: resolvedProfile,
         nativeIsolation: Boolean(
-          check.dependencyScope !== "none" || check.profile === "package",
+          check.dependencyScope !== "none" || resolvedProfile === "package",
         ),
         semantic:
           typeof check.semantic === "function"

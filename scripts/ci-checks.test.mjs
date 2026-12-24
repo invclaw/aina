@@ -457,3 +457,48 @@ await test("local and Actions commands select the same fast test file", () => {
     assert.equal(cmd.env.BB_CI_TEST_SHARD, "");
   }
 });
+
+await test("narrow plugin-forks runs only explicit plugins under the verification profile", () => {
+  const narrowPlan = selection({
+    forks: true,
+    forkPlugins: ["plugins/thread-list"],
+  });
+  const localNarrow = select({
+    plan: narrowPlan,
+    changedFiles: ["plugins/thread-list/app/list/dateGroups.ts"],
+  }).checks.find((c) => c.id === "plugin-forks");
+  assert.equal(localNarrow.profile, "verification");
+  assert.ok(localNarrow.commands[0].args.includes("plugins/thread-list"));
+  assert.ok(
+    !localNarrow.commands[0].args.some((arg) =>
+      arg.startsWith("--changed-from"),
+    ),
+  );
+
+  const actionsNarrow = select({
+    plan: narrowPlan,
+    mode: "actions",
+    actionJob: "plugin-forks",
+  }).checks.find((c) => c.id === "plugin-forks:1");
+  assert.ok(actionsNarrow.commands[0].args.includes("plugins/thread-list"));
+  assert.ok(actionsNarrow.commands[0].args.includes("--shard=1/2"));
+
+  const broadLocal = select({
+    plan: selection({ forks: true }),
+    changedFiles: ["packages/plugin-sdk/src/index.ts"],
+  }).checks.find((c) => c.id === "plugin-forks");
+  assert.equal(broadLocal.profile, "package");
+  assert.ok(
+    broadLocal.commands[0].args.some((arg) =>
+      arg.startsWith("--changed-from="),
+    ),
+  );
+
+  const fullLocal = select({
+    plan: narrowPlan,
+    fullRun: true,
+    changedFiles: ["plugins/thread-list/app/list/dateGroups.ts"],
+  }).checks.find((c) => c.id === "plugin-forks");
+  assert.equal(fullLocal.profile, "package");
+  assert.ok(!fullLocal.commands[0].args.includes("plugins/thread-list"));
+});

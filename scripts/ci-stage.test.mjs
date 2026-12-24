@@ -15,6 +15,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { batch, nightlySlot, validateReport } from "./ci-schedule.mjs";
+import { relatedTests } from "./safari/related.mjs";
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), "bb-stage-"));
@@ -581,4 +582,58 @@ await test("an edited selector test cannot narrow a push that changes the planne
   assert.deepEqual(JSON.parse(result).commands, [
     ["test", "--filter=@bb/scripts"],
   ]);
+});
+
+await test("relatedTests resolves reverse-import consumers, suffix tests, and falls back safely", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "bb-related-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const write = (rel, content) => {
+    const full = join(dir, rel);
+    mkdirSync(join(full, ".."), { recursive: true });
+    writeFileSync(full, content);
+  };
+  write(
+    "tsconfig.json",
+    `{
+      // JSONC comment in tsconfig
+      "compilerOptions": {
+        "paths": {
+          "@/*": ["./src/*"],
+        },
+      },
+    }`,
+  );
+  write("src/cache-owner.ts", "export const owner = 1;\n");
+  write(
+    "src/mutations.ts",
+    'import { owner } from "./cache-owner.js";\nexport const m = owner;\n',
+  );
+  write(
+    "src/RootView.contract.test.tsx",
+    'import { m } from "@/mutations";\nexport const x = m;\n',
+  );
+  write("src/widget.ts", "export const w = 1;\n");
+  write("src/widget.dom.test.tsx", "export {};\n");
+  write("src/untested.ts", "export const lonely = 1;\n");
+  write("locales/en.json", '{"ok":"OK"}\n');
+
+  assert.deepEqual(
+    relatedTests(dir, ["src/cache-owner.ts", "src/RootView.contract.test.tsx"]),
+    ["src/RootView.contract.test.tsx"],
+  );
+  assert.deepEqual(relatedTests(dir, ["src/widget.ts"]), [
+    "src/widget.dom.test.tsx",
+  ]);
+  assert.deepEqual(relatedTests(dir, ["src/untested.ts"]), []);
+  assert.deepEqual(relatedTests(dir, ["locales/en.json"]), []);
+  assert.deepEqual(relatedTests(dir, ["src/deleted.ts"]), []);
+
+  write("src/hub.ts", "export const hub = 1;\n");
+  for (let i = 0; i < 20; i += 1) {
+    write(
+      `src/consumer-${i}.test.ts`,
+      'import { hub } from "./hub";\nexport const v = hub;\n',
+    );
+  }
+  assert.deepEqual(relatedTests(dir, ["src/hub.ts"]), []);
 });

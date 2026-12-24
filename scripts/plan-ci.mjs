@@ -102,6 +102,7 @@ function isStandaloneMaintenancePath(path) {
       "scripts/check-i18n.mjs",
       "scripts/check-i18n.test.mjs",
       "scripts/i18n-baseline.json",
+      "scripts/ci-checks.test.mjs",
       "scripts/ci-stage.test.mjs",
       "scripts/daily-security",
       "scripts/daily-security.test.mjs",
@@ -126,6 +127,100 @@ function isStandaloneMaintenancePath(path) {
     /^\.github\/ISSUE_TEMPLATE\/[^/]+\.(?:ya?ml|md)$/u.test(path) ||
     /^(?:scripts\/(?:safari|fork-release)\/|\.bb\/skills\/)/u.test(path)
   );
+}
+
+const STANDALONE_TEST_EXCLUDED =
+  /(?:^|\/)(?:helpers|fixtures|__fixtures__|test-helpers|drizzle|plugin-sdk|desktop|db)(?:\/|$)/u;
+
+const TEST_SUPPORT_SEGMENT =
+  /(?:^|\/)(?:__?(?:tests?|mocks?|fixtures?)__|test|tests|testing|helpers?|fixtures?|test-helpers|test-utils)(?:\/|$)/iu;
+
+const TEST_SUPPORT_FILE =
+  /(?:^|\/)(?:vitest\.setup|[^/]*(?:[.-](?:test-helpers?|test-utils?|fixtures?|harness|test-setup)))\.[cm]?[jt]sx?$/iu;
+
+const CROSS_PACKAGE_CLIENT_PATHS = [
+  /^apps\/app\/src\/components\/ui\/theme\.css$/u,
+  /^apps\/app\/src\/lib\/themes\//u,
+];
+
+const NON_LEAF_PLUGINS = new Set([
+  "mcp-gateway",
+  "bb-harness",
+  "plugin-api-docs",
+  "keep-awake",
+]);
+
+const CROSS_PACKAGE_PLUGIN_PATHS = [
+  /^plugins\/(?:account-pool|automations|workflows)\/src\//u,
+  /^plugins\/theme-preview\/taxonomy\.ts$/u,
+  /^plugins\/bb-guide\/skills\//u,
+];
+
+const NON_LEAF_PLUGIN_REL_PATH =
+  /^(?:package\.json|tsconfig(?:\.[^/]+)?\.json|vitest(?:\.[^/]+)?\.[cm]?[jt]s|vite(?:\.[^/]+)?\.[cm]?[jt]s|PLUGIN_OVERVIEW\.md|README\.md|(?:icons|skills|scripts|conformance)\/)|\.svg$|\.stories\.[cm]?[jt]sx?$/u;
+
+const pluginExportsCache = new Map();
+function pluginHasPublicExports(name) {
+  if (pluginExportsCache.has(name)) return pluginExportsCache.get(name);
+  const manifestPath = `plugins/${name}/package.json`;
+  if (!existsSync(manifestPath)) {
+    pluginExportsCache.set(name, true);
+    return true;
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const hasExports = Boolean(manifest?.exports || manifest?.main);
+  pluginExportsCache.set(name, hasExports);
+  return hasExports;
+}
+
+function isStandaloneTestPath(path) {
+  return (
+    /^(?:apps|packages|plugins)\/[^/]+\/.+\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(
+      path,
+    ) && !STANDALONE_TEST_EXCLUDED.test(path)
+  );
+}
+
+function isLeafSourcePath(path) {
+  if (isStandaloneTestPath(path)) return false;
+  if (TEST_SUPPORT_SEGMENT.test(path) || TEST_SUPPORT_FILE.test(path)) {
+    return false;
+  }
+  if (/^apps\/(?:app|web)\/src\//u.test(path)) {
+    if (CROSS_PACKAGE_CLIENT_PATHS.some((pattern) => pattern.test(path))) {
+      return false;
+    }
+    return (
+      /\.[cm]?[jt]sx?$/u.test(path) ||
+      /^apps\/app\/src\/lib\/i18n\/locales\/.+\.json$/u.test(path)
+    );
+  }
+  const pluginMatch = /^plugins\/([^/]+)\/(.+)$/u.exec(path);
+  if (!pluginMatch) return false;
+  const [, pluginName, relPath] = pluginMatch;
+  if (
+    pluginName.startsWith("provider-") ||
+    pluginName.startsWith("environment-") ||
+    NON_LEAF_PLUGINS.has(pluginName) ||
+    pluginHasPublicExports(pluginName)
+  ) {
+    return false;
+  }
+  if (CROSS_PACKAGE_PLUGIN_PATHS.some((pattern) => pattern.test(path))) {
+    return false;
+  }
+  if (NON_LEAF_PLUGIN_REL_PATH.test(relPath)) return false;
+  return (
+    /\.[cm]?[jt]sx?$/u.test(relPath) || /^locales\/[^/]+\.json$/u.test(relPath)
+  );
+}
+
+function loadForkablePlugins() {
+  if (!existsSync("scripts/forkable-plugins.json")) return new Set();
+  const parsed = JSON.parse(
+    readFileSync("scripts/forkable-plugins.json", "utf8"),
+  );
+  return new Set(Array.isArray(parsed?.plugins) ? parsed.plugins : []);
 }
 
 function minimalPlan(reason) {
@@ -179,6 +274,7 @@ function select() {
     /^(?:apps|packages|plugins|examples\/plugins|tests|\.github\/actions\/(?:setup-workspace(?:-tools)?|cache-pnpm))\//u;
   const globalInputs = new Set([
     "scripts/plan-ci.mjs",
+    "scripts/lib/ci-checks.mjs",
     "scripts/ci-test-shards.json",
     ".github/workflows/ci.yml",
     "package.json",
@@ -210,47 +306,57 @@ function select() {
       throw new Error("Invalid affected task");
     return { name: item.name, package: item.package.name };
   });
-  const standalone =
+  const standaloneTestPaths = paths.filter(isStandaloneTestPath);
+  const leafSourcePaths = paths.filter(isLeafSourcePath);
+  const narrow =
+    fast &&
+    tasks.length > 0 &&
     paths.length > 0 &&
-    paths.every(
-      (path) =>
-        /^(?:apps|packages|plugins)\/[^/]+\/.+\.test\.[cm]?[jt]sx?$/u.test(
-          path,
-        ) &&
-        !/(?:^|\/)(?:helpers|fixtures|__fixtures__|test-helpers|drizzle|plugin-sdk|desktop|db)(?:\/|$)/u.test(
-          path,
-        ),
-    );
-  const leaf =
-    paths.length > 0 &&
-    paths.every(
-      (path) =>
-        /^(?:apps\/(?:app|web)\/src|plugins\/(?!provider-|mcp-gateway\/)[^/]+\/src)\/.+\.[jt]sx?$/u.test(
-          path,
-        ) && !/(?:test|helper|fixture|shared)/iu.test(path),
-    );
-  const narrow = fast && tasks.length > 0 && (standalone || leaf);
-  let files = [];
+    standaloneTestPaths.length + leafSourcePaths.length === paths.length;
+  const filesByPackage = new Map();
+  let narrowForkPlugins = [];
   if (narrow) {
-    const dirs = new Set(
-      paths.map((path) => path.split("/").slice(0, 2).join("/")),
+    const pathsByDir = new Map();
+    for (const path of paths) {
+      const dir = path.split("/").slice(0, 2).join("/");
+      let list = pathsByDir.get(dir);
+      if (!list) {
+        list = [];
+        pathsByDir.set(dir, list);
+      }
+      list.push(path);
+    }
+    const nonTestDirs = new Set(
+      leafSourcePaths.map((path) => path.split("/").slice(0, 2).join("/")),
     );
+    const forkablePlugins = loadForkablePlugins();
+    narrowForkPlugins = [...nonTestDirs]
+      .filter((dir) => forkablePlugins.has(dir))
+      .sort();
     const owners = new Set();
-    for (const dir of dirs) {
+    const narrowBuildOwners = new Set();
+    for (const [dir, dirPaths] of pathsByDir) {
       const manifest = JSON.parse(readFileSync(dir + "/package.json", "utf8"));
       owners.add(manifest.name);
-      if (dirs.size === 1 && manifest.scripts?.test?.includes("vitest run"))
-        files = relatedTests(
+      if (nonTestDirs.has(dir) && (dir === "apps/app" || dir === "apps/web")) {
+        narrowBuildOwners.add(manifest.name);
+      }
+      if (manifest.scripts?.test?.includes("vitest run")) {
+        const matched = relatedTests(
           dir,
-          paths.map((path) => path.slice(dir.length + 1)),
+          dirPaths.map((path) => path.slice(dir.length + 1)),
         );
+        if (matched.length > 0) filesByPackage.set(manifest.name, matched);
+      }
     }
     for (const name of owners) {
       if (!tasks.some((task) => task.package === name && task.name === "test"))
         throw new Error("Missing owner test");
     }
     tasks = tasks.filter(
-      (task) => owners.has(task.package) && task.name !== "build",
+      (task) =>
+        owners.has(task.package) &&
+        (task.name !== "build" || narrowBuildOwners.has(task.package)),
     );
   }
   const tests = new Set(
@@ -348,8 +454,10 @@ function select() {
       const selected = [...tests].filter((name) =>
         matchesFilter(name, entry.filter),
       );
+      const entryFiles =
+        selected.length === 1 ? (filesByPackage.get(selected[0]) ?? []) : [];
       if (
-        files.length &&
+        entryFiles.length &&
         entry.vitestShard &&
         !entry.vitestShard.startsWith("1/")
       )
@@ -359,7 +467,9 @@ function select() {
         : [
             {
               ...entry,
-              ...(files.length ? { vitestShard: "", testFiles: files } : {}),
+              ...(entryFiles.length
+                ? { vitestShard: "", testFiles: entryFiles }
+                : {}),
               mobile: selected.includes("@bb/mobile"),
               filter: selected
                 .sort()
@@ -390,11 +500,14 @@ function select() {
         path,
       ),
     ),
-    forks:
-      !narrow &&
-      (paths.some((path) => path.startsWith("packages/plugin-sdk/")) ||
+    forks: narrow
+      ? narrowForkPlugins.length > 0
+      : paths.some((path) => path.startsWith("packages/plugin-sdk/")) ||
         (!appOnly &&
-          tasks.some((task) => task.package.startsWith("bb-plugin-")))),
+          tasks.some((task) => task.package.startsWith("bb-plugin-"))),
+    ...(narrow && narrowForkPlugins.length > 0
+      ? { forkPlugins: narrowForkPlugins }
+      : {}),
     buildNeeded: buildPackages.length > 0,
     staticNeeded: staticPackages.length > 0,
     appBuild: tasks.some(
