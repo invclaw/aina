@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 2954,
+  "total": 3046,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -281,6 +281,7 @@
       "[jsx-text] plugins"
     ],
     "apps/app/src/components/plugin/management/PluginMarketplaceListing.tsx": [
+      "[date-locale] toLocaleDateString: default",
       "[jsx-attr:aria-label] Browse {} plugins",
       "[jsx-attr:aria-label] Open {}",
       "[jsx-attr:aria-label] Screenshot {} of {}",
@@ -358,6 +359,9 @@
       "[jsx-attr:title] Remove plugin from bb?",
       "[jsx-attr:title] Uninstall plugin?"
     ],
+    "apps/app/src/components/plugin/PluginBranchPicker.tsx": [
+      "[label] Select branch"
+    ],
     "apps/app/src/components/plugin/PluginComposerPopup.tsx": [
       "[jsx-text] Close popup"
     ],
@@ -371,6 +375,10 @@
       "[jsx-text] This file opener is not available. The plugin may still be loading, or it has been disabled or removed — reopen the file to use the built-in preview.",
       "[jsx-text] This plugin tab is not available. The plugin may still be loading, or it has been disabled or removed."
     ],
+    "apps/app/src/components/plugin/PluginPanelRightPanelHost.tsx": [
+      "[label] Hide right panel",
+      "[label] Show right panel"
+    ],
     "apps/app/src/components/plugin/PluginPendingInteractionComposer.tsx": [
       "[jsx-attr:aria-label] Loading the {} form",
       "[jsx-text] Asked by the agent through {}",
@@ -378,7 +386,9 @@
       "[jsx-text] The plugin form crashed.",
       "[jsx-text] The plugin form is unavailable.",
       "[jsx-text] to continue.",
-      "[jsx-text] to continue."
+      "[jsx-text] to continue.",
+      "[label] Cancel",
+      "[label] Stop turn"
     ],
     "apps/app/src/components/plugin/PluginSlotMount.tsx": [
       "[jsx-text] crashed",
@@ -394,11 +404,14 @@
       "[jsx-attr:mobileTitle] Thread context",
       "[jsx-text] Changes, pull requests, and related threads show up here.",
       "[jsx-text] Nothing to show yet",
-      "[jsx-text] Thread context"
+      "[jsx-text] Thread context",
+      "[label] Pin thread context",
+      "[label] Unpin thread context"
     ],
     "apps/app/src/components/plugin/PluginThreadFixedTabs.tsx": [
       "[hardcoded locale branch] locale === en",
-      "[hardcoded locale branch] locale === en"
+      "[hardcoded locale branch] locale === en",
+      "[label] Show {} panel"
     ],
     "apps/app/src/components/plugin/PluginUpdateJobsHost.tsx": [
       "[toast-description] {} — Previous version and data restored.",
@@ -471,7 +484,14 @@
       "[jsx-text] From",
       "[jsx-text] Messages above send together",
       "[jsx-text] Queue",
-      "[jsx-text] from bb"
+      "[jsx-text] from bb",
+      "[label] Deleting…",
+      "[label] Editing…",
+      "[label] Send now",
+      "[label] Send queued message {} now",
+      "[label] Sending…",
+      "[label] Steer queued message {} when ready",
+      "[label] Steer when ready"
     ],
     "apps/app/src/components/promptbox/banner/ThreadBackgroundCommandsCard.tsx": [
       "[jsx-attr:aria-label] Stop {}: {}",
@@ -686,7 +706,8 @@
       "[jsx-text] This file type can't be previewed."
     ],
     "apps/app/src/components/secondary-panel/FilePreviewChrome.tsx": [
-      "[jsx-attr:aria-label] Loading file preview"
+      "[jsx-attr:aria-label] Loading file preview",
+      "[label] Copy file path"
     ],
     "apps/app/src/components/secondary-panel/ImageTabLightboxContext.tsx": [
       "[jsx-attr:title] Image preview"
@@ -711,7 +732,8 @@
     ],
     "apps/app/src/components/secondary-panel/SidebarSplitContainer.tsx": [
       "[jsx-attr:aria-label] Resize right panel panes",
-      "[jsx-attr:aria-label] Resize stacked right panel panes"
+      "[jsx-attr:aria-label] Resize stacked right panel panes",
+      "[label] Panel tab"
     ],
     "apps/app/src/components/secondary-panel/TerminalHostSelector.tsx": [
       "[jsx-attr:label] Machine",
@@ -728,6 +750,10 @@
     ],
     "apps/app/src/components/settings/app-update-check-store.ts": [
       "[toast] Update check failed"
+    ],
+    "apps/app/src/components/settings/browser-import-wizard.ts": [
+      "[label] profile",
+      "[label] profiles"
     ],
     "apps/app/src/components/settings/BrowserImportDialog.tsx": [
       "[hardcoded locale branch] locale === en"
@@ -780,6 +806,9 @@
       "[jsx-attr:description] Choose which agents you use in BB. Drag to reorder them in provider pickers. Hidden providers stay listed here so you can restore them.",
       "[jsx-attr:title] Providers",
       "[jsx-text] Hidden"
+    ],
+    "apps/app/src/components/settings/settings-page-title.ts": [
+      "[label] Settings"
     ],
     "apps/app/src/components/settings/sortable-settings-rows.tsx": [
       "[jsx-attr:aria-label] Reorder {}"
@@ -997,7 +1026,11 @@
       "[jsx-text] Hide details",
       "[jsx-text] Session cost",
       "[jsx-text] Show details",
-      "[jsx-text] tokens"
+      "[jsx-text] tokens",
+      "[label] Context window",
+      "[label] Context window",
+      "[label] Estimated context",
+      "[label] Estimated context"
     ],
     "apps/app/src/components/thread/timeline/ThreadTimelineLoadingSkeleton.tsx": [
       "[jsx-attr:aria-label] Loading thread"
@@ -1294,6 +1327,7 @@
     ],
     "apps/app/src/views/SettingsView.tsx": ["[jsx-attr:placeholder] devbox"],
     "apps/app/src/views/thread-detail/ConversationSearch.tsx": [
+      "[date-locale] DateTimeFormat: default",
       "[jsx-attr:aria-label] Find in conversation",
       "[jsx-attr:aria-label] Matching messages",
       "[jsx-attr:placeholder] Find in conversation",
@@ -1315,11 +1349,15 @@
       "[jsx-attr:aria-label] Close pane",
       "[jsx-attr:aria-label] Close pane",
       "[jsx-text] Extension",
-      "[jsx-text] New thread"
+      "[jsx-text] New thread",
+      "[label] Extension",
+      "[label] New thread"
     ],
     "apps/app/src/views/thread-detail/SplitWorkspaceSecondaryPanelHost.tsx": [
       "[jsx-attr:aria-label] Resize right panel",
-      "[jsx-text] This pane has no right panel."
+      "[jsx-text] This pane has no right panel.",
+      "[label] Hide right panel",
+      "[label] Show right panel"
     ],
     "apps/app/src/views/thread-detail/ThreadDetailPromptArea.tsx": [
       "[jsx-attr:cancelLabel] Stop editing sent message",
@@ -1361,7 +1399,9 @@
       "[jsx-attr:aria-label] Expand",
       "[jsx-attr:aria-label] {} has no changes to expand",
       "[jsx-attr:label] Copy path for {}",
-      "[jsx-attr:label] Open {} in editor"
+      "[jsx-attr:label] Open {} in editor",
+      "[label] Show image preview for {}",
+      "[label] Show raw SVG diff for {}"
     ],
     "packages/shared-ui/src/components/pickers/BranchPicker.tsx": [
       "[hardcoded locale branch] locale === en"
@@ -1369,6 +1409,10 @@
     "packages/shared-ui/src/components/ui/breadcrumb.tsx": [
       "[jsx-attr:aria-label] breadcrumb",
       "[jsx-text] More"
+    ],
+    "packages/shared-ui/src/components/ui/calendar.tsx": [
+      "[date-locale] toLocaleDateString: default",
+      "[date-locale] toLocaleString: default"
     ],
     "packages/shared-ui/src/components/ui/carousel.tsx": [
       "[jsx-attr:aria-roledescription] carousel",
@@ -1381,6 +1425,7 @@
       "[jsx-text] Show less"
     ],
     "packages/shared-ui/src/components/ui/info-list-row.tsx": [
+      "[date-locale] toLocaleDateString: default",
       "[jsx-attr:aria-label] More actions"
     ],
     "packages/shared-ui/src/components/ui/mcp-elicitation-field.tsx": [
@@ -1402,6 +1447,12 @@
       "[jsx-text] Submit response",
       "[jsx-text] This request could not be displayed."
     ],
+    "packages/shared-ui/src/components/ui/message-time.tsx": [
+      "[date-locale] toLocaleDateString: default",
+      "[date-locale] toLocaleString: default",
+      "[date-locale] toLocaleTimeString: default",
+      "[relative-day] Today"
+    ],
     "packages/shared-ui/src/components/ui/pagination.tsx": [
       "[jsx-attr:aria-label] Go to next page",
       "[jsx-attr:aria-label] Go to previous page",
@@ -1422,7 +1473,8 @@
       "[jsx-text] Optional",
       "[jsx-text] Submit",
       "[jsx-text] Submit answer",
-      "[jsx-text] of"
+      "[jsx-text] of",
+      "[label] {} answer"
     ],
     "packages/shared-ui/src/components/ui/resource/detail-controls.tsx": [
       "[jsx-text] Installed"
@@ -1447,7 +1499,14 @@
       "[hardcoded locale branch] locale === en",
       "[hardcoded locale branch] locale === en"
     ],
+    "packages/thread-view/src/build-thread-timeline.ts": [
+      "[label] Provisioned thread",
+      "[label] Provisioning thread failed",
+      "[label] Provisioning thread interrupted"
+    ],
     "plugins/account-pool/settings-section.tsx": [
+      "[date-locale] DateTimeFormat: default",
+      "[date-locale] DateTimeFormat: default",
       "[jsx-attr:aria-label] Account priority",
       "[jsx-attr:aria-label] Anthropic API key",
       "[jsx-attr:aria-label] Claude authorization code",
@@ -1561,6 +1620,11 @@
       "[jsx-text] · other accounts preferred from",
       "[jsx-text] · refreshing…"
     ],
+    "plugins/agent-annotations/app.tsx": [
+      "[label] Annotate elements",
+      "[label] Annotate elements is available in the desktop app",
+      "[label] Stop annotating"
+    ],
     "plugins/ask-user-question/app.tsx": [
       "[jsx-text] Cancel",
       "[jsx-text] This question could not be displayed."
@@ -1660,6 +1724,7 @@
       "[jsx-text] bb harness is an early adopter feature and is turned off. Turn on bb harness under Settings, Experiments to sign in and use it.",
       "[jsx-text] sign-in page"
     ],
+    "plugins/bookmarks/app.tsx": ["[date-locale] DateTimeFormat: en"],
     "plugins/browser-automation/app.tsx": [
       "[jsx-attr:alt] Last view of {}",
       "[jsx-attr:alt] Live view of {}",
@@ -1693,7 +1758,8 @@
       "[jsx-text] Uploading"
     ],
     "plugins/composer/src/editor/PromptMentionPillNodeView.tsx": [
-      "[jsx-text] @mention"
+      "[jsx-text] @mention",
+      "[label] Open {}"
     ],
     "plugins/concurrency-limit/app.tsx": [
       "[jsx-attr:aria-label] Overall thread limit",
@@ -1752,6 +1818,8 @@
     ],
     "plugins/conductor/app.tsx": ["[jsx-text] New chat"],
     "plugins/connect/sections.tsx": [
+      "[date-locale] toLocaleDateString: default",
+      "[date-locale] toLocaleTimeString: default",
       "[jsx-attr:alt] QR code to pair the bb mobile app",
       "[jsx-attr:aria-label] Copy URL",
       "[jsx-attr:aria-label] Mobile pairing code",
@@ -1971,7 +2039,8 @@
       "[jsx-text] Save changes",
       "[jsx-text] Saving…",
       "[jsx-text] Size preset",
-      "[jsx-text] Unsaved changes"
+      "[jsx-text] Unsaved changes",
+      "[label] Image {}"
     ],
     "plugins/environment-project-checkout/app.tsx": [
       "[hardcoded locale branch] locale === en"
@@ -2234,7 +2303,9 @@
       "[jsx-text] Show less",
       "[jsx-text] Show more",
       "[jsx-text] Writing visualization…",
-      "[jsx-text] inline-vis requires a file attribute, e.g."
+      "[jsx-text] inline-vis requires a file attribute, e.g.",
+      "[label] Hide source",
+      "[label] Show source"
     ],
     "plugins/keep-awake/app.tsx": [
       "[jsx-attr:aria-label] All hosts",
@@ -2301,6 +2372,13 @@
       "[jsx-attr:aria-label] Hide",
       "[jsx-attr:aria-label] Show"
     ],
+    "plugins/mcp-gateway/src/manage.ts": [
+      "[label] Project {}",
+      "[label] This project ({})",
+      "[label] This thread",
+      "[label] Thread {}",
+      "[label] {} connections"
+    ],
     "plugins/mcp-gateway/src/project-access.tsx": [
       "[jsx-attr:aria-label] Connections in {}",
       "[jsx-attr:aria-label] Project",
@@ -2319,6 +2397,9 @@
       "[jsx-text] This project only",
       "[jsx-text] Which connections agents can use in this project. A thread can still switch one off for itself.",
       "[jsx-text] this project"
+    ],
+    "plugins/mcp-gateway/src/settings-text.ts": [
+      "[date-locale] toLocaleString: default"
     ],
     "plugins/mcp-gateway/src/settings.tsx": [
       "[jsx-attr:aria-label] Connections",
@@ -2446,6 +2527,7 @@
       "[jsx-text] No projects yet."
     ],
     "plugins/memory/app.tsx": [
+      "[date-locale] toLocaleDateString: default",
       "[dialog] Delete memory “{}”?",
       "[jsx-attr:aria-label] Memory details",
       "[jsx-attr:aria-label] Memory importance",
@@ -2503,6 +2585,9 @@
       "[jsx-attr:label] Show in files",
       "[jsx-attr:title] Copied",
       "[jsx-attr:title] Copy file path",
+      "[label] Could not save — unsaved changes",
+      "[label] Saving…",
+      "[label] Unsaved changes",
       "[toast] Failed to copy file path",
       "[toast] File path copied"
     ],
@@ -2561,7 +2646,11 @@
       "[jsx-text] Copy failed",
       "[jsx-text] Copy for agent",
       "[jsx-text] Copying…",
-      "[jsx-text] Used by"
+      "[jsx-text] Used by",
+      "[label] Next",
+      "[label] No {} annotation",
+      "[label] Previous",
+      "[label] {} annotation: {}"
     ],
     "plugins/plugin-api-docs/src/used-by.tsx": [
       "[jsx-attr:aria-label] Example plugins",
@@ -2781,7 +2870,8 @@
       "[jsx-text] secret",
       "[jsx-text] ~/.bb/plugins/hello",
       "[jsx-text] · worktree",
-      "[jsx-text] − sharedMock.reset()"
+      "[jsx-text] − sharedMock.reset()",
+      "[label] Plugin sections in the thread context card"
     ],
     "plugins/plugin-api-tester/app.tsx": [
       "[jsx-text] Plugin API Tester is active",
@@ -2808,6 +2898,9 @@
       "[jsx-text] Showing a saved copy. The registry could not be reached: {}",
       "[jsx-text] The registry could not be reached: {}",
       "[jsx-text] Update"
+    ],
+    "plugins/provider-acp/src/dialects/workbuddy/tools.ts": [
+      "[label] Subagent"
     ],
     "plugins/provider-antigravity/settings-section.tsx": [
       "[jsx-attr:aria-label] Antigravity CLI path",
@@ -2848,6 +2941,12 @@
       "[jsx-text] more",
       "[jsx-text] not shown"
     ],
+    "plugins/provider-codex/src/delta-translation.ts": [
+      "[label] Current session",
+      "[label] Current session",
+      "[label] Weekly limit",
+      "[label] Weekly limit"
+    ],
     "plugins/provider-codex/src/goal-card.tsx": [
       "[jsx-attr:label] Goal",
       "[jsx-text] No goal objective."
@@ -2861,6 +2960,7 @@
       "[jsx-text] Yes"
     ],
     "plugins/provider-usage/settings.tsx": [
+      "[date-locale] toLocaleString: default",
       "[jsx-attr:aria-label] Reload usage data",
       "[jsx-attr:aria-label] Reloading usage data",
       "[jsx-attr:aria-label] Usage source",
@@ -3150,7 +3250,10 @@
       "[jsx-attr:placeholder] Leave a comment… @-mention tasks and threads to link them",
       "[jsx-text] Activity",
       "[jsx-text] No activity yet.",
-      "[jsx-text] notified the last responding agent"
+      "[jsx-text] notified the last responding agent",
+      "[label] Latest responding agent can’t be notified",
+      "[label] No prior agent reply to notify",
+      "[label] Notify {}"
     ],
     "plugins/tasks/views/board/index.tsx": [
       "[jsx-attr:aria-label] New {} task",
@@ -3180,6 +3283,10 @@
       "[jsx-text] Sub-task of",
       "[jsx-text] Task",
       "[jsx-text] was not found."
+    ],
+    "plugins/tasks/views/detail/meta.tsx": [
+      "[date-locale] toLocaleDateString: default",
+      "[date-locale] toLocaleDateString: default"
     ],
     "plugins/tasks/views/detail/rail.tsx": [
       "[jsx-attr:aria-label] Due date",
@@ -3261,6 +3368,9 @@
       "[jsx-attr:title] No tasks yet",
       "[jsx-text] Clear filters",
       "[jsx-text] New task"
+    ],
+    "plugins/tasks/views/list/lib.ts": [
+      "[date-locale] toLocaleDateString: en-US"
     ],
     "plugins/tasks/views/list/property-menus.tsx": [
       "[jsx-attr:aria-label] Change status, currently {}",
@@ -3537,6 +3647,13 @@
     "plugins/thread-list/app/list/AutomationThreadsSection.tsx": [
       "[jsx-attr:label] Automations"
     ],
+    "plugins/thread-list/app/list/dateGroups.ts": [
+      "[date-locale] DateTimeFormat: en-US",
+      "[date-locale] DateTimeFormat: en-US",
+      "[label] Previous 30 days",
+      "[label] Today",
+      "[label] Yesterday"
+    ],
     "plugins/thread-list/app/list/ProjectList.tsx": ["[jsx-attr:label] Groups"],
     "plugins/thread-list/app/list/ThreadListVisibility.tsx": [
       "[hardcoded locale branch] locale === en"
@@ -3545,7 +3662,9 @@
       "[jsx-attr:aria-label] Done",
       "[jsx-attr:aria-label] Row actions",
       "[jsx-attr:label] Hide",
-      "[jsx-text] Done"
+      "[jsx-text] Done",
+      "[label] Empty",
+      "[label] Row action {}: {}"
     ],
     "plugins/thread-list/app/model/side-chats.tsx": [
       "[jsx-attr:aria-label] Unread side chat",
@@ -3559,9 +3678,12 @@
       "[jsx-text] Your system also requests reduced motion, so these effects stay off even when this switch is off."
     ],
     "plugins/thread-list/app/rows/ThreadRow.tsx": [
-      "[jsx-attr:title] Project: {}"
+      "[jsx-attr:title] Project: {}",
+      "[label] Child threads working",
+      "[label] Thread working with unread replies"
     ],
     "plugins/workflows/src/app.tsx": [
+      "[date-locale] toLocaleTimeString: default",
       "[jsx-attr:aria-label] Active workflows",
       "[jsx-attr:aria-label] Open workflow {} in side panel",
       "[jsx-attr:aria-label] Workflow",
