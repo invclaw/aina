@@ -1,54 +1,73 @@
-function formatMessageDay(date: Date, now: Date): string {
+import {
+  createSharedTranslator,
+  getDocumentLocale,
+} from "../../lib/document-locale.js";
+import { localeCatalogs } from "./message-time-locales.js";
+
+const messageTimeI18n = createSharedTranslator("shared-ui-message-time", {
+  en: { todayAt: "Today, {time}" },
+  ...localeCatalogs,
+});
+
+function formatMessageTime(
+  date: Date,
+  now: Date,
+  locale: string,
+  format: "short" | "day",
+): string {
+  const clock = { hour: "numeric", minute: "2-digit" } as const;
   if (date.toDateString() === now.toDateString()) {
-    return "Today";
+    const time = date.toLocaleTimeString(locale, clock);
+    return format === "short"
+      ? time
+      : messageTimeI18n.translate(locale, "todayAt", { time });
   }
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleString(locale, {
     month: "short",
     day: "numeric",
     ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
-  });
-}
-
-function formatClockTime(date: Date): string {
-  return date.toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
+    ...clock,
   });
 }
 
 export function formatShortMessageTime(timestamp: number, now: Date): string {
-  const date = new Date(timestamp);
-  const time = formatClockTime(date);
-  return date.toDateString() === now.toDateString()
-    ? time
-    : `${formatMessageDay(date, now)}, ${time}`;
+  return formatMessageTime(
+    new Date(timestamp),
+    now,
+    getDocumentLocale(),
+    "short",
+  );
 }
 
 export function formatDayMessageTime(timestamp: number, now: Date): string {
-  const date = new Date(timestamp);
-  return `${formatMessageDay(date, now)}, ${formatClockTime(date)}`;
+  return formatMessageTime(
+    new Date(timestamp),
+    now,
+    getDocumentLocale(),
+    "day",
+  );
 }
 
-export function MessageTime({
-  timestamp,
-  label,
-  className,
-}: {
+type MessageTimeProps = {
   timestamp: number;
-  label: string;
   className?: string;
-}) {
-  const date = new Date(timestamp);
+} & ({ label: string } | { format: "short" | "day"; now: Date });
+
+export function MessageTime(props: MessageTimeProps) {
+  const { locale } = messageTimeI18n.useTranslate();
+  const date = new Date(props.timestamp);
   return (
     <time
-      className={className}
+      className={props.className}
       dateTime={date.toISOString()}
-      title={date.toLocaleString(undefined, {
+      title={date.toLocaleString(locale, {
         dateStyle: "full",
         timeStyle: "long",
       })}
     >
-      {label}
+      {"label" in props
+        ? props.label
+        : formatMessageTime(date, props.now, locale, props.format)}
     </time>
   );
 }

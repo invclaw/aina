@@ -234,6 +234,10 @@
       "type": "registry:ui"
     },
     {
+      "name": "message-time-locales",
+      "type": "registry:ui"
+    },
+    {
       "name": "motion",
       "type": "registry:ui"
     },
