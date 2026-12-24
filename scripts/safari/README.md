@@ -19,7 +19,9 @@ The scan starts at app sources and plugin manifest app entries, following runtim
 Custom hooks should pipe Git's original stdin to `node scripts/safari/push.mjs`.
 Push the checked-out branch from a clean checkout. First pushes compare with
 the merge base of origin/main. Later pushes use the advertised remote SHA.
-Fetch missing history before retrying. The hook checks owner types and matching
+Fetch missing history before retrying. Changes to UI sources, plugin translations,
+the locale registry or the i18n checker and baseline also run `check:i18n` once
+before package checks. The hook checks owner types and matching
 Vitest files, falling back to the owner suite when a match is unavailable.
 Add `--dry-run` to inspect commands with a sample stdin range. See the
 [benchmark recipe](../../docs/ci-performance.md#measurement-fixtures).
