@@ -1357,14 +1357,24 @@ export function PromptBoxInternal({
     voiceCompletionPromiseRef.current = transition;
     return transition;
   }, []);
+  const fitDraft = compactWhen === "single-line";
+  const [wraps, setWraps] = useState(false);
+  const inlineChromeWidth = useRef(0);
+  const singleLine =
+    fitDraft &&
+    !value.includes("\n") &&
+    !attachments.length &&
+    !pendingUploads?.length &&
+    !attachmentError &&
+    !isAttaching;
   const showCompactLayout =
-    compact?.when === "always" &&
+    (compact?.when === "always" || (singleLine && (!value || !wraps))) &&
     (!showVoiceActionGroup ||
       (value.trim().length === 0 &&
         attachments.length === 0 &&
         !pendingUploads?.length));
   const effectivePlaceholder = showCompactLayout
-    ? compact.placeholder
+    ? (compactPlaceholder ?? placeholder)
     : placeholder;
   const composerKey = composer.key;
   const composerInputLocked = renderer.inputLocked;
@@ -2236,6 +2246,42 @@ export function PromptBoxInternal({
   ]);
 
   useLayoutEffect(() => {
+    const form = formRef.current;
+    if (
+      !singleLine ||
+      !form ||
+      !editor ||
+      editor.isDestroyed ||
+      showVoiceActionGroup
+    )
+      return;
+    const root = editor.view.dom;
+    const measure = () => {
+      if (!root.clientWidth || !form.clientWidth) return false;
+      if (showCompactLayout) {
+        inlineChromeWidth.current = form.clientWidth - root.clientWidth;
+      }
+      if (!value) return false;
+      if (root.childElementCount > 1 || root.querySelector("blockquote"))
+        return true;
+      if (showCompactLayout) return root.scrollWidth > root.clientWidth;
+      const range = document.createRange();
+      range.selectNodeContents(root.firstElementChild ?? root);
+      const bounds = range.getBoundingClientRect();
+      return (
+        bounds.height > parseFloat(getComputedStyle(root).lineHeight) ||
+        Math.round(bounds.width) > form.clientWidth - inlineChromeWidth.current
+      );
+    };
+    setWraps(measure());
+    if (typeof ResizeObserver === "undefined") return;
+    return observeSharedResize([form, root], {
+      read: measure,
+      write: setWraps,
+    });
+  }, [editor, showCompactLayout, showVoiceActionGroup, singleLine, value]);
+
+  useLayoutEffect(() => {
     scheduleRevealEditorSelection();
   }, [minHeight, scheduleRevealEditorSelection]);
 
@@ -2287,6 +2333,7 @@ export function PromptBoxInternal({
   }, [activeHistoryIndex, history, recalledHistoryDraft, resetHistorySession]);
 
   useLayoutEffect(() => {
+    if (compactWhen === "single-line") return;
     const fromHeight = lastObservedHeightRef.current;
     const formElement = formRef.current;
     if (fromHeight === null || !formElement) return;
@@ -2983,6 +3030,7 @@ export function PromptBoxInternal({
     voice !== undefined && voice.isSupported && !isSubmitting;
   const showVoiceAsPrimaryAction =
     isPointerCoarse &&
+    !fitDraft &&
     !isAttaching &&
     !hasSubmittableInput &&
     canStartVoiceInput;
@@ -3387,7 +3435,9 @@ export function PromptBoxInternal({
       ref={formRef}
       data-promptbox=""
       data-promptbox-compact={showCompactLayout ? "" : undefined}
-      data-promptbox-collapsed={compact === undefined ? undefined : ""}
+      data-promptbox-collapsed={
+        compact === undefined || fitDraft ? undefined : ""
+      }
       data-promptbox-voice-active={showVoiceActionGroup ? "" : undefined}
       onSubmit={handleSubmit}
       onKeyDown={(event) => handleComposerMenuKeyDown(event.nativeEvent)}
@@ -3446,6 +3496,11 @@ export function PromptBoxInternal({
             showVoiceActionGroup && "pointer-events-none",
           )}
         >
+          {showCompactLayout && fitDraft && !showVoiceActionGroup ? (
+            <div className="flex shrink-0 items-center pl-1">
+              {executionControls}
+            </div>
+          ) : null}
           {showCompactLayout ? (
             <AttachmentPreview
               compact
@@ -3513,6 +3568,7 @@ export function PromptBoxInternal({
               editor={editor}
               scrollContainerRef={editorScrollContainerRef}
               inputLocked={composerInputLocked}
+              fitDraft={fitDraft}
               isCompactLayout={showCompactLayout}
               minHeight={minHeight}
               layout={surface === "new-thread" ? "root-compose" : "thread"}

@@ -149,7 +149,6 @@ export function Overview() {
               permission={permission}
               promptActions={[]}
               typeahead={typeahead}
-              collapseResetKey={THREAD_ID}
             />
           }
         >

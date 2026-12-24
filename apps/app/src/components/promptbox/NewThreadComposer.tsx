@@ -2225,6 +2225,7 @@ export function NewThreadComposer({
       const disabledReason = options.blocker?.message ?? submitDisabledReason;
       return (
         <LiveDraftNewThreadPromptBox
+          fitDraft={selectionScope === "new-thread"}
           blockerReason={
             options.blocker ? options.blocker.reason : submissionBlockerReason
           }
@@ -2435,6 +2436,7 @@ export function NewThreadComposer({
       );
     },
     [
+      selectionScope,
       activeModel,
       attachmentError,
       commandSource,

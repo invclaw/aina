@@ -126,6 +126,7 @@ export interface NewThreadModeConfig {
 
 interface NewThreadPromptBoxUIProps {
   id?: string;
+  fitDraft?: boolean;
 
   draft: ComposerDraftStore;
   onSubmit: (extras?: ComposerSubmitExtras) => void | Promise<void>;
@@ -175,6 +176,7 @@ function getNewThreadPromptPlaceholder(
 
 export const NewThreadPromptBoxUI = memo(function NewThreadPromptBoxUI({
   id,
+  fitDraft,
   draft,
   onSubmit,
   focusRequest,
@@ -230,6 +232,8 @@ export const NewThreadPromptBoxUI = memo(function NewThreadPromptBoxUI({
       controller={controller}
       defaultRenderer={
         <DefaultNewThreadComposer
+          fitDraft={fitDraft}
+          layout={composerLayout}
           id={id}
           draft={draft}
           onSubmit={onSubmit}
@@ -262,6 +266,7 @@ interface DefaultNewThreadComposerProps extends Omit<
   "pluginComposerHost"
 > {
   promptBoxRef: RefObject<PromptBoxHandle | null>;
+  layout: ComposerView["layout"];
   voice: ReturnType<typeof usePromptVoice>;
   onComposerLayoutChange: (layout: ComposerView["layout"]) => void;
   onFocusCommand: () => void;
@@ -269,6 +274,7 @@ interface DefaultNewThreadComposerProps extends Omit<
 
 const DefaultNewThreadComposer = memo(function DefaultNewThreadComposer({
   id,
+  fitDraft,
   draft,
   onSubmit,
   promptBoxRef,
@@ -287,6 +293,7 @@ const DefaultNewThreadComposer = memo(function DefaultNewThreadComposer({
   project,
   execution,
   voice,
+  layout,
   onComposerLayoutChange,
   onFocusCommand,
 }: DefaultNewThreadComposerProps) {
@@ -343,12 +350,14 @@ const DefaultNewThreadComposer = memo(function DefaultNewThreadComposer({
         autoFocus={autoFocus}
         onFocusCommand={onFocusCommand}
         surface="new-thread"
-        minHeight={NEW_THREAD_PROMPT_BOX_MIN_HEIGHT}
+        minHeight={fitDraft ? 0 : NEW_THREAD_PROMPT_BOX_MIN_HEIGHT}
+        compact={fitDraft ? { when: "single-line", placeholder } : undefined}
         placeholder={placeholder}
         executionControls={<ExecutionControls {...execution} />}
       />
       <div
         data-new-thread-footer=""
+        hidden={fitDraft && layout === "compact"}
         className="mt-1 flex select-none items-center justify-between gap-2 px-3.5 max-md:mt-0 max-md:flex-wrap max-md:gap-1 max-md:px-1"
       >
         <div className="flex min-w-0 flex-1 items-center gap-1 max-md:min-w-[min(100%,11.5rem)]">

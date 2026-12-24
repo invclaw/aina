@@ -211,7 +211,6 @@ export function ComposerHandoff() {
           supported: false,
         }}
         typeahead={makeTypeaheadConfig()}
-        collapseResetKey="selection-handoff"
         focusEndKey={focusEndKey}
       />
     </div>

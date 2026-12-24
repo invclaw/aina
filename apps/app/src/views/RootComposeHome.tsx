@@ -134,14 +134,14 @@ export function RootComposeHome({
       className={
         isCompact
           ? "flex min-h-0 flex-1 flex-col"
-          : "min-h-0 flex-1 overflow-y-auto"
+          : "min-h-0 flex-1 overflow-hidden"
       }
     >
       <div
         className={
           isCompact
             ? "@container/page flex min-h-0 flex-1 flex-col"
-            : "@container/page"
+            : "@container/page flex h-full flex-col"
         }
       >
         <div
@@ -151,7 +151,7 @@ export function RootComposeHome({
             isCompact
               ? "relative min-h-0 flex-1"
               : cn(
-                  "mx-auto flex w-full flex-col px-4 pb-4 pt-2",
+                  "mx-auto flex min-h-0 w-full flex-1 flex-col px-4 pb-4 pt-2",
                   ROOT_COMPOSE_MAX_WIDTH_CLASS,
                   wideContentClassName,
                 )
@@ -187,11 +187,21 @@ export function RootComposeHome({
               </div>
             </div>
           ) : null}
+          {!isCompact && (
+            <div
+              className="min-h-0 flex-1 overflow-y-auto"
+              data-page-scroll-viewport=""
+            >
+              {homepageSections}
+            </div>
+          )}
           <div
             ref={composerRef}
             data-testid="root-compose-compact-composer"
             className={
-              isCompact ? "absolute inset-x-0 bottom-0 z-10" : undefined
+              isCompact
+                ? "absolute inset-x-0 bottom-0 z-10"
+                : "max-h-full shrink-0 overflow-y-auto"
             }
           >
             <div ref={composerFadeRef} data-testid="root-compose-compact-fade">
@@ -211,7 +221,6 @@ export function RootComposeHome({
               </div>
             </div>
           </div>
-          {isCompact ? null : homepageSections}
         </div>
       </div>
     </div>

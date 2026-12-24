@@ -6,9 +6,8 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
 } from "@testing-library/react";
-import { Profiler, startTransition, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppCommandProvider } from "@/components/commands/AppCommandProvider";
 import {
@@ -19,10 +18,7 @@ import {
   FollowUpPromptBox,
   type FollowUpSubmitMode,
 } from "@/components/promptbox/FollowUpPromptBox";
-import {
-  composerDraft,
-  composerDraftStore,
-} from "@/test/fixtures/composer-draft";
+import { composerDraftStore } from "@/test/fixtures/composer-draft";
 import { makePluginRegistrationSet } from "@/test/fixtures/plugins";
 import { createInertScrollPositionKeeper } from "@/test/scroll-position-keeper";
 import { testTypeaheadConfig } from "@/test/fixtures/composer-search";
@@ -38,7 +34,6 @@ const mocks = vi.hoisted(() => {
   };
   return Object.assign(values, {});
 });
-let resizeObserverCallback: ResizeObserverCallback | null = null;
 
 vi.mock("@/components/ui/bottom-anchored-scroll-body.js", () => ({
   useBottomAnchoredScroll: () => ({
@@ -108,8 +103,6 @@ vi.mock("@/components/promptbox/ComposerBox", async () => {
       promptBoxRef,
       submission,
       suppressPluginComposerCustomizations,
-      onCollapse,
-      minHeight,
       voice,
       onFocusCommand,
     }: {
@@ -117,7 +110,7 @@ vi.mock("@/components/promptbox/ComposerBox", async () => {
       executionControls?: ReactNode;
       destination?: ReactNode;
       compact?: {
-        when: "always" | "narrow";
+        when: "single-line";
         placeholder: string;
       };
       onSubmit: () => void;
@@ -135,8 +128,6 @@ vi.mock("@/components/promptbox/ComposerBox", async () => {
         title?: string;
       };
       suppressPluginComposerCustomizations?: boolean;
-      onCollapse?: () => void;
-      minHeight?: number;
       voice?: { state: "idle" | "recording" | "transcribing" | "error" };
       onFocusCommand?: () => void;
     }) {
@@ -150,9 +141,8 @@ vi.mock("@/components/promptbox/ComposerBox", async () => {
           </ComposerCommandOwnerProvider>
           <div
             data-testid="prompt-box"
-            data-compact={String(compact?.when === "always")}
+            data-compact={String(compact !== undefined)}
             data-compact-when={compact?.when}
-            data-min-height={minHeight}
             data-voice-state={voice?.state}
             data-plugin-customizations-suppressed={
               suppressPluginComposerCustomizations ? "true" : "false"
@@ -178,9 +168,7 @@ vi.mock("@/components/promptbox/ComposerBox", async () => {
                   : null;
               }}
             />
-            {compact?.when === "always" ? (
-              <span>{compact.placeholder}</span>
-            ) : null}
+            {compact !== undefined ? <span>{compact.placeholder}</span> : null}
             <button
               type="button"
               onClick={(event) => {
@@ -212,11 +200,6 @@ vi.mock("@/components/promptbox/ComposerBox", async () => {
             >
               Modifier submit
             </button>
-            {onCollapse ? (
-              <button type="button" onClick={onCollapse}>
-                Collapse prompt box
-              </button>
-            ) : null}
             {onEscape ? (
               <button type="button" onClick={onEscape}>
                 Escape
@@ -326,7 +309,6 @@ function createFollowUpPromptBoxProps(
       supported: true,
     },
     typeahead: testTypeaheadConfig(),
-    collapseResetKey: "thr_test",
   };
 }
 
@@ -341,71 +323,10 @@ beforeEach(() => {
   mocks.isCompactViewport = false;
   mocks.isPointerCoarse = false;
   mocks.voiceState = "idle";
-  resizeObserverCallback = null;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      constructor(callback: ResizeObserverCallback) {
-        resizeObserverCallback = callback;
-      }
-      observe() {}
-      disconnect() {}
-      unobserve() {}
-    },
-  );
 });
 
 describe("FollowUpPromptBox", () => {
-  it.each([
-    { height: 24, expectedMinHeight: 79 },
-    { height: 35, expectedMinHeight: 68 },
-    { height: 64, expectedMinHeight: 68 },
-  ])(
-    "compensates a $height px stack before paint without duplicate commits",
-    ({ height, expectedMinHeight }) => {
-      const onRender = vi.fn();
-      render(
-        <Profiler id="follow-up-prompt-box" onRender={onRender}>
-          <FollowUpPromptBox
-            {...createFollowUpPromptBoxProps({ kind: "ready" })}
-            stack={<div data-testid="measured-stack">Stack</div>}
-          />
-        </Profiler>,
-      );
-      const stackElement = screen.getByTestId("measured-stack").parentElement;
-      if (!stackElement) throw new Error("Expected measured composer stack");
-      Object.defineProperty(stackElement, "offsetHeight", {
-        configurable: true,
-        value: height,
-      });
-      const resizeEntries = [
-        {
-          target: stackElement,
-          borderBoxSize: [{ blockSize: height }],
-          contentRect: { height: 999 },
-        } as unknown as ResizeObserverEntry,
-      ];
-
-      act(() => {
-        startTransition(() => {
-          resizeObserverCallback?.(resizeEntries, {} as ResizeObserver);
-        });
-        expect(screen.getByTestId("prompt-box").dataset.minHeight).toBe(
-          String(expectedMinHeight),
-        );
-        resizeObserverCallback?.(resizeEntries, {} as ResizeObserver);
-      });
-
-      expect(onRender).toHaveBeenCalledTimes(2);
-      expect(onRender.mock.calls[0]?.[1]).toBe("mount");
-      expect(onRender.mock.calls[1]?.[1]).toBe("update");
-      expect(screen.getByTestId("prompt-box").dataset.minHeight).toBe(
-        String(expectedMinHeight),
-      );
-    },
-  );
-
-  it("includes expanding plugin banners in measured stack compensation", () => {
+  it("keeps plugin banners above the composer", () => {
     setPluginSlotRegistrations(
       "measured-banner",
       makePluginRegistrationSet({
@@ -453,35 +374,7 @@ describe("FollowUpPromptBox", () => {
       />,
     );
     expect(screen.getByText("Expandable plugin banner")).toBeTruthy();
-    const promptBox = screen.getByTestId("prompt-box");
-    const initialMinHeight = Number(promptBox.getAttribute("data-min-height"));
-    const stackElement = screen
-      .getByText("Expandable plugin banner")
-      .closest("[data-bb-plugin-root]")?.parentElement;
-    if (!stackElement) throw new Error("Expected measured composer stack");
-    Object.defineProperty(stackElement, "offsetHeight", {
-      configurable: true,
-      value: 24,
-    });
-
-    act(() => {
-      resizeObserverCallback?.(
-        [
-          {
-            target: stackElement,
-            borderBoxSize: [{ blockSize: 24 }],
-            contentRect: { height: 999 },
-          } as unknown as ResizeObserverEntry,
-        ],
-        {} as ResizeObserver,
-      );
-      resizeObserverCallback?.([], {} as ResizeObserver);
-    });
-
-    expect(initialMinHeight).toBe(103);
-    expect(promptBox.getAttribute("data-min-height")).toBe("79");
   });
-
   it("does not mount plugin banners for a retained inactive composer without a real scope", () => {
     setPluginSlotRegistrations(
       "inactive-banner",
@@ -786,26 +679,6 @@ describe("FollowUpPromptBox", () => {
     );
   });
 
-  it("expands a quoted draft on mobile", () => {
-    mocks.isCompactViewport = true;
-    mocks.isPointerCoarse = true;
-    const props = createFollowUpPromptBoxProps({ kind: "ready" });
-    const { rerender } = render(
-      <FollowUpPromptBox {...props} focusEndKey={0} />,
-    );
-    const promptBox = screen.getByTestId("prompt-box");
-    expect(promptBox.dataset.compact).toBe("true");
-    const { composer } = props;
-    if (!composer) throw new Error("Missing composer");
-    act(() => composer.draft.setDraft(composerDraft("> selected text\n\n")));
-    rerender(<FollowUpPromptBox {...props} focusEndKey={1} />);
-
-    expect(promptBox.dataset.compact).toBe("false");
-    expect(
-      promptBox.closest("[data-follow-up-composer-expanded]"),
-    ).not.toBeNull();
-  });
-
   it("shows the full editor immediately for message edits on mobile", () => {
     mocks.isCompactViewport = true;
     vi.useFakeTimers();
@@ -832,53 +705,8 @@ describe("FollowUpPromptBox", () => {
     }
   });
 
-  it("collapses a wide composer until the user focuses it again", () => {
+  it("toggles focus without changing the layout with the composer shortcut", () => {
     const props = createFollowUpPromptBoxProps({ kind: "ready" });
-    props.environmentSummary = <span>Local environment</span>;
-    render(<FollowUpPromptBox {...props} />);
-
-    expect(screen.getByText("Local environment")).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Collapse prompt box" }),
-    );
-
-    expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
-      "true",
-    );
-    expect(screen.queryByText("Local environment")).toBeNull();
-
-    act(() =>
-      screen.getByRole("textbox", { name: "Follow-up prompt" }).focus(),
-    );
-
-    expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
-      "false",
-    );
-    expect(screen.getByText("Local environment")).toBeTruthy();
-  });
-
-  it("keeps a collapsed composer steady while a pointer focuses an action", () => {
-    const props = createFollowUpPromptBoxProps({ kind: "ready" });
-    render(<FollowUpPromptBox {...props} />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Collapse prompt box" }),
-    );
-    const submit = screen.getByRole("button", { name: "Submit" });
-
-    fireEvent.pointerDown(submit, { button: 0, pointerType: "mouse" });
-    act(() => submit.focus());
-
-    expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
-      "true",
-    );
-    fireEvent.pointerUp(submit, { button: 0, pointerType: "mouse" });
-    fireEvent.click(submit);
-    expect(props.composer?.onSubmit).toHaveBeenCalledOnce();
-  });
-
-  it("toggles between focused and collapsed with the composer shortcut", () => {
-    const props = createFollowUpPromptBoxProps({ kind: "ready" });
-    props.environmentSummary = <span>Local environment</span>;
     render(
       <AppCommandProvider>
         <FollowUpPromptBox {...props} />
@@ -893,393 +721,15 @@ describe("FollowUpPromptBox", () => {
     expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
       "true",
     );
-    expect(screen.queryByText("Local environment")).toBeNull();
+    expect(screen.getByText("Ask a follow-up")).toBeTruthy();
 
     fireEvent.keyDown(window, { key: "c", metaKey: true, shiftKey: true });
 
     expect(document.activeElement).toBe(input);
     expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
-      "false",
-    );
-    expect(screen.getByText("Local environment")).toBeTruthy();
-  });
-
-  it("collapses after a pointer submission when the keyboard viewport settles", async () => {
-    mocks.isCompactViewport = true;
-    mocks.isPointerCoarse = true;
-    const originalDescriptor = Object.getOwnPropertyDescriptor(
-      window,
-      "visualViewport",
-    );
-    const visualViewport = Object.assign(new EventTarget(), { height: 500 });
-    Object.defineProperty(window, "visualViewport", {
-      configurable: true,
-      value: visualViewport,
-    });
-    const props = createFollowUpPromptBoxProps({ kind: "ready" });
-
-    try {
-      render(<FollowUpPromptBox {...props} />);
-      const input = screen.getByRole("textbox", { name: "Follow-up prompt" });
-      act(() => input.focus());
-      act(() => {
-        visualViewport.height = 300;
-        visualViewport.dispatchEvent(new Event("resize"));
-      });
-      await waitFor(() =>
-        expect(
-          screen.getByTestId("prompt-box").getAttribute("data-compact"),
-        ).toBe("false"),
-      );
-
-      fireEvent.click(screen.getByRole("button", { name: "Submit" }), {
-        detail: 1,
-      });
-
-      expect(props.composer?.onSubmit).toHaveBeenCalledOnce();
-      expect(
-        screen.getByTestId("prompt-box").getAttribute("data-compact"),
-      ).toBe("false");
-
-      await act(
-        () =>
-          new Promise<void>((resolve) => {
-            window.requestAnimationFrame(() => resolve());
-          }),
-      );
-      expect(
-        screen.getByTestId("prompt-box").getAttribute("data-compact"),
-      ).toBe("false");
-
-      act(() => {
-        visualViewport.height = 500;
-        visualViewport.dispatchEvent(new Event("resize"));
-      });
-      await waitFor(() =>
-        expect(
-          screen.getByTestId("prompt-box").getAttribute("data-compact"),
-        ).toBe("true"),
-      );
-    } finally {
-      if (originalDescriptor) {
-        Object.defineProperty(window, "visualViewport", originalDescriptor);
-      } else {
-        Reflect.deleteProperty(window, "visualViewport");
-      }
-    }
-  });
-
-  it("expands while focus is within the mobile composer", () => {
-    mocks.isCompactViewport = true;
-    const props = createFollowUpPromptBoxProps({ kind: "ready" });
-    props.environmentSummary = <span>Local environment</span>;
-    render(<FollowUpPromptBox {...props} />);
-
-    const input = screen.getByRole("textbox", { name: "Follow-up prompt" });
-    const submit = screen.getByRole("button", { name: "Submit" });
-    act(() => input.focus());
-
-    expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
-      "false",
-    );
-    expect(screen.queryByText("Local environment")).toBeNull();
-
-    fireEvent.blur(input, { relatedTarget: submit });
-    fireEvent.focus(submit);
-    expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
-      "false",
-    );
-  });
-
-  it("does not move the mobile input before the first tap can focus it", () => {
-    mocks.isCompactViewport = true;
-    mocks.isPointerCoarse = true;
-    render(
-      <FollowUpPromptBox
-        {...createFollowUpPromptBoxProps({ kind: "ready" })}
-      />,
-    );
-    const input = screen.getByRole("textbox", { name: "Follow-up prompt" });
-
-    fireEvent.pointerDown(input);
-    expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
       "true",
     );
-
-    fireEvent.focus(input);
-    expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
-      "false",
-    );
-  });
-
-  it("coordinates coarse-pointer expansion with a visual viewport change", async () => {
-    mocks.isCompactViewport = true;
-    mocks.isPointerCoarse = true;
-    const originalDescriptor = Object.getOwnPropertyDescriptor(
-      window,
-      "visualViewport",
-    );
-    const visualViewport = Object.assign(new EventTarget(), { height: 500 });
-    Object.defineProperty(window, "visualViewport", {
-      configurable: true,
-      value: visualViewport,
-    });
-
-    try {
-      render(
-        <FollowUpPromptBox
-          {...createFollowUpPromptBoxProps({ kind: "ready" })}
-        />,
-      );
-      const input = screen.getByRole("textbox", { name: "Follow-up prompt" });
-
-      fireEvent.focus(input);
-      expect(
-        screen.getByTestId("prompt-box").getAttribute("data-compact"),
-      ).toBe("true");
-
-      act(() => {
-        visualViewport.height = 460;
-        visualViewport.dispatchEvent(new Event("resize"));
-      });
-      expect(
-        screen.getByTestId("prompt-box").getAttribute("data-compact"),
-      ).toBe("true");
-
-      act(() => {
-        visualViewport.height = 300;
-        visualViewport.dispatchEvent(new Event("resize"));
-      });
-      await vi.waitFor(() =>
-        expect(
-          screen.getByTestId("prompt-box").getAttribute("data-compact"),
-        ).toBe("false"),
-      );
-    } finally {
-      if (originalDescriptor) {
-        Object.defineProperty(window, "visualViewport", originalDescriptor);
-      } else {
-        Reflect.deleteProperty(window, "visualViewport");
-      }
-    }
-  });
-
-  it("stays expanded during a timeline gesture and collapses when focus leaves", async () => {
-    mocks.isCompactViewport = true;
-    render(
-      <>
-        <FollowUpPromptBox
-          {...createFollowUpPromptBoxProps({ kind: "ready" })}
-        />
-        <button type="button">Outside composer</button>
-      </>,
-    );
-    const input = screen.getByRole("textbox", { name: "Follow-up prompt" });
-    const outside = screen.getByRole("button", { name: "Outside composer" });
-
-    act(() => input.focus());
-    fireEvent.pointerDown(outside);
-
-    expect(document.activeElement).toBe(input);
-    expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
-      "false",
-    );
-
-    act(() => outside.focus());
-
-    await waitFor(() =>
-      expect(
-        screen.getByTestId("prompt-box").getAttribute("data-compact"),
-      ).toBe("true"),
-    );
-  });
-
-  it("stays expanded while a composer-owned overlay is open", async () => {
-    mocks.isCompactViewport = true;
-    render(
-      <>
-        <FollowUpPromptBox
-          {...createFollowUpPromptBoxProps({ kind: "ready" })}
-        />
-        <button type="button">Portaled picker content</button>
-      </>,
-    );
-    const input = screen.getByRole("textbox", { name: "Follow-up prompt" });
-    const trigger = screen.getByRole("button", { name: "Submit" });
-    const portaledContent = screen.getByRole("button", {
-      name: "Portaled picker content",
-    });
-    trigger.setAttribute("aria-haspopup", "menu");
-    trigger.setAttribute("aria-expanded", "true");
-    act(() => input.focus());
-
-    fireEvent.pointerDown(portaledContent);
-    act(() => portaledContent.focus());
-
-    expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
-      "false",
-    );
-
-    trigger.setAttribute("aria-expanded", "false");
-    act(() => trigger.focus());
-    act(() => portaledContent.focus());
-    await waitFor(() =>
-      expect(
-        screen.getByTestId("prompt-box").getAttribute("data-compact"),
-      ).toBe("true"),
-    );
-  });
-
-  it("stays expanded while a composer overlay trigger is held", () => {
-    mocks.isCompactViewport = true;
-    vi.useFakeTimers();
-
-    try {
-      render(
-        <FollowUpPromptBox
-          {...createFollowUpPromptBoxProps({ kind: "ready" })}
-        />,
-      );
-      const input = screen.getByRole("textbox", { name: "Follow-up prompt" });
-      const trigger = screen.getByRole("button", { name: "Submit" });
-      trigger.setAttribute("aria-haspopup", "menu");
-      trigger.setAttribute("aria-expanded", "false");
-      act(() => input.focus());
-
-      act(() => {
-        fireEvent.pointerDown(trigger);
-        input.blur();
-        vi.advanceTimersByTime(20);
-      });
-
-      expect(
-        screen.getByTestId("prompt-box").getAttribute("data-compact"),
-      ).toBe("false");
-
-      act(() => {
-        fireEvent.pointerUp(trigger);
-        trigger.setAttribute("aria-expanded", "true");
-        vi.runOnlyPendingTimers();
-        trigger.setAttribute("aria-expanded", "false");
-        trigger.focus();
-        trigger.blur();
-        vi.advanceTimersByTime(20);
-      });
-
-      expect(
-        screen.getByTestId("prompt-box").getAttribute("data-compact"),
-      ).toBe("true");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it.each([false, true])(
-    "cancels a pending keyboard collapse when pressing a control (overlay: %s)",
-    (isOverlay) => {
-      mocks.isCompactViewport = true;
-      mocks.isPointerCoarse = true;
-      vi.useFakeTimers();
-      const originalDescriptor = Object.getOwnPropertyDescriptor(
-        window,
-        "visualViewport",
-      );
-      const visualViewport = Object.assign(new EventTarget(), { height: 500 });
-      Object.defineProperty(window, "visualViewport", {
-        configurable: true,
-        value: visualViewport,
-      });
-
-      try {
-        const props = createFollowUpPromptBoxProps({ kind: "ready" });
-        render(<FollowUpPromptBox {...props} />);
-        const input = screen.getByRole("textbox", { name: "Follow-up prompt" });
-        const control = screen.getByRole("button", { name: "Submit" });
-        if (isOverlay) control.setAttribute("aria-haspopup", "menu");
-        act(() => input.focus());
-        act(() => {
-          visualViewport.height = 300;
-          visualViewport.dispatchEvent(new Event("resize"));
-          vi.advanceTimersByTime(20);
-        });
-        act(() => input.blur());
-        act(() => {
-          vi.advanceTimersByTime(550);
-        });
-
-        fireEvent.pointerDown(control, { button: 0, pointerType: "touch" });
-        act(() => {
-          vi.advanceTimersByTime(300);
-        });
-
-        expect(
-          screen.getByTestId("prompt-box").getAttribute("data-compact"),
-        ).toBe("false");
-        fireEvent.pointerUp(control, { button: 0, pointerType: "touch" });
-        fireEvent.click(control);
-        expect(props.composer?.onSubmit).toHaveBeenCalledOnce();
-      } finally {
-        vi.useRealTimers();
-        if (originalDescriptor) {
-          Object.defineProperty(window, "visualViewport", originalDescriptor);
-        } else {
-          Reflect.deleteProperty(window, "visualViewport");
-        }
-      }
-    },
-  );
-
-  it.each(["pointerUp", "pointerCancel"] as const)(
-    "resumes deferred focus loss after a control gesture ends with %s",
-    (releaseEvent) => {
-      mocks.isCompactViewport = true;
-      vi.useFakeTimers();
-      try {
-        render(
-          <FollowUpPromptBox
-            {...createFollowUpPromptBoxProps({ kind: "ready" })}
-          />,
-        );
-        const input = screen.getByRole("textbox", { name: "Follow-up prompt" });
-        const control = screen.getByRole("button", { name: "Submit" });
-        act(() => input.focus());
-        fireEvent.pointerDown(control);
-        act(() => input.blur());
-        act(() => {
-          vi.advanceTimersByTime(20);
-        });
-        expect(
-          screen.getByTestId("prompt-box").getAttribute("data-compact"),
-        ).toBe("false");
-
-        fireEvent[releaseEvent](control);
-        act(() => {
-          vi.advanceTimersByTime(20);
-        });
-        expect(
-          screen.getByTestId("prompt-box").getAttribute("data-compact"),
-        ).toBe("true");
-      } finally {
-        vi.useRealTimers();
-      }
-    },
-  );
-
-  it("stays expanded after pressing a non-focusable composer control", () => {
-    mocks.isCompactViewport = true;
-    const props = createFollowUpPromptBoxProps({ kind: "ready" });
-    props.permissionReadOnly = true;
-    render(<FollowUpPromptBox {...props} />);
-    const input = screen.getByRole("textbox", { name: "Follow-up prompt" });
-    act(() => input.focus());
-
-    fireEvent.pointerDown(
-      screen.getByRole("button", { name: "Permission mode" }),
-    );
-
-    expect(screen.getByTestId("prompt-box").getAttribute("data-compact")).toBe(
-      "false",
-    );
+    expect(screen.getByText("Ask a follow-up")).toBeTruthy();
   });
 
   it("keeps the composer mounted across compact breakpoint changes", () => {

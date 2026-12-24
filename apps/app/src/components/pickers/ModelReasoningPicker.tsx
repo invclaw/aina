@@ -1056,6 +1056,7 @@ export function ModelReasoningPicker({
   const trigger = (
     <Button
       ref={triggerRef}
+      data-model-picker-trigger=""
       type="button"
       variant="ghost"
       size="sm"
@@ -1078,6 +1079,13 @@ export function ModelReasoningPicker({
         className,
       )}
     >
+      <span title={triggerTitle} data-model-picker-icon="" className="hidden">
+        {ProviderIcon ? (
+          <ProviderIcon className="size-4" />
+        ) : (
+          <Icon name="MessageSquare" className="size-4" />
+        )}
+      </span>
       <span className={OPTION_TRIGGER_CONTENT_CLASS_NAME} title={triggerTitle}>
         {showLoadingTrigger ? (
           <>

@@ -68,9 +68,11 @@
   `showError`). `input.submission.enter` and `.modifier` are the box's
   actions: `kind` (`send`, `queue` or `steer`), `requiresInput`,
   `shortcut`, and `run()`; gate each on `requiresInput` and your own
-  upload and voice state. `input.compact` (`when: "always" | "narrow"`,
-  `placeholder`) says when to show a one-line form; report the form you
-  show in `editor.state.layout`, the only state a box reports; bb fills
+  upload and voice state. `input.compact.when` supports `"always"`, `"narrow"`
+  and `"single-line"`. For `"single-line"`, show the compact placeholder
+  and model picker until the draft wraps or gains an attachment. Report
+  the current layout in `editor.state.layout` so bb can show the footer
+  when expanded. bb fills
   `useComposer().isRunning`, `isSubmitting` and `isSubmittingBlocked` from
   `submission`, `attachments` and `voice`. Pass your menu element and open state to
   `experimental_ComposerRoot` (`menuRef`, `menuOpen`). Mentions, attachments and history entries

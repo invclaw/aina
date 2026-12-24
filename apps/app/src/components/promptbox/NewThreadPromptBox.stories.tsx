@@ -130,7 +130,8 @@ function DefaultRow() {
   return (
     <PromptStage>
       <NewThreadPromptBoxUI
-        mentionMenuPlacement="bottom"
+        fitDraft
+        mentionMenuPlacement="top"
         id="story-new-thread-default"
         draft={draft}
         onSubmit={noop}
