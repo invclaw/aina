@@ -99,6 +99,14 @@ describe("presentation-driven timeline rows", () => {
       expect(await screen.findByText("git status")).toBeTruthy();
       expect(screen.getByText("已编辑")).toBeTruthy();
       expect(screen.getByText("user-agents.md")).toBeTruthy();
+
+      act(() => {
+        setPreferredLocale("zh-TW");
+      });
+      await settleLazyModules(loadCoreLocaleBundle("zh-TW"));
+      expect(screen.getByText("執行了 1 條命令，已編輯 1 個檔案")).toBeTruthy();
+      expect(screen.getByText("執行了")).toBeTruthy();
+      expect(screen.getByText("已編輯")).toBeTruthy();
     } finally {
       act(() => {
         setPreferredLocale(original);

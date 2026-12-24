@@ -668,6 +668,62 @@ describe("buildTimelineRowTitle", () => {
     expect(title.plain).toBe("Edited 3 files");
   });
 
+  it("counts repeat changes once per action and keeps the summary verb in sentence case", () => {
+    const created = createdFileRow();
+    const repeated = { ...created, id: "second-create", callId: "second-call" };
+    const deleted = deletedFileRow();
+    deleted.change.path = created.change.path;
+
+    expect(
+      buildTimelineRowTitle(
+        workSummaryRow([created, repeated, commandRow()]),
+        DEFAULT_OPTIONS,
+      ).plain,
+    ).toBe("Created 1 file, ran 1 command");
+    expect(
+      buildTimelineRowTitle(
+        workSummaryRow([commandRow(), created, repeated, deleted]),
+        DEFAULT_OPTIONS,
+      ).plain,
+    ).toBe("Ran 1 command, edited 2 files");
+  });
+
+  it("counts distinct rename destinations in active and completed summaries", () => {
+    const rename = (from: string, to: string) => {
+      const row = editedFileRow();
+      return {
+        ...row,
+        id: from,
+        callId: from,
+        change: {
+          ...row.change,
+          path: from,
+          movePath: to,
+          diff: "",
+          diffStats: { added: 0, removed: 0 },
+        },
+      };
+    };
+    const row = workSummaryRow(
+      [
+        commandRow(),
+        rename("old.ts", "new.ts"),
+        rename("other.ts", "new.ts"),
+        rename("before.ts", "after.ts"),
+      ],
+      "bundle-summary",
+    );
+    expect(buildTimelineRowTitle(row, DEFAULT_OPTIONS).plain).toBe(
+      "Ran 1 command, renamed 2 files",
+    );
+    expect(
+      buildTimelineRowTitle(row, {
+        ...DEFAULT_OPTIONS,
+        isActiveLatestBundle: true,
+      }).plain,
+    ).toBe("Running 1 command, renaming 2 files");
+  });
+
   it("does not relabel completed summaries as active", () => {
     const title = buildTimelineRowTitle(workSummaryRow([webSearchRow()]), {
       summaryStyle: "bundle",
@@ -974,7 +1030,7 @@ describe("localized timeline titles", () => {
 
   it("uses the supplied translator for work summary verbs, counts, and joiners", () => {
     const translate = translator({
-      "summary.verb.ran.first": "执行了",
+      "execution.command.completed": "执行了",
       "count.command.other": "{count} 条命令",
     });
 

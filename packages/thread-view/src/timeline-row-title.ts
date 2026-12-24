@@ -26,7 +26,7 @@ import type {
 } from "@bb/server-contract";
 import { assertNever } from "./assert-never.js";
 import { OWNERSHIP_CHANGE_VERBS } from "./family-a-verbs.js";
-import { getFileChangeAction, type FileChangeAction } from "@bb/text-utils";
+import { getFileChangeAction } from "@bb/text-utils";
 import { formatFileChangePath } from "./file-change-summary.js";
 import { formatDiffStatsText } from "./format-helpers.js";
 import {
@@ -57,7 +57,6 @@ import {
   resolveTimelineText,
   timelineStatusText,
   timelineSummaryStatusText,
-  type TimelineTextKey,
   type TimelineTextTranslate,
 } from "./timeline-text.js";
 
@@ -390,56 +389,6 @@ function withPlainText(
     ...title,
     plain: renderTitlePlain(title.segments, title.decorations, translate),
   };
-}
-
-function fileChangeTextKey(
-  action: FileChangeAction,
-  kind: "completed" | "pending" | "failed" | "interrupted",
-): TimelineTextKey {
-  if (kind === "failed") {
-    switch (action) {
-      case "created":
-        return "fileChange.failed.created";
-      case "deleted":
-        return "fileChange.failed.deleted";
-      case "edited":
-        return "fileChange.failed.edited";
-      case "renamed":
-        return "fileChange.failed.renamed";
-    }
-  }
-  if (kind === "interrupted") {
-    switch (action) {
-      case "created":
-        return "fileChange.interrupted.created";
-      case "deleted":
-        return "fileChange.interrupted.deleted";
-      case "edited":
-        return "fileChange.interrupted.edited";
-      case "renamed":
-        return "fileChange.interrupted.renamed";
-    }
-  }
-  switch (`${action}.${kind}`) {
-    case "created.completed":
-      return "fileChange.created.completed";
-    case "created.pending":
-      return "fileChange.created.pending";
-    case "deleted.completed":
-      return "fileChange.deleted.completed";
-    case "deleted.pending":
-      return "fileChange.deleted.pending";
-    case "edited.completed":
-      return "fileChange.edited.completed";
-    case "edited.pending":
-      return "fileChange.edited.pending";
-    case "renamed.completed":
-      return "fileChange.renamed.completed";
-    case "renamed.pending":
-      return "fileChange.renamed.pending";
-    default:
-      throw new Error(`Unsupported file change title: ${action}.${kind}`);
-  }
 }
 
 function displayStatus({
@@ -822,20 +771,12 @@ function mapFileChangeTitle(
         action: titleAction,
       });
     case "pending":
-      return makeTitle({
-        segments: [
-          segment(text(fileChangeTextKey(action, "pending")), {
-            shimmer: true,
-          }),
-          pathSegment,
-        ],
-        decorations: filterNull([diffStatsDecoration(row.change)]),
-        action: titleAction,
-      });
     case "completed":
       return makeTitle({
         segments: [
-          segment(text(fileChangeTextKey(action, "completed"))),
+          segment(text(`fileChange.${action}.${status}`), {
+            shimmer: status === "pending",
+          }),
           pathSegment,
         ],
         decorations: filterNull([diffStatsDecoration(row.change)]),
@@ -843,17 +784,14 @@ function mapFileChangeTitle(
       });
     case "error":
       return makeTitle({
-        segments: [
-          segment(text(fileChangeTextKey(action, "failed"))),
-          pathSegment,
-        ],
+        segments: [segment(text(`fileChange.failed.${action}`)), pathSegment],
         decorations: [statusDecoration("error", null)],
         action: titleAction,
       });
     case "interrupted":
       return makeTitle({
         segments: [
-          segment(text(fileChangeTextKey(action, "interrupted"))),
+          segment(text(`fileChange.interrupted.${action}`)),
           pathSegment,
         ],
         action: titleAction,
