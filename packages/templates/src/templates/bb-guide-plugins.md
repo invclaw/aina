@@ -215,6 +215,11 @@ Each bundled plugin documents its commands and behavior in its own skill.
   worker threads. Run `bb plugin enable workflows`, then
   `bb workflows validate|run|status|history|list|stop`; see the `workflows`
   skill.
+- Subthread manager (builtin, disabled by default): governs autonomous child
+  thread spawning with policies (`off`, `ask`, `auto`), per-tree budgets,
+  approval cards, role presets (`research`, `implement`, `review`), and batch
+  summaries. Run `bb plugin enable bb--subthread-manager`, then
+  `bb subthreads status|policy|list|stop`; see the `subthread-manager` skill.
 - Memory (official, `bb plugin install memory`): durable cross-provider
   agent memory. `bb memory catalog|search|get|add|update|forget|history`;
   see the `memory` skill.
