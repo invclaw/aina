@@ -37,10 +37,7 @@ import type { TimelineTitleActionResolver } from "./TimelineTitleView.js";
 import type {} from "./types.js";
 import { turnRequestLabel } from "@bb/client-core";
 import { TurnRequestLabel } from "./TurnRequestLabel.js";
-import {
-  formatShortMessageTime,
-  MessageTime,
-} from "@bb/shared-ui/message-time";
+import { MessageTime } from "@bb/shared-ui/message-time";
 import { useIsOverflowing } from "./conversation-message-overflow.js";
 import { PromptMentionPill } from "./ConversationMessageMentions.js";
 import { useThreadTitleDisplayText } from "@/components/thread/ThreadTitleMentions.js";
@@ -476,7 +473,8 @@ function GeneratedAutomationTitle({
       </span>
       <MessageTime
         timestamp={timestamp}
-        label={formatShortMessageTime(timestamp, now)}
+        format="short"
+        now={now}
         className="shrink-0 text-subtle-foreground"
       />
       {requestLabel === null ? null : (
