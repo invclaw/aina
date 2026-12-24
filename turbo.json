@@ -963,6 +963,7 @@
         "$TURBO_ROOT$/examples/plugins/*/icons/**",
         "$TURBO_ROOT$/plugins/keep-awake/**",
         "$TURBO_ROOT$/plugins/provider-acp/**",
+        "$TURBO_ROOT$/plugins/provider-workbuddy/**",
         "$TURBO_ROOT$/plugins/provider-antigravity/**",
         "$TURBO_ROOT$/plugins/provider-claude-code/**",
         "$TURBO_ROOT$/plugins/provider-codex/**",
@@ -1026,6 +1027,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/plugins/provider-acp/**",
+        "$TURBO_ROOT$/plugins/provider-workbuddy/**",
         "$TURBO_ROOT$/plugins/provider-antigravity/**",
         "$TURBO_ROOT$/plugins/provider-claude-code/**",
         "$TURBO_ROOT$/plugins/provider-codex/**",
@@ -1175,7 +1177,10 @@
       "passThroughEnv": [
         "CLAUDE_CODE_OAUTH_TOKEN",
         "BB_CLAUDE_CODE_EXECUTABLE",
-        "BB_TEST_WORKBUDDY"
+        "BB_TEST_WORKBUDDY",
+        "BB_WORKBUDDY_SOURCE",
+        "BB_WORKBUDDY_LAUNCHER",
+        "BB_WORKBUDDY_UPGRADE_RANGE"
       ]
     },
     // bundled-types/*.d.ts: the package's published `types` surface and the
@@ -1662,6 +1667,16 @@
       "dependsOn": ["@get-bb/plugin-sdk#build:types", "topo"]
     },
     "bb-plugin-plugin-api-tester#test": {
+      "dependsOn": [
+        "//#ensure-native-modules",
+        "@get-bb/plugin-sdk#build",
+        "topo"
+      ]
+    },
+    "bb-plugin-provider-workbuddy#typecheck": {
+      "dependsOn": ["@get-bb/plugin-sdk#build:types", "topo"]
+    },
+    "bb-plugin-provider-workbuddy#test": {
       "dependsOn": [
         "//#ensure-native-modules",
         "@get-bb/plugin-sdk#build",

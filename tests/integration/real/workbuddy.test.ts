@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { installWorkBuddy } from "../helpers/workbuddy.js";
 import { waitForThreadStatus } from "../helpers/assertions.js";
 import { randomUUID } from "node:crypto";
 import { it, expect } from "vitest";
@@ -10,34 +12,64 @@ import { createIntegrationHarness } from "../helpers/harness.js";
 import { threadResponseSchema } from "@bb/server-contract";
 
 it.skipIf(process.env.BB_TEST_WORKBUDDY !== "1")(
-  "preserves CodeBuddy Code context through an offline checkpoint fork",
+  process.env.BB_WORKBUDDY_UPGRADE_RANGE
+    ? "upgrades and rolls back a managed WorkBuddy plugin with existing HY4 history"
+    : "preserves CodeBuddy Code context through an offline checkpoint fork",
   async () => {
     const harness = await createIntegrationHarness({
-      builtinPlugins: ["provider-acp"],
+      builtinPlugins: [],
     });
     try {
+      const source = process.env.BB_WORKBUDDY_SOURCE;
+      await installWorkBuddy(harness.serverUrl, source);
+      const pluginUrl =
+        harness.serverUrl + "/api/v1/plugins/provider-workbuddy";
+      async function manage(
+        path: string,
+        method = "POST",
+        body: Record<string, string> = {},
+      ) {
+        const response = await fetch(pluginUrl + path, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        expect(response.status, await response.clone().text()).toBe(200);
+      }
+      async function label() {
+        const response = await fetch(pluginUrl + "/settings");
+        expect(response.status).toBe(200);
+        return response.text();
+      }
+      const launcher = process.env.BB_WORKBUDDY_LAUNCHER;
       const agent = {
-        id: "codebuddy",
+        id: launcher ? "workbuddy" : "codebuddy",
         displayName: "CodeBuddy Code",
         dialect: "workbuddy",
-        command: "codebuddy",
-        args: ["--acp"],
+        command: launcher ? process.execPath : "codebuddy",
+        args: launcher
+          ? [launcher, "--serve", "--acp", "--acp-transport", "stdio"]
+          : ["--acp"],
         permissionCli: {
+          ...(launcher ? { insertAfterArgs: 1 } : {}),
           workspaceWrite: ["--permission-mode", "acceptEdits"],
           full: ["--permission-mode", "bypassPermissions"],
         },
       };
-      const settings = await fetch(
-        harness.serverUrl + "/api/v1/plugins/provider-acp/settings",
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            values: { customAgents: JSON.stringify([agent]) },
-          }),
-        },
-      );
-      expect(settings.status, await settings.clone().text()).toBe(200);
+      async function configure() {
+        const settings = await fetch(
+          harness.serverUrl + "/api/v1/plugins/provider-workbuddy/settings",
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              values: { customAgents: JSON.stringify([agent]) },
+            }),
+          },
+        );
+        expect(settings.status, await settings.clone().text()).toBe(200);
+      }
+      await configure();
       const execution = {
         model: "hy4std",
         permissionMode: "accept-edits" as const,
@@ -50,7 +82,7 @@ it.skipIf(process.env.BB_TEST_WORKBUDDY !== "1")(
       const { thread } = await createReadyHostThread(harness, {
         execution,
         projectId: project.id,
-        providerId: "acp-codebuddy",
+        providerId: "acp-" + agent.id,
         workspace,
         timeoutMs: 90000,
         input: [
@@ -89,6 +121,16 @@ it.skipIf(process.env.BB_TEST_WORKBUDDY !== "1")(
           .join("");
         expect(reply).toContain(expected);
       }
+      const upgrade = process.env.BB_WORKBUDDY_UPGRADE_RANGE;
+      if (upgrade) {
+        expect(source).toBeTruthy();
+        expect(await label()).toContain("WorkBuddy launches");
+        await manage("/update", "POST", { range: upgrade });
+        expect(await label()).toContain(
+          "WorkBuddy and CodeBuddy Code launches",
+        );
+        await ask(thread.id, "Reply only with the code. No tools.", token);
+      }
       const later = randomUUID().slice(0, 8);
       await ask(
         thread.id,
@@ -118,6 +160,31 @@ it.skipIf(process.env.BB_TEST_WORKBUDDY !== "1")(
       const recall = "Without tools, reply only with the current code.";
       await ask(child.id, recall, token);
       await ask(thread.id, recall, later);
+      if (upgrade) {
+        const providerIds = async () => {
+          const result = await fetch(harness.serverUrl + "/api/v1/plugins");
+          expect(result.status).toBe(200);
+          const entries = z
+            .object({
+              plugins: z.array(z.object({ providerIds: z.array(z.string()) })),
+            })
+            .parse(await result.json());
+          return entries.plugins.flatMap((plugin) => plugin.providerIds);
+        };
+        expect(await providerIds()).toContain("acp-" + agent.id);
+        await manage("/disable");
+        expect(await providerIds()).not.toContain("acp-" + agent.id);
+        expect((await fetch(pluginUrl + "/settings")).status).toBe(404);
+        await manage("/enable");
+        expect(await providerIds()).toContain("acp-" + agent.id);
+        await manage("", "DELETE");
+        expect(await providerIds()).not.toContain("acp-" + agent.id);
+        expect((await fetch(pluginUrl + "/source")).status).toBe(404);
+        await installWorkBuddy(harness.serverUrl, source);
+        await configure();
+        expect(await label()).toContain("WorkBuddy launches");
+        await ask(thread.id, recall, later);
+      }
     } finally {
       await harness.cleanup();
     }

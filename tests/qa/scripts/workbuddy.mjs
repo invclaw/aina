@@ -20,7 +20,7 @@ assert(
 const model = "hy4std";
 const provider = "acp-codebuddy";
 const config = JSON.parse(
-  bb("plugin", "config", "provider-acp").values.customAgents,
+  bb("plugin", "config", "provider-workbuddy").values.customAgents,
 );
 const agent = config.find((a) => a.id === "codebuddy");
 assert.equal(agent?.dialect, "workbuddy");

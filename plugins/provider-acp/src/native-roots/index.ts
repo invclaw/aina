@@ -3,7 +3,6 @@ import {
   type ExperimentalNativeRootsResolveAnswer,
 } from "@get-bb/plugin-sdk/host";
 import { KNOWN_ACP_AGENTS } from "../known-agents.js";
-import { WORKBUDDY_NATIVE_ROOTS_RESOLVERS } from "./workbuddy.js";
 import type { AcpNativeRootsResolverArgs } from "./resolver.js";
 
 export { acpProviderDeclaration } from "../declaration.js";
@@ -12,9 +11,9 @@ export { KNOWN_ACP_AGENTS } from "../known-agents.js";
 export async function resolveAcpNativeRoots(
   args: AcpNativeRootsResolverArgs & { agentId: string },
 ): Promise<ExperimentalNativeRootsResolveAnswer> {
-  const resolver =
-    KNOWN_ACP_AGENTS.find((agent) => agent.id === args.agentId)
-      ?.nativeRootsResolver ?? WORKBUDDY_NATIVE_ROOTS_RESOLVERS[args.agentId];
+  const resolver = KNOWN_ACP_AGENTS.find(
+    (agent) => agent.id === args.agentId,
+  )?.nativeRootsResolver;
   if (resolver === undefined) {
     return {};
   }

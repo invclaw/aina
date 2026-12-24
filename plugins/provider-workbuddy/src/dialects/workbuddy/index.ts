@@ -86,6 +86,11 @@ function workBuddyCompactionOutcome(
 ): AcpCompactionOutcome | undefined {
   const parsed = workBuddyCompactResultMetaSchema.safeParse(result);
   const compact = parsed.success ? parsed.data._meta?.compact : undefined;
+  if (compact?.status === "failed")
+    return {
+      status: "failed",
+      error: compact.message?.trim() || "Context compaction failed",
+    };
   if (compact?.status === "skipped") {
     return {
       status: "skipped",
@@ -97,6 +102,7 @@ function workBuddyCompactionOutcome(
 
 export const workBuddyDialect = {
   id: "workbuddy",
+  consumedUpdates: ["terminal_update", "interruption_request"],
   toolIdentity: workBuddyToolIdentity,
   classifyToolCall: workBuddyClassifyToolCall,
   maintenance: {

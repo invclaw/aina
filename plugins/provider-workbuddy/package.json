@@ -1,0 +1,52 @@
+{
+  "name": "bb-plugin-provider-workbuddy",
+  "version": "0.1.5",
+  "private": true,
+  "type": "module",
+  "description": "WorkBuddy and CodeBuddy Code via ACP",
+  "engines": {
+    "bb": ">=0.0",
+    "bbPluginSdk": ">=0.6.260"
+  },
+  "bb": {
+    "branding": {
+      "icon": "./icon.svg"
+    },
+    "name": "WorkBuddy",
+    "description": "WorkBuddy and CodeBuddy Code via ACP",
+    "server": "./server.ts",
+    "host": "./src/host.ts",
+    "experimental_providers": [
+      {
+        "kind": "agent",
+        "id": "acp-codebuddy",
+        "displayName": "CodeBuddy Code"
+      },
+      {
+        "kind": "agent",
+        "id": "acp-workbuddy",
+        "displayName": "WorkBuddy"
+      }
+    ]
+  },
+  "keywords": [
+    "bb-plugin"
+  ],
+  "scripts": {
+    "test": "vitest run --config vitest.config.ts",
+    "typecheck": "tsrs --noEmit",
+    "lint:type-aware": "oxlint -c ../../.oxlintrc.type-aware.json",
+    "lint": "oxlint --ignore-pattern node_modules --ignore-pattern dist ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@get-bb/plugin-sdk": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}
