@@ -64,6 +64,9 @@ export default defineWorkspaceTestConfig({
         ...(process.env.BB_SIDEBAR_BENCH === "1"
           ? []
           : ["src/components/sidebar/sidebar.bench.test.tsx"]),
+        ...(process.env.BB_PALETTE_BENCH === "1"
+          ? []
+          : ["src/components/commands/ThreadSearchPaletteMode.bench.test.tsx"]),
       ],
     }),
   },
