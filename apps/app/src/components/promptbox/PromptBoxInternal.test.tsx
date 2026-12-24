@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createPortal } from "react-dom";
 import { buildMessageClipboardHtml } from "@/lib/message-clipboard";
+import { appToast } from "@/components/ui/app-toast";
 
 import { focusPaneComposer } from "@/lib/pane-composer-focus";
 import {
@@ -5147,6 +5148,174 @@ describe("ComposerBox prompt actions", () => {
       }
     },
   );
+
+  it("attaches all copied images when browser clipboard also carries one raster image file", async () => {
+    const onAttachFiles = vi.fn().mockResolvedValue([]);
+    const imageUrls = [
+      new URL(
+        "/api/v1/projects/proj_1/attachments/content?path=uploads%2F1.png",
+        window.location.href,
+      ).href,
+      new URL(
+        "/api/v1/projects/proj_1/attachments/content?path=uploads%2F2.png",
+        window.location.href,
+      ).href,
+      new URL(
+        "/api/v1/projects/proj_1/attachments/content?path=uploads%2F3.png",
+        window.location.href,
+      ).href,
+      new URL(
+        "/api/v1/projects/proj_1/attachments/content?path=uploads%2F4.png",
+        window.location.href,
+      ).href,
+    ];
+    const fetchImage = vi.fn().mockImplementation(async (input: string) => {
+      const index = imageUrls.indexOf(input);
+      return new Response(new Uint8Array([137, 80, 78, index + 1]), {
+        status: 200,
+        headers: { "content-type": "image/png" },
+      });
+    });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchImage;
+    try {
+      const { changes, promptBoxRef } = renderPromptBox("", {
+        onAttachFiles,
+      });
+      await focusPromptEnd(promptBoxRef);
+      const firstRasterPng = new File(
+        [new Uint8Array([1, 2, 3])],
+        "image.png",
+        {
+          type: "image/png",
+        },
+      );
+      pasteClipboard({
+        files: [firstRasterPng],
+        plainText: "Compare all four",
+        html: buildMessageClipboardHtml("Compare all four", imageUrls),
+      });
+      await waitFor(() =>
+        expect(latestValue(changes)).toBe("Compare all four"),
+      );
+      await waitFor(() =>
+        expect(onAttachFiles).toHaveBeenCalledWith([
+          expect.objectContaining({ name: "1.png", type: "image/png" }),
+          expect.objectContaining({ name: "2.png", type: "image/png" }),
+          expect.objectContaining({ name: "3.png", type: "image/png" }),
+          expect.objectContaining({ name: "4.png", type: "image/png" }),
+        ]),
+      );
+      expect(fetchImage).toHaveBeenCalledTimes(4);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("attaches all copied images for an image-only message without clearing draft text", async () => {
+    const onAttachFiles = vi.fn().mockResolvedValue([]);
+    const imageUrls = [
+      new URL("/attachments/first.png", window.location.href).href,
+      new URL("/attachments/second.png", window.location.href).href,
+    ];
+    const fetchImage = vi.fn().mockImplementation(
+      async () =>
+        new Response(new Uint8Array([137, 80, 78, 71]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        }),
+    );
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchImage;
+    try {
+      const { changes, promptBoxRef } = renderPromptBox("Keep this draft", {
+        onAttachFiles,
+      });
+      await focusPromptEnd(promptBoxRef);
+      pasteClipboard({
+        files: [
+          new File([new Uint8Array([1])], "image.png", { type: "image/png" }),
+        ],
+        plainText: "",
+        html: buildMessageClipboardHtml("", imageUrls),
+      });
+      await waitFor(() =>
+        expect(onAttachFiles).toHaveBeenCalledWith([
+          expect.objectContaining({ name: "first.png", type: "image/png" }),
+          expect.objectContaining({ name: "second.png", type: "image/png" }),
+        ]),
+      );
+      expect(changes).toHaveLength(0);
+      expect(getPromptEditorElement().textContent).toBe("Keep this draft");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("attaches available images, falls back to the clipboard PNG, and reports partial or full failure", async () => {
+    const onAttachFiles = vi.fn().mockResolvedValue([]);
+    const errorToastSpy = vi
+      .spyOn(appToast, "error")
+      .mockImplementation(() => "");
+    const imageUrls = [
+      new URL("/attachments/1.png", window.location.href).href,
+      new URL("/attachments/2.png", window.location.href).href,
+      new URL("/attachments/3.png", window.location.href).href,
+    ];
+    let failAll = false;
+    const fetchImage = vi.fn().mockImplementation(async (input: string) => {
+      if (failAll || input === imageUrls[0] || input === imageUrls[1]) {
+        return new Response("Not found", {
+          status: 404,
+          headers: { "content-type": "text/plain" },
+        });
+      }
+      return new Response(new Uint8Array([137, 80, 78, 71]), {
+        status: 200,
+        headers: { "content-type": "image/png" },
+      });
+    });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchImage;
+    try {
+      const { promptBoxRef } = renderPromptBox("", { onAttachFiles });
+      await focusPromptEnd(promptBoxRef);
+      const fallbackPng = new File([new Uint8Array([9, 9])], "image.png", {
+        type: "image/png",
+      });
+      pasteClipboard({
+        files: [fallbackPng],
+        plainText: "Partial copy",
+        html: buildMessageClipboardHtml("Partial copy", imageUrls),
+      });
+      await waitFor(() =>
+        expect(onAttachFiles).toHaveBeenCalledWith([
+          fallbackPng,
+          expect.objectContaining({ name: "3.png", type: "image/png" }),
+        ]),
+      );
+      expect(errorToastSpy).toHaveBeenCalledWith(
+        "Some copied images could not be attached",
+      );
+
+      onAttachFiles.mockClear();
+      errorToastSpy.mockClear();
+      failAll = true;
+      pasteClipboard({
+        plainText: "All missing",
+        html: buildMessageClipboardHtml("All missing", imageUrls),
+      });
+      await waitFor(() =>
+        expect(errorToastSpy).toHaveBeenCalledWith(
+          "The copied images could not be attached",
+        ),
+      );
+      expect(onAttachFiles).not.toHaveBeenCalled();
+    } finally {
+      errorToastSpy.mockRestore();
+      globalThis.fetch = originalFetch;
+    }
+  });
 
   it.each([
     {

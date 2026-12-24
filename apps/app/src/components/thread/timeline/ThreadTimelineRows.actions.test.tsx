@@ -51,6 +51,7 @@ import {
   type PluginComposerHost,
 } from "@/components/plugin/plugin-composer-host";
 import { emptyPromptDraftState, type PromptDraftState } from "@bb/client-core";
+import { readMessageClipboardHtml } from "@/lib/message-clipboard";
 
 function testComposer(threadId = "thread-1") {
   let draft: PromptDraftState = emptyPromptDraftState();
@@ -2072,5 +2073,87 @@ describe("ThreadTimelineRows shared message column width", () => {
     expect(
       earlierMessage.querySelector('[aria-label="Fork into new thread"]'),
     ).toBeNull();
+  });
+
+  it("copies all local image URLs from a multi-image user message", async () => {
+    const clipboardData: Record<string, Blob | Promise<Blob>>[] = [];
+    class TestClipboardItem {
+      constructor(data: Record<string, Blob | Promise<Blob>>) {
+        clipboardData.push(data);
+      }
+    }
+    const write = vi.fn(async () => {
+      await Promise.all(
+        Object.values(clipboardData[0] ?? {}).map((value) =>
+          Promise.resolve(value),
+        ),
+      );
+    });
+    vi.stubGlobal("ClipboardItem", TestClipboardItem);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("png", {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        }),
+      ),
+    );
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write },
+    });
+
+    try {
+      renderWithRouter(
+        <PluginComposerHostProvider value={testComposer("thread-1").host}>
+          <ThreadTimelineRows
+            projectId="proj_test"
+            timelineRows={[
+              conversationRow({
+                id: "multi_image_user_message",
+                role: "user",
+                text: "Compare these screenshots",
+                attachments: {
+                  webImages: 0,
+                  localImages: 3,
+                  localFiles: 0,
+                  imageUrls: [],
+                  localImagePaths: [
+                    "uploads/shot-1.png",
+                    "uploads/shot-2.png",
+                    "uploads/shot-3.png",
+                  ],
+                  localFilePaths: [],
+                  localFileDetails: [],
+                },
+              }),
+            ]}
+            threadRuntimeDisplayStatus="idle"
+          />
+        </PluginComposerHostProvider>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Copy message" }));
+      await waitFor(() => expect(write).toHaveBeenCalledOnce());
+
+      const htmlBlob = await Promise.resolve(clipboardData[0]?.["text/html"]);
+      const payload = readMessageClipboardHtml((await htmlBlob?.text()) ?? "");
+      expect(payload).toEqual({
+        version: 1,
+        text: "Compare these screenshots",
+        imageUrl: expect.stringContaining("shot-1.png"),
+        imageUrls: [
+          expect.stringContaining("shot-1.png"),
+          expect.stringContaining("shot-2.png"),
+          expect.stringContaining("shot-3.png"),
+        ],
+      });
+    } finally {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: undefined,
+      });
+    }
   });
 });

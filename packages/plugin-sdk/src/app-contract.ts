@@ -1759,6 +1759,14 @@ export interface ExperimentalClipboardContent {
    * fetched or written; bb Desktop accepts only same-origin http(s) images.
    */
   imageUrl?: string;
+  /**
+   * Images to copy with the text, in display order, such as
+   * `ThreadChatMessageReference.experimental_imageUrls`. When non-empty, bb
+   * writes the first image as PNG for external paste targets and records all
+   * images in the message clipboard HTML so pasting back into bb attaches all
+   * of them. Takes precedence over `imageUrl` when non-empty.
+   */
+  imageUrls?: readonly string[];
 }
 
 /**
@@ -3957,6 +3965,7 @@ export interface ExperimentalShortcutPresentation {
 export interface ExperimentalMessageClipboardPayload {
   text: string;
   imageUrl: string;
+  imageUrls?: readonly string[];
 }
 
 /** bb thread links in the composer, from `experimental_useComposerRenderer().threadLinks`. */
@@ -4266,9 +4275,9 @@ export interface ThreadChatMessageReference {
   experimental_attachments: readonly ComposerAttachment[];
   /**
    * The URLs bb displays the message's images from, in display order, without
-   * videos. Pass one to `experimental_copyToClipboard` as `imageUrl` to copy
-   * it, as bb's Copy does with the first. Experimental: see
-   * docs/api_to_audit.md.
+   * videos. Pass them to `experimental_copyToClipboard` as `imageUrls` (or a
+   * single one as `imageUrl`) to copy them, as bb's Copy does. Experimental:
+   * see docs/api_to_audit.md.
    */
   experimental_imageUrls: readonly string[];
 }

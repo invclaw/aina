@@ -1041,6 +1041,10 @@ export function PromptBoxInternal({
   voice,
 }: ExperimentalComposerInput) {
   const { t: tComposer } = composerPluginI18n.useI18n();
+  const tComposerRef = useRef(tComposer);
+  useEffect(() => {
+    tComposerRef.current = tComposer;
+  }, [tComposer]);
   const placeholder = placeholderProp ?? tComposer("defaultPlaceholder");
   const compactWhen = compact?.when ?? null;
   const compactPlaceholder = compact?.placeholder;
@@ -1879,57 +1883,90 @@ export function PromptBoxInternal({
           };
           const attachFiles = onAttachFilesRef.current;
           const clipboardItems = Array.from(event.clipboardData?.items ?? []);
-          const pastedFiles = clipboardItems
+          const itemFiles = clipboardItems
             .filter((item) => item.kind === "file")
             .map((item) => item.getAsFile())
             .filter((file): file is File => file !== null);
+          const pastedFiles =
+            itemFiles.length > 0
+              ? itemFiles
+              : Array.from(event.clipboardData?.files ?? []);
 
           const copiedMessage = skipThreadLinks
             ? null
             : rendererRef.current.clipboard.readMessage(html);
           if (copiedMessage) {
             event.preventDefault();
-            editorRef.current
-              ?.chain()
-              .focus()
-              .insertContent(
-                promptEditorInlineContentFromValue({
-                  text: copiedMessage.text,
-                  mentions: [],
-                }),
-              )
-              .setMeta("uiEvent", "paste")
-              .setMeta(promptThreadLinkPasteKey, { skip: skipThreadLinks })
-              .run();
+            if (copiedMessage.text.length > 0) {
+              editorRef.current
+                ?.chain()
+                .focus()
+                .insertContent(
+                  promptEditorInlineContentFromValue({
+                    text: copiedMessage.text,
+                    mentions: [],
+                  }),
+                )
+                .setMeta("uiEvent", "paste")
+                .setMeta(promptThreadLinkPasteKey, { skip: skipThreadLinks })
+                .run();
+            } else {
+              view.focus();
+            }
             if (attachFiles) {
-              if (pastedFiles.length > 0) {
+              const copiedImageUrls =
+                copiedMessage.imageUrls && copiedMessage.imageUrls.length > 0
+                  ? copiedMessage.imageUrls
+                  : [copiedMessage.imageUrl];
+              if (pastedFiles.length >= copiedImageUrls.length) {
                 attachFilesWithHistoryRef.current(pastedFiles);
               } else {
                 const editor = editorRef.current;
                 const href = window.location.href;
                 const controller = new AbortController();
                 const timer = setTimeout(() => controller.abort(), 30000);
-                void rendererRef.current.clipboard
-                  .readMessageImage(copiedMessage.imageUrl, controller.signal)
-                  .then((file) => {
+                const fallbackFirstFile = pastedFiles[0];
+                void Promise.allSettled(
+                  copiedImageUrls.map((imageUrl) =>
+                    rendererRef.current.clipboard.readMessageImage(
+                      imageUrl,
+                      controller.signal,
+                    ),
+                  ),
+                )
+                  .then((results) => {
                     if (
-                      editor &&
-                      !editor.isDestroyed &&
-                      editorRef.current === editor &&
-                      window.location.href === href
-                    )
-                      attachFilesWithHistoryRef.current([file]);
-                  })
-                  .catch(() => {
-                    if (
-                      editor &&
-                      !editor.isDestroyed &&
-                      editorRef.current === editor &&
-                      window.location.href === href
-                    )
+                      !editor ||
+                      editor.isDestroyed ||
+                      editorRef.current !== editor ||
+                      window.location.href !== href
+                    ) {
+                      return;
+                    }
+                    const files: File[] = [];
+                    let failedCount = 0;
+                    results.forEach((result, index) => {
+                      if (result.status === "fulfilled") {
+                        files.push(result.value);
+                      } else if (index === 0 && fallbackFirstFile) {
+                        files.push(fallbackFirstFile);
+                      } else {
+                        failedCount += 1;
+                      }
+                    });
+                    if (files.length > 0) {
+                      attachFilesWithHistoryRef.current(files);
+                    }
+                    if (failedCount > 0) {
+                      const t = tComposerRef.current;
                       rendererRef.current.showError(
-                        "The copied image could not be attached",
+                        copiedImageUrls.length === 1
+                          ? t("copiedImageAttachFailed")
+                          : files.length === 0
+                            ? t("copiedImagesAttachFailed")
+                            : t("someCopiedImagesAttachFailed"),
                       );
+                    }
                   })
                   .finally(() => clearTimeout(timer));
               }

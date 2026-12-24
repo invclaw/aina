@@ -522,8 +522,11 @@ into an item; a registration mixing `run` with `experimental_item` or
 
 `ThreadChatMessageReference` gains `experimental_settled`,
 `experimental_attachments` (as `ComposerAttachment`s) and
-`experimental_imageUrls`. `ExperimentalClipboardContent.imageUrl` copies an
-image with the text through bb's own image clipboard writer.
+`experimental_imageUrls`. `ExperimentalClipboardContent.imageUrl` and
+`ExperimentalClipboardContent.imageUrls` copy one or more images with the text
+through bb's own image clipboard writer, and
+`ExperimentalMessageClipboardPayload.imageUrls` exposes the full copied image
+list when pasting back into the composer.
 
 `ThreadChatProps.experimental_messageActions` takes
 `ExperimentalThreadChatMessageAction`s for one embedded chat: the item form

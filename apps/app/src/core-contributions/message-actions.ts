@@ -59,17 +59,22 @@ async function copyMessage(
   announceSuccess: boolean,
 ): Promise<boolean> {
   const text = copyableText(message);
-  const imageUrl = message.experimental_imageUrls[0];
+  const imageUrls = message.experimental_imageUrls;
+  const firstImageUrl = imageUrls[0];
   if (
     await experimental_copyToClipboard(
-      imageUrl === undefined ? { text } : { text, imageUrl },
+      firstImageUrl === undefined
+        ? { text }
+        : imageUrls.length === 1
+          ? { text, imageUrl: firstImageUrl }
+          : { text, imageUrl: firstImageUrl, imageUrls },
     )
   ) {
     if (announceSuccess) toast.success(tMessageAction("copied"));
     return true;
   }
   if (
-    imageUrl !== undefined &&
+    firstImageUrl !== undefined &&
     text.length > 0 &&
     (await experimental_copyToClipboard({ text }))
   ) {
