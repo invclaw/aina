@@ -33,7 +33,7 @@ import {
   useMessageActions,
   type MessageActions,
 } from "@/lib/plugin-message-actions";
-import { formatDayMessageTime, MessageTime } from "@bb/shared-ui/message-time";
+import { MessageTime } from "@bb/shared-ui/message-time";
 
 function MessageActionIcon({
   action,
@@ -291,10 +291,7 @@ function MessageTimestampFooter({ timestamp }: { timestamp: number }) {
       className="mt-1 border-t border-border px-2 pt-2 pb-1 text-xs text-subtle-foreground"
       data-message-metadata=""
     >
-      <MessageTime
-        timestamp={timestamp}
-        label={formatDayMessageTime(timestamp, now)}
-      />
+      <MessageTime timestamp={timestamp} format="day" now={now} />
     </div>
   );
 }

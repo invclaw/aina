@@ -31,6 +31,8 @@
 
 ## UI
 
+- For user-visible text, date and time formatting, or plugin translations, follow the [i18n guide](docs/i18n-guide.md). Test with the app locale set to Chinese and the browser locale set to English.
+
 - Touch-editable controls must compute to at least 16 CSS px at every viewport width, including PWA and plugin panels. Use the shared input typography token with cascade protection against later plugin utilities. Verify emitted CSS and focus/type with host and plugin styles loaded; report iOS Simulator/device verification separately from desktop browser emulation. Preserve user pinch zoom in the viewport configuration.
 
 ## Build And Test

@@ -259,15 +259,37 @@ it.each([
   30_000,
 );
 
-it("falls back to full Linux coverage for unknown PR paths and reports unmapped files", () => {
-  const plan = fixture().plan("new-tooling/settings.json");
-  expect(plan.packaging).toBe(true);
-  expect(plan.windowsPackaging).toBe(false);
-  expect(plan.packagingMacos).toBe(false);
-  expect(plan.providers).toBe(true);
-  expect(plan.queryFunctions).toBe(false);
-  expect(plan["windows-tests"].include).toEqual([]);
-  expect(plan.reason).toContain("new-tooling/settings.json");
+it.each(["fast", "incremental"])(
+  "warns about unmapped paths and keeps %s checks",
+  (stage) => {
+    const f = fixture();
+    const unknown = "new-tooling/settings.json";
+    const plan = f.plan(unknown, { stage });
+    expect(plan.reason).toContain("Warning");
+    expect(plan.reason).toContain(unknown);
+    expect(plan.reason).toContain("agent");
+    expect(plan.packaging).toBe(false);
+    expect(plan.tests.include).toEqual([]);
+    expect(plan.lightweight).toBe(true);
+
+    const app = "apps/app/src/index.ts";
+    const mixed = f.plan(app, { stage });
+    const known = fixture().plan(app, { stage });
+    expect(mixed.reason).toContain(unknown);
+    expect(mixed).toEqual({ ...known, reason: mixed.reason });
+  },
+  30_000,
+);
+
+it("keeps the i18n checker, baseline and guide on the maintenance plan", () => {
+  const f = fixture();
+  f.put("docs/i18n-guide.md", "guide");
+  f.put("scripts/i18n-baseline.json", "{}");
+  f.put("scripts/check-i18n.test.mjs", "");
+  const plan = f.plan("scripts/check-i18n.mjs");
+  expect(plan.lightweight).toBe(true);
+  expect(plan.reason).not.toContain("Warning");
+  expect(plan.tests.include).toEqual([]);
 }, 30_000);
 
 it.each([
@@ -314,7 +336,7 @@ it("keeps the same affected checks when adding a GitHub template to an app chang
   expect(f.plan("apps/app/src/index.ts")).toEqual(appOnly);
 }, 30_000);
 
-it.each([".github/workflows/ci.yml", ".github/ISSUE_TEMPLATE/helper.mjs"])(
+it.each([".github/workflows/ci.yml", "scripts/plan-ci.mjs"])(
   "retains full Linux coverage for %s alongside a GitHub template",
   (path) => {
     const f = fixture();
@@ -530,7 +552,8 @@ it("compares a refreshed PR merge against its actual base without treating unrel
     );
   };
   const stale = plan(f.base);
-  expect(stale.packaging).toBe(true);
+  expect(stale.reason).toContain("unrelated-root-config.json");
+  expect(stale.packaging).toBe(false);
   expect(stale.queryFunctions).toBe(true);
   const selected = plan(resolveBase(f.base, head));
   expect(selected.queryFunctions).toBe(false);
@@ -603,11 +626,7 @@ it.each(["apps/app", "plugins/with-app"])(
   30000,
 );
 
-it.each([
-  "scripts/plan-ci.mjs",
-  "packages/db/drizzle/0030_change.sql",
-  "new-tool/config",
-])(
+it.each(["scripts/plan-ci.mjs", "packages/db/drizzle/0030_change.sql"])(
   "keeps broad checks on risk or incomplete evidence for %s",
   (path) => {
     const plan = fixture().plan(path, { stage: "fast" });

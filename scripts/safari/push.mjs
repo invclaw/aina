@@ -77,7 +77,12 @@ for (const [dir, { manifest, paths, allTests }] of owners) {
     ]);
 }
 if (types.length) commands.unshift(["typecheck", ...types]);
-console.log(JSON.stringify({ files: [...files], commands }));
+const checkI18n = [...files].some((file) =>
+  /^(?:(?:apps\/app\/src|packages\/(?:shared-ui|thread-view)\/src|plugins)\/.+\.(?:[jt]sx?|json)|packages\/domain\/src\/locale\.ts|scripts\/(?:check-i18n(?:\.test)?\.mjs|i18n-baseline\.json))$/u.test(
+    file,
+  ),
+);
+console.log(JSON.stringify({ files: [...files], commands, checkI18n }));
 function shellJoin(argv) {
   return argv
     .map((arg) =>
@@ -87,9 +92,14 @@ function shellJoin(argv) {
     )
     .join(" ");
 }
-if (commands.length && !process.argv.includes("--dry-run")) {
+if ((checkI18n || commands.length) && !process.argv.includes("--dry-run")) {
   if (git("status", "--porcelain"))
     throw new Error("Push checks require a clean checkout");
+  if (checkI18n)
+    execFileSync(process.execPath, ["scripts/check-i18n.mjs"], {
+      stdio: "inherit",
+    });
+  if (!commands.length) process.exit(0);
   if (process.platform === "linux") {
     const script = commands
       .map((args) => shellJoin(["pnpm", "exec", "turbo", "run", ...args]))

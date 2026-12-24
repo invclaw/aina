@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3046,
+  "total": 3037,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -1446,12 +1446,6 @@
       "[jsx-text] Stop turn",
       "[jsx-text] Submit response",
       "[jsx-text] This request could not be displayed."
-    ],
-    "packages/shared-ui/src/components/ui/message-time.tsx": [
-      "[date-locale] toLocaleDateString: default",
-      "[date-locale] toLocaleString: default",
-      "[date-locale] toLocaleTimeString: default",
-      "[relative-day] Today"
     ],
     "packages/shared-ui/src/components/ui/pagination.tsx": [
       "[jsx-attr:aria-label] Go to next page",
@@ -3646,13 +3640,6 @@
     ],
     "plugins/thread-list/app/list/AutomationThreadsSection.tsx": [
       "[jsx-attr:label] Automations"
-    ],
-    "plugins/thread-list/app/list/dateGroups.ts": [
-      "[date-locale] DateTimeFormat: en-US",
-      "[date-locale] DateTimeFormat: en-US",
-      "[label] Previous 30 days",
-      "[label] Today",
-      "[label] Yesterday"
     ],
     "plugins/thread-list/app/list/ProjectList.tsx": ["[jsx-attr:label] Groups"],
     "plugins/thread-list/app/list/ThreadListVisibility.tsx": [
