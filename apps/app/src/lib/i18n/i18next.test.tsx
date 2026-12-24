@@ -25,6 +25,7 @@ import {
   PALETTE_GROUPS_NS,
 } from "@/lib/command-palette/palette-i18n";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { threadTimelineTextI18n } from "@/components/thread/timeline/thread-timeline-text-i18n";
 import { settleLazyModules } from "@/test/lazy-modules";
 import {
   createAppI18n,
@@ -485,6 +486,15 @@ describe("core locale bundle loading, batching, race protection, and fallback", 
     expect(localizeAppCommandGroupLabel("Threads", "zh-CN")).toBe("会话");
     expect(localizeAppCommandGroupLabel("Threads", "zh-TW")).toBe("對話");
     expect(localizeAppCommandGroupLabel("Threads", "ja")).toBe("Threads");
+    expect(threadTimelineTextI18n.translate("zh-CN", "turn.workedFor")).toBe(
+      "工作了",
+    );
+    expect(threadTimelineTextI18n.translate("zh-TW", "turn.workedFor")).toBe(
+      "工作了",
+    );
+    expect(threadTimelineTextI18n.translate("ja", "turn.workedFor")).toBe(
+      "Worked for",
+    );
     expect(localizeAppCommandLabel("thread.new", "New thread", "zh-CN")).toBe(
       "新建会话",
     );

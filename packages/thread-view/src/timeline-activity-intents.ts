@@ -9,6 +9,10 @@ import {
   formatTimelinePath,
   type TimelinePathDisplayMode,
 } from "./timeline-path-display.js";
+import {
+  resolveTimelineText,
+  type TimelineTextTranslate,
+} from "./timeline-text.js";
 
 export type TimelineExplorationWorkRow =
   | TimelineCommandWorkRow
@@ -64,6 +68,7 @@ interface FormatTimelineActivityIntentDetailArgs {
   intent: TimelineActivityIntent;
   pathMode: TimelinePathDisplayMode;
   pending: boolean;
+  translate?: TimelineTextTranslate;
 }
 
 interface TimelineActivityIntentTextParts {
@@ -75,12 +80,14 @@ interface FormatTimelineActivityIntentDetailPartsArgs {
   intent: TimelineActivityIntent;
   pathMode: TimelinePathDisplayMode;
   pending: boolean;
+  translate?: TimelineTextTranslate;
 }
 
 interface FormatTimelineActivityIntentTextArgs {
   intent: TimelineActivityIntent;
   pathMode: TimelinePathDisplayMode;
   pending: boolean;
+  translate?: TimelineTextTranslate;
 }
 
 export function primaryTimelineActivityIntent(
@@ -168,9 +175,15 @@ export function formatTimelineActivityIntentDetail({
   intent,
   pathMode,
   pending,
+  translate,
 }: FormatTimelineActivityIntentDetailArgs): string {
   return joinTimelineActivityIntentTextParts(
-    formatTimelineActivityIntentDetailParts({ intent, pathMode, pending }),
+    formatTimelineActivityIntentDetailParts({
+      intent,
+      pathMode,
+      pending,
+      ...(translate !== undefined ? { translate } : {}),
+    }),
   );
 }
 
@@ -178,8 +191,14 @@ export function formatTimelineActivityIntentDetailParts({
   intent,
   pathMode,
   pending,
+  translate,
 }: FormatTimelineActivityIntentDetailPartsArgs): TimelineActivityIntentTextParts {
-  return formatTimelineActivityIntentText({ intent, pathMode, pending });
+  return formatTimelineActivityIntentText({
+    intent,
+    pathMode,
+    pending,
+    ...(translate !== undefined ? { translate } : {}),
+  });
 }
 
 function joinTimelineActivityIntentTextParts({
@@ -193,44 +212,56 @@ function formatTimelineActivityIntentText({
   intent,
   pathMode,
   pending,
+  translate,
 }: FormatTimelineActivityIntentTextArgs): TimelineActivityIntentTextParts {
+  const text = resolveTimelineText(translate);
   switch (intent.type) {
     case "read": {
       return {
-        prefix: pending ? "Reading" : "Read",
+        prefix: text(
+          pending ? "activity.read.pending" : "activity.read.completed",
+        ),
         content: formatReadTarget(intent, pathMode),
       };
     }
     case "list_files": {
-      const verb = pending ? "Listing" : "Listed";
       return {
-        prefix: verb,
-        content: intent.path ? `files in ${intent.path}` : "files",
+        prefix: text(
+          pending ? "activity.list.pending" : "activity.list.completed",
+        ),
+        content: intent.path
+          ? text("activity.list.filesInPath", { path: intent.path })
+          : text("activity.list.files"),
       };
     }
     case "search": {
-      const verb = pending ? "Searching" : "Searched";
+      const prefix = text(
+        pending ? "activity.search.pending" : "activity.search.completed",
+      );
       if (intent.query && intent.path) {
         return {
-          prefix: verb,
-          content: `for ${intent.query} in ${intent.path}`,
+          prefix,
+          content: text("activity.search.queryInPath", {
+            query: intent.query,
+            path: intent.path,
+          }),
         };
       }
       if (intent.query) {
         return {
-          prefix: verb,
-          content: `for ${intent.query}`,
+          prefix,
+          content: text("activity.search.query", { query: intent.query }),
         };
       }
       if (intent.path) {
         return {
-          prefix: verb,
-          content: `in ${intent.path}`,
+          prefix,
+          content: text("activity.search.inPath", { path: intent.path }),
         };
       }
       return {
-        prefix: verb,
-        content: "files",
+        prefix,
+        content: text("activity.search.files"),
       };
     }
     case "unknown":

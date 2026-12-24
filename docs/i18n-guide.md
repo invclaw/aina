@@ -49,6 +49,12 @@ Add non-English translations under the matching namespace key in `apps/app/src/l
 - Interpolation uses `{param}` placeholders; placeholder names must match identically across all locales.
 - Multi-namespace `core.json` bundles are registered into `i18next` as isolated namespaces (with `keySeparator: false` and `nsSeparator: false` to preserve flat dot-keys) in a single batched update.
 
+### Platform-neutral Core packages
+
+Packages that render for both the localized app and the English CLI (for example `packages/thread-view`) must not import the React/i18next runtime. Keep their English catalog in the package as a typed flat dictionary, accept an optional translator at the rendering boundary, and default to the English translator when none is supplied. In the app, adapt that dictionary once with `createAppI18n` and pass its React-bound translator into the package renderer; add translations under the same namespace in `core.json` as usual.
+
+Because the English dictionary is not inline at the `createAppI18n` call, register the exported catalog in `EXTERNAL_CORE_EN_NAMESPACE_SOURCES` in `scripts/check-i18n.mjs`. The checker then applies the same key, empty-string, and placeholder parity rules to `core.json` without coupling the platform-neutral package to the app runtime.
+
 ### Shared UI controls (`packages/shared-ui`)
 
 Use `createSharedTranslator("shared-ui-<component>", { en: { ... }, ... })` from `packages/shared-ui/src/lib/document-locale.ts`:
@@ -189,7 +195,7 @@ node scripts/verify-new-locale-registration.mjs
 
 `scripts/check-i18n.mjs` runs automatically in both `scripts/local-ci.mjs` (`plan-guards`) and `.github/workflows/ci.yml`, enforcing:
 
-1. **Dynamic locale & dictionary discovery**: Reads `SUPPORTED_LOCALES` (including `completeness: "complete" | "partial"`) directly from `packages/domain/src/locale.ts`, discovers Core route namespaces (`apps/app/src/lib/i18n/*-messages.ts`), validates `apps/app/src/lib/i18n/locales/<locale>/core.json` against all `createAppI18n`, `createSharedTranslator`, and extra Core (`palette-*`, `plugins-*`) namespaces, and validates both plugin L1/L2 `locales/*.json` sidecars and plugin L3 `src/locales/*.json` catalogs—with zero hardcoded locale lists.
+1. **Dynamic locale & dictionary discovery**: Reads `SUPPORTED_LOCALES` (including `completeness: "complete" | "partial"`) directly from `packages/domain/src/locale.ts`, discovers Core route namespaces (`apps/app/src/lib/i18n/*-messages.ts`), validates `apps/app/src/lib/i18n/locales/<locale>/core.json` against all `createAppI18n`, registered external platform-neutral Core, `createSharedTranslator`, and extra Core (`palette-*`, `plugins-*`) namespaces, and validates both plugin L1/L2 `locales/*.json` sidecars and plugin L3 `src/locales/*.json` catalogs—with zero hardcoded locale lists.
 2. **Dictionary integrity & completeness rules**: Rejects invalid JSON, duplicate JSON keys, duplicate namespaces, unknown namespaces/keys, empty strings, and `{placeholder}` mismatches. Enforces 100% key completeness and cross-locale parity for `completeness: "complete"` locales (`zh-CN`, `zh-TW`), while allowing incremental partial coverage with English fallback for `partial` locales.
 3. **Locale branches**: Use dictionary lookup in business logic. The checker tracks literal comparisons, switch cases and `startsWith` on common locale identifiers (including `locale`, `language` and `lang`) outside the named locale infrastructure exceptions.
 4. **Hardcoded UI copy**: Production JS/TS and JSX/TSX under `apps/app/src`, `packages/shared-ui/src` and every directory under `plugins` are scanned, including plugins without sidecars. The checker looks at JSX text and visible attributes (including `aria-roledescription`), dialog content, browser prompts and direct `toast`/`appToast` messages and inline descriptions. It follows conditional results, logical fallbacks, concatenation and template fragments. It skips test and generated directories, technical tokens and variable-only templates. This syntax check cannot resolve aliases, indirect options, arbitrary wrappers or copy held in variables. Review those manually.
