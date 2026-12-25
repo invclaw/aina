@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dirname, "..");
 const script = (name) => join(import.meta.dirname, name);
@@ -61,6 +62,7 @@ function fixture(t, files = {}) {
       ...options,
     });
   return {
+    inventory: () => run("check-ci-mappings.mjs", ["--list-unmapped"]),
     home,
     cwd,
     base,
@@ -84,8 +86,6 @@ function fixture(t, files = {}) {
         base,
         ...args,
       ]),
-    listUnmapped: () =>
-      run("check-ci-mappings.mjs", ["--list-unmapped"]).stdout,
   };
 }
 
@@ -146,12 +146,22 @@ await test("query and baseline failures are evidence errors, not mapping work", 
 
 await test("only full runs of a commit already on main skip diff classification", (t) => {
   const f = fixture(t);
+  for (const name of ["plan-ci.mjs", "ci-dependencies-changed.mjs"])
+    f.put("scripts/" + name, `import "${pathToFileURL(script(name)).href}";`);
+  f.put(
+    "scripts/ci-test-shards.json",
+    readFileSync(script("ci-test-shards.json")),
+  );
   f.put("scripts/unclassified.mjs");
   const sha = f.commit();
   f.git("update-ref", "refs/remotes/origin/main", sha);
   assertBlocked(f.local(), "CI_MAPPING_REQUIRED");
-  const scheduled = f.local(["--stage", "full"]);
-  assert.doesNotMatch(scheduled.stderr, /CI_MAPPING_REQUIRED/u);
+  assertBlocked(f.local(["--stage", "incremental"]), "CI_MAPPING_REQUIRED");
+  const scheduled = f.local(["--stage", "full", "--json"]);
+  assert.equal(scheduled.status, 0, scheduled.stderr);
+  const preview = JSON.parse(scheduled.stdout);
+  assert.equal(preview.stage, "full");
+  assert.match(preview.planReason, /full Linux/u);
 });
 
 await test("a reusable rule covers the next file while adjacent paths stay blocked", (t) => {
@@ -187,7 +197,7 @@ await test("untouched backlog passes, while editing, deleting or moving it needs
   f.put("apps/app/src/index.ts");
   f.commit();
   assert.equal(f.check().status, 0);
-  assert.equal(f.listUnmapped(), "scripts/legacy.mjs\n");
+  assert.equal(f.inventory().stdout, "scripts/legacy.mjs\n");
   for (const change of [
     () => f.put("scripts/legacy.mjs"),
     () => rmSync(join(f.cwd, "scripts/legacy.mjs")),
@@ -205,6 +215,19 @@ await test("untouched backlog passes, while editing, deleting or moving it needs
     const result = f.check();
     assert.equal(result.status, 0, result.stderr);
   }
+});
+
+await test("inventory reports unused mappings without blocking or mixing them with gaps", (t) => {
+  const f = fixture(t, {
+    [MAPPINGS]: mappings({ repository: ["scripts/legacy.mjs"] }),
+  });
+  const inventory = f.inventory();
+  assert.equal(inventory.status, 0, inventory.stderr);
+  assert.equal(inventory.stdout, "");
+  assert.match(
+    inventory.stderr,
+    /Unused mapping: repository:scripts\/legacy.mjs/u,
+  );
 });
 
 await test("routine mapping data cannot weaken, override or approve coverage", (t) => {

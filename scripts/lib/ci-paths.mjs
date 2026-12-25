@@ -15,8 +15,6 @@ export const CATEGORY_CHECKS = {
 const BB_BOX = /^(?:bb-box\/|\.github\/workflows\/bb-box\.yml$)/u;
 const GLOBAL_INPUTS = new Set([
   "scripts/plan-ci.mjs",
-  "scripts/lib/ci-paths.mjs",
-  "scripts/check-ci-mappings.mjs",
   "scripts/ci-test-shards.json",
   ".github/workflows/ci.yml",
   "package.json",
@@ -60,6 +58,8 @@ const MAINTENANCE =
 const WORKSPACE =
   /^(?:apps|packages|plugins|examples\/plugins|tests|\.github\/actions\/(?:setup-workspace(?:-tools)?|cache-pnpm))\//u;
 const PROTECTED_REPOSITORY = new Set([
+  "scripts/lib/ci-paths.mjs",
+  "scripts/check-ci-mappings.mjs",
   "scripts/ci-check-runner.mjs",
   "scripts/ci-comparison-base.mjs",
   "scripts/ci-dependencies-changed.mjs",
@@ -72,6 +72,8 @@ const PROTECTED_REPOSITORY = new Set([
 ]);
 const CONTRACT_TESTED = new Set([
   MAPPING_FILE,
+  "scripts/lib/ci-paths.mjs",
+  "scripts/check-ci-mappings.mjs",
   "scripts/ci-check-runner.mjs",
   "scripts/ci-comparison-base.mjs",
   "scripts/ci-dependencies-changed.mjs",
@@ -120,7 +122,7 @@ function builtinCategory(path) {
   return null;
 }
 
-const matches = (rule, path) =>
+export const matches = (rule, path) =>
   rule.path.endsWith("/") ? path.startsWith(rule.path) : path === rule.path;
 const ruleName = (rule) => `${rule.category}:${rule.path}`;
 
@@ -273,7 +275,7 @@ function mappingRequired(paths, base, head) {
       "Preserve required checks. Add positive and negative regression tests.",
       "Compare the plans before and after the change, then resume the feature.",
       "Do not ignore files, weaken coverage or force full CI to bypass this error.",
-      "Resolve routine gaps autonomously. Report changes with the feature.",
+      "Resolve routine gaps autonomously. Default to repository. Explain any maintenance classification at delivery.",
       "Keep existing coverage. Report any proposed reduction separately.",
     ].join("\n"),
   );

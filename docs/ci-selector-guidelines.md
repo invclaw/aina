@@ -30,7 +30,9 @@ clear a failure for a PR. Full-stage runs of a commit already on `origin/main`
 Built-in rules win over data. Workspace directories, documentation listed in
 `ci-paths.mjs`, maintenance tooling, global inputs and the CI execution chain are
 built in. Changing them is a selector change: it gets the checks that protected
-code gets, and a review of its own.
+code gets, and a review of its own. The classifier and mapping CLI run
+Turbo-affected checks and the selector contract suite. Only editing those
+files does not force the full Linux matrix.
 
 Data may add three categories, each as an exact path or a directory ending in
 `/`:
@@ -42,7 +44,9 @@ Data may add three categories, each as an exact path or a directory ending in
 | `docs`        | Formatting and repository checks                                                 | Documents that no build or test reads.                                          |
 
 Data cannot name commands, exclusions, priorities or wildcards. A rule cannot
-overlap another rule or a built-in path, and a new rule must match a file.
+overlap another rule or a built-in path, and a new rule must match a tracked or changed
+path, including the old path of a deletion. The inventory command reports
+unused mappings on stderr without blocking unrelated changes.
 Routine changes only add rules. A rule may be removed once no file needs it.
 
 ## Decide
@@ -50,7 +54,9 @@ Routine changes only add rules. A rule may be removed once no file needs it.
 1. Read what the file does, who runs or imports it, and what can break. Check
    that the failure is a classification gap and not a query or base failure.
 2. Pick the smallest category whose checks cover those risks. When unsure, use
-   `repository`.
+   `repository`. You can classify a new tool as `maintenance` without waiting
+   for approval when established checks already cover it. At delivery, name
+   those checks and explain why skipping Turbo tasks is appropriate.
 3. Reuse an existing rule or directory. Add a directory rule only when its files
    share a responsibility and required checks, including a new tool directory
    that has one file so far. Use an exact rule for a file in a mixed directory

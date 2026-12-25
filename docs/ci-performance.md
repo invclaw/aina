@@ -88,7 +88,9 @@ for execution. Run Local CI directly so its queue can admit Docker and native ch
 integration tests and recorded provider fixtures. It does not exercise live models. The input probe uses the Git index and real Turbo dry runs.
 Fast selection limits standalone tests and ordinary client or plugin leaf edits
 to their owner. Helpers, shared packages, mixed edits and risk paths retain
-affected coverage. Missing evidence expands coverage or stops planning.
+affected coverage. Missing evidence stops planning. Resolve unmapped paths using
+[CI selector maintenance](ci-selector-guidelines.md). Both `--full` and
+`--stage full` still check PR mappings before execution.
 When all changed files have matching Vitest tests in one workspace, the test
 command passes those files to Turbo and clears the Vitest shard. Otherwise
 the owner suite retains its normal Actions shards. Turbo keys include test

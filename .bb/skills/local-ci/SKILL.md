@@ -14,9 +14,13 @@ Use this for [Aina PR verification](../../../docs/ci-performance.md#aina-pr-veri
    - Work in the branch's dedicated git worktree (keep the root checkout on `main`).
    - Run `git fetch origin` and confirm the branch is clean and based on current `origin/main` (rebase with `--no-autostash` if behind or conflicting).
    - Preview the selected checks, reasons, execution mode, image identity, queue position and reusable receipts without acquiring a slot:
+
      ```sh
      node scripts/local-ci.mjs --base origin/main --dry-run
      ```
+
+     For PRs, even `--full` and `--stage full` require valid mappings. Follow [CI selector maintenance](../../../docs/ci-selector-guidelines.md) to resolve gaps before retrying.
+
      The default fast plan covers the selected local checks. Aina runs only [quick checks](../../../docs/ci-performance.md#aina-pr-verification) on GitHub. Use `--stage incremental` or `--stage full` for broader coverage. Add `--json` for a machine-readable preview. `--only <id[,id]>` limits a diagnostic preview or run.
 
 2. **Execute local equivalent CI**:

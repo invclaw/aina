@@ -121,14 +121,16 @@ function minimalPlan(reason) {
   };
 }
 
-function testMatrix(entries, tests, files = []) {
+function testMatrix(entries, tests, files = [], owner) {
   return {
     include: entries.flatMap((entry) => {
       const selected = [...tests].filter((name) =>
         matchesFilter(name, entry.filter),
       );
+      const filterFiles =
+        files.length > 0 && selected.length === 1 && selected[0] === owner;
       if (
-        files.length &&
+        filterFiles &&
         entry.vitestShard &&
         !entry.vitestShard.startsWith("1/")
       )
@@ -138,7 +140,7 @@ function testMatrix(entries, tests, files = []) {
         : [
             {
               ...entry,
-              ...(files.length ? { vitestShard: "", testFiles: files } : {}),
+              ...(filterFiles ? { vitestShard: "", testFiles: files } : {}),
               mobile: selected.includes("@bb/mobile"),
               filter: selected
                 .sort()
@@ -359,10 +361,10 @@ function select() {
     ),
   );
   return {
-    tests: testMatrix(shards.tests, tests, files),
+    tests: testMatrix(shards.tests, tests, files, manifests[0]?.name),
     "windows-tests":
       !uiOnly && windowsAffected
-        ? testMatrix(shards["windows-tests"], tests, files)
+        ? testMatrix(shards["windows-tests"], tests, files, manifests[0]?.name)
         : { include: [] },
     foundation:
       !uiOnly &&

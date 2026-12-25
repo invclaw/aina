@@ -309,18 +309,22 @@ it("gives mapped repository tooling its Turbo-affected tasks without narrowing",
   expect(plan.packaging).toBe(false);
 }, 30_000);
 
-it.each(["scripts/local-ci.mjs", "scripts/ci-path-mappings.json"])(
+it.each([
+  "scripts/local-ci.mjs",
+  "scripts/ci-path-mappings.json",
+  "scripts/check-ci-mappings.mjs",
+  "scripts/lib/ci-paths.mjs",
+])(
   "runs the selection contract tests, not the full matrix, for %s",
   (path) => {
     const f = fixture();
     if (path.endsWith(".json")) f.put("scripts/legacy.mjs", "");
-    const plan =
-      path === "scripts/local-ci.mjs"
-        ? f.plan(path)
-        : f.planContents(
-            path,
-            JSON.stringify({ repository: ["scripts/legacy.mjs"] }),
-          );
+    const plan = !path.endsWith(".json")
+      ? f.plan(path)
+      : f.planContents(
+          path,
+          JSON.stringify({ repository: ["scripts/legacy.mjs"] }),
+        );
     expect(plan.tests.include.map((job) => job.filter)).toEqual([
       "--filter=@bb/scripts",
     ]);
@@ -330,6 +334,19 @@ it.each(["scripts/local-ci.mjs", "scripts/ci-path-mappings.json"])(
   },
   30_000,
 );
+
+it("scopes leaf test files to the app while running the full selector contract", () => {
+  const f = fixture();
+  f.put("scripts/ci-path-mappings.json", "{}");
+  const plan = f.plan("apps/app/src/index.ts", { stage: "fast" });
+  const jobs = plan.tests.include;
+  expect(
+    jobs.find((job) => job.filter === "--filter=@bb/app")?.testFiles,
+  ).toEqual(["src/index.test.ts"]);
+  const scripts = jobs.find((job) => job.filter === "--filter=@bb/scripts");
+  expect(scripts).toBeDefined();
+  expect(scripts).not.toHaveProperty("testFiles");
+}, 30_000);
 
 it("keeps the app checks when selector guidelines change with app code", () => {
   const docs = fixture().plan("docs/ci-selector-guidelines.md");
