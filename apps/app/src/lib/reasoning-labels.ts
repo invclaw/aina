@@ -30,6 +30,7 @@ const reasoningLabelsI18n = createAppI18n("reasoning-labels", {
     ultracode: "Ultracode",
     max: "Max",
     ultra: "Ultra",
+    persistent: "Persistent",
     tierDefault: "Default",
     tierFast: "Fast",
     tierUltrafast: "Ultrafast",
@@ -43,6 +44,9 @@ export function localizeReasoningDisplayLabel(
 ): string {
   if (label === "Off") {
     return reasoningLabelsI18n.translate(locale, "off");
+  }
+  if (level === "persistent" && label.toLowerCase() === level) {
+    return reasoningLabelsI18n.translate(locale, level);
   }
   if (isStandardReasoningLevel(level)) {
     const expectedEn = STANDARD_REASONING_LABELS[level].toLowerCase();

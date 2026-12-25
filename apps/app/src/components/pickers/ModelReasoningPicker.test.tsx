@@ -27,6 +27,9 @@ import type {
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { systemExecutionOptionsQueryKey } from "@/hooks/queries/query-keys";
 import { useSystemExecutionOptions } from "@/hooks/queries/system-queries";
+import { getLocalePreference, setPreferredLocale } from "@/hooks/useAppLocale";
+import { loadCoreLocaleBundle } from "@/lib/i18n/i18next";
+import { settleLazyModules } from "@/test/lazy-modules";
 import { sdk } from "@/lib/sdk";
 import { createQueryClientTestHarness } from "@/test/queryClientTestHarness";
 import { registerActiveComposerCandidate } from "@/lib/active-composer";
@@ -540,6 +543,27 @@ describe("ModelReasoningPicker", () => {
     fireEvent.keyDown(search, { key: "ArrowRight" });
     expect(onReasoningChange).toHaveBeenCalledTimes(1);
     expect(onModelChange).not.toHaveBeenCalled();
+  });
+
+  it("shows the Chinese Persistent label and sends the original effort", async () => {
+    const previous = getLocalePreference();
+    onTestFinished(() => {
+      setPreferredLocale(previous);
+    });
+    setPreferredLocale("zh-CN");
+    await settleLazyModules(loadCoreLocaleBundle("zh-CN"));
+    const { onReasoningChange } = renderPicker({
+      pickerReasoningOptions: [
+        { value: "medium", label: "Medium" },
+        { value: "persistent", label: "Persistent" },
+      ],
+      reasoningValue: "medium",
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "提供商、模型与推理强度" }),
+    );
+    fireEvent.click(screen.getByText("恒思"));
+    expect(onReasoningChange).toHaveBeenCalledExactlyOnceWith("persistent");
   });
 
   it("adjusts reasoning from a model row without changing the model", () => {
