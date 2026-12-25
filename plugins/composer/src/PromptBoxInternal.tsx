@@ -3450,7 +3450,25 @@ export function PromptBoxInternal({
 
       if (!isSubmitKey) return false;
       event.preventDefault();
+      const keepFocus =
+        surface === "thread" &&
+        !isPointerCoarse &&
+        canPrimarySubmit &&
+        currentEditor?.view.dom === document.activeElement;
       submitPrompt();
+      if (keepFocus && currentEditor) {
+        requestAnimationFrame(() => {
+          if (
+            document.activeElement === document.body &&
+            editorRef.current === currentEditor &&
+            !currentEditor.isDestroyed &&
+            currentEditor.isEditable &&
+            isPromptEditorFocusable(currentEditor.view.dom)
+          ) {
+            currentEditor.view.focus();
+          }
+        });
+      }
       return true;
     },
     [
@@ -3458,6 +3476,7 @@ export function PromptBoxInternal({
       activeSuggestions,
       applyHistoryDraft,
       applyTrigger,
+      canPrimarySubmit,
       chooseSuggestion,
       dispatchAppCommandKey,
       handleComposerMenuKeyDown,
@@ -3471,6 +3490,7 @@ export function PromptBoxInternal({
       showTypeaheadMenu,
       submitModifierPrompt,
       submitPrompt,
+      surface,
       temporaryHistoryDraft,
     ],
   );
