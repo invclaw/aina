@@ -81,9 +81,21 @@ for (let i = 0; i < fields.length - 1; i += 4) {
 if (candidates.length) {
   const tree = git(["rev-parse", project + "^{tree}"]).trim();
   const input = candidates
-    .map(
-      ({ parent, commit }) => parent + " -- " + project + " " + commit + "\n",
-    )
+    .map(({ parent, commit }) => {
+      const trial = git([
+        "-c",
+        "user.name=Aina Trial",
+        "-c",
+        "user.email=trial@example.invalid",
+        "commit-tree",
+        tree,
+        "-p",
+        parent,
+        "-m",
+        "Trial against " + project,
+      ]).trim();
+      return trial + " " + commit + "\n";
+    })
     .join("");
   const results = git(
     ["merge-tree", "--stdin", "--name-only", "--no-messages"],

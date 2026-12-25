@@ -7,9 +7,15 @@ triggers: [user]
 
 # Aina upstream intake
 
-Invoke `$upstream-intake` with the desired outcome (report, local changes or Aina PR), candidate SHAs or selection criteria, and any release or verification constraints. Continue from the caller's existing authorization. A recurring job can use this prompt verbatim when its owner wants PRs.
+Invoke `$upstream-intake` with the desired outcome (report, local changes or Aina PR), candidate SHAs or selection criteria, and any release or verification constraints. Continue from the caller's existing authorization. For recurring work, keep analysis independent of imports as required by docs/adr/0004-maintainer-review.md. Use separate invocations with a pinned report as the handoff.
 
-> Use $upstream-intake to scan get-bb/bb main since the last completed review. Recheck pending items. Port independently testable fixes for data loss, reliability or measured hot paths that preserve Aina behavior. Prepare or update one invclaw/aina PR for the verified batch. Report sensitive fixes separately for expedited review. Leave merging and releasing to maintainers.
+**Scheduled analysis**
+
+> Use $upstream-intake in report mode. Scan get-bb/bb main since the last completed review. Recheck pending items. Identify independently testable fixes for data loss, reliability or measured hot paths. Save the report and retry conditions. Do not import or publish changes.
+
+**Implementation job with an authorized scope**
+
+> Use $upstream-intake to port the selected series from the supplied report within the job's scope. Recheck the pins, duplicates and subsequent fixes against current main. Prepare or update one invclaw/aina PR for the verified batch. Report sensitive fixes separately for expedited review. Leave merging and releasing to maintainers.
 
 ## Establish what changed
 
@@ -17,15 +23,15 @@ Read the target revision's AGENTS.md, CONTRIBUTING.md and docs/DEVELOPMENT.md. C
 
 Use a complete disposable clone under the main checkout's `.local/` for comparisons. Fetch missing pins there. For a new stable tag, run `$upstream-review` first and consider a full release trial. Its fix list ends at the tag and filters subjects. The main scan below includes changes like “Preserve existing files” (#9502) that lack a fix keyword.
 
-With Node and Git 2.43+ in the disposable clone, set `skill` to the absolute directory of this loaded skill, `report` to a fresh file under the main checkout's `.local/upstream-intake/`, and run
+With Node and Git 2.39+ in the disposable clone, set `project` and `upstream` to the pinned Aina and bb SHAs, `skill` to the absolute directory of this loaded skill and `report` to a fresh file under the main checkout's `.local/upstream-intake/`. Run
 
 ```bash
 node "$skill/scripts/scan.mjs" "$project" "$upstream" ${previous:+"$previous"} > "$report"
 ```
 
-Set `project` and `upstream` to the pinned Aina and bb SHAs. Omit `previous` on the first pass. It is the upstream SHA of the last fully classified range. If the history was rewritten, reconcile the divergence with a full scan. Never interpret a failed scan as an empty one. Check merge-only resolutions and release notes separately.
+Omit `previous` on the first pass. It is the upstream SHA of the last fully classified range. If the history was rewritten, reconcile the divergence with a full scan. Never interpret a failed scan as an empty one. Check merge-only resolutions and release notes separately.
 
-The script trials each upstream-only non-merge commit against the same Aina tree using its parent as the merge base. `patchMatch` flags a matching patch in Git history, and `sourceRecorded` finds full cherry-pick trailers even after manual adaptation. Either can survive a revert. `unchanged` describes the resulting tree. Check current behavior, source trailers and squash PRs before declaring a duplicate. `clean` means text applied. A conflict may signal a missing prerequisite, even with no listed path. Inspect the parent diff, subsequent fixes and reversions touching the same code. Retry a series in dependency order.
+The script trials each upstream-only non-merge commit against the same Aina tree using its parent as the merge base. To support Git 2.39, it gives an unreferenced copy of the Aina tree that same parent with `git commit-tree`. No branch or checkout moves. Remove the disposable clone after retaining the report. `patchMatch` flags a matching patch in Git history, and `sourceRecorded` finds full cherry-pick trailers even after manual adaptation. Either can survive a revert. `unchanged` describes the resulting tree. Check current behavior, source trailers and squash PRs before declaring a duplicate. `clean` means text applied. A conflict may signal a missing prerequisite, even with no listed path. Inspect the parent diff, subsequent fixes and reversions touching the same code. Retry a series in dependency order.
 
 ## Decide per problem
 
