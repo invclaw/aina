@@ -39,6 +39,7 @@ const packageJson = {
     "pino-roll": "4.0.0",
   },
   bin: {
+    aina: "dist/bb.js",
     bb: "dist/bb.js",
     "bb-app": "dist/bb-app.js",
     "bb-host-daemon": "dist/bb-host-daemon.js",
@@ -337,6 +338,7 @@ describe.concurrent.each(MODES)("bb-app artifact service (%s)", (mode) => {
           ? ["darwin", "linux"]
           : ["darwin", "linux", "win32"],
         bin: {
+          aina: "dist/bb.js",
           bb: "dist/bb.js",
           "bb-app": "dist/bb-app.js",
           "bb-host-daemon": "dist/bb-host-daemon.js",

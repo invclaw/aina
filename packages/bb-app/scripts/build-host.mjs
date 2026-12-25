@@ -113,6 +113,7 @@ await writeFile(
       type: "module",
       os: [...new Set([...sourcePackageJson.os, "win32"])],
       bin: {
+        aina: "dist/bb.js",
         bb: "dist/bb.js",
         "bb-app": "dist/bb-app.js",
         "bb-host-daemon": "dist/bb-host-daemon.js",

@@ -2284,7 +2284,7 @@ The published lede.
 
       renderSection();
 
-      const bbCard = screen.getByRole("region", { name: "bb" });
+      const bbCard = screen.getByRole("region", { name: "aina" });
       await waitFor(() => expect(checkForUpdates).toHaveBeenCalledOnce());
       expect(within(bbCard).getByText("Server")).toBeDefined();
       expect(within(bbCard).getByText("0.0.4")).toBeDefined();

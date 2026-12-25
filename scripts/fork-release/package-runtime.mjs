@@ -95,8 +95,14 @@ async function main() {
     await chmod(join(runtime, "bin/node"), 0o755);
     await copyFile(join(nodeRoot, "LICENSE"), join(runtime, "NODE-LICENSE"));
     await copyFile(join(repo, "LICENSE"), join(runtime, "LICENSE"));
-    for (const bin of ["bb", "bb-app", "bb-server", "bb-host-daemon"]) {
-      const wrapper = `#!/bin/sh\nset -eu\nruntime_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)\nexport PATH="$runtime_dir/bin:$PATH"\nexec "$runtime_dir/bin/node" "$runtime_dir/node_modules/bb-app/dist/${bin}.js" "$@"\n`;
+    for (const [bin, entry] of [
+      ["aina", "bb"],
+      ["bb", "bb"],
+      ["bb-app", "bb-app"],
+      ["bb-server", "bb-server"],
+      ["bb-host-daemon", "bb-host-daemon"],
+    ]) {
+      const wrapper = `#!/bin/sh\nset -eu\nruntime_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)\nexport PATH="$runtime_dir/bin:$PATH"\nexec "$runtime_dir/bin/node" "$runtime_dir/node_modules/bb-app/dist/${entry}.js" "$@"\n`;
       await writeFile(join(runtime, "bin", bin), wrapper, { mode: 0o755 });
     }
     const pkg = JSON.parse(
@@ -133,7 +139,7 @@ async function main() {
     );
     await writeFile(
       join(runtime, "README.txt"),
-      `BB fork release ${tag}\nSource: ${source}\nPlatform: ${process.platform} ${process.arch}\n\nRun bin/bb-app to start BB, or bin/bb --help for the CLI.\nNode and production dependencies are included. No npm install is needed.\nKeep this directory intact; invoke the launchers directly instead of symlinking them.\nUser data stays in the normal BB data directory and is not included in this archive.\n${setup}\nDocumentation: https://github.com/invclaw/bb/blob/${tag}/docs/fork-maintenance.md\n`,
+      `aina release ${tag}\nSource: ${source}\nPlatform: ${process.platform} ${process.arch}\n\nRun bin/bb-app to start aina, or bin/aina --help for the CLI (bin/bb is the same command).\nNode and production dependencies are included. No npm install is needed.\nKeep this directory intact; invoke the launchers directly instead of symlinking them.\nUser data stays in the normal BB data directory and is not included in this archive.\n${setup}\nDocumentation: https://github.com/invclaw/aina/blob/${tag}/docs/fork-maintenance.md\n`,
     );
     const archive = join(output, `${name}.tar.gz`);
     run("tar", ["-czf", archive, "-C", temp, name]);

@@ -2,9 +2,12 @@
 
 ## Our direction
 
-[invclaw/bb](https://github.com/invclaw/bb) is an independent fork of
-[get-bb/bb](https://github.com/get-bb/bb). We keep the name **bb** and set our
-own [roadmap](ROADMAP.md).
+[invclaw/aina](https://github.com/invclaw/aina) is an independent fork of
+[get-bb/bb](https://github.com/get-bb/bb) with its own [roadmap](ROADMAP.md).
+Browser titles, installed web apps, the Updates page and release details say
+**aina** so people can tell it from upstream. The `bb` command, `bb-app` package,
+`~/.bb` data directory and plugin APIs keep their names for compatibility.
+The rest of the interface and docs still say bb.
 
 People should be able to keep using their bb plugins as the core evolves.
 Our [development principles](DEVELOPMENT.md) explain how we protect plugin
