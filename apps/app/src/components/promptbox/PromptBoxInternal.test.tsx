@@ -3285,17 +3285,25 @@ describe("ComposerBox compact layout", () => {
       act(() => editor.focus());
       const compact = () => editor.closest("[data-promptbox-compact]");
       view.rerender(box(""));
-      act(() => vi.advanceTimersByTime(34));
+      act(() => {
+        vi.advanceTimersByTime(34);
+      });
       expect(editor.textContent).toBe("");
       expect(compact()).toBeNull();
       view.rerender(box("corrected\ntext"));
-      act(() => vi.advanceTimersByTime(350));
+      act(() => {
+        vi.advanceTimersByTime(350);
+      });
       expect(compact()).toBeNull();
       expect(document.activeElement).toBe(editor);
       view.rerender(box("short"));
-      act(() => vi.advanceTimersByTime(299));
+      act(() => {
+        vi.advanceTimersByTime(299);
+      });
       expect(compact()).toBeNull();
-      act(() => vi.advanceTimersByTime(1));
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
       expect(compact()).not.toBeNull();
       expect(editor.textContent).toBe("short");
     } finally {
