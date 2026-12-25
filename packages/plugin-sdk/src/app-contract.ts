@@ -5246,6 +5246,8 @@ export interface ExperimentalProviderIconProps {
     icon?: { glyph: string } | string | null;
     strings?: { iconTint?: { light: string; dark: string } | null } | null;
   };
+  /** Pass the agent directory to distinguish profiles sharing an icon with a short badge. */
+  profileProviders?: readonly ProviderInfo[];
   /** Used when no artwork is available; defaults to Code. */
   fallback?: string;
   className?: string;

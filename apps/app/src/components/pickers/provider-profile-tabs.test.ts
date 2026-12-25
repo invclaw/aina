@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  computeProviderProfileHues,
+  computeProviderProfileBadges,
   createProviderProfileTintStyle,
 } from "./provider-profile-tabs";
 
@@ -9,7 +9,37 @@ function hueDistance(a: number, b: number): number {
   return Math.min(diff, 360 - diff);
 }
 
-describe("computeProviderProfileHues", () => {
+describe("computeProviderProfileBadges", () => {
+  it("distinguishes profiles served from separate logo endpoints", () => {
+    const catalog = [
+      "Codex",
+      "Codex · codex-1",
+      "Codex · codex-2",
+      "Codex · 工作",
+      "Codex · Work",
+      "Codex · West",
+      "Other",
+    ].map((displayName, index) => ({
+      id: String(index),
+      displayName,
+      pluginId: "same-plugin",
+      logoUrl: `/api/v1/system/providers/${index}/logo?h=same`,
+    }));
+    const badges = computeProviderProfileBadges(catalog);
+    expect(catalog.map(({ id }) => badges.get(id)?.text)).toEqual([
+      "C",
+      "1",
+      "2",
+      "工",
+      "WO",
+      "WE",
+      undefined,
+    ]);
+    expect(computeProviderProfileBadges([...catalog].reverse())).toEqual(
+      badges,
+    );
+  });
+
   it("assigns separated, deterministic hues to profiles sharing a logo", () => {
     const catalog = [
       {
@@ -38,12 +68,12 @@ describe("computeProviderProfileHues", () => {
       },
     ];
 
-    const hues = computeProviderProfileHues(catalog);
+    const hues = computeProviderProfileBadges(catalog);
     expect(hues.has("claude-code")).toBe(false);
     const codexHues = [
-      hues.get("codex")!,
-      hues.get("codex-work")!,
-      hues.get("codex-personal")!,
+      hues.get("codex")!.hue,
+      hues.get("codex-work")!.hue,
+      hues.get("codex-personal")!.hue,
     ];
     for (const hue of codexHues) {
       expect(hue).toBeGreaterThanOrEqual(0);
@@ -59,12 +89,12 @@ describe("computeProviderProfileHues", () => {
       45,
     );
 
-    const reordered = computeProviderProfileHues(
+    const reordered = computeProviderProfileBadges(
       [...catalog].reverse(),
       new Set(["codex-work", "codex", "claude-code"]),
     );
-    expect(reordered.get("codex")).toBe(hues.get("codex"));
-    expect(reordered.get("codex-work")).toBe(hues.get("codex-work"));
+    expect(reordered.get("codex")).toEqual(hues.get("codex"));
+    expect(reordered.get("codex-work")).toEqual(hues.get("codex-work"));
     expect(reordered.has("codex-personal")).toBe(false);
   });
 
@@ -92,7 +122,7 @@ describe("computeProviderProfileHues", () => {
       },
     ];
 
-    expect(computeProviderProfileHues(catalog).size).toBe(0);
+    expect(computeProviderProfileBadges(catalog).size).toBe(0);
   });
 
   it("omits tints when only one member of a shared-icon group is visible", () => {
@@ -114,10 +144,10 @@ describe("computeProviderProfileHues", () => {
     ];
 
     expect(
-      computeProviderProfileHues(catalog, new Set(["acp-cursor-sdk"])).size,
+      computeProviderProfileBadges(catalog, new Set(["acp-cursor-sdk"])).size,
     ).toBe(0);
     expect(
-      computeProviderProfileHues(
+      computeProviderProfileBadges(
         catalog,
         new Set(["acp-cursor", "acp-cursor-sdk"]),
       ).size,
@@ -179,7 +209,7 @@ describe("computeProviderProfileHues", () => {
       },
     ];
 
-    const hues = computeProviderProfileHues(catalog, undefined, slots);
+    const hues = computeProviderProfileBadges(catalog, undefined, slots);
     expect(hues.has("acp-codebuddy")).toBe(false);
     expect(hues.has("acp-copilot")).toBe(false);
     expect(hues.has("acp-agy")).toBe(true);

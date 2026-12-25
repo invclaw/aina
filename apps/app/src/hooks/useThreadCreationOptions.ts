@@ -35,7 +35,7 @@ import { PERMISSION_MODE_OPTIONS } from "@/lib/permission-mode-options";
 import { useRootComposeReuseEnvironment } from "@/lib/root-compose-selection";
 import { getProviderIconInfo } from "@/lib/provider-icon";
 import { usePluginSlotKind } from "@/lib/plugin-slots";
-import { computeProviderProfileHues } from "@/components/pickers/provider-profile-tabs";
+import { computeProviderProfileBadges } from "@/components/pickers/provider-profile-tabs";
 import {
   DEFAULT_SERVICE_TIER,
   permissionModeRank,
@@ -590,21 +590,25 @@ export function useThreadCreationOptions(
   );
 
   const providerIconSlots = usePluginSlotKind("providerIcons");
-  const providerProfileHues = useMemo(() => {
+  const providerProfileBadges = useMemo(() => {
     const visibleIds = new Set(visibleProviders.map((p) => p.id));
-    return computeProviderProfileHues(providers, visibleIds, providerIconSlots);
+    return computeProviderProfileBadges(
+      providers,
+      visibleIds,
+      providerIconSlots,
+    );
   }, [providerIconSlots, providers, visibleProviders]);
 
   const providerOptions = useMemo(
     (): ProviderPickerOption[] =>
       visibleProviders.map((p) => {
-        const profileHue = providerProfileHues.get(p.id);
+        const profileBadge = providerProfileBadges.get(p.id);
         return {
           value: p.id,
           label: p.displayName,
           ...(p.pluginId === undefined ? {} : { pluginId: p.pluginId }),
           icon: getProviderIconInfo("agent", p.id, p)?.icon,
-          ...(profileHue === undefined ? {} : { profileHue }),
+          ...(profileBadge === undefined ? {} : { profileBadge }),
           ...(p.strings?.brandPrefix === undefined
             ? {}
             : { brandPrefix: p.strings.brandPrefix }),
@@ -616,7 +620,7 @@ export function useThreadCreationOptions(
             : { installUrl: p.strings.installUrl }),
         };
       }),
-    [providerProfileHues, visibleProviders],
+    [providerProfileBadges, visibleProviders],
   );
 
   const baseCatalogSelection = useMemo(
