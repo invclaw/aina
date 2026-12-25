@@ -128,13 +128,10 @@ export function PromptBoxActionsMenu({
           className={cn(
             COARSE_POINTER_PROMPT_ICON_ACTION_BUTTON_CLASS,
             CHROME_SUBTLE_ICON_BUTTON_FOREGROUND_CLASS,
-            "-ml-1.5",
+            "-ml-1.5 group-data-[promptbox-compact]/promptbox:ml-0 group-data-[promptbox-compact]/promptbox:w-6 group-data-[promptbox-compact]/promptbox:px-0 max-md:pointer-coarse:group-data-[promptbox-compact]/promptbox:w-8 max-md:pointer-coarse:group-data-[promptbox-compact]/promptbox:px-0",
           )}
         >
-          <Icon
-            name="Plus"
-            className="size-4 max-md:pointer-coarse:group-data-[promptbox-compact]/promptbox:translate-x-1.5"
-          />
+          <Icon name="Plus" className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

@@ -3594,7 +3594,7 @@ export function PromptBoxInternal({
           )}
         >
           {showCompactLayout && fitDraft && !showVoiceActionGroup ? (
-            <div className="flex shrink-0 items-center pl-2.5 max-md:pointer-coarse:pl-1.5">
+            <div className="flex shrink-0 items-center pl-2 max-md:pointer-coarse:pl-1">
               {leadingControls}
             </div>
           ) : null}
