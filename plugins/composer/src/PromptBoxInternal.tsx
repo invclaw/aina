@@ -141,6 +141,7 @@ import { ComposerSendMenu } from "./ComposerSendMenu";
 import { isImeComposing, isNonImeKey } from "@/lib/ime-keyboard";
 
 const PROMPTBOX_MIN_HEIGHT = 68;
+const DRAFT_SHRINK_DELAY_MS = 300;
 const DEFAULT_MENTION_TRIGGER = "@";
 const PROMPTBOX_SELECTION_REVEAL_MARGIN = 12;
 const COMPACT_PROMPT_ACTION_BUTTON_CLASS =
@@ -1358,7 +1359,8 @@ export function PromptBoxInternal({
     return transition;
   }, []);
   const fitDraft = compactWhen === "single-line";
-  const [wraps, setWraps] = useState(false);
+  const [draftExpanded, setDraftExpanded] = useState(false);
+  const submittedDraft = useRef(false);
   const inlineChromeWidth = useRef(0);
   const singleLine =
     fitDraft &&
@@ -1368,7 +1370,7 @@ export function PromptBoxInternal({
     !attachmentError &&
     !isAttaching;
   const showCompactLayout =
-    (compact?.when === "always" || (singleLine && (!value || !wraps))) &&
+    (compact?.when === "always" || (singleLine && !draftExpanded)) &&
     (!showVoiceActionGroup ||
       (value.trim().length === 0 &&
         attachments.length === 0 &&
@@ -2246,15 +2248,18 @@ export function PromptBoxInternal({
   ]);
 
   useLayoutEffect(() => {
-    const form = formRef.current;
-    if (
-      !singleLine ||
-      !form ||
-      !editor ||
-      editor.isDestroyed ||
-      showVoiceActionGroup
-    )
+    const sent = submittedDraft.current && !value;
+    submittedDraft.current = false;
+    if (!fitDraft || sent) {
+      setDraftExpanded(false);
       return;
+    }
+    if (!singleLine) {
+      setDraftExpanded(true);
+      return;
+    }
+    const form = formRef.current;
+    if (!form || !editor || editor.isDestroyed || showVoiceActionGroup) return;
     const root = editor.view.dom;
     const measure = () => {
       if (!root.clientWidth || !form.clientWidth) return false;
@@ -2273,13 +2278,67 @@ export function PromptBoxInternal({
         Math.round(bounds.width) > form.clientWidth - inlineChromeWidth.current
       );
     };
-    setWraps(measure());
-    if (typeof ResizeObserver === "undefined") return;
-    return observeSharedResize([form, root], {
+    let timer: number | undefined;
+    const update = (expanded: boolean) => {
+      if (expanded) {
+        window.clearTimeout(timer);
+        timer = undefined;
+        setDraftExpanded(true);
+      } else if (draftExpanded && timer === undefined) {
+        timer = window.setTimeout(
+          () => setDraftExpanded(false),
+          DRAFT_SHRINK_DELAY_MS,
+        );
+      }
+    };
+    update(measure());
+    const stop = observeSharedResize([form, root], {
       read: measure,
-      write: setWraps,
+      write: update,
     });
-  }, [editor, showCompactLayout, showVoiceActionGroup, singleLine, value]);
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+    };
+  }, [
+    editor,
+    fitDraft,
+    draftExpanded,
+    showCompactLayout,
+    showVoiceActionGroup,
+    singleLine,
+    value,
+  ]);
+
+  useLayoutEffect(() => {
+    if (!fitDraft || showCompactLayout || !editor || editor.isDestroyed) return;
+    const root = editor.view.dom;
+    const content = root.closest<HTMLElement>(
+      "[data-promptbox-editor-content]",
+    );
+    if (!content) return;
+    let held = 0;
+    let timer: number | undefined;
+    const hold = (height: number) => {
+      held = height;
+      content.style.minHeight = `min(${height}px, 6lh)`;
+    };
+    const stop = observeSharedResize(root, {
+      read: (entry) =>
+        entry?.contentRect.height ?? root.getBoundingClientRect().height,
+      write: (height) => {
+        window.clearTimeout(timer);
+        if (height >= held) hold(height);
+        else
+          timer = window.setTimeout(() => hold(height), DRAFT_SHRINK_DELAY_MS);
+      },
+    });
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+      content.style.removeProperty("min-height");
+    };
+  }, [editor, fitDraft, showCompactLayout]);
 
   useLayoutEffect(() => {
     scheduleRevealEditorSelection();
@@ -3072,6 +3131,7 @@ export function PromptBoxInternal({
 
   const dispatchSubmit = useCallback(() => {
     if (editorRef.current) cancelPromptThreadLinkPaste(editorRef.current);
+    submittedDraft.current = true;
     onSubmit?.();
   }, [onSubmit]);
 
@@ -3148,6 +3208,7 @@ export function PromptBoxInternal({
   const submitModifierPrompt = useCallback(() => {
     if (!canModifierSubmit || !onModifierSubmit) return;
     if (editorRef.current) cancelPromptThreadLinkPaste(editorRef.current);
+    submittedDraft.current = true;
     onModifierSubmit();
   }, [canModifierSubmit, onModifierSubmit]);
 
