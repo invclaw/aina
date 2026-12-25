@@ -1362,6 +1362,7 @@ export function PromptBoxInternal({
   const inlineChromeWidth = useRef(0);
   const singleLine =
     fitDraft &&
+    mentionRanges.length === 0 &&
     !value.includes("\n") &&
     !attachments.length &&
     !pendingUploads?.length &&
