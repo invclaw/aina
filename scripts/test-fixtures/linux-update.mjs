@@ -15,10 +15,10 @@ if (
   process.exit(7);
 }
 
-const api = "https://api.github.com/repos/invclaw/bb/releases";
+const api = "https://api.github.com/repos/invclaw/aina/releases";
 const tag = metadata.tag_name;
 const download =
-  "https://github.com/invclaw/bb/releases/download/" +
+  "https://github.com/invclaw/aina/releases/download/" +
   tag +
   "/" +
   metadata.assets[0].name;
@@ -31,7 +31,7 @@ globalThis.fetch = async (input, init) => {
     return new Response(Readable.toWeb(createReadStream(archive)));
   if (
     url.href.startsWith(api) ||
-    url.href.startsWith("https://github.com/invclaw/bb/releases/")
+    url.href.startsWith("https://github.com/invclaw/aina/releases/")
   )
     throw new Error("Unexpected release URL " + url.href);
   return fetch(input, init);

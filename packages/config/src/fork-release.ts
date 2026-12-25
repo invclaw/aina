@@ -1,4 +1,4 @@
-export const forkRepo = "invclaw/bb";
+export const forkRepo = "invclaw/aina";
 
 export const forkReleaseTagUrl =
   "https://github.com/" + forkRepo + "/releases/tag/";

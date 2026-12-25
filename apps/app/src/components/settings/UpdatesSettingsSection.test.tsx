@@ -514,7 +514,7 @@ describe("UpdatesSettingsSection", () => {
       const panel = within(releaseNotesPanel(version)!);
       expect(panel.getByText("New Linux adapters")).toBeDefined();
       expect(panel.getByRole("link").getAttribute("href")).toBe(
-        "https://github.com/invclaw/bb/releases/tag/" + tag,
+        "https://github.com/invclaw/aina/releases/tag/" + tag,
       );
     });
 

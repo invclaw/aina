@@ -422,7 +422,7 @@ describe("Linux archive updates", () => {
     });
     await service.getSystemVersion();
     expect(calls.map((c) => c.url)).toEqual([
-      "https://api.github.com/repos/invclaw/bb/releases?per_page=30",
+      "https://api.github.com/repos/invclaw/aina/releases?per_page=30",
     ]);
   });
   it("selects the newest verified build for each installed architecture", async () => {
