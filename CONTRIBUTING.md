@@ -65,6 +65,8 @@ for broader coverage. Save the report outside the checkout with
 `--report-file <path.md>` and paste or link it under **How you verified**.
 For an existing PR, add `--post-pr <number>` to the first run to publish the
 report directly. The remote PR head must match your local commit.
+If a run or push fails with a `CI_` error, follow
+[CI selector maintenance](docs/ci-selector-guidelines.md).
 
 Report failed or skipped checks and any unverified platforms. If you lack
 a required environment, identify the gap so a maintainer can arrange coverage.

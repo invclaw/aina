@@ -22,7 +22,9 @@ individual checks.
   A green quick check covers only its listed tasks. Reuse a matching report
   when publishing it. Refresh evidence when the head changes.
 
-Unmapped files produce a warning in the planner output and PR report. Keep the selected checks for mapped files. For each warning, the agent should add a path mapping or run and report targeted checks for the affected behavior. Unmapped files alone do not request the full matrix.
+Selection fails when a changed path is unclassified or its evidence is unusable.
+Follow [CI selector maintenance](ci-selector-guidelines.md) to resolve it. PR
+quick checks, pre-push and local CI all apply this check.
 
 ### Moving checks to a self-managed server
 
@@ -47,7 +49,8 @@ restore PR, push and schedule triggers as well as manual dispatch.
 The following describes the disabled full workflows. In a run of that workflow, open **CI → Select CI checks → Summary** to see the comparison base, selection reason, filters and shards. The PR merge commit is compared with its first parent when its second parent matches the PR head. Superseded PR runs are canceled. The configuration defines checks for drafts and automated PRs as well.
 
 - Known prose and the daily security and upstream review scripts get formatting, maintenance fixtures and repository checks. Documentation used by executable contracts stays outside the prose list. Mixed changes retain the code checks.
-- Turbo supplies affected workspace tasks. UI changes retain rendering checks where applicable. Safari and both version checks run independently. Public plugin SDK changes also exercise plugin builds and packaging. Explicit global inputs such as the planner and lockfile retain the full Linux matrix. Failed comparisons or unreadable task data fall back to full checks.
+- Turbo supplies affected workspace tasks. UI changes retain rendering checks where applicable. Safari and both version checks run independently. Public plugin SDK changes also exercise plugin builds and packaging. Explicit global inputs such as the planner and lockfile retain the full Linux matrix. Unclassified paths, failed comparisons and unreadable task data fail the
+  selection. See [CI selector maintenance](ci-selector-guidelines.md).
 - The four jobs in the separate `bb-box.yml` workflow skip setup only when a verified PR merge diff shows no change to `bb-box/` or its workflow. Missing comparison evidence keeps the work enabled.
 - Main pushes run integration checks, including repository rules and maintenance fixtures. At 19:17 UTC daily, CI checks the main SHA against successful scheduled and manual CI history. A previously covered SHA gets integration checks only. Failure or unavailable history leaves full regression enabled. PR and push successes never count. Release validation remains separate.
 

@@ -34,6 +34,8 @@ jobs:
           test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
           git update-ref "refs/remotes/origin/$GITHUB_BASE_REF" "$BASE_SHA"
           echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile" >> "$GITHUB_ENV"
+      - name: Check that every changed path is classified
+        run: node scripts/check-ci-mappings.mjs --base "origin/$GITHUB_BASE_REF" --head HEAD
       - name: Check versions, CI parity and repository rules
         run: >-
           node scripts/ci-check-runner.mjs --force
@@ -43,4 +45,5 @@ jobs:
           node --test --test-concurrency=1
           scripts/ci-checks.test.mjs
           scripts/ci-stage.test.mjs
+          scripts/ci-mappings.test.mjs
           scripts/resource-profile.test.mjs

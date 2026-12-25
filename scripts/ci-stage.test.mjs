@@ -254,6 +254,11 @@ await test(
       join(cwd, "scripts/safari/related.mjs"),
       readFileSync(join(script, "related.mjs")),
     );
+    mkdirSync(join(cwd, "scripts/lib"));
+    writeFileSync(
+      join(cwd, "scripts/lib/ci-paths.mjs"),
+      readFileSync(join(import.meta.dirname, "lib/ci-paths.mjs")),
+    );
     mkdirSync(join(cwd, "packages/value/src"), { recursive: true });
     writeFileSync(
       join(cwd, "packages/value/package.json"),
@@ -431,7 +436,7 @@ await test("the blocking policy independently retains high-risk and ambiguous ch
       id,
     );
   writeFileSync(join(cwd, "affected.json"), "{}");
-  assert.ok(policy().packaging);
+  assert.throws(policy, /CI_EVIDENCE_INVALID/u);
 });
 
 await test("Local CI retries only failed checks and returns nonzero on persistent failure", (t) => {

@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -15,7 +15,7 @@ import { parse } from "yaml";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-function fixture() {
+function fixture({ database = false } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), "ci-selection-"));
   onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
   const put = (path, contents) => {
@@ -103,6 +103,12 @@ function fixture() {
     "scripts/ci-test-shards.json",
     readFileSync(join(root, "scripts/ci-test-shards.json"), "utf8"),
   );
+  if (database)
+    put(
+      "packages/db/package.json",
+      JSON.stringify({ name: "@bb/db", scripts: { test: "vitest run" } }),
+    );
+  put(".gitignore", "affected.json\n");
   git("init", "--initial-branch=main");
   git("config", "user.email", "ci@example.test");
   git("config", "user.name", "CI Test");
@@ -115,8 +121,18 @@ function fixture() {
     put,
     git,
     base,
-    plan(path, { stage = "incremental", full = false } = {}) {
-      put(path, "export const value = 2;\n");
+    planContents(path, contents) {
+      return this.plan(path, { contents });
+    },
+    plan(
+      path,
+      {
+        stage = "incremental",
+        full = false,
+        contents = "export const value = 2;\n",
+      } = {},
+    ) {
+      put(path, contents);
       git("add", ".");
       git("commit", "-m", "change");
       const affected = execFileSync(
@@ -260,26 +276,87 @@ it.each([
 );
 
 it.each(["fast", "incremental"])(
-  "warns about unmapped paths and keeps %s checks",
+  "fails %s selection for unmapped paths, alone or mixed, without a plan",
   (stage) => {
-    const f = fixture();
     const unknown = "new-tooling/settings.json";
-    const plan = f.plan(unknown, { stage });
-    expect(plan.reason).toContain("Warning");
-    expect(plan.reason).toContain(unknown);
-    expect(plan.reason).toContain("agent");
-    expect(plan.packaging).toBe(false);
-    expect(plan.tests.include).toEqual([]);
-    expect(plan.lightweight).toBe(true);
-
-    const app = "apps/app/src/index.ts";
-    const mixed = f.plan(app, { stage });
-    const known = fixture().plan(app, { stage });
-    expect(mixed.reason).toContain(unknown);
-    expect(mixed).toEqual({ ...known, reason: mixed.reason });
+    for (const extra of [
+      [],
+      ["apps/app/src/index.ts"],
+      [".github/workflows/ci.yml"],
+    ]) {
+      const f = fixture();
+      f.put(unknown, "{}");
+      expect(() =>
+        f.plan(extra[0] ?? "scripts/new-check.mjs", { stage, full: true }),
+      ).toThrow(/CI_MAPPING_REQUIRED[^]*new-tooling\/settings\.json/u);
+    }
   },
   30_000,
 );
+
+it("gives mapped repository tooling its Turbo-affected tasks without narrowing", () => {
+  const f = fixture();
+  f.put(
+    "scripts/ci-path-mappings.json",
+    JSON.stringify({ repository: ["new-tooling/"] }),
+  );
+  f.put("new-tooling/settings.json", "{}");
+  const plan = f.plan("apps/app/src/index.ts", { stage: "fast" });
+  expect(plan.reason).toContain("Affected checks");
+  expect(plan.renderInvariants).toBe(true);
+  expect(plan.tests.include.map((entry) => entry.shard)).toContain("app-8");
+  expect(plan.tests.include.some((job) => job.testFiles)).toBe(false);
+  expect(plan.packaging).toBe(false);
+}, 30_000);
+
+it.each(["scripts/local-ci.mjs", "scripts/ci-path-mappings.json"])(
+  "runs the selection contract tests, not the full matrix, for %s",
+  (path) => {
+    const f = fixture();
+    if (path.endsWith(".json")) f.put("scripts/legacy.mjs", "");
+    const plan =
+      path === "scripts/local-ci.mjs"
+        ? f.plan(path)
+        : f.planContents(
+            path,
+            JSON.stringify({ repository: ["scripts/legacy.mjs"] }),
+          );
+    expect(plan.tests.include.map((job) => job.filter)).toEqual([
+      "--filter=@bb/scripts",
+    ]);
+    expect(plan.lightweight).toBe(true);
+    expect(plan.packaging).toBe(false);
+    expect(plan.buildNeeded).toBe(false);
+  },
+  30_000,
+);
+
+it("keeps the app checks when selector guidelines change with app code", () => {
+  const docs = fixture().plan("docs/ci-selector-guidelines.md");
+  expect(docs.lightweight).toBe(true);
+  expect(docs.tests.include).toEqual([]);
+  const appOnly = fixture().plan("apps/app/src/index.ts");
+  const f = fixture();
+  f.put("docs/ci-selector-guidelines.md", "guide");
+  expect(f.plan("apps/app/src/index.ts")).toEqual(appOnly);
+}, 30_000);
+
+it("passes a classified path with no Turbo task and records why", () => {
+  const plan = fixture().plan(".github/actions/cache-pnpm/action.yml");
+  expect(plan.tests.include).toEqual([]);
+  expect(plan.notes).toEqual([
+    expect.stringContaining(".github/actions/cache-pnpm/action.yml"),
+  ]);
+}, 30_000);
+
+it("keeps the old package's tests when a file moves across packages", () => {
+  const f = fixture();
+  f.git("mv", "apps/app/src/index.ts", "packages/text-utils/src/moved.ts");
+  const plan = f.plan("apps/mobile/src/index.ts", { stage: "fast" });
+  const filters = plan.tests.include.map((job) => job.filter).join(" ");
+  expect(filters).toContain("@bb/app");
+  expect(filters).toContain("@bb/text-utils");
+}, 30_000);
 
 it("keeps the i18n checker, baseline and guide on the maintenance plan", () => {
   const f = fixture();
@@ -299,7 +376,6 @@ it.each([
   "scripts/fork-release/smoke-webkit16.mjs",
   ".github/workflows/fork-release.yml",
   "scripts/ci-status.mjs",
-  "scripts/local-ci.mjs",
   "scripts/local-release.mjs",
   "scripts/run-resource-isolated",
 ])(
@@ -423,14 +499,20 @@ it.each([
   30_000,
 );
 
-it.each(["missing base", "malformed query"])(
-  "fails open to full coverage for %s",
-  (failure) => {
+it.each([
+  ["missing base", "CI_EVIDENCE_INVALID", []],
+  ["malformed query", "CI_EVIDENCE_INVALID", [{}]],
+  ["missing SDK checks", "CI_REQUIRED_CHECK_MISSING", []],
+])(
+  "fails without a plan for %s",
+  (failure, code, items) => {
     const f = fixture();
-    f.plan("apps/app/src/index.ts");
-    if (failure === "malformed query")
-      f.put("affected.json", '{"data":{"affectedTasks":{"items":[{}]}}}');
-    const output = execFileSync(
+    f.plan("packages/plugin-sdk/src/index.ts");
+    f.put(
+      "affected.json",
+      JSON.stringify({ data: { affectedTasks: { items } } }),
+    );
+    const result = spawnSync(
       process.execPath,
       [
         join(root, "scripts/plan-ci.mjs"),
@@ -439,21 +521,23 @@ it.each(["missing base", "malformed query"])(
         "--affected",
         "affected.json",
       ],
-      {
-        cwd: f.cwd,
-        encoding: "utf8",
-        timeout: 30_000,
-        stdio: ["ignore", "pipe", "pipe"],
-      },
+      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
     );
-    const plan = JSON.parse(output);
-    expect(plan.reason).toBe("Full cross-platform coverage");
-    expect(plan.queryFunctions).toBe(true);
-    expect(plan.foundation).toBe(true);
-    expect(plan.packaging).toBe(true);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(code);
+    expect(result.stderr).not.toContain("ci-selector-guidelines");
   },
   30_000,
 );
+
+it("requires database tests for a migration", () => {
+  const f = fixture();
+  f.put("packages/db/drizzle/0030_change.sql", "select 1;\n");
+  expect(() => f.plan("packages/config/src/index.ts")).toThrow(
+    /CI_REQUIRED_CHECK_MISSING[^]*@bb\/db/u,
+  );
+}, 30_000);
 
 it.each([
   ["pnpm-lock.yaml", true],
@@ -551,10 +635,9 @@ it("compares a refreshed PR merge against its actual base without treating unrel
       ),
     );
   };
-  const stale = plan(f.base);
-  expect(stale.reason).toContain("unrelated-root-config.json");
-  expect(stale.packaging).toBe(false);
-  expect(stale.queryFunctions).toBe(true);
+  expect(() => plan(f.base)).toThrow(
+    /CI_MAPPING_REQUIRED[^]*unrelated-root-config\.json/u,
+  );
   const selected = plan(resolveBase(f.base, head));
   expect(selected.queryFunctions).toBe(false);
   expect(selected.packaging).toBe(false);
@@ -626,20 +709,23 @@ it.each(["apps/app", "plugins/with-app"])(
   30000,
 );
 
-it.each(["scripts/plan-ci.mjs", "packages/db/drizzle/0030_change.sql"])(
-  "keeps broad checks on risk or incomplete evidence for %s",
-  (path) => {
-    const plan = fixture().plan(path, { stage: "fast" });
-    expect(plan.packaging).toBe(true);
-    expect(
-      plan.tests.include.some((job) => job.filter.includes("--filter=@bb/db")),
-    ).toBe(true);
-  },
-  30000,
-);
+it("keeps broad checks when the planner changes", () => {
+  const plan = fixture().plan("scripts/plan-ci.mjs", { stage: "fast" });
+  expect(plan.packaging).toBe(true);
+}, 30000);
+
+it("selects database tests for a migration", () => {
+  const plan = fixture({ database: true }).plan(
+    "packages/db/drizzle/0030_change.sql",
+    { stage: "fast" },
+  );
+  expect(
+    plan.tests.include.some((job) => job.filter.includes("--filter=@bb/db")),
+  ).toBe(true);
+}, 30000);
 
 it.skipIf(process.platform === "win32")(
-  "publishes the fast PR matrix from the Actions selection step and falls back on query failure",
+  "publishes the fast PR matrix from the Actions selection step and fails on query or fetch errors",
   () => {
     const f = fixture();
     const file = "src/index.test.ts";
@@ -648,12 +734,10 @@ it.skipIf(process.platform === "win32")(
       readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"),
     );
     const step = workflow.jobs.plan.steps.find(({ id }) => id === "select");
-    symlinkSync(
-      join(root, "scripts/plan-ci.mjs"),
-      join(f.cwd, "scripts/plan-ci.mjs"),
-    );
+    for (const name of ["plan-ci.mjs", "check-ci-mappings.mjs"])
+      symlinkSync(join(root, "scripts", name), join(f.cwd, "scripts", name));
     f.git("remote", "add", "origin", ".");
-    const run = (query) => {
+    const run = (query, base = f.base) => {
       const output = join(f.cwd, "output");
       writeFileSync(output, "");
       execFileSync(
@@ -664,7 +748,7 @@ it.skipIf(process.platform === "win32")(
           env: {
             ...process.env,
             MODE: "affected",
-            BASE_SHA: f.base,
+            BASE_SHA: base,
             GITHUB_EVENT_NAME: "pull_request",
             RUNNER_TEMP: f.cwd,
             GITHUB_OUTPUT: output,
@@ -682,13 +766,12 @@ it.skipIf(process.platform === "win32")(
     expect(selected.tests.include).toMatchObject([
       { shard: "app-1", vitestShard: "", testFiles: [file] },
     ]);
-    const fallback = run("return 1");
-    expect(fallback.packaging).toBe(true);
-    expect(
-      fallback.tests.include
-        .filter(({ filter }) => filter === "--filter=@bb/app")
-        .map(({ vitestShard }) => vitestShard),
-    ).toEqual(Array.from({ length: 8 }, (_, i) => `${i + 1}/8`));
+    expect(() => run("return 1")).toThrow(/CI_EVIDENCE_INVALID/u);
+    expect(() => run("cat affected.json", "")).toThrow(/CI_EVIDENCE_INVALID/u);
+    f.put("new-tooling/settings.json", "{}");
+    f.git("add", "new-tooling");
+    f.git("commit", "-m", "unmapped");
+    expect(() => run("return 1")).toThrow(/CI_MAPPING_REQUIRED/u);
   },
   30000,
 );
