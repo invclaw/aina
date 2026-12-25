@@ -63,15 +63,21 @@ jobs:
           BASE_SHA: ${{ steps.comparison.outputs.base }}
           MODE: ${{ steps.mode.outputs.mode }}
         run: |
-          selection=$(node scripts/plan-ci.mjs --full)
           if [[ "$MODE" == integration ]]; then
             selection=$(node scripts/plan-ci.mjs --integration)
-          elif [[ "$MODE" == affected && -n "$BASE_SHA" ]]; then
-            if git fetch --no-tags --depth=1 origin "$BASE_SHA" && npx --yes turbo@2.11.13 query affected --base "$BASE_SHA" --head HEAD > "$RUNNER_TEMP/ci-affected.json"; then
-              selection=$(node scripts/plan-ci.mjs --base "$BASE_SHA" --affected "$RUNNER_TEMP/ci-affected.json")
-            else
-              echo "::warning::Change detection failed; running full CI."
+          elif [[ "$MODE" == affected ]]; then
+            if [[ -z "$BASE_SHA" ]] || ! git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
+              echo "::error::CI_EVIDENCE_INVALID: the comparison base is unavailable"
+              exit 1
             fi
+            node scripts/check-ci-mappings.mjs --base "$BASE_SHA" --head HEAD
+            if ! npx --yes turbo@2.11.13 query affected --base "$BASE_SHA" --head HEAD > "$RUNNER_TEMP/ci-affected.json"; then
+              echo "::error::CI_EVIDENCE_INVALID: turbo query affected failed"
+              exit 1
+            fi
+            selection=$(node scripts/plan-ci.mjs --base "$BASE_SHA" --affected "$RUNNER_TEMP/ci-affected.json")
+          else
+            selection=$(node scripts/plan-ci.mjs --full)
           fi
           echo "selection=$selection" >> "$GITHUB_OUTPUT"
           echo "$selection" >> "$GITHUB_STEP_SUMMARY"

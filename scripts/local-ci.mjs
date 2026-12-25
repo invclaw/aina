@@ -26,6 +26,7 @@ import {
   touchesForkMaintenance,
 } from "./lib/ci-checks.mjs";
 import { executeChecks } from "./lib/ci-execute.mjs";
+import { CiSelectionError, checkMappings } from "./lib/ci-paths.mjs";
 import { QueueStore, defaultQueueDir, evaluateWaiters } from "./ci-queue.mjs";
 import { ReceiptStore, computeReceiptInputs } from "./ci-receipts.mjs";
 import {
@@ -264,6 +265,10 @@ export function formatMarkdownReport(report) {
       lines.push(`  - \`${gap.id}\`: ${gap.reason}`);
     }
   }
+  if ((report.selectionNotes ?? []).length > 0) {
+    lines.push("", "### Selection notes");
+    for (const note of report.selectionNotes) lines.push(`- ${note}`);
+  }
   if ((report.unverifiedPlatforms ?? []).length > 0) {
     lines.push("", "### Unverified Platform Coverage");
     for (const gap of report.unverifiedPlatforms) lines.push(`- ${gap}`);
@@ -328,8 +333,9 @@ function computeCiPlan({ repoRoot, baseSha, full, stage, tempDir, env }) {
     },
   );
   if (query.status !== 0) {
-    throw new Error(
-      `turbo query affected failed (exit ${query.status}): ${(query.stderr || query.stdout || "").trim()}`,
+    throw new CiSelectionError(
+      "CI_EVIDENCE_INVALID",
+      `turbo query affected failed (exit ${query.status}): ${(query.stderr || query.stdout || "").trim()}\nRestore the workspace install or comparison history, then rerun. Do not edit path mappings for this error.`,
     );
   }
   writeFileSync(affectedPath, query.stdout);
@@ -559,6 +565,26 @@ function receiptPreview({ receipts, checks, ctx, imageId }) {
     }));
 }
 
+function isMainlineCommit(repoRoot, sha) {
+  return (
+    spawnSync(
+      "git",
+      ["merge-base", "--is-ancestor", sha, "refs/remotes/origin/main"],
+      { cwd: repoRoot, stdio: "ignore" },
+    ).status === 0
+  );
+}
+
+function writeFailureReport(reportFile, headSha, error) {
+  const message = error instanceof Error ? error.message : String(error);
+  writeFileSync(
+    reportFile,
+    reportFile.endsWith(".json")
+      ? `${JSON.stringify({ schemaVersion: 2, ok: false, outcome: "failed", headSha, error: message }, null, 2)}\n`
+      : `## Local Equivalent CI (FAIL)\n\n- **Head SHA**: \`${headSha}\`\n\n\`\`\`\n${message}\n\`\`\`\n\n> AGENT GENERATED\n`,
+  );
+}
+
 async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
   const repoRoot = git(["rev-parse", "--show-toplevel"], process.cwd());
@@ -580,6 +606,27 @@ async function main() {
   }
   if (dirty && opts.postPr !== null) {
     throw new Error("Refusing --post-pr on a dirty working tree.");
+  }
+  const headSha = git(["rev-parse", "HEAD"], repoRoot);
+  let baseSha;
+  try {
+    const mergeBase = spawnSync("git", ["merge-base", opts.base, headSha], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    });
+    if (mergeBase.status !== 0) {
+      throw new CiSelectionError(
+        "CI_EVIDENCE_INVALID",
+        `No comparison base for ${opts.base}. Fetch it or pass a valid --base. Do not edit path mappings for this error.`,
+      );
+    }
+    baseSha = mergeBase.stdout.trim();
+    if (!(opts.stage === "full" && isMainlineCommit(repoRoot, headSha))) {
+      checkMappings({ cwd: repoRoot, base: baseSha, head: headSha });
+    }
+  } catch (error) {
+    if (opts.reportFile) writeFailureReport(opts.reportFile, headSha, error);
+    throw error;
   }
   const dockerUsable = dockerAvailable();
   let executionMode = opts.executionMode;
@@ -606,9 +653,7 @@ async function main() {
     );
   }
 
-  const headSha = git(["rev-parse", "HEAD"], repoRoot);
   const treeSha = git(["rev-parse", "HEAD^{tree}"], repoRoot);
-  const baseSha = git(["merge-base", opts.base, "HEAD"], repoRoot);
   const changedFiles = git(
     ["diff", "--name-only", "--no-renames", baseSha, "HEAD", "--"],
     repoRoot,
@@ -625,7 +670,6 @@ async function main() {
       ? "/outputs/query-functions"
       : join(logDir, "query-functions");
   let plan;
-  let selectionFallback = null;
   try {
     plan = computeCiPlan({
       repoRoot,
@@ -636,17 +680,9 @@ async function main() {
       env,
     });
   } catch (error) {
-    if (opts.full) throw error;
-    const reason = error instanceof Error ? error.message : String(error);
-    selectionFallback = `Affected selection failed (${reason}); fell back to forced full Linux coverage.`;
-    plan = computeCiPlan({
-      repoRoot,
-      baseSha,
-      full: true,
-      tempDir: logDir,
-      env,
-    });
-    plan.reason = selectionFallback;
+    if (opts.reportFile) writeFailureReport(opts.reportFile, headSha, error);
+    rmSync(logDir, { recursive: true, force: true });
+    throw error;
   }
   const depsChanged =
     execFileSync(
@@ -725,7 +761,7 @@ async function main() {
       stage: opts.stage,
       forced: env.TURBO_FORCE === "true",
       planReason: plan.reason,
-      selectionFallback,
+      selectionNotes: plan.notes ?? [],
       executionMode,
       diagnostics: executionMode === "native",
       image,
@@ -1196,6 +1232,7 @@ async function main() {
       stage: opts.stage,
       forced: env.TURBO_FORCE === "true",
       planReason: plan.reason,
+      selectionNotes: plan.notes ?? [],
       durationMs: Date.now() - startedAt,
       nodeVersion: process.version,
       platform: process.platform,
@@ -1239,7 +1276,6 @@ async function main() {
         ...(opts.only
           ? [`Diagnostic selection limited to ${opts.only.join(", ")}`]
           : []),
-        ...(selectionFallback ? [selectionFallback] : []),
         ...unverifiedPlatforms,
         ...(executionMode === "native"
           ? [

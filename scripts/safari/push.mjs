@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { checkMappings } from "../lib/ci-paths.mjs";
+
 import { relatedTests } from "./related.mjs";
 const git = (...args) =>
   execFileSync("git", args, {
@@ -19,6 +21,12 @@ for (const line of readFileSync(0, "utf8").split("\n").filter(Boolean)) {
     /^0+$/u.test(remote) ? "origin/main" : remote,
     sha,
   );
+  try {
+    checkMappings({ base, head: sha });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
   for (const path of git(
     "diff",
     "--name-only",

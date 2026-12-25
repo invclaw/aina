@@ -1,9 +1,13 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { resolveCiStage } from "./lib/ci-stage.mjs";
 import { relatedTests } from "./safari/related.mjs";
 import { changedQueryFiles } from "./lib/pr-query-functions.mjs";
+import {
+  CiSelectionError,
+  checkMappings,
+  needsContractTests,
+} from "./lib/ci-paths.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -96,38 +100,6 @@ function touchesWindows(path) {
   );
 }
 
-function isStandaloneMaintenancePath(path) {
-  return (
-    [
-      "scripts/check-i18n.mjs",
-      "scripts/check-i18n.test.mjs",
-      "scripts/i18n-baseline.json",
-      "scripts/ci-stage.test.mjs",
-      "scripts/daily-security",
-      "scripts/daily-security.test.mjs",
-      "scripts/upstream-review.mjs",
-      "scripts/upstream-review.test.mjs",
-      "scripts/ci-status.mjs",
-      "scripts/ci-status.test.mjs",
-      "scripts/local-ci.mjs",
-      "scripts/local-ci.test.mjs",
-      "scripts/local-release.mjs",
-      "scripts/local-release.test.mjs",
-      "scripts/fork-cutover.mjs",
-      "scripts/run-resource-isolated",
-      ".github/PULL_REQUEST_TEMPLATE.md",
-      ".github/workflows/fork-release.yml",
-      ".github/workflows/fork-maintenance.yml",
-      ".github/workflows/safari-compat.yml",
-      ".github/workflows/ci-health.yml",
-      ".github/workflows/deploy-telemetry.yml",
-      ".github/workflows/deploy-telemetry-db.yml",
-    ].includes(path) ||
-    /^\.github\/ISSUE_TEMPLATE\/[^/]+\.(?:ya?ml|md)$/u.test(path) ||
-    /^(?:scripts\/(?:safari|fork-release)\/|\.bb\/skills\/)/u.test(path)
-  );
-}
-
 function minimalPlan(reason) {
   return {
     ...full,
@@ -149,53 +121,79 @@ function minimalPlan(reason) {
   };
 }
 
+function testMatrix(entries, tests, files = [], owner) {
+  return {
+    include: entries.flatMap((entry) => {
+      const selected = [...tests].filter((name) =>
+        matchesFilter(name, entry.filter),
+      );
+      const filterFiles =
+        files.length > 0 && selected.length === 1 && selected[0] === owner;
+      if (
+        filterFiles &&
+        entry.vitestShard &&
+        !entry.vitestShard.startsWith("1/")
+      )
+        return [];
+      return selected.length === 0
+        ? []
+        : [
+            {
+              ...entry,
+              ...(filterFiles ? { vitestShard: "", testFiles: files } : {}),
+              mobile: selected.includes("@bb/mobile"),
+              filter: selected
+                .sort()
+                .map((name) => `--filter=${name}`)
+                .join(" "),
+            },
+          ];
+    }),
+  };
+}
+
+function missingCheck(detail) {
+  return new CiSelectionError(
+    "CI_REQUIRED_CHECK_MISSING",
+    `${detail}\nFix the Turbo task graph or selection logic. The changed paths are already classified; do not edit path mappings for this error.`,
+  );
+}
+
+function manifestOf(dir) {
+  const path = `${dir}/package.json`;
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+}
+
 function select() {
   if (values.full && !values.base) return full;
-  if (!values.base || !values.affected)
-    throw new Error("Missing change evidence");
-  const changed = execFileSync(
-    "git",
-    ["diff", "--name-only", "--no-renames", "-z", values.base, "HEAD", "--"],
-    { encoding: "utf8", timeout: 30_000, maxBuffer: 16 * 1024 * 1024 },
-  )
-    .split("\0")
-    .filter(Boolean);
-  const workspace = changed.filter(
-    (path) => !/^(?:bb-box\/|\.github\/workflows\/bb-box\.yml$)/u.test(path),
-  );
+  const entries = checkMappings({ base: values.base, head: "HEAD" });
+  if (!values.affected) throw new Error("Missing Turbo change query");
+  const changed = entries.map((entry) => entry.path);
+  const workspace = entries.filter((entry) => entry.category !== "bb-box");
   if (!values.full && changed.length > 0 && workspace.length === 0)
     return minimalPlan("bb box only: checked by its own workflow");
-  const prose =
-    /^(?:README|CONTRIBUTING|GLOSSARY|AGENTS|CLAUDE|scripts\/safari\/README|docs\/(?:adr\/[^/]+|migration\/[^/]+|plugin-compatibility[^/]*|ROADMAP|VISION|DEVELOPMENT|ci-performance|windows-ci|debugging-and-qa|filing-issues|feature-index|fork-maintenance|cli-guide-and-skill|i18n-guide))\.md$/u;
+  const contractPaths = changed.filter(needsContractTests);
+  const contractTests = contractPaths.length ? ["@bb/scripts"] : [];
+  const withContract = (reason) =>
+    contractPaths.length
+      ? `${reason}. Selection contract tests required by ${contractPaths.join(", ")}`
+      : reason;
   const candidates = workspace.filter(
-    (path) => !prose.test(path) && !isStandaloneMaintenancePath(path),
+    (entry) => !["docs", "maintenance"].includes(entry.category),
   );
   if (!values.full && workspace.length > 0 && candidates.length === 0)
     return {
-      ...minimalPlan("Standalone maintenance or documentation"),
+      ...minimalPlan(withContract("Standalone maintenance or documentation")),
+      tests: testMatrix(shards.tests, new Set(contractTests)),
       lightweight: true,
     };
-  const known =
-    /^(?:apps|packages|plugins|examples\/plugins|tests|\.github\/actions\/(?:setup-workspace(?:-tools)?|cache-pnpm))\//u;
-  const globalInputs = new Set([
-    "scripts/plan-ci.mjs",
-    "scripts/ci-test-shards.json",
-    ".github/workflows/ci.yml",
-    "package.json",
-    "pnpm-lock.yaml",
-    "pnpm-workspace.yaml",
-    "turbo.json",
-    "docs/provider-plugin-api.md",
-    "docs/api_to_audit.md",
-    "docs/lifecycle-diagrams.md",
-  ]);
-  const globalPaths = candidates.filter((path) => globalInputs.has(path));
-  const unmapped = candidates.filter(
-    (path) => !known.test(path) && !globalInputs.has(path),
-  );
-  const paths = candidates.filter(
-    (path) => known.test(path) || globalInputs.has(path),
-  );
+  const pathsIn = (...categories) =>
+    candidates
+      .filter((entry) => categories.includes(entry.category))
+      .map((entry) => entry.path);
+  const globalPaths = pathsIn("global");
+  const repositoryPaths = pathsIn("repository");
+  const paths = pathsIn("workspace", "global");
   const result = JSON.parse(readFileSync(values.affected, "utf8"));
   const items = result?.data?.affectedTasks?.items;
   if (!Array.isArray(items) || result.errors?.length)
@@ -229,29 +227,38 @@ function select() {
           path,
         ) && !/(?:test|helper|fixture|shared)/iu.test(path),
     );
-  const narrow = fast && tasks.length > 0 && (standalone || leaf);
+  const dirs = [
+    ...new Set(paths.map((path) => path.split("/").slice(0, 2).join("/"))),
+  ];
+  const manifests = dirs.map(manifestOf);
+  const owners = new Set(
+    manifests.flatMap((manifest) => (manifest ? [manifest.name] : [])),
+  );
+  const narrow =
+    fast &&
+    tasks.length > 0 &&
+    !repositoryPaths.length &&
+    (standalone || leaf) &&
+    manifests.every((manifest) => manifest?.scripts?.test);
   let files = [];
+  const notes = [];
   if (narrow) {
-    const dirs = new Set(
-      paths.map((path) => path.split("/").slice(0, 2).join("/")),
-    );
-    const owners = new Set();
-    for (const dir of dirs) {
-      const manifest = JSON.parse(readFileSync(dir + "/package.json", "utf8"));
-      owners.add(manifest.name);
-      if (dirs.size === 1 && manifest.scripts?.test?.includes("vitest run"))
-        files = relatedTests(
-          dir,
-          paths.map((path) => path.slice(dir.length + 1)),
-        );
-    }
+    if (dirs.length === 1 && manifests[0].scripts.test.includes("vitest run"))
+      files = relatedTests(
+        dirs[0],
+        paths.map((path) => path.slice(dirs[0].length + 1)),
+      );
     for (const name of owners) {
       if (!tasks.some((task) => task.package === name && task.name === "test"))
-        throw new Error("Missing owner test");
+        throw missingCheck(`Turbo selected no test task for owner ${name}`);
     }
     tasks = tasks.filter(
       (task) => owners.has(task.package) && task.name !== "build",
     );
+    if (!files.length)
+      notes.push(
+        `No related test files for ${paths.join(", ")}; running whole owner packages`,
+      );
   }
   const tests = new Set(
     tasks.filter((task) => task.name === "test").map((task) => task.package),
@@ -284,20 +291,18 @@ function select() {
     ) &&
     !tests.has("@bb/db")
   )
-    throw new Error("Migration without database tests");
+    throw missingCheck(
+      "Database migration changed without @bb/db tests selected",
+    );
   if (
     !values.full &&
     paths.some((path) => path.startsWith("packages/plugin-sdk/")) &&
     !tests.has("@get-bb/plugin-sdk")
   )
-    throw new Error("Missing SDK checks");
+    throw missingCheck(
+      "Plugin SDK changed without @get-bb/plugin-sdk tests selected",
+    );
   if (values.full) return { ...full, mcpGateway };
-  if (!tasks.length && !globalPaths.length) unmapped.push(...paths);
-  const warning = unmapped.length
-    ? `Warning — unmapped CI paths ${JSON.stringify(unmapped)}. The agent should map these paths or run and report targeted checks.`
-    : "";
-  if (warning) console.warn(warning);
-  const explain = (reason) => (warning ? reason + ". " + warning : reason);
   if (globalPaths.length > 0) {
     return {
       ...full,
@@ -308,13 +313,25 @@ function select() {
       windowsPackaging: windowsAffected,
       packagingMacos: false,
       mcpGateway,
-      reason: explain(
-        `Full Linux coverage for global inputs ${globalPaths.join(", ")}`,
-      ),
+      reason: `Full Linux coverage for global inputs ${globalPaths.join(", ")}`,
     };
   }
-  if (unmapped.length && !paths.length && !tasks.length)
-    return { ...minimalPlan(explain("Repository checks")), lightweight: true };
+  if (!tasks.length) {
+    if (paths.length)
+      notes.push(
+        `No Turbo task for ${paths.join(", ")}; repository checks only`,
+      );
+    else if (repositoryPaths.length)
+      return {
+        ...minimalPlan(withContract("Repository checks")),
+        tests: testMatrix(shards.tests, new Set(contractTests)),
+        lightweight: true,
+      };
+  }
+  const propagated = [...tests].filter((name) => !owners.has(name)).sort();
+  if (propagated.length)
+    notes.push(`Dependency propagation tests ${propagated.join(", ")}`);
+  for (const name of contractTests) tests.add(name);
   const packagesFor = (names) =>
     [
       ...new Set(
@@ -343,37 +360,11 @@ function select() {
       path,
     ),
   );
-  const matrix = (entries) => ({
-    include: entries.flatMap((entry) => {
-      const selected = [...tests].filter((name) =>
-        matchesFilter(name, entry.filter),
-      );
-      if (
-        files.length &&
-        entry.vitestShard &&
-        !entry.vitestShard.startsWith("1/")
-      )
-        return [];
-      return selected.length === 0
-        ? []
-        : [
-            {
-              ...entry,
-              ...(files.length ? { vitestShard: "", testFiles: files } : {}),
-              mobile: selected.includes("@bb/mobile"),
-              filter: selected
-                .sort()
-                .map((name) => `--filter=${name}`)
-                .join(" "),
-            },
-          ];
-    }),
-  });
   return {
-    tests: matrix(shards.tests),
+    tests: testMatrix(shards.tests, tests, files, manifests[0]?.name),
     "windows-tests":
       !uiOnly && windowsAffected
-        ? matrix(shards["windows-tests"])
+        ? testMatrix(shards["windows-tests"], tests, files, manifests[0]?.name)
         : { include: [] },
     foundation:
       !uiOnly &&
@@ -406,11 +397,12 @@ function select() {
     renderInvariants: !narrow && paths.some(touchesRenderedClient),
     buildFilters: filtersFor(buildPackages),
     staticFilters: filtersFor(staticPackages),
-    reason: explain(
+    reason: withContract(
       narrow
         ? "Fast owner checks"
-        : `Affected checks for ${paths.length} changed paths`,
+        : `Affected checks for ${paths.length + repositoryPaths.length} changed paths`,
     ),
+    ...(notes.length ? { notes } : {}),
   };
 }
 
@@ -425,8 +417,9 @@ try {
   process.stdout.write(`${JSON.stringify({ ...selection, queryFunctions })}\n`);
 } catch (error) {
   console.error(
-    `Change selection unavailable; running full CI: ${error instanceof Error ? error.message : String(error)}`,
+    error instanceof CiSelectionError
+      ? error.message
+      : `CI_EVIDENCE_INVALID\n${error instanceof Error ? error.message : String(error)}\nFix the Turbo query or checkout, then retry. Do not edit path mappings for this error.`,
   );
-  const fallback = values.full ? full : { ...full, packagingMacos: false };
-  process.stdout.write(`${JSON.stringify(fallback)}\n`);
+  process.exitCode = 1;
 }

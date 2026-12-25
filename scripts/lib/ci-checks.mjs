@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve, matchesGlob } from "node:path";
+import { isBbBoxPath } from "./ci-paths.mjs";
 
 export const FORK_MAINTENANCE_PATTERNS = [
   "scripts/**",
@@ -13,11 +14,6 @@ export const FORK_MAINTENANCE_PATTERNS = [
   "pnpm-*.yaml",
   "turbo.json",
 ];
-
-const BB_BOX_PATTERN = /^(?:bb-box\/|\.github\/workflows\/bb-box\.yml$)/u;
-
-const PROSE_PATTERN =
-  /^(?:README|CONTRIBUTING|GLOSSARY|AGENTS|CLAUDE|scripts\/safari\/README|docs\/(?:adr\/[^/]+|migration\/[^/]+|plugin-compatibility[^/]*|ROADMAP|VISION|DEVELOPMENT|ci-performance|windows-ci|debugging-and-qa|filing-issues|feature-index|fork-maintenance|cli-guide-and-skill))\.md$/u;
 
 export const REQUIRED_ACTIONS_JOBS = [
   "plan",
@@ -88,31 +84,12 @@ export function dedupeTestShards(entries) {
 }
 
 export function touchesBbBox(changedFiles) {
-  return changedFiles.some((file) => BB_BOX_PATTERN.test(file));
+  return changedFiles.some(isBbBoxPath);
 }
 
 export function touchesForkMaintenance(changedFiles) {
   return changedFiles.some((file) =>
     FORK_MAINTENANCE_PATTERNS.some((pattern) => matchesGlob(file, pattern)),
-  );
-}
-
-export function isProseOnly(changedFiles) {
-  const workspace = changedFiles.filter((file) => !BB_BOX_PATTERN.test(file));
-  return (
-    workspace.length > 0 &&
-    workspace.every(
-      (file) =>
-        PROSE_PATTERN.test(file) ||
-        file.startsWith(".bb/skills/") ||
-        file.startsWith("scripts/daily-security") ||
-        file.startsWith("scripts/upstream-review") ||
-        file.startsWith("scripts/ci-status") ||
-        file.startsWith("scripts/local-ci") ||
-        file.startsWith("scripts/local-release") ||
-        file.startsWith("scripts/fork-cutover") ||
-        file === "scripts/run-resource-isolated",
-    )
   );
 }
 
@@ -552,6 +529,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
           "scripts/ci-docker.test.mjs",
           "scripts/resource-runtime.test.mjs",
           "scripts/check-i18n.test.mjs",
+          "scripts/ci-mappings.test.mjs",
         ]),
       semantic: semanticCheck({
         scripts: [
@@ -569,6 +547,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
           "scripts/ci-docker.test.mjs",
           "scripts/resource-runtime.test.mjs",
           "scripts/check-i18n.test.mjs",
+          "scripts/ci-mappings.test.mjs",
         ],
       }),
     }),
@@ -664,7 +643,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
           [
             "node scripts/check-format.mjs",
             "bash -n scripts/daily-security",
-            "pnpm exec oxlint scripts/daily-security.test.mjs scripts/upstream-review{,.test}.mjs scripts/ci-status{,.test}.mjs scripts/local-ci{,.test}.mjs scripts/local-release{,.test}.mjs scripts/ci-checks{,.test}.mjs scripts/ci-parity{,.test}.mjs scripts/ci-queue{,.test}.mjs scripts/ci-receipts{,.test}.mjs scripts/ci-check-runner{,.test}.mjs scripts/ci-docker{,.test}.mjs scripts/ci-image.mjs scripts/check-i18n{,.test}.mjs",
+            "pnpm exec oxlint scripts/daily-security.test.mjs scripts/upstream-review{,.test}.mjs scripts/ci-status{,.test}.mjs scripts/local-ci{,.test}.mjs scripts/local-release{,.test}.mjs scripts/ci-checks{,.test}.mjs scripts/ci-parity{,.test}.mjs scripts/ci-queue{,.test}.mjs scripts/ci-receipts{,.test}.mjs scripts/ci-check-runner{,.test}.mjs scripts/ci-docker{,.test}.mjs scripts/ci-image.mjs scripts/check-i18n{,.test}.mjs scripts/check-ci-mappings.mjs scripts/lib/ci-paths.mjs scripts/ci-mappings.test.mjs",
           ].join(" && "),
         ),
       semantic: semanticCheck({ scripts: ["standalone scripts lint"] }),
