@@ -3241,6 +3241,53 @@ describe("ComposerBox compact layout", () => {
     expect(getPromptEditorElement()).toBe(editor);
   });
 
+  it("keeps the expanded editor through a dictation rewrite and shrinks only after a stable deletion", () => {
+    vi.useFakeTimers();
+    try {
+      const props = createPromptBoxProps({
+        compact: { when: "single-line", placeholder: "Follow up" },
+      });
+      const box = (value: string) => (
+        <ControlledComposerBox {...props} value={value} />
+      );
+      const view = render(box("first\nsecond"));
+      const editor = getPromptEditorElement();
+      act(() => editor.focus());
+      const compact = () => editor.closest("[data-promptbox-compact]");
+      view.rerender(box(""));
+      act(() => vi.advanceTimersByTime(34));
+      expect(editor.textContent).toBe("");
+      expect(compact()).toBeNull();
+      view.rerender(box("corrected\ntext"));
+      act(() => vi.advanceTimersByTime(350));
+      expect(compact()).toBeNull();
+      expect(document.activeElement).toBe(editor);
+      view.rerender(box("short"));
+      act(() => vi.advanceTimersByTime(299));
+      expect(compact()).toBeNull();
+      act(() => vi.advanceTimersByTime(1));
+      expect(compact()).not.toBeNull();
+      expect(editor.textContent).toBe("short");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("returns to compact immediately when sending clears the draft", () => {
+    const props = createPromptBoxProps({
+      compact: { when: "single-line", placeholder: "Follow up" },
+    });
+    const view = render(
+      <ControlledComposerBox {...props} value={"first\nsecond"} />,
+    );
+    const editor = getPromptEditorElement();
+    fireEvent.keyDown(editor, { key: "Enter" });
+    expect(props.onSubmit).toHaveBeenCalledOnce();
+    expect(editor.closest("[data-promptbox-compact]")).toBeNull();
+    view.rerender(<ControlledComposerBox {...props} value="" />);
+    expect(editor.closest("[data-promptbox-compact]")).not.toBeNull();
+  });
+
   it("uses voice as the primary action for an empty coarse-pointer prompt", () => {
     const restoreMatchMedia = mockPointerCoarse(true);
     try {

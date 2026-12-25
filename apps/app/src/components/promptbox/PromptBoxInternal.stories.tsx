@@ -783,7 +783,15 @@ function WithSkillPillRow() {
   );
 }
 
-function WithLiveSkillsRow() {
+export function CompactSkills() {
+  return (
+    <div className="mx-auto max-w-3xl px-4 pt-[60vh]">
+      <WithLiveSkillsRow compact />
+    </div>
+  );
+}
+
+function WithLiveSkillsRow({ compact = false }: { compact?: boolean }) {
   const { value, mentionRanges, onChange } = useControlledValue("");
   return (
     <StoryComposerSearchProvider
@@ -808,9 +816,17 @@ function WithLiveSkillsRow() {
         mentionRanges={mentionRanges}
         onChange={onChange}
         onSubmit={noop}
+        compact={
+          compact
+            ? {
+                when: "single-line",
+                placeholder: "Type / to insert a skill or command",
+              }
+            : undefined
+        }
         placeholder="Type / to insert a skill or command"
         typeahead={makeTypeahead({ commandTriggers: ["/"] })}
-        mentionMenuPlacement="bottom"
+        mentionMenuPlacement={compact ? "top" : "bottom"}
         attachments={makeAttachments()}
         history={baseHistory}
         submission={makeSubmission()}
