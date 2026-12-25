@@ -3516,7 +3516,7 @@ export function PromptBoxInternal({
       }}
       className={cn(
         "group/promptbox relative w-full rounded-xl border border-border bg-background shadow-lift",
-        showCompactLayout && "overflow-hidden",
+        showCompactLayout && !composerMenuOpen && "overflow-hidden",
       )}
     >
       <input
@@ -3554,6 +3554,7 @@ export function PromptBoxInternal({
           className={cn(
             "min-h-0 overflow-hidden transition-opacity duration-[180ms] motion-reduce:transition-none",
             showCompactLayout && "relative flex h-12 items-center",
+            showCompactLayout && composerMenuOpen && "overflow-visible",
             showVoiceActionGroup && "pointer-events-none",
           )}
         >
