@@ -1030,12 +1030,16 @@ export function ModelReasoningPicker({
     el?.scrollIntoView({ block: "nearest" });
   }, [highlightedIndex, navId]);
 
-  const providerIcon = ProviderIcon ? (
-    <ProfileIcon badge={selectedProvider?.profileBadge}>
-      <ProviderIcon className="size-4 shrink-0" />
-    </ProfileIcon>
-  ) : null;
-  const triggerIcon = hasSelectedModel || modelIsLoading ? providerIcon : null;
+  const renderProviderIcon = (size: string) =>
+    ProviderIcon ? (
+      <ProfileIcon badge={selectedProvider?.profileBadge}>
+        <ProviderIcon className={size} />
+      </ProfileIcon>
+    ) : null;
+  const triggerIcon =
+    hasSelectedModel || modelIsLoading
+      ? renderProviderIcon("size-4 shrink-0")
+      : null;
   const triggerTitleModelLabel = showLoadingTrigger
     ? t("loadingModelsTrigger")
     : selectedModelLoadFailed
@@ -1084,7 +1088,12 @@ export function ModelReasoningPicker({
       )}
     >
       <span title={triggerTitle} data-model-picker-icon="" className="hidden">
-        {providerIcon ?? <Icon name="MessageSquare" className="size-4" />}
+        {renderProviderIcon("!size-3.5 max-md:pointer-coarse:!size-4") ?? (
+          <Icon
+            name="MessageSquare"
+            className="!size-3.5 max-md:pointer-coarse:!size-4"
+          />
+        )}
       </span>
       <span className={OPTION_TRIGGER_CONTENT_CLASS_NAME} title={triggerTitle}>
         {showLoadingTrigger ? (

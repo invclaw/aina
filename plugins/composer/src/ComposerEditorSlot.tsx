@@ -81,7 +81,7 @@ export function ComposerEditorSlot({
           data-promptbox-editor-content=""
           data-promptbox-compact-content={isCompactLayout ? "" : undefined}
           className={cn(
-            "h-full min-h-full",
+            (!fitDraft || isCompactLayout) && "h-full min-h-full",
             isCompactLayout && "flex items-center",
             "[&_.ProseMirror]:min-h-full [&_.ProseMirror]:outline-none",
             !fitDraft && "[&_.ProseMirror]:leading-[1.7]",

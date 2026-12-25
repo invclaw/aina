@@ -3215,6 +3215,36 @@ describe("ComposerBox attachment previews", () => {
 });
 
 describe("ComposerBox compact layout", () => {
+  it.each<PromptTextMention["resource"]>([
+    { kind: "thread", threadId: "thr_review", label: "Review" },
+    {
+      kind: "path",
+      source: "workspace",
+      entryKind: "file",
+      path: "app.ts",
+      label: "app.ts",
+    },
+  ])("expands for a $kind mention until it is removed", async (resource) => {
+    const token = serializedTextForPromptMentionResource(resource);
+    const { changes } = renderPromptBox(token + " review", {
+      initialMentionRanges: [{ start: 0, end: token.length, resource }],
+      props: { compact: { when: "single-line", placeholder: "Follow up" } },
+    });
+    const element = getPromptEditorElement() as TiptapEditorHTMLElement;
+    await waitFor(() => expect(element.textContent).toContain(resource.label));
+    expect(element.closest("[data-promptbox-compact]")).toBeNull();
+
+    const editor = element.editor;
+    if (!editor) throw new Error("Editor was not mounted");
+    act(() => {
+      editor.commands.deleteRange({ from: 1, to: 3 });
+    });
+    await waitFor(() =>
+      expect(element.closest("[data-promptbox-compact]")).not.toBeNull(),
+    );
+    expect(latestChange(changes)).toEqual({ value: "review", mentions: [] });
+  });
+
   it("keeps a focused single line compact, expands for a newline and shrinks on deletion", async () => {
     const props = createPromptBoxProps({
       compact: { when: "single-line", placeholder: "Follow up" },
@@ -3239,6 +3269,61 @@ describe("ComposerBox compact layout", () => {
       expect(editor.closest("[data-promptbox-compact]")).not.toBeNull(),
     );
     expect(getPromptEditorElement()).toBe(editor);
+  });
+
+  it("keeps the expanded editor through a dictation rewrite and shrinks only after a stable deletion", () => {
+    vi.useFakeTimers();
+    try {
+      const props = createPromptBoxProps({
+        compact: { when: "single-line", placeholder: "Follow up" },
+      });
+      const box = (value: string) => (
+        <ControlledComposerBox {...props} value={value} />
+      );
+      const view = render(box("first\nsecond"));
+      const editor = getPromptEditorElement();
+      act(() => editor.focus());
+      const compact = () => editor.closest("[data-promptbox-compact]");
+      view.rerender(box(""));
+      act(() => {
+        vi.advanceTimersByTime(34);
+      });
+      expect(editor.textContent).toBe("");
+      expect(compact()).toBeNull();
+      view.rerender(box("corrected\ntext"));
+      act(() => {
+        vi.advanceTimersByTime(350);
+      });
+      expect(compact()).toBeNull();
+      expect(document.activeElement).toBe(editor);
+      view.rerender(box("short"));
+      act(() => {
+        vi.advanceTimersByTime(299);
+      });
+      expect(compact()).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(compact()).not.toBeNull();
+      expect(editor.textContent).toBe("short");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("returns to compact immediately when sending clears the draft", () => {
+    const props = createPromptBoxProps({
+      compact: { when: "single-line", placeholder: "Follow up" },
+    });
+    const view = render(
+      <ControlledComposerBox {...props} value={"first\nsecond"} />,
+    );
+    const editor = getPromptEditorElement();
+    fireEvent.keyDown(editor, { key: "Enter" });
+    expect(props.onSubmit).toHaveBeenCalledOnce();
+    expect(editor.closest("[data-promptbox-compact]")).toBeNull();
+    view.rerender(<ControlledComposerBox {...props} value="" />);
+    expect(editor.closest("[data-promptbox-compact]")).not.toBeNull();
   });
 
   it("uses voice as the primary action for an empty coarse-pointer prompt", () => {
@@ -3714,6 +3799,41 @@ describe("ComposerBox compact layout", () => {
       });
       fireEvent.click(submit, { detail: 1 });
       expect(onSubmit).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["page", "other control"])(
+    "handles focus landing on the %s during an Enter submit",
+    async (target) => {
+      const onSubmit = vi.fn(() => {
+        if (target === "page") getPromptEditorElement().blur();
+        else screen.getByRole("searchbox").focus();
+      });
+      render(
+        <>
+          <input type="search" />
+          <ControlledComposerBox
+            {...createPromptBoxProps({
+              value: "Send this follow-up",
+              compact: { when: "single-line", placeholder: "Follow up" },
+              onSubmit,
+            })}
+          />
+        </>,
+      );
+      await waitForPromptFocus();
+      const editor = getPromptEditorElement();
+      fireEvent.keyDown(editor, { key: "Enter" });
+      expect(onSubmit).toHaveBeenCalledOnce();
+      await act(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          ),
+      );
+      expect(document.activeElement).toBe(
+        target === "page" ? editor : screen.getByRole("searchbox"),
+      );
     },
   );
 

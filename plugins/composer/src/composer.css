@@ -17,6 +17,11 @@
     white-space: nowrap !important;
   }
 
+  [data-promptbox-compact-content]
+    .ProseMirror[contenteditable]:has(.is-editor-empty) {
+    max-height: 1lh;
+  }
+
   [data-promptbox-compact-content] .ProseMirror[contenteditable] > *,
   [data-promptbox-compact-content]
     .ProseMirror[contenteditable]

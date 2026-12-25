@@ -294,8 +294,8 @@
   }
 
   [data-promptbox-compact] [data-model-picker-trigger] {
-    width: 2.5rem !important;
-    height: 2.75rem !important;
+    width: 2rem !important;
+    height: 2rem !important;
     justify-content: center !important;
     padding: 0 !important;
   }
@@ -373,6 +373,11 @@
   }
 
   @media (width < 48rem) and (pointer: coarse) {
+    [data-promptbox-compact] [data-model-picker-trigger] {
+      width: 2.5rem !important;
+      height: 2.5rem !important;
+    }
+
     [data-new-thread-footer] button {
       min-block-size: 2.75rem;
     }
