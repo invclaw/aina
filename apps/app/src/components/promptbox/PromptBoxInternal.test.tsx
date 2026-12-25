@@ -3215,6 +3215,36 @@ describe("ComposerBox attachment previews", () => {
 });
 
 describe("ComposerBox compact layout", () => {
+  it.each<PromptTextMention["resource"]>([
+    { kind: "thread", threadId: "thr_review", label: "Review" },
+    {
+      kind: "path",
+      source: "workspace",
+      entryKind: "file",
+      path: "app.ts",
+      label: "app.ts",
+    },
+  ])("expands for a $kind mention until it is removed", async (resource) => {
+    const token = serializedTextForPromptMentionResource(resource);
+    const { changes } = renderPromptBox(token + " review", {
+      initialMentionRanges: [{ start: 0, end: token.length, resource }],
+      props: { compact: { when: "single-line", placeholder: "Follow up" } },
+    });
+    const element = getPromptEditorElement() as TiptapEditorHTMLElement;
+    await waitFor(() => expect(element.textContent).toContain(resource.label));
+    expect(element.closest("[data-promptbox-compact]")).toBeNull();
+
+    const editor = element.editor;
+    if (!editor) throw new Error("Editor was not mounted");
+    act(() => {
+      editor.commands.deleteRange({ from: 1, to: 3 });
+    });
+    await waitFor(() =>
+      expect(element.closest("[data-promptbox-compact]")).not.toBeNull(),
+    );
+    expect(latestChange(changes)).toEqual({ value: "review", mentions: [] });
+  });
+
   it("keeps a focused single line compact, expands for a newline and shrinks on deletion", async () => {
     const props = createPromptBoxProps({
       compact: { when: "single-line", placeholder: "Follow up" },
