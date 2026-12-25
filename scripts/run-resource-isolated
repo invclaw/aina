@@ -199,11 +199,16 @@ if [[ -n "${BB_FORK_CGROUP_PLAN:-}" ]]; then
   slice_args=(--slice-inherit)
 fi
 
+expand_args=()
+if [[ "$(systemd-run --help)" == *--expand-environment* ]]; then
+  expand_args=(--expand-environment=no)
+fi
+
 nice_level=5
 inherited_nice="$(nice)"
 if (( inherited_nice > nice_level )); then nice_level="$inherited_nice"; fi
 
-systemd-run --user --scope --collect --quiet "${slice_args[@]}" \
+systemd-run --user --scope --collect --quiet "${expand_args[@]}" "${slice_args[@]}" \
   --unit="${unit_name}" \
   --description='BB local verification resource boundary' \
   --nice="$nice_level" \
