@@ -1,5 +1,8 @@
 import type { CompletedTurnDisplay } from "@bb/domain";
-import type { TimelineTurnRow } from "@bb/server-contract";
+import type {
+  TimelineAssistantMessagePhase,
+  TimelineTurnRow,
+} from "@bb/server-contract";
 import { groupCompletedTurnMessages } from "./completed-turn-grouping.js";
 import type {
   EventProjection,
@@ -10,6 +13,7 @@ import type {
 interface TimelineMessagePlan {
   kind: "message";
   message: EventProjectionMessage;
+  assistantPhase: TimelineAssistantMessagePhase;
 }
 
 interface TimelineSummaryPlan {
@@ -20,8 +24,11 @@ interface TimelineSummaryPlan {
 
 export type TimelineRowPlan = TimelineMessagePlan | TimelineSummaryPlan;
 
-function messagePlan(message: EventProjectionMessage): TimelineMessagePlan {
-  return { kind: "message", message };
+function messagePlan(
+  message: EventProjectionMessage,
+  assistantPhase: TimelineAssistantMessagePhase,
+): TimelineMessagePlan {
+  return { kind: "message", message, assistantPhase };
 }
 
 function planTurn(
@@ -29,12 +36,19 @@ function planTurn(
   completedTurnDisplay: CompletedTurnDisplay,
   rowIdPrefix: string,
 ): TimelineRowPlan[] {
-  if (
-    turn.status === "pending" ||
-    turn.completedAt === null ||
-    completedTurnDisplay === "flat"
-  ) {
-    return (turn.messages ?? []).map(messagePlan);
+  if (turn.status === "pending" || turn.completedAt === null) {
+    return (turn.messages ?? []).map((message) =>
+      messagePlan(message, "in-progress"),
+    );
+  }
+  if (completedTurnDisplay === "flat") {
+    const terminalMessageId = turn.terminalMessage?.id;
+    return (turn.messages ?? []).map((message) =>
+      messagePlan(
+        message,
+        message.id === terminalMessageId ? "final" : "commentary",
+      ),
+    );
   }
 
   const { summaryItems, terminalMessages, trailingMessages } =
@@ -42,7 +56,7 @@ function planTurn(
   const plan: TimelineRowPlan[] = [];
   for (const item of summaryItems) {
     if (item.kind === "ungrouped-message") {
-      plan.push(messagePlan(item.message));
+      plan.push(messagePlan(item.message, "commentary"));
       continue;
     }
     if (item.summaryCount === 0 && item.sourceMessages.length === 0) continue;
@@ -90,8 +104,8 @@ function planTurn(
     });
   }
   plan.push(
-    ...terminalMessages.map(messagePlan),
-    ...trailingMessages.map(messagePlan),
+    ...terminalMessages.map((message) => messagePlan(message, "final")),
+    ...trailingMessages.map((message) => messagePlan(message, "commentary")),
   );
   return plan;
 }
@@ -103,7 +117,7 @@ export function planTimelineRows(
 ): TimelineRowPlan[] {
   return projection.entries.flatMap((entry) =>
     entry.kind === "projected-message"
-      ? [messagePlan(entry.message)]
+      ? [messagePlan(entry.message, "final")]
       : planTurn(entry.turn, completedTurnDisplay, rowIdPrefix),
   );
 }

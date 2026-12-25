@@ -130,6 +130,7 @@ export default definePluginApp((app) => {
     experimental_useData: useForkable,
     experimental_item: (input) =>
       input.message.role === "assistant" &&
+      input.message.experimental_turnCompleted === true &&
       input.composer !== null &&
       input.data
         ? {

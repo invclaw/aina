@@ -4258,6 +4258,13 @@ export interface ThreadChatMessageReference {
    */
   experimental_settled: boolean;
   /**
+   * Whether the turn containing this assistant message has completed (a
+   * `turn/completed` event was recorded), so `sourceSeqEnd` can anchor a
+   * provider-history fork. `null` for user messages. Experimental: see
+   * docs/api_to_audit.md.
+   */
+  experimental_turnCompleted: boolean | null;
+  /**
    * The files the user attached to the message, in the shape
    * `PluginComposerApi.replace` takes, so they can be added to a draft as
    * bb's Add to chat does with `experimental_appendQuoteToDraft`. Empty for

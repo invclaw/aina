@@ -51,6 +51,7 @@ function assistantRow(
     id: `thread-1:assistant:${seq}`,
     kind: "conversation",
     role: "assistant",
+    phase: "final",
     threadId: "thread-1",
     turnId: "turn-1",
     sourceSeqStart: seq,

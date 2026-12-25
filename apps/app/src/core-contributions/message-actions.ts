@@ -218,7 +218,10 @@ export default definePluginApp((app) => {
     experimental_order: 10,
     experimental_useData: useForkable,
     experimental_item: ({ message, composer, data: forkable, sdk, navigate }) =>
-      message.role !== "assistant" || composer === null || !forkable
+      message.role !== "assistant" ||
+      message.experimental_turnCompleted !== true ||
+      composer === null ||
+      !forkable
         ? null
         : {
             label: tMessageAction("forkIntoNewThread"),

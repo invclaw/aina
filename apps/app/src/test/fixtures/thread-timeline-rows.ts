@@ -3,6 +3,7 @@ import type {
   TimelineActivityIntent,
   TimelineApprovalStatus,
   TimelineApprovalWorkRow,
+  TimelineAssistantMessagePhase,
   TimelineCommandWorkRow,
   TimelineExtensionWorkRow,
   TimelinePlanStepsWorkRow,
@@ -56,6 +57,7 @@ interface ConversationRowArgs extends RowBaseOverrideArgs {
   attachments?: TimelineConversationAttachments | null;
   id?: string;
   initiator?: ThreadTurnInitiator;
+  phase?: TimelineAssistantMessagePhase;
   role?: TimelineConversationRow["role"];
   senderThreadId?: string | null;
   seq?: number;
@@ -451,6 +453,7 @@ export function conversationRow({
   createdAt,
   id = DEFAULT_CONVERSATION_ID,
   initiator,
+  phase = "final",
   role = "assistant",
   senderThreadId,
   seq,
@@ -505,6 +508,7 @@ export function conversationRow({
     kind: "conversation",
     messageSeq: rowBase.sourceSeqEnd,
     role,
+    phase,
     text,
     attachments,
     turnRequest: null,

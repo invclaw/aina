@@ -62,6 +62,7 @@ function coreActions(text: string, streaming: boolean) {
         sourceSeqEnd: 1,
         experimental_messageSeq: 1,
         experimental_settled: !streaming,
+        experimental_turnCompleted: !streaming,
         experimental_attachments: [],
         experimental_imageUrls: [],
       },

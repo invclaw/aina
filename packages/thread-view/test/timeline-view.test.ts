@@ -59,6 +59,7 @@ function assistantRow({
     kind: "conversation",
     messageSeq: overrides.sourceSeqEnd ?? 1,
     role: "assistant",
+    phase: "final",
     text,
     attachments: null,
     turnRequest: null,
