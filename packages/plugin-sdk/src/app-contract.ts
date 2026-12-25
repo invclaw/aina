@@ -3819,14 +3819,15 @@ export interface ExperimentalComposerInput {
   onCollapse?(): void;
   /**
    * When to show the box's one-line compact form, with `placeholder`;
-   * absent, never. `"always"`: the host collapsed the box, on compact
+   * absent, never. `"single-line"`: fit the draft beside the controls until it wraps.
+   * `"always"`: the host collapsed the box, on compact
    * viewports or after `onCollapse`. `"narrow"`: only while the thread pane
    * is short or its column narrow, which bb signals in CSS so it applies
    * without a render; style that form under
    * `@container follow-up-composer style(--follow-up-composer-container-compact: true)`.
    * Report the form the box shows in `editor.state.layout`.
    */
-  compact?: { when: "always" | "narrow"; placeholder: string };
+  compact?: { when: "always" | "narrow" | "single-line"; placeholder: string };
   history?: ExperimentalComposerHistory;
   voice?: ExperimentalComposerVoice;
 }

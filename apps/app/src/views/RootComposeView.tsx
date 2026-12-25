@@ -1445,7 +1445,7 @@ function RootComposeSurface({
   const promptBox = renderPromptBox({
     id: "root-compose-prompt",
     autoFocus: !isProviderCliBlocked,
-    mentionMenuPlacement: isCompactViewport ? "top" : "bottom",
+    mentionMenuPlacement: "top",
     banner: promptBanner,
     blocker:
       blockingProviderCliStatus === null

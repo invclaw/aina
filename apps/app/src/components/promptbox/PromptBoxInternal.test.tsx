@@ -3215,6 +3215,32 @@ describe("ComposerBox attachment previews", () => {
 });
 
 describe("ComposerBox compact layout", () => {
+  it("keeps a focused single line compact, expands for a newline and shrinks on deletion", async () => {
+    const props = createPromptBoxProps({
+      compact: { when: "single-line", placeholder: "Follow up" },
+      executionControls: <button type="button">Choose model</button>,
+    });
+    const box = (value: string) => (
+      <ControlledComposerBox {...props} value={value} />
+    );
+    const view = render(box("hello"));
+    const editor = getPromptEditorElement();
+    act(() => editor.focus());
+    expect(screen.getByText("Choose model")).toBeTruthy();
+    expect(editor.closest("[data-promptbox-compact]")).not.toBeNull();
+    view.rerender(box("hello\nworld"));
+    await waitFor(() =>
+      expect(editor.closest("[data-promptbox-compact]")).toBeNull(),
+    );
+    expect(getPromptEditorElement()).toBe(editor);
+    expect(screen.getByText("Choose model")).toBeTruthy();
+    view.rerender(box("hello"));
+    await waitFor(() =>
+      expect(editor.closest("[data-promptbox-compact]")).not.toBeNull(),
+    );
+    expect(getPromptEditorElement()).toBe(editor);
+  });
+
   it("uses voice as the primary action for an empty coarse-pointer prompt", () => {
     const restoreMatchMedia = mockPointerCoarse(true);
     try {

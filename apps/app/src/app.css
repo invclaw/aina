@@ -293,6 +293,23 @@
     }
   }
 
+  [data-promptbox-compact] [data-model-picker-trigger] {
+    width: 2.5rem !important;
+    height: 2.75rem !important;
+    justify-content: center !important;
+    padding: 0 !important;
+  }
+
+  [data-promptbox-compact]
+    [data-model-picker-trigger]
+    > :not([data-model-picker-icon]) {
+    display: none !important;
+  }
+
+  [data-promptbox-compact] [data-model-picker-icon] {
+    display: inline-flex !important;
+  }
+
   [data-promptbox-compact-label] {
     display: none;
     min-inline-size: 0;
@@ -443,17 +460,6 @@
 
 :root[data-touch-text-selection] [data-touch-selection-passthrough] {
   pointer-events: none;
-}
-
-@container follow-up-composer style(--follow-up-composer-container-compact: true) {
-  [data-follow-up-composer]:not([data-follow-up-composer-footer-visible])
-    [data-follow-up-composer-footer] {
-    min-height: 0;
-    max-height: 0;
-    margin-top: 0;
-    opacity: 0;
-    pointer-events: none;
-  }
 }
 
 @layer base {

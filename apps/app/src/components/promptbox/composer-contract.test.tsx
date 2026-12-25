@@ -270,7 +270,6 @@ function followUpSurface({
         pluginComposerHost={host}
         pluginComposerScope={scope}
         suppressPluginComposerCustomizations={!customizable}
-        collapseResetKey={name}
         preferExpanded={inline}
         isPrimaryComposer={primary}
         showScrollToBottomButton={false}
@@ -891,7 +890,8 @@ describe.each(SURFACES)(
     });
 
     it("shows plus rows in scope, and each opens its popup in this composer", async () => {
-      renderSurface(surface);
+      const { store } = renderSurface(surface);
+      act(() => store.setText(INITIAL_TEXT + "\nmore", []));
       await composerBox();
       const rows = await openMenuRows("Prompt actions");
       expect(rows).toContain("Everywhere plus row");
@@ -905,7 +905,8 @@ describe.each(SURFACES)(
         ? "mounts send rows, banners and actions in scope"
         : "mounts no send rows, banners or actions",
       async () => {
-        renderSurface(surface);
+        const { store } = renderSurface(surface);
+        act(() => store.setText(INITIAL_TEXT + "\nmore", []));
         await composerBox();
         const expected = surface.customizable ? ["Everywhere"] : [];
         await waitFor(() =>
@@ -1014,7 +1015,13 @@ it("clears the thread draft through the official composer plus menu", async () =
   const { store } = renderSurface(SURFACES[0]);
   await composerBox();
   expect(store.draft().text).toBe(INITIAL_TEXT);
+  expect(screen.queryByRole("button", { name: "Prompt actions" })).toBeNull();
+  expect(document.querySelector("[data-follow-up-composer-footer]")).toBeNull();
+  act(() => store.setText(INITIAL_TEXT + "\nmore", []));
   const rows = await openMenuRows("Prompt actions");
+  expect(
+    document.querySelector("[data-follow-up-composer-footer]"),
+  ).not.toBeNull();
   expect(rows.filter((label) => label.includes("Clear all"))).toHaveLength(1);
   fireEvent.click(screen.getByText("Clear all"));
   await waitFor(() =>
@@ -1028,10 +1035,11 @@ it("clears the thread draft through the official composer plus menu", async () =
 
 it("prevents clearing a draft while files are still being added", async () => {
   await registerComposerPlugin();
-  const { setAttachments } = renderSurface(SURFACES[0], {
+  const { setAttachments, store } = renderSurface(SURFACES[0], {
     ...CONTRACT_ATTACHMENTS,
     isAttaching: true,
   });
+  act(() => store.setText(INITIAL_TEXT + "\nmore", []));
   await openMenuRows("Prompt actions");
   expect(menuRow("Clear all").getAttribute("aria-disabled")).toBe("true");
   setAttachments({ ...CONTRACT_ATTACHMENTS, isAttaching: false });

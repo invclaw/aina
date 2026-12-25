@@ -570,7 +570,6 @@ interface RowConfig {
   compactBeforeSend?: CompactBeforeSendOffer | null;
   stack?: ReactNode | null;
   queuedMessages?: readonly ThreadQueuedMessage[];
-  collapseResetKey?: string;
   hideComposer?: boolean;
   execution?: ExecutionControlsProps;
   permission?: RowPermission;
@@ -611,7 +610,6 @@ function Row({
   compactBeforeSend = null,
   stack = null,
   queuedMessages: initialQueuedMessages,
-  collapseResetKey = "thr_demo",
   hideComposer = false,
   execution = baseExecution,
   permission = basePermission,
@@ -702,7 +700,6 @@ function Row({
                 permissionReadOnly
                 promptActions={promptActions}
                 typeahead={typeaheadBase}
-                collapseResetKey={`${collapseResetKey}:queued-message`}
                 isPrimaryComposer={false}
                 showScrollToBottomButton={false}
               />
@@ -719,7 +716,6 @@ function Row({
       resolvedCompactPlaceholder,
       resolvedPlaceholder,
       threadRuntimeDisplayStatus,
-      collapseResetKey,
     ],
   );
   const queueElement =
@@ -795,7 +791,6 @@ function Row({
         executionReadOnly={readOnly}
         permissionReadOnly={readOnly}
         typeahead={typeaheadBase}
-        collapseResetKey={collapseResetKey}
       />
     </PromptStage>
   );

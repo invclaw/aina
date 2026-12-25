@@ -260,7 +260,6 @@ interface InlineDraftComposerOptions {
   textEffects: FollowUpPromptBoxProps["textEffects"];
   threadRuntimeDisplayStatus: FollowUpComposerProps["threadRuntimeDisplayStatus"];
   typeahead: FollowUpPromptBoxProps["typeahead"];
-  collapseResetKey: string;
 }
 
 function buildInlineDraftComposer(options: InlineDraftComposerOptions) {
@@ -302,7 +301,6 @@ function buildInlineDraftComposer(options: InlineDraftComposerOptions) {
       permissionReadOnly={options.permissionReadOnly}
       typeahead={options.typeahead}
       promptActions={options.promptActions}
-      collapseResetKey={options.collapseResetKey}
       preferExpanded
       focusEndKey={`${options.focusSessionKey}:${options.editFocusNonce}`}
       isPrimaryComposer={false}
@@ -2089,7 +2087,6 @@ export function ThreadDetailPromptArea({
         textEffects: queuedComposerTextEffects,
         threadRuntimeDisplayStatus: runtimeDisplayStatus,
         typeahead: inlineTypeaheadConfig,
-        collapseResetKey: `queued-message:${queuedMessageId}`,
       }),
     };
     return inlineEditor;
@@ -2234,7 +2231,6 @@ export function ThreadDetailPromptArea({
           textEffects: sentMessageComposerTextEffects,
           threadRuntimeDisplayStatus: runtimeDisplayStatus,
           typeahead: inlineTypeaheadConfig,
-          collapseResetKey: `sent-message:${operationId}`,
         })}
       </InlineMessageEditorFrame>,
       hostElement,
@@ -2496,7 +2492,6 @@ export function ThreadDetailPromptArea({
       voiceDraft={promptDraft}
       pluginComposerScope={normalPluginComposerHost.scope}
       textEffects={promptTextEffects}
-      collapseResetKey={thread.id}
       focusEndKey={bottomFocusEndKey}
       environmentSummary={environmentSummary}
       compactEnvironmentSummary={compactEnvironmentSummary}
