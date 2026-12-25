@@ -55,11 +55,42 @@ function circularHueDistance(a: number, b: number): number {
   return Math.min(diff, 360 - diff);
 }
 
-export function computeProviderProfileHues(
+export interface ProfileBadge {
+  text: string;
+  hue: number;
+}
+
+function profileLabels(group: readonly ProviderProfileTabDescriptor[]) {
+  const names = group.map(({ displayName }) => {
+    const name = displayName.split(" · ").at(-1)?.trim() || displayName;
+    return (
+      name.match(/\d{1,2}$/u)?.[0] ??
+      (name.toUpperCase().match(/[\p{L}\p{N}]/gu) ?? []).join("")
+    );
+  });
+  const used = new Set<string>();
+  let next = 1;
+  return names.map((name) => {
+    const [first, second] = Array.from(name);
+    const duplicate =
+      first && names.some((other) => other !== name && other.startsWith(first));
+    let text =
+      duplicate && second && /^[A-Z]$/u.test(first) ? first + second : first;
+    if (/^\d+$/u.test(name)) text = name;
+    if (!text || used.has(text)) {
+      while (used.has(String(next)) || names.includes(String(next))) next++;
+      text = String(next++);
+    }
+    used.add(text);
+    return text;
+  });
+}
+
+export function computeProviderProfileBadges(
   providers: readonly ProviderProfileTabDescriptor[],
   visibleProviderIds?: ReadonlySet<string>,
   customIconSlots: readonly ProviderProfileIconSlot[] = [],
-): Map<string, number> {
+): Map<string, ProfileBadge> {
   const slotComponentIds = new Map<unknown, number>();
   const groups = new Map<string, ProviderProfileTabDescriptor[]>();
 
@@ -73,8 +104,13 @@ export function computeProviderProfileHues(
         slotComponentIds.set(slot.icon, componentId);
       }
       key = `slot:${componentId}`;
-    } else if (provider.logoUrl != null && provider.logoUrl.length > 0) {
-      key = `${provider.pluginId ?? ""}:logo:${normalizeLogoKey(provider.logoUrl)}`;
+    } else if (provider.logoUrl) {
+      const path = normalizeLogoKey(provider.logoUrl);
+      const baseName = provider.displayName.split(" · ")[0];
+      key =
+        provider.pluginId && path.startsWith("/api/v1/system/providers/")
+          ? `${provider.pluginId}:name:${baseName}`
+          : `${provider.pluginId ?? ""}:logo:${path}`;
     } else if (provider.icon?.glyph) {
       key = `${provider.pluginId ?? ""}:glyph:${provider.icon.glyph}`;
     } else {
@@ -87,7 +123,7 @@ export function computeProviderProfileHues(
     groups.set(key, group);
   }
 
-  const hues = new Map<string, number>();
+  const badges = new Map<string, ProfileBadge>();
   for (const group of groups.values()) {
     if (group.length < 2) continue;
     const visibleCount =
@@ -97,11 +133,10 @@ export function computeProviderProfileHues(
             .length;
     if (visibleCount < 2) continue;
 
-    const assigned = new Map<string, number>();
+    const sorted = [...group].sort((a, b) => a.id.localeCompare(b.id));
+    const labels = profileLabels(sorted);
     const used: number[] = [];
-    for (const provider of [...group].sort((a, b) =>
-      a.id.localeCompare(b.id),
-    )) {
+    for (const [index, provider] of sorted.entries()) {
       let hue = hashProviderIdToHue(provider.id);
       for (
         let attempt = 0;
@@ -115,19 +150,12 @@ export function computeProviderProfileHues(
         hue = (hue + GOLDEN_ANGLE_STEP_DEGREES) % 360;
       }
       used.push(hue);
-      assigned.set(provider.id, hue);
-    }
-
-    for (const [providerId, hue] of assigned) {
-      if (
-        visibleProviderIds === undefined ||
-        visibleProviderIds.has(providerId)
-      ) {
-        hues.set(providerId, hue);
+      if (!visibleProviderIds || visibleProviderIds.has(provider.id)) {
+        badges.set(provider.id, { hue, text: labels[index]! });
       }
     }
   }
-  return hues;
+  return badges;
 }
 
 export function createProviderProfileTintStyle(

@@ -332,7 +332,7 @@ await ModelReasoningMenu.preload();
 
 describe("ModelReasoningPicker", () => {
   it.each([false, true])(
-    "renders icon-only provider tabs with full hover titles and profile tints when icons are present (compact=%s)",
+    "shows profile badges and full hover titles without labeling single icons (compact=%s)",
     async (compact) => {
       const SampleIcon = ({ className }: { className?: string }) => (
         <svg data-testid="provider-tab-svg" className={className} />
@@ -370,14 +370,14 @@ describe("ModelReasoningPicker", () => {
                 label: "Codex · Work",
                 pluginId: "provider-codex",
                 icon: SampleIcon,
-                profileHue: 120,
+                profileBadge: { text: "W", hue: 120 },
               },
               {
                 value: "codex-personal",
                 label: "Codex · Personal",
                 pluginId: "provider-codex",
                 icon: SampleIcon,
-                profileHue: 260,
+                profileBadge: { text: "P", hue: 260 },
               },
             ],
           });
@@ -400,29 +400,12 @@ describe("ModelReasoningPicker", () => {
           });
 
           expect(agyTab.textContent).toBe("");
-          expect(workTab.textContent).toBe("");
-          expect(personalTab.textContent).toBe("");
+          expect(workTab.textContent).toBe("W");
+          expect(personalTab.textContent).toBe("P");
           expect(agyTab.querySelector('[title="Antigravity"]')).not.toBeNull();
           expect(
-            agyTab.querySelector("[data-provider-profile-hue]"),
-          ).toBeNull();
-
-          const workTint = workTab.querySelector(
-            '[data-provider-profile-hue="120"]',
-          ) as HTMLElement | null;
-          const personalTint = personalTab.querySelector(
-            '[data-provider-profile-hue="260"]',
-          ) as HTMLElement | null;
-          expect(workTint?.classList.contains("bb-tint")).toBe(true);
-          expect(workTint?.style.getPropertyValue("--bb-tint-light")).toBe(
-            "oklch(0.48 0.17 120)",
-          );
-          expect(workTint?.style.getPropertyValue("--bb-tint-dark")).toBe(
-            "oklch(0.78 0.14 120)",
-          );
-          expect(personalTint?.style.getPropertyValue("--bb-tint-light")).toBe(
-            "oklch(0.48 0.17 260)",
-          );
+            workTab.querySelector('[title="Codex · Work"]'),
+          ).not.toBeNull();
 
           fireEvent.click(workTab);
           expect(onSelectedProviderChange).toHaveBeenCalledWith("codex-work");
@@ -1659,6 +1642,32 @@ describe("ModelReasoningPicker service tiers", () => {
       screen.getByRole("button", { name: "Provider, model and reasoning" }),
     );
   }
+
+  it("keeps the profile visible in both trigger layouts with fast mode enabled", () => {
+    renderPicker({
+      serviceTierOptions: [fast],
+      serviceTierValue: "fast",
+      pickerProviderOptions: [
+        {
+          value: "codex",
+          label: "Codex · 工作",
+          icon: () => <svg />,
+          profileBadge: { text: "工", hue: 120 },
+        },
+      ],
+    });
+    const trigger = screen.getByRole("button", {
+      name: "Provider, model and reasoning",
+    });
+    expect(trigger.querySelector("[data-model-picker-icon]")?.textContent).toBe(
+      "工",
+    );
+    expect(
+      trigger.querySelector(":scope > [title]:not([data-model-picker-icon])")
+        ?.textContent,
+    ).toContain("工");
+    expect(trigger.querySelector('[data-icon="Zap"]')).not.toBeNull();
+  });
 
   it("turns a single selected tier back to default", () => {
     const { onServiceTierChange } = renderPicker({

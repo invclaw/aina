@@ -828,6 +828,7 @@ function ThreadRowComponent({
                     <ProviderIcon
                       providerKind="agent"
                       provider={provider}
+                      profileProviders={providers}
                       className="size-3.5 max-md:pointer-coarse:size-4.5"
                     />
                   </span>

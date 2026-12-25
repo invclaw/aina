@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { makeProviderInfo } from "@bb/test-helpers/domain-fixtures";
 import { useState } from "react";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -304,4 +305,39 @@ it("allows a provider override to render another kind with the same id", () => {
   expect(
     view.container.querySelector('[data-cross-kind="machine"]'),
   ).not.toBeNull();
+});
+
+it("shows the profile badge only for agent icons with siblings", () => {
+  const profiles = ["工作", "个人"].map((name, index) =>
+    makeProviderInfo({
+      id: String(index),
+      displayName: `Codex · ${name}`,
+      logoUrl: "/codex.svg",
+      pluginId: "provider-codex",
+    }),
+  );
+  const view = render(
+    <ProviderIcon
+      providerKind="agent"
+      provider={profiles[0]!}
+      profileProviders={profiles}
+    />,
+  );
+  expect(view.container.textContent).toBe("工");
+  view.rerender(
+    <ProviderIcon
+      providerKind="agent"
+      provider={profiles[0]!}
+      profileProviders={profiles.slice(0, 1)}
+    />,
+  );
+  expect(view.container.textContent).toBe("");
+  view.rerender(
+    <ProviderIcon
+      providerKind="machine"
+      provider={profiles[0]!}
+      profileProviders={profiles}
+    />,
+  );
+  expect(view.container.textContent).toBe("");
 });
