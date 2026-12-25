@@ -206,4 +206,19 @@ describe("getProviderIconInfo", () => {
       "acp-unregistered",
     );
   });
+
+  it("forwards declared iconTint so callers stay color-consistent across providers", () => {
+    const info = getProviderIconInfo("agent", "claude-code", {
+      logoUrl: "/claude.svg",
+      strings: { iconTint: { light: "#D97757", dark: "#E38A6E" } },
+    });
+    const view = render(createElement(info.icon, { className: "size-4" }));
+    const root = view.container.querySelector<HTMLElement>(
+      "[data-provider-icon-color]",
+    );
+    expect(root?.className).toContain("bb-provider-tint");
+    expect(root?.style.getPropertyValue("--bb-tint-light")).toBe("#D97757");
+    expect(root?.style.getPropertyValue("--bb-tint-dark")).toBe("#E38A6E");
+    view.unmount();
+  });
 });

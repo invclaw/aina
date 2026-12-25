@@ -36,6 +36,9 @@ import { registerActiveComposerCandidate } from "@/lib/active-composer";
 import { expectNonmodalPicker } from "@/test/nonmodal-picker";
 import { CompactViewportOverrideProvider } from "@bb/shared-ui/hooks/use-compact-viewport";
 import { setPluginAssetIcons } from "@bb/shared-ui/icon-registry";
+import { getDefaultStore } from "jotai";
+import { ProviderIcon } from "@/components/plugin/ProviderIcon";
+import { providerIconColorAtom } from "@/lib/provider-icon-color-preference";
 import {
   PaneContext,
   type PaneContextValue,
@@ -1931,5 +1934,99 @@ describe("ModelReasoningPicker service tiers", () => {
     expect(onSelectedProviderChange).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).not.toBeNull();
     expect(document.activeElement).toBe(search);
+  });
+
+  it("forces provider icons in both trigger layouts and picker tabs to monochrome even in color mode", () => {
+    const store = getDefaultStore();
+    const previousMode = store.get(providerIconColorAtom);
+    const previousAttr = document.documentElement.getAttribute(
+      "data-provider-icon-color",
+    );
+    store.set(providerIconColorAtom, "color");
+    onTestFinished(() => {
+      store.set(providerIconColorAtom, previousMode);
+      if (previousAttr === null) {
+        document.documentElement.removeAttribute("data-provider-icon-color");
+      } else {
+        document.documentElement.setAttribute(
+          "data-provider-icon-color",
+          previousAttr,
+        );
+      }
+      window.localStorage.removeItem("bb.providerIconColor");
+    });
+
+    function MulticolorProviderMark({ className }: { className?: string }) {
+      return (
+        <ProviderIcon
+          providerKind="agent"
+          provider={{
+            id: "acp-agy",
+            logoUrl: "/agy.svg",
+            strings: { iconTint: { light: "#3186FF", dark: "#60A5FA" } },
+          }}
+          className={className}
+        />
+      );
+    }
+
+    function RawMulticolorSvg({ className }: { className?: string }) {
+      return (
+        <svg className={className} data-raw-multicolor="">
+          <g className="bb-provider-multicolor-art" />
+          <path className="bb-provider-monochrome-art" />
+        </svg>
+      );
+    }
+
+    renderPicker({
+      selectedProviderId: "acp-agy",
+      pickerProviderOptions: [
+        {
+          value: "acp-agy",
+          label: "Antigravity",
+          icon: MulticolorProviderMark,
+        },
+        {
+          value: "codex",
+          label: "Codex",
+          icon: RawMulticolorSvg,
+          profileBadge: { text: "M", hue: 200 },
+        },
+      ],
+    });
+
+    const trigger = screen.getByRole("button", {
+      name: "Provider, model and reasoning",
+    });
+    const triggerProviderIcons = Array.from(
+      trigger.querySelectorAll<HTMLElement>("[data-provider-logo]"),
+    );
+    expect(triggerProviderIcons).toHaveLength(2);
+    for (const logo of triggerProviderIcons) {
+      const iconRoot = logo.closest<HTMLElement>("[data-provider-icon-color]");
+      expect(iconRoot?.dataset.providerIconColor).toBe("monochrome");
+      expect(iconRoot?.className).not.toContain("bb-provider-tint");
+    }
+
+    fireEvent.click(trigger);
+
+    const agyTab = screen.getByRole("button", { name: "Antigravity" });
+    const agyTabIcon = agyTab
+      .querySelector<HTMLElement>("[data-provider-logo]")
+      ?.closest<HTMLElement>("[data-provider-icon-color]");
+    expect(agyTabIcon?.dataset.providerIconColor).toBe("monochrome");
+    expect(agyTabIcon?.className).not.toContain("bb-provider-tint");
+
+    const codexTab = screen.getByRole("button", { name: "Codex" });
+    const rawSvg = codexTab.querySelector<SVGSVGElement>(
+      "[data-raw-multicolor]",
+    );
+    expect(rawSvg).not.toBeNull();
+    expect(
+      rawSvg?.closest<HTMLElement>("[data-provider-icon-color]")?.dataset
+        .providerIconColor,
+    ).toBe("monochrome");
+    expect(codexTab.textContent).toContain("M");
   });
 });
