@@ -341,6 +341,50 @@ const FOLLOW_UP_SURFACE = followUpComposerSurface({
   steerOnEnter: false,
 });
 
+const chooseProject = vi.fn();
+const NEW_THREAD_SURFACE: Surface = {
+  name: "New thread composer",
+  scope: { kind: "new-thread", projectId: null },
+  customizable: true,
+  enter: "submit",
+  pluginSubmit: "submit",
+  running: false,
+  render: ({ host, store, onSubmit, attachments }) => (
+    <NewThreadPromptBoxUI
+      fitDraft
+      project={{
+        projects: [{ id: "proj_test", name: "Aina" }],
+        value: null,
+        allowNoProject: true,
+        onChange: chooseProject,
+      }}
+      draft={store}
+      onSubmit={onSubmit}
+      isSubmitting={false}
+      disabled={false}
+      pluginComposerHost={host}
+      history={{
+        entries: [],
+        onSelectEntry: () => {},
+      }}
+      typeahead={typeahead}
+      attachments={attachments}
+      mentionMenuPlacement="bottom"
+      modeConfig={{
+        environment: {
+          value: "host:host_contract:local",
+          sources: [],
+          host: makeHost({ id: "host_contract" }),
+          isLocal: true,
+        },
+        worktree: { options: [], value: null, onChange: () => {} },
+        permission,
+      }}
+      execution={execution}
+    />
+  ),
+};
+
 const SURFACES: readonly Surface[] = [
   followUpSurface({
     name: "thread composer",
@@ -396,41 +440,7 @@ const SURFACES: readonly Surface[] = [
     submitMode: "ready",
     inline: true,
   }),
-  {
-    name: "New thread composer",
-    scope: { kind: "new-thread", projectId: null },
-    customizable: true,
-    enter: "submit",
-    pluginSubmit: "submit",
-    running: false,
-    render: ({ host, store, onSubmit, attachments }) => (
-      <NewThreadPromptBoxUI
-        draft={store}
-        onSubmit={onSubmit}
-        isSubmitting={false}
-        disabled={false}
-        pluginComposerHost={host}
-        history={{
-          entries: [],
-          onSelectEntry: () => {},
-        }}
-        typeahead={typeahead}
-        attachments={attachments}
-        mentionMenuPlacement="bottom"
-        modeConfig={{
-          environment: {
-            value: "host:host_contract:local",
-            sources: [],
-            host: makeHost({ id: "host_contract" }),
-            isLocal: true,
-          },
-          worktree: { options: [], value: null, onChange: () => {} },
-          permission,
-        }}
-        execution={execution}
-      />
-    ),
-  },
+  NEW_THREAD_SURFACE,
   FOLLOW_UP_SURFACE,
   followUpComposerSurface({
     name: "follow-up composer that steers on Enter",
@@ -1008,6 +1018,20 @@ describe("a composer box that reports wrong run and upload state", () => {
     await expect(outcome).resolves.toBe("Failed to attach big.bin");
     expect(onSubmit).not.toHaveBeenCalled();
   });
+});
+
+it("keeps project selection available as a new thread draft grows", async () => {
+  await registerComposerPlugin();
+  const { store } = renderSurface(NEW_THREAD_SURFACE);
+  await composerBox();
+  const picker = () => screen.getByRole("button", { name: /^Project: / });
+  act(() => picker().focus());
+  fireEvent.click(picker());
+  fireEvent.click(screen.getByRole("option", { name: "Aina" }));
+  expect(chooseProject).toHaveBeenCalledWith("proj_test");
+  act(() => store.setText(INITIAL_TEXT + "\nmore", []));
+  await screen.findByRole("button", { name: "Prompt actions" });
+  expect(picker()).toBeTruthy();
 });
 
 it("clears the thread draft through the official composer plus menu", async () => {

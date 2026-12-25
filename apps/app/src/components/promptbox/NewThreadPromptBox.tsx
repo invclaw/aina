@@ -18,7 +18,11 @@ import type { ComposerView } from "@get-bb/plugin-sdk";
 import type { ComposerSubmitExtras } from "@get-bb/plugin-sdk/internal/composer-handle";
 import type { ComposerTextEffectSource } from "@/lib/composer-text-effects";
 import { ComposerBannersSlot } from "@/components/plugin/PluginComposerBanners";
-import { PROMPT_STACK_TRACK_CLASS } from "@/components/promptbox/banner/PromptStackCard";
+import {
+  PromptStackCard,
+  PROMPT_STACK_TRACK_CLASS,
+  PROMPT_STACK_INLAY_INSET_CLASS,
+} from "@/components/promptbox/banner/PromptStackCard";
 import {
   composerScopeIdentity,
   type ComposerDraftStore,
@@ -326,6 +330,14 @@ const DefaultNewThreadComposer = memo(function DefaultNewThreadComposer({
       >
         <ComposerBannersSlot ownerPlacement="before">
           {modeConfig.banner}
+          {fitDraft && project ? (
+            <PromptStackCard className={PROMPT_STACK_INLAY_INSET_CLASS}>
+              <ProjectSelector
+                {...project}
+                className="max-md:pointer-coarse:min-h-11"
+              />
+            </PromptStackCard>
+          ) : null}
         </ComposerBannersSlot>
       </div>
       <ComposerBox
@@ -361,20 +373,8 @@ const DefaultNewThreadComposer = memo(function DefaultNewThreadComposer({
         className="mt-1 flex select-none items-center justify-between gap-2 px-3.5 max-md:mt-0 max-md:flex-wrap max-md:gap-1 max-md:px-1"
       >
         <div className="flex min-w-0 flex-1 items-center gap-1 max-md:min-w-[min(100%,11.5rem)]">
-          {project ? (
-            <ProjectSelector
-              projects={project.projects}
-              value={project.value}
-              onChange={project.onChange}
-              allowNoProject={project.allowNoProject ?? false}
-              noProjectLabel={project.noProjectLabel}
-              noProjectIcon={project.noProjectIcon}
-              createProject={project.createProject}
-              disabled={project.disabled}
-              isLoading={project.isLoading}
-              showChevronWhenDisabled={project.showChevronWhenDisabled}
-              className="shrink-0"
-            />
+          {!fitDraft && project ? (
+            <ProjectSelector {...project} className="shrink-0" />
           ) : null}
           {modeConfig.environment.hidden === true ? null : (
             <EnvironmentSlot
