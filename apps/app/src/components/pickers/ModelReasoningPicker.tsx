@@ -1079,11 +1079,15 @@ export function ModelReasoningPicker({
         className,
       )}
     >
-      <span title={triggerTitle} data-model-picker-icon="" className="hidden">
+      <span
+        title={triggerTitle}
+        data-model-picker-icon=""
+        className="hidden size-3.5 max-md:pointer-coarse:size-4 [&_svg]:!size-full"
+      >
         {ProviderIcon ? (
-          <ProviderIcon className="size-4" />
+          <ProviderIcon className="size-full" />
         ) : (
-          <Icon name="MessageSquare" className="size-4" />
+          <Icon name="MessageSquare" className="size-full" />
         )}
       </span>
       <span className={OPTION_TRIGGER_CONTENT_CLASS_NAME} title={triggerTitle}>
