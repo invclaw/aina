@@ -51,7 +51,11 @@ const interactionRequestSchema = z.object({
 const cleanups: (() => Promise<void>)[] = [];
 
 afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  try {
+    for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
 
 async function killChild(child: ChildProcess): Promise<void> {
@@ -107,6 +111,7 @@ function hasWarning(
 }
 
 async function startThreadWithElicitation(request: Record<string, unknown>) {
+  vi.stubEnv("BB_CLAUDE_CODE_EXECUTABLE", process.execPath);
   const directory = mkdtempSync(join(tmpdir(), "bb-claude-elicitation-"));
   const resultPath = join(directory, "wire-response.json");
   const cancelTriggerPath = join(directory, "cancel");
