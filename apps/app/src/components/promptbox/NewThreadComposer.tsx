@@ -693,7 +693,7 @@ async function moveDraftToProject({
   nextProjectId,
   projectId,
   attachmentPaths,
-  isCopyingAttachmentsRef,
+  isChangingProjectRef,
   setIsCopyingAttachments,
   setAttachmentError,
   snapshotDraftBeforeOptionChange,
@@ -702,16 +702,19 @@ async function moveDraftToProject({
   nextProjectId: string;
   projectId: string;
   attachmentPaths: string[];
-  isCopyingAttachmentsRef: RefObject<boolean>;
+  isChangingProjectRef: RefObject<boolean>;
   setIsCopyingAttachments: (isCopying: boolean) => void;
   setAttachmentError: (error: string | null) => void;
   snapshotDraftBeforeOptionChange: () => void;
   onProjectChange: (projectId: string) => void | Promise<void>;
 }): Promise<ProjectChangeOutcome> {
-  isCopyingAttachmentsRef.current = true;
-  setIsCopyingAttachments(true);
+  isChangingProjectRef.current = true;
+  const copyingAttachments = attachmentPaths.length > 0;
+  if (copyingAttachments) {
+    setIsCopyingAttachments(true);
+  }
   try {
-    if (attachmentPaths.length > 0) {
+    if (copyingAttachments) {
       setAttachmentError(null);
       try {
         await sdk.projects.attachments.copy({
@@ -734,8 +737,10 @@ async function moveDraftToProject({
     await onProjectChange(nextProjectId);
     return "changed";
   } finally {
-    isCopyingAttachmentsRef.current = false;
-    setIsCopyingAttachments(false);
+    isChangingProjectRef.current = false;
+    if (copyingAttachments) {
+      setIsCopyingAttachments(false);
+    }
   }
 }
 
@@ -1767,7 +1772,7 @@ export function NewThreadComposer({
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [isCopyingAttachments, setIsCopyingAttachments] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const isCopyingAttachmentsRef = useRef(false);
+  const isChangingProjectRef = useRef(false);
   const isSubmittingRef = useRef(false);
   const uploadPromptAttachment = useUploadPromptAttachment();
   const uploadTargetKey = `${projectId}\0${promptDraft.storageKey}`;
@@ -1807,7 +1812,7 @@ export function NewThreadComposer({
         return "unchanged";
       }
       if (
-        isCopyingAttachmentsRef.current ||
+        isChangingProjectRef.current ||
         readPendingAttachmentUploads(currentUploadTargetRef.current).length >
           0 ||
         isSubmittingRef.current
@@ -1820,7 +1825,7 @@ export function NewThreadComposer({
         attachmentPaths: getProjectStoredPromptAttachmentPaths(
           promptDraft.getCurrent().attachments,
         ),
-        isCopyingAttachmentsRef,
+        isChangingProjectRef,
         setIsCopyingAttachments,
         setAttachmentError,
         snapshotDraftBeforeOptionChange,
