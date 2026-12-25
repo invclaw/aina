@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3037,
+  "total": 3032,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -1036,7 +1036,6 @@
       "[jsx-attr:aria-label] Loading thread"
     ],
     "apps/app/src/components/thread/timeline/ThreadTimelineRows.tsx": [
-      "[jsx-attr:aria-label] New messages",
       "[jsx-attr:label] Failed to load details.",
       "[jsx-attr:label] Failed to load subagent activity.",
       "[jsx-attr:label] Failed to load turn details.",
@@ -1044,7 +1043,6 @@
       "[jsx-text] Loading earlier activity...",
       "[jsx-text] Loading subagent activity...",
       "[jsx-text] Loading turn details...",
-      "[jsx-text] New",
       "[jsx-text] Retry"
     ],
     "apps/app/src/components/thread/timeline/ThreadTimelineSurface.tsx": [
@@ -1492,11 +1490,6 @@
     "packages/shared-ui/src/lib/schedule-time.ts": [
       "[hardcoded locale branch] locale === en",
       "[hardcoded locale branch] locale === en"
-    ],
-    "packages/thread-view/src/build-thread-timeline.ts": [
-      "[label] Provisioned thread",
-      "[label] Provisioning thread failed",
-      "[label] Provisioning thread interrupted"
     ],
     "plugins/account-pool/settings-section.tsx": [
       "[date-locale] DateTimeFormat: default",

@@ -18,6 +18,7 @@ export {
   timelineStatusText,
   timelineSummaryStatusText,
 } from "./timeline-text.js";
+export { formatTimelineProvisioningDetail } from "./provisioning-detail-text.js";
 export type {
   TimelineTextKey,
   TimelineTextTranslate,

@@ -4,6 +4,10 @@ import type {
   EventProjectionProvisioningMetadata,
   EventProjectionProvisioningTranscriptEntry,
 } from "./event-projection-types.js";
+import {
+  resolveTimelineText,
+  type TimelineTextTranslate,
+} from "./timeline-text.js";
 
 export function readProvisioningTranscript(
   entries: ProvisioningTranscriptEntry[] | undefined,
@@ -52,18 +56,21 @@ export function provisioningKey(
 }
 
 export function provisioningTitleForStatus(
-  status: EventProjectionOperationMessage["status"],
+  status: EventProjectionOperationMessage["status"] | null,
+  translate?: TimelineTextTranslate,
 ): string {
+  const text = resolveTimelineText(translate);
   switch (status) {
     case "completed":
-      return "Provisioned thread";
+      return text("provisioning.completed");
     case "error":
-      return "Provisioning thread failed";
+      return text("provisioning.error");
     case "interrupted":
-      return "Provisioning thread interrupted";
+      return text("provisioning.interrupted");
     case "pending":
+    case null:
     case undefined:
-      return "Provisioning thread";
+      return text("provisioning.pending");
   }
 }
 

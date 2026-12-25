@@ -19,7 +19,9 @@ import type { PluginTimelineRendererProps } from "@get-bb/plugin-sdk";
 import {
   ECHO_RECEIPT_PRESENTATION,
   commandRow,
+  conversationRow,
   fileChangeRow,
+  systemRow,
   turnRow,
   extensionRow,
   toolRow,
@@ -107,6 +109,93 @@ describe("presentation-driven timeline rows", () => {
       expect(screen.getByText("執行了 1 條命令，已編輯 1 個檔案")).toBeTruthy();
       expect(screen.getByText("執行了")).toBeTruthy();
       expect(screen.getByText("已編輯")).toBeTruthy();
+    } finally {
+      act(() => {
+        setPreferredLocale(original);
+      });
+    }
+  });
+
+  it("updates provisioning title, detail transcript and unread divider when the language changes", async () => {
+    const original = getLocalePreference();
+    const provisioning = systemRow({
+      id: "prov-1",
+      operationKind: "thread-provisioning",
+      title: "Provisioned thread",
+      detail: [
+        "Preparing Project checkout…",
+        "Using folder: /home/mason/code/roka",
+        "Using branch: main (013285d)",
+      ].join("\n"),
+      startedAt: 1_000,
+      createdAt: 1_000,
+    });
+    const reply = conversationRow({
+      id: "reply-1",
+      role: "assistant",
+      text: "Hello",
+      startedAt: 5_000,
+      createdAt: 5_000,
+    });
+    try {
+      setPreferredLocale("en");
+      renderRows(
+        <ThreadTimelineRows
+          threadId="thr_main"
+          threadRuntimeDisplayStatus="idle"
+          initialExpanded={new Set([provisioning.id])}
+          unreadDividerPlacement={{
+            cutoffAt: 3_000,
+          }}
+          timelineRows={[provisioning, reply]}
+        />,
+      );
+      expect(screen.getByText("Provisioned thread")).toBeTruthy();
+      expect(screen.getByText(/Preparing Project checkout…/u)).toBeTruthy();
+      expect(
+        screen.getByText(/Using folder: \/home\/mason\/code\/roka/u),
+      ).toBeTruthy();
+      expect(screen.getByText(/Using branch: main \(013285d\)/u)).toBeTruthy();
+      expect(
+        screen.getByTestId("thread-unread-divider").getAttribute("aria-label"),
+      ).toBe("New messages");
+      expect(screen.getByTestId("thread-unread-divider").textContent).toBe(
+        "New",
+      );
+
+      act(() => {
+        setPreferredLocale("zh-CN");
+      });
+      await settleLazyModules(loadCoreLocaleBundle("zh-CN"));
+      expect(screen.getByText("已准备会话环境")).toBeTruthy();
+      expect(screen.getByText(/正在准备项目检出目录…/u)).toBeTruthy();
+      expect(
+        screen.getByText(/使用文件夹：\/home\/mason\/code\/roka/u),
+      ).toBeTruthy();
+      expect(screen.getByText(/使用分支：main \(013285d\)/u)).toBeTruthy();
+      expect(
+        screen.getByTestId("thread-unread-divider").getAttribute("aria-label"),
+      ).toBe("新消息");
+      expect(screen.getByTestId("thread-unread-divider").textContent).toBe(
+        "新消息",
+      );
+
+      act(() => {
+        setPreferredLocale("zh-TW");
+      });
+      await settleLazyModules(loadCoreLocaleBundle("zh-TW"));
+      expect(screen.getByText("已準備會話環境")).toBeTruthy();
+      expect(screen.getByText(/正在準備專案檢出目錄…/u)).toBeTruthy();
+      expect(
+        screen.getByText(/使用資料夾：\/home\/mason\/code\/roka/u),
+      ).toBeTruthy();
+      expect(screen.getByText(/使用分支：main \(013285d\)/u)).toBeTruthy();
+      expect(
+        screen.getByTestId("thread-unread-divider").getAttribute("aria-label"),
+      ).toBe("新訊息");
+      expect(screen.getByTestId("thread-unread-divider").textContent).toBe(
+        "新訊息",
+      );
     } finally {
       act(() => {
         setPreferredLocale(original);

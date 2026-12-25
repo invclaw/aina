@@ -15,6 +15,7 @@ import {
   EN_TIMELINE_TEXT,
   buildTimelineActivityIntentTitles,
   buildTimelineRowTitle,
+  formatTimelineProvisioningDetail,
   type BuildTimelineRowTitleOptions,
   type TimelineTextKey,
   type TimelineTextTranslate,
@@ -1125,5 +1126,110 @@ describe("localized timeline titles", () => {
 
     expect(title.segments[0]?.text).toBe("工作了");
     expect(title.plain).toBe("工作了 （4秒）");
+  });
+
+  it("uses the supplied translator for thread provisioning titles across statuses", () => {
+    const translate = translator({
+      "provisioning.pending": "正在准备会话环境",
+      "provisioning.completed": "已准备会话环境",
+      "provisioning.error": "准备会话环境失败",
+      "provisioning.interrupted": "准备会话环境已中断",
+      "status.error": "错误",
+      "status.decoration.statusOnly": "（{status}）",
+    });
+
+    const provisioningRow = (status: TimelineRowStatus): TimelineSystemRow => ({
+      ...baseRow(`prov-${status}`),
+      kind: "system",
+      systemKind: "operation",
+      operationKind: "thread-provisioning",
+      title: "Provisioned thread",
+      detail: null,
+      status,
+      completedAt: status === "pending" ? null : 2_000,
+    });
+
+    expect(
+      buildTimelineRowTitle(provisioningRow("pending"), {
+        ...DEFAULT_OPTIONS,
+        translate,
+      }).plain,
+    ).toBe("正在准备会话环境");
+    expect(
+      buildTimelineRowTitle(provisioningRow("completed"), {
+        ...DEFAULT_OPTIONS,
+        translate,
+      }).plain,
+    ).toBe("已准备会话环境");
+    expect(
+      buildTimelineRowTitle(provisioningRow("error"), {
+        ...DEFAULT_OPTIONS,
+        translate,
+      }).plain,
+    ).toBe("准备会话环境失败 （错误）");
+    expect(
+      buildTimelineRowTitle(provisioningRow("interrupted"), {
+        ...DEFAULT_OPTIONS,
+        translate,
+      }).plain,
+    ).toBe("准备会话环境已中断");
+  });
+
+  it("translates known provisioning transcript lines and preserves raw output", () => {
+    const translate = translator({
+      "duration.millisecond": "{count}毫秒",
+      "duration.minute": "{count}分钟",
+      "duration.second": "{count}秒",
+      "provisioning.completed": "已准备会话环境",
+      "provisioning.provider.projectCheckout": "项目检出目录",
+      "provisioning.step.createdWorktree": "已创建工作树",
+      "provisioning.step.fetchedBranch": "已拉取 {branch}",
+      "provisioning.step.preparingProvider": "正在准备{name}…",
+      "provisioning.step.runningScript": "正在运行 {script}",
+      "provisioning.step.scriptFinished": "{script} 已完成",
+      "provisioning.step.usingBranch": "使用分支：{branch}",
+      "provisioning.step.usingFolder": "使用文件夹：{path}",
+      "provisioning.withDuration": "{text}（{duration}）",
+    });
+
+    const raw = [
+      "Preparing Project checkout...",
+      "Using folder: /home/mason/code/roka",
+      "Using branch: main (013285d)",
+      "Fetched main (1m 5s)",
+      "frontend: Created worktree (450ms)",
+      "Running .bb-env-setup.sh",
+      ".bb-env-setup.sh finished (2s)",
+      "npm ERR! raw hook output",
+      "Provisioned thread (8.7s)",
+    ].join("\n");
+
+    expect(formatTimelineProvisioningDetail(raw, translate)).toBe(
+      [
+        "正在准备项目检出目录…",
+        "使用文件夹：/home/mason/code/roka",
+        "使用分支：main (013285d)",
+        "已拉取 main（1分钟 5秒）",
+        "frontend: 已创建工作树（450毫秒）",
+        "正在运行 .bb-env-setup.sh",
+        ".bb-env-setup.sh 已完成（2秒）",
+        "npm ERR! raw hook output",
+        "已准备会话环境（8.7秒）",
+      ].join("\n"),
+    );
+
+    expect(formatTimelineProvisioningDetail(raw)).toBe(
+      [
+        "Preparing Project checkout…",
+        "Using folder: /home/mason/code/roka",
+        "Using branch: main (013285d)",
+        "Fetched main (1m 5s)",
+        "frontend: Created worktree (450ms)",
+        "Running .bb-env-setup.sh",
+        ".bb-env-setup.sh finished (2s)",
+        "npm ERR! raw hook output",
+        "Provisioned thread (8.7s)",
+      ].join("\n"),
+    );
   });
 });

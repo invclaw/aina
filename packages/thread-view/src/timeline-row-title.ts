@@ -41,6 +41,7 @@ import {
   formatTimelinePath,
 } from "./timeline-path-display.js";
 import { extractThinkingStatusLine } from "./thinking-status-line.js";
+import { provisioningTitleForStatus } from "./provisioning-helpers.js";
 import {
   buildTimelineWorkSummaryLabelParts,
   currentRollUpChild,
@@ -1945,11 +1946,16 @@ function mapSystemTitle(
       tone: "default",
     });
   }
+  const isProvisioning =
+    row.systemKind === "operation" &&
+    row.operationKind === "thread-provisioning";
   const titleText = isReasoning
     ? text("reasoning.thought")
-    : isCompaction && row.status === "pending"
-      ? `${row.title}…`
-      : row.title;
+    : isProvisioning
+      ? provisioningTitleForStatus(row.status, text)
+      : isCompaction && row.status === "pending"
+        ? `${row.title}…`
+        : row.title;
   const shimmer = row.status === "pending";
   const isWarning =
     row.systemKind === "operation" &&
