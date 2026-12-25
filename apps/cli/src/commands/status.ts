@@ -284,7 +284,8 @@ export function registerStatusCommand(
                 ].filter((part): part is string => part !== null);
                 const suffix =
                   details.length > 0 ? ` (${details.join(", ")})` : "";
-                console.log(`Server: ${payload.appVersion}${suffix}`);
+                const product = payload.installKind === "fork" ? "aina " : "";
+                console.log(`Server: ${product}${payload.appVersion}${suffix}`);
               }
               if (payload.dataDir) {
                 console.log(`Data dir: ${payload.dataDir}`);

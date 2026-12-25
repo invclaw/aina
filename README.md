@@ -11,8 +11,9 @@
 [Releases](https://github.com/invclaw/aina/releases) · [Vision](docs/VISION.md) · [路线图 / Roadmap](docs/ROADMAP.md) · [开发原则 / Development](docs/DEVELOPMENT.md) · [Issues](https://github.com/invclaw/aina/issues)
 
 **invclaw/aina** is an independently maintained fork of [get-bb/bb](https://github.com/get-bb/bb).
-We keep the **bb** name and aim to keep existing bb plugins working as we develop
-our own features. We evaluate upstream changes individually.
+Our builds identify themselves as **aina**. The `bb` command, `~/.bb` data and
+plugin APIs keep their names so existing bb plugins keep working, and `aina` runs
+the same CLI as `bb`. We evaluate upstream changes individually.
 
 bb is an agentic IDE that builds itself. It can control, customize, and automate
 itself, laying the groundwork for your own software factory.

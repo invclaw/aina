@@ -1,6 +1,6 @@
-# invclaw/bb roadmap
+# invclaw/aina roadmap
 
-We keep the name **bb**, set our own release cadence and aim to preserve existing plugins as the product evolves. See our [vision](VISION.md) and [development principles](DEVELOPMENT.md) for workspace scope, mainline development and upstream compatibility.
+We identify our builds as **aina**, keep the `bb` command and plugin APIs, set our own release cadence and aim to preserve existing plugins as the product evolves. See our [vision](VISION.md) and [development principles](DEVELOPMENT.md) for workspace scope, mainline development and upstream compatibility.
 
 ## In progress
 

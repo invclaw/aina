@@ -26,6 +26,9 @@ Context variables set automatically inside a thread environment:
 - BB_THREAD_TOKEN — proves the `bb` CLI's requests come from this thread's agent; valid until the thread is archived or deleted. Keep it out of anything you share.
 - BB_CLI — absolute path to the daemon-managed `bb` executable (prefer this if bare `bb` is wrong; official entrypoints also re-exec to it)
 
+In a terminal outside bb, npm and Linux release installs also provide `aina`,
+which runs the same CLI as `bb`. Inside a thread use `bb`.
+
 Outside a thread the CLI targets http://127.0.0.1:38886; set BB_SERVER_URL (and
 BB_HOST_DAEMON_PORT) only for a deliberate non-default target.
 

@@ -1784,8 +1784,8 @@ export function MobileAppUpdateRow({
 
 export function BbUpdatesCard({ children }: { children: ReactNode }) {
   return (
-    <section aria-label="bb" data-updates-domain="bb">
-      <SettingsSection title="bb" bodyClassName="overflow-hidden p-0">
+    <section aria-label="aina" data-updates-domain="bb">
+      <SettingsSection title="aina" bodyClassName="overflow-hidden p-0">
         <div className="divide-y divide-border">{children}</div>
       </SettingsSection>
     </section>

@@ -177,6 +177,7 @@ function hostPackageJson(packageJson: BbAppPackageJson): object {
     type: "module",
     os: [...new Set([...packageJson.os, "win32"])],
     bin: {
+      aina: "dist/bb.js",
       bb: "dist/bb.js",
       "bb-app": "dist/bb-app.js",
       "bb-host-daemon": "dist/bb-host-daemon.js",

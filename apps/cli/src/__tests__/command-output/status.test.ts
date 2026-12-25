@@ -189,7 +189,7 @@ describe("bb status plugin attention", () => {
 
     await runCommand(["status"], register);
     expect(collectLogLines(vi.mocked(console.log))).toContain(
-      "Server: 0.52.0-fork.20261217.3 (e3e401eb88, fork)",
+      "Server: aina 0.52.0-fork.20261217.3 (e3e401eb88, fork)",
     );
 
     vi.mocked(console.log).mockClear();
