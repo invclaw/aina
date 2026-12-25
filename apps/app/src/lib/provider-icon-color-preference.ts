@@ -1,4 +1,10 @@
-import { useEffect } from "react";
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  type ReactNode,
+} from "react";
 import { useAtomValue } from "jotai";
 import {
   providerIconColorPreferenceSchema,
@@ -50,8 +56,31 @@ export const providerIconColorAtom = createSyncedPreferenceAtom(
   },
 );
 
+const ProviderIconMonochromeOverrideContext = createContext(false);
+
+export function MonochromeProviderIconScope({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return createElement(
+    ProviderIconMonochromeOverrideContext.Provider,
+    { value: true },
+    createElement(
+      "span",
+      {
+        className: "contents",
+        [PROVIDER_ICON_COLOR_ATTRIBUTE]: "monochrome",
+      },
+      children,
+    ),
+  );
+}
+
 export function useProviderIconColor(): ProviderIconColorPreference {
-  return useAtomValue(providerIconColorAtom);
+  const forceMonochrome = useContext(ProviderIconMonochromeOverrideContext);
+  const preference = useAtomValue(providerIconColorAtom);
+  return forceMonochrome ? "monochrome" : preference;
 }
 
 export function useSyncProviderIconColorAttribute(): void {

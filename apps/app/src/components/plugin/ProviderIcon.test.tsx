@@ -6,7 +6,10 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { getDefaultStore } from "jotai";
 import { Icon } from "@bb/shared-ui/icon";
-import { providerIconColorAtom } from "@/lib/provider-icon-color-preference";
+import {
+  MonochromeProviderIconScope,
+  providerIconColorAtom,
+} from "@/lib/provider-icon-color-preference";
 import { collectPluginAppRegistrations } from "@get-bb/plugin-sdk/internal/plugin-app-collector";
 import type { PluginAppBuilder } from "@get-bb/plugin-sdk/app";
 import {
@@ -282,6 +285,40 @@ it("drops brand tints when provider icon color is set to monochrome", () => {
   });
   expect(view.getByRole("img").dataset.providerIconColor).toBe("color");
   expect(view.getByRole("img").className).toContain("bb-provider-tint");
+});
+
+it("lets a monochrome scope override color mode without affecting siblings", () => {
+  const view = render(
+    <div>
+      <MonochromeProviderIconScope>
+        <ProviderIcon
+          providerKind="agent"
+          provider={{
+            id: "claude-code",
+            logoUrl: "/claude.svg",
+            strings: { iconTint: { light: "#D97757", dark: "#D97757" } },
+          }}
+          aria-label="Scoped Claude"
+        />
+      </MonochromeProviderIconScope>
+      <ProviderIcon
+        providerKind="agent"
+        provider={{
+          id: "claude-code",
+          logoUrl: "/claude.svg",
+          strings: { iconTint: { light: "#D97757", dark: "#D97757" } },
+        }}
+        aria-label="Global Claude"
+      />
+    </div>,
+  );
+  const scoped = view.getByRole("img", { name: "Scoped Claude" });
+  const global = view.getByRole("img", { name: "Global Claude" });
+  expect(scoped.dataset.providerIconColor).toBe("monochrome");
+  expect(scoped.className).not.toContain("bb-provider-tint");
+  expect(scoped.style.getPropertyValue("--bb-tint-light")).toBe("");
+  expect(global.dataset.providerIconColor).toBe("color");
+  expect(global.className).toContain("bb-provider-tint");
 });
 
 it("allows a provider override to render another kind with the same id", () => {

@@ -48,6 +48,7 @@ import {
   reasoningLevelLabel,
 } from "@/lib/reasoning-labels";
 import { createAppI18n } from "@/lib/i18n/create-namespace";
+import { MonochromeProviderIconScope } from "@/lib/provider-icon-color-preference";
 import { useIsCompactViewport } from "@bb/shared-ui/hooks/use-compact-viewport";
 import {
   OPTION_BASE_CLASS_NAME,
@@ -1033,7 +1034,9 @@ export function ModelReasoningPicker({
   const renderProviderIcon = (size: string) =>
     ProviderIcon ? (
       <ProfileIcon badge={selectedProvider?.profileBadge}>
-        <ProviderIcon className={size} />
+        <MonochromeProviderIconScope>
+          <ProviderIcon className={size} />
+        </MonochromeProviderIconScope>
       </ProfileIcon>
     ) : null;
   const triggerIcon =
@@ -1267,7 +1270,9 @@ export function ModelReasoningPicker({
                   <span className="contents" title={tabName}>
                     {TabIcon ? (
                       <ProfileIcon badge={provider.profileBadge}>
-                        <TabIcon className={COARSE_POINTER_ICON_SIZE_CLASS} />
+                        <MonochromeProviderIconScope>
+                          <TabIcon className={COARSE_POINTER_ICON_SIZE_CLASS} />
+                        </MonochromeProviderIconScope>
                       </ProfileIcon>
                     ) : showLabel ? null : (
                       <span
