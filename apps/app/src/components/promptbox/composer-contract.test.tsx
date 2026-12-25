@@ -1030,32 +1030,40 @@ it("keeps project selection available as a new thread draft grows", async () => 
   fireEvent.click(screen.getByRole("option", { name: "Aina" }));
   expect(chooseProject).toHaveBeenCalledWith("proj_test");
   act(() => store.setText(INITIAL_TEXT + "\nmore", []));
-  await screen.findByRole("button", { name: "Prompt actions" });
+  await screen.findByText("more", { exact: false });
   expect(picker()).toBeTruthy();
 });
 
-it("clears the thread draft through the official composer plus menu", async () => {
-  await registerComposerPlugin();
-  const { store } = renderSurface(SURFACES[0]);
-  await composerBox();
-  expect(store.draft().text).toBe(INITIAL_TEXT);
-  expect(screen.queryByRole("button", { name: "Prompt actions" })).toBeNull();
-  expect(document.querySelector("[data-follow-up-composer-footer]")).toBeNull();
-  act(() => store.setText(INITIAL_TEXT + "\nmore", []));
-  const rows = await openMenuRows("Prompt actions");
-  expect(
-    document.querySelector("[data-follow-up-composer-footer]"),
-  ).not.toBeNull();
-  expect(rows.filter((label) => label.includes("Clear all"))).toHaveLength(1);
-  fireEvent.click(screen.getByText("Clear all"));
-  await waitFor(() =>
-    expect(store.draft()).toMatchObject({
-      text: "",
-      attachments: [],
-      mentions: [],
-    }),
-  );
-});
+it.each(["single-line", "multiline"])(
+  "clears a %s thread draft through the official composer plus menu",
+  async (layout) => {
+    await registerComposerPlugin();
+    const { store } = renderSurface(SURFACES[0]);
+    await composerBox();
+    expect(store.draft().text).toBe(INITIAL_TEXT);
+    expect(
+      document.querySelector("[data-follow-up-composer-footer]"),
+    ).toBeNull();
+    if (layout === "multiline") {
+      act(() => store.setText(INITIAL_TEXT + "\nmore", []));
+      await waitFor(() =>
+        expect(
+          document.querySelector("[data-follow-up-composer-footer]"),
+        ).not.toBeNull(),
+      );
+    }
+    const rows = await openMenuRows("Prompt actions");
+    expect(rows.filter((label) => label.includes("Clear all"))).toHaveLength(1);
+    fireEvent.click(screen.getByText("Clear all"));
+    await waitFor(() =>
+      expect(store.draft()).toMatchObject({
+        text: "",
+        attachments: [],
+        mentions: [],
+      }),
+    );
+  },
+);
 
 it("prevents clearing a draft while files are still being added", async () => {
   await registerComposerPlugin();
