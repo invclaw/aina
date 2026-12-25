@@ -144,6 +144,16 @@ await test("query and baseline failures are evidence errors, not mapping work", 
   }
 });
 
+await test("only full runs of a commit already on main skip diff classification", (t) => {
+  const f = fixture(t);
+  f.put("scripts/unclassified.mjs");
+  const sha = f.commit();
+  f.git("update-ref", "refs/remotes/origin/main", sha);
+  assertBlocked(f.local(), "CI_MAPPING_REQUIRED");
+  const scheduled = f.local(["--stage", "full"]);
+  assert.doesNotMatch(scheduled.stderr, /CI_MAPPING_REQUIRED/u);
+});
+
 await test("a reusable rule covers the next file while adjacent paths stay blocked", (t) => {
   const f = fixture(t, {
     "packages/scripts/package.json": '{"name":"@bb/scripts"}',

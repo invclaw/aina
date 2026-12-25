@@ -14,7 +14,8 @@ resolve it, verify, and continue the feature.
 | `CI_REQUIRED_CHECK_MISSING` | A classified change lost a required task.                      | Fix the Turbo task graph or the selector. Leave the mappings alone. |
 
 A failed selection produces no plan. `--full`, `--only` and manual tests do not
-clear a failure for a PR.
+clear a failure for a PR. Full-stage runs of a commit already on `origin/main`
+(scheduled regression) skip the diff classification and are not PR evidence.
 
 ## Where the rules live
 
@@ -51,8 +52,9 @@ Routine changes only add rules. A rule may be removed once no file needs it.
 2. Pick the smallest category whose checks cover those risks. When unsure, use
    `repository`.
 3. Reuse an existing rule or directory. Add a directory rule only when its files
-   share a responsibility and required checks. Use an exact rule for a one-off
-   file. Do not add a new category or mechanism for a hypothetical need.
+   share a responsibility and required checks, including a new tool directory
+   that has one file so far. Use an exact rule for a file in a mixed directory
+   such as `scripts/`. Do not add a new category or mechanism for a hypothetical need.
 4. If a Turbo task reads the file from outside its package, declare the input in
    `turbo.json`. A rule does not create that dependency.
 5. Add a positive and a negative case, compare the plans, then resume the feature.
