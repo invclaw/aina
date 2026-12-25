@@ -3717,6 +3717,41 @@ describe("ComposerBox compact layout", () => {
     },
   );
 
+  it.each(["page", "other control"])(
+    "handles focus landing on the %s during an Enter submit",
+    async (target) => {
+      const onSubmit = vi.fn(() => {
+        if (target === "page") getPromptEditorElement().blur();
+        else screen.getByRole("searchbox").focus();
+      });
+      render(
+        <>
+          <input type="search" />
+          <ControlledComposerBox
+            {...createPromptBoxProps({
+              value: "Send this follow-up",
+              compact: { when: "single-line", placeholder: "Follow up" },
+              onSubmit,
+            })}
+          />
+        </>,
+      );
+      await waitForPromptFocus();
+      const editor = getPromptEditorElement();
+      fireEvent.keyDown(editor, { key: "Enter" });
+      expect(onSubmit).toHaveBeenCalledOnce();
+      await act(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          ),
+      );
+      expect(document.activeElement).toBe(
+        target === "page" ? editor : screen.getByRole("searchbox"),
+      );
+    },
+  );
+
   it("keeps the editor focused through a pointer submit", async () => {
     const onSubmit = vi.fn();
     render(
