@@ -3215,6 +3215,21 @@ describe("ComposerBox attachment previews", () => {
 });
 
 describe("ComposerBox compact layout", () => {
+  it("opens the file picker from an empty compact draft", async () => {
+    const { promptBoxRef } = renderPromptBox("", {
+      onAttachFiles: async () => [],
+      props: { compact: { when: "single-line", placeholder: "Follow up" } },
+    });
+    await focusPromptEnd(promptBoxRef);
+    const input =
+      document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error("Missing file picker");
+    const open = vi.fn();
+    input.addEventListener("click", open);
+    await selectPromptAction("Attach files");
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it.each<PromptTextMention["resource"]>([
     { kind: "thread", threadId: "thr_review", label: "Review" },
     {

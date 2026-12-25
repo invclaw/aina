@@ -3512,6 +3512,20 @@ export function PromptBoxInternal({
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [cancelVoiceInput, showVoiceActionGroup, voice]);
 
+  const leadingControls = (
+    <>
+      <ComposerPlusMenuSlot
+        isAttaching={isAttaching}
+        actions={promptActions}
+        onAttach={
+          onAttachFiles ? () => attachmentInputRef.current?.click() : undefined
+        }
+        onAction={applyPromptAction}
+      />
+      {executionControls}
+    </>
+  );
+
   return (
     <form
       ref={formRef}
@@ -3580,8 +3594,8 @@ export function PromptBoxInternal({
           )}
         >
           {showCompactLayout && fitDraft && !showVoiceActionGroup ? (
-            <div className="flex shrink-0 items-center pl-2">
-              {executionControls}
+            <div className="flex shrink-0 items-center pl-2.5 max-md:pointer-coarse:pl-1.5">
+              {leadingControls}
             </div>
           ) : null}
           {showCompactLayout ? (
@@ -3759,7 +3773,7 @@ export function PromptBoxInternal({
                   data-promptbox-expanded-only=""
                   data-promptbox-standard-actions=""
                   className={cn(
-                    "flex min-w-9 flex-1 flex-row items-center gap-1 transition-[opacity,transform] duration-[180ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+                    "flex min-w-9 flex-1 flex-row items-center transition-[opacity,transform] duration-[180ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
                     showVoiceActionGroup
                       ? "pointer-events-none translate-y-1 opacity-0"
                       : "translate-y-0 opacity-100",
@@ -3767,17 +3781,7 @@ export function PromptBoxInternal({
                   inert={showVoiceActionGroup ? true : undefined}
                   aria-live="polite"
                 >
-                  <ComposerPlusMenuSlot
-                    isAttaching={isAttaching}
-                    actions={promptActions}
-                    onAttach={
-                      onAttachFiles
-                        ? () => attachmentInputRef.current?.click()
-                        : undefined
-                    }
-                    onAction={applyPromptAction}
-                  />
-                  {executionControls}
+                  {leadingControls}
                 </div>
               ) : null}
               <div
