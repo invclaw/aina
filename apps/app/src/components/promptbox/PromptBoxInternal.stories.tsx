@@ -1,4 +1,5 @@
 import "../../../.ladle/composer-plugin";
+import { RootComposeHome } from "@/views/RootComposeHome";
 import { useState, type ReactNode } from "react";
 import type { PromptMentionResource, PromptTextMention } from "@bb/domain";
 import type { UploadedPromptAttachment } from "@bb/server-contract";
@@ -787,6 +788,19 @@ export function CompactSkills() {
   return (
     <div className="mx-auto max-w-3xl px-4 pt-[60vh]">
       <WithLiveSkillsRow compact />
+    </div>
+  );
+}
+
+export function NewThreadHomeSkills() {
+  return (
+    <div className="flex h-dvh flex-col">
+      <RootComposeHome
+        isCompact={false}
+        composer={<WithLiveSkillsRow compact />}
+        compactScrollContent={null}
+        homepageSections={null}
+      />
     </div>
   );
 }

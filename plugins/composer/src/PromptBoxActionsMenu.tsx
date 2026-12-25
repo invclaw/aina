@@ -131,7 +131,10 @@ export function PromptBoxActionsMenu({
             "-ml-1.5",
           )}
         >
-          <Icon name="Plus" className="size-4" />
+          <Icon
+            name="Plus"
+            className="size-4 max-md:pointer-coarse:group-data-[promptbox-compact]/promptbox:translate-x-1.5"
+          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
