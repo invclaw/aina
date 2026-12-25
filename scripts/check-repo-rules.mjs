@@ -92,6 +92,66 @@ function countRawButtonUnsizedIcons(text) {
   return count;
 }
 
+const SAFE_SVG_PAINT_VALUE =
+  /^(?:none|currentcolor|inherit|transparent|var\(|url\()/iu;
+
+function hasHardcodedSvgPaint(fragment) {
+  for (const match of fragment.matchAll(
+    /\b(?:fill|stroke|stopColor|stop-color)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*(?:"([^"]*)"|'([^']*)'|`([^`${}]*)`)\s*\})/gu,
+  )) {
+    const value = (
+      match[1] ??
+      match[2] ??
+      match[3] ??
+      match[4] ??
+      match[5] ??
+      ""
+    ).trim();
+    if (value !== "" && !SAFE_SVG_PAINT_VALUE.test(value)) {
+      return true;
+    }
+  }
+  for (const match of fragment.matchAll(
+    /\b(?:fill|stroke|stopColor|stop-color)\s*:\s*(?:"([^"]*)"|'([^']*)'|([^;}"'\n]+))/gu,
+  )) {
+    const value = (match[1] ?? match[2] ?? match[3] ?? "").trim();
+    if (value !== "" && !SAFE_SVG_PAINT_VALUE.test(value)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function countHardcodedSvgIconColors(text, rel) {
+  if (rel.endsWith(".svg")) {
+    const withoutMasks = text.replace(/<mask\b[\s\S]*?<\/mask>/giu, "");
+    return hasHardcodedSvgPaint(withoutMasks) ? 1 : 0;
+  }
+  let count = 0;
+  for (const match of text.matchAll(/<svg\b[\s\S]*?<\/svg>/giu)) {
+    const svg = match[0].replace(/<mask\b[\s\S]*?<\/mask>/giu, "");
+    const hasHardcoded = hasHardcodedSvgPaint(svg);
+    const hasMulticolor = /\bbb-provider-multicolor-art\b/u.test(svg);
+    const hasMonochrome = /\bbb-provider-monochrome-art\b/u.test(svg);
+    const hasCurrentColor = /\bcurrentColor\b/iu.test(svg);
+    if (!hasHardcoded && !hasMulticolor && !hasMonochrome) {
+      continue;
+    }
+    const monochromeTagHasHardcoded = Array.from(
+      svg.matchAll(/<[a-z][^>]*\bbb-provider-monochrome-art\b[^>]*>/giu),
+    ).some((tagMatch) => hasHardcodedSvgPaint(tagMatch[0]));
+    if (
+      !hasMulticolor ||
+      !hasMonochrome ||
+      !hasCurrentColor ||
+      monochromeTagHasHardcoded
+    ) {
+      count++;
+    }
+  }
+  return count;
+}
+
 export const RULES = [
   {
     id: "no-arbitrary-text-size",
@@ -169,6 +229,18 @@ export const RULES = [
       "Unsized <Icon /> inside a raw <button>. Bare <Icon /> defaults to 24x24px; use Button + shared chrome classes (e.g. COARSE_POINTER_HEADER_ICON_BUTTON_CLASS) or pass an explicit icon size class.",
   },
   {
+    id: "no-hardcoded-svg-icon-color",
+    files: (rel) =>
+      (underAny(UI_ROOTS)(rel) &&
+        /\.tsx$/u.test(rel) &&
+        !TEST_FILE.test(rel) &&
+        !STORY_FILE.test(rel)) ||
+      /^plugins\/provider-[^/]+\/icons\/.*\.svg$/u.test(rel),
+    test: countHardcodedSvgIconColors,
+    message:
+      "Hardcoded color in SVG icon without monochrome fallback. Use currentColor (plus optional strings.iconTint for provider marks) so monochrome chrome like the model picker stays visually uniform; for genuinely multicolor custom React icons, wrap colored artwork in .bb-provider-multicolor-art and include a currentColor .bb-provider-monochrome-art layer.",
+  },
+  {
     id: "vitest-shared-worker-projects",
     files: (rel) =>
       /^(apps|packages|tests)\/.*\/vitest\.config\.[cm]?[jt]s$/u.test(rel) &&
@@ -208,7 +280,7 @@ export function scan(root, rules = RULES) {
       }
       let count = 0;
       if (rule.test) {
-        count = rule.test(text);
+        count = rule.test(text, rel);
         if (count > 0) hits.push({ rule: rule.id, rel, line: 1, match: "" });
       } else {
         const lines = text.split("\n");

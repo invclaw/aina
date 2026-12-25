@@ -78,6 +78,31 @@ describe("repo rules scan", () => {
       "packages/y/vitest.config.ts",
       "export default defineWorkspaceTestConfig({});",
     );
+    put(
+      "plugins/provider-demo/src/bad-icon.tsx",
+      'export const Bad = () => <svg viewBox="0 0 16 16"><path fill="#4285F4" d="M0 0h16v16H0z" /></svg>;',
+    );
+    put(
+      "plugins/provider-demo/src/good-dual-icon.tsx",
+      [
+        'export const Good = () => (<svg viewBox="0 0 16 16">',
+        '  <g className="bb-provider-multicolor-art"><path fill="#4285F4" d="M0 0h16v16H0z" /></g>',
+        '  <path className="bb-provider-monochrome-art" fill="currentColor" d="M0 0h16v16H0z" />',
+        "</svg>);",
+      ].join("\n"),
+    );
+    put(
+      "plugins/provider-demo/src/mask-icon.tsx",
+      'export const Mask = () => <svg viewBox="0 0 16 16"><defs><mask id="m"><rect fill="white" /><path fill="black" /></mask></defs><path fill="currentColor" mask="url(#m)" /></svg>;',
+    );
+    put(
+      "plugins/provider-demo/icons/bad.svg",
+      '<svg viewBox="0 0 16 16"><path fill="#EA4335" d="M0 0h16v16H0z" /></svg>',
+    );
+    put(
+      "plugins/provider-demo/icons/good.svg",
+      '<svg viewBox="0 0 16 16" fill="none"><path fill="currentColor" d="M0 0h16v16H0z" /></svg>',
+    );
     git("add", "-A");
 
     const { counts } = scan(dir);
@@ -103,6 +128,10 @@ describe("repo rules scan", () => {
     });
     expect(counts["vitest-shared-worker-projects"]).toEqual({
       "packages/x/vitest.config.ts": 1,
+    });
+    expect(counts["no-hardcoded-svg-icon-color"]).toEqual({
+      "plugins/provider-demo/src/bad-icon.tsx": 1,
+      "plugins/provider-demo/icons/bad.svg": 1,
     });
   });
 
