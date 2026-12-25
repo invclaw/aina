@@ -1,6 +1,12 @@
 const page = await browser.getPage("main");
-if (!page.url().includes("promptbox--prompt-box-internal--compact-skills")) {
-  throw new Error("Open the Compact skills story in preview mode first");
+if (
+  !/promptbox--prompt-box-internal--(compact-skills|new-thread-home-skills)/.test(
+    page.url(),
+  )
+) {
+  throw new Error(
+    "Open the Compact skills or New thread home skills story in preview mode first",
+  );
 }
 const editor = "[data-promptbox-compact] .ProseMirror";
 await page.waitForSelector(editor);

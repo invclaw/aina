@@ -134,7 +134,7 @@ export function RootComposeHome({
       className={
         isCompact
           ? "flex min-h-0 flex-1 flex-col"
-          : "min-h-0 flex-1 overflow-hidden"
+          : "min-h-0 flex-1 overflow-y-auto"
       }
     >
       <div
@@ -199,9 +199,7 @@ export function RootComposeHome({
             ref={composerRef}
             data-testid="root-compose-compact-composer"
             className={
-              isCompact
-                ? "absolute inset-x-0 bottom-0 z-10"
-                : "max-h-full shrink-0 overflow-y-auto"
+              isCompact ? "absolute inset-x-0 bottom-0 z-10" : "shrink-0"
             }
           >
             <div ref={composerFadeRef} data-testid="root-compose-compact-fade">
