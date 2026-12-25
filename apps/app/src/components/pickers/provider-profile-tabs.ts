@@ -133,7 +133,17 @@ export function computeProviderProfileBadges(
             .length;
     if (visibleCount < 2) continue;
 
-    const sorted = [...group].sort((a, b) => a.id.localeCompare(b.id));
+    const sorted = group
+      .filter(
+        ({ displayName, pluginId }) =>
+          displayName.includes(" · ") ||
+          !group.some(
+            (other) =>
+              other.pluginId === pluginId &&
+              other.displayName.startsWith(`${displayName} · `),
+          ),
+      )
+      .sort((a, b) => a.id.localeCompare(b.id));
     const labels = profileLabels(sorted);
     const used: number[] = [];
     for (const [index, provider] of sorted.entries()) {

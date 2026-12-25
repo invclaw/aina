@@ -308,10 +308,10 @@ it("allows a provider override to render another kind with the same id", () => {
 });
 
 it("shows the profile badge only for agent icons with siblings", () => {
-  const profiles = ["工作", "个人"].map((name, index) =>
+  const profiles = ["Codex · 工作", "Codex"].map((displayName, index) =>
     makeProviderInfo({
       id: String(index),
-      displayName: `Codex · ${name}`,
+      displayName,
       logoUrl: "/codex.svg",
       pluginId: "provider-codex",
     }),
@@ -324,6 +324,17 @@ it("shows the profile badge only for agent icons with siblings", () => {
     />,
   );
   expect(view.container.textContent).toBe("工");
+  view.rerender(
+    <ProviderIcon
+      providerKind="agent"
+      provider={profiles[1]!}
+      profileProviders={profiles}
+    />,
+  );
+  expect(view.container.textContent).toBe("");
+  expect(
+    view.container.querySelector('[data-provider-logo="/codex.svg"]'),
+  ).not.toBeNull();
   view.rerender(
     <ProviderIcon
       providerKind="agent"
