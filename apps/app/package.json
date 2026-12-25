@@ -17,7 +17,9 @@
     "typecheck": "tsrs --noEmit && tsrs --noEmit -p tsconfig.node.json",
     "lint:type-aware": "oxlint -c ../../.oxlintrc.type-aware.json",
     "test": "node scripts/generate-pwa-icons.mjs --check && vitest run --config vitest.config.ts",
-    "bench": "cross-env BB_SIDEBAR_BENCH=1 vitest run --config vitest.config.ts src/components/sidebar/sidebar.bench.test.tsx"
+    "bench": "pnpm run bench:sidebar && pnpm run bench:palette",
+    "bench:sidebar": "cross-env BB_SIDEBAR_BENCH=1 vitest run --config vitest.config.ts src/components/sidebar/sidebar.bench.test.tsx",
+    "bench:palette": "cross-env BB_PALETTE_BENCH=1 vitest run --config vitest.config.ts src/components/commands/ThreadSearchPaletteMode.bench.test.tsx"
   },
   "dependencies": {
     "@bb/client-core": "workspace:*",
