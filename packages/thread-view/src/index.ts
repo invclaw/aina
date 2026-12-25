@@ -19,6 +19,11 @@ export {
   timelineSummaryStatusText,
 } from "./timeline-text.js";
 export { formatTimelineProvisioningDetail } from "./provisioning-detail-text.js";
+export {
+  translateTimelinePresentationBadgeText,
+  translateTimelinePresentationLabel,
+} from "./presentation-text.js";
+export { translateTimelineSystemTitle } from "./system-title-text.js";
 export type {
   TimelineTextKey,
   TimelineTextTranslate,

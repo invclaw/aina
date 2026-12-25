@@ -21,6 +21,7 @@ import {
   commandRow,
   conversationRow,
   fileChangeRow,
+  fileReadRow,
   systemRow,
   turnRow,
   extensionRow,
@@ -196,6 +197,76 @@ describe("presentation-driven timeline rows", () => {
       expect(screen.getByTestId("thread-unread-divider").textContent).toBe(
         "新訊息",
       );
+    } finally {
+      act(() => {
+        setPreferredLocale(original);
+      });
+    }
+  });
+
+  it("updates presented work labels and system operation titles in place when the language changes", async () => {
+    const original = getLocalePreference();
+    const read = fileReadRow({
+      id: "read-1",
+      path: "read_file",
+      presentation: {
+        label: { pending: "Reading file", completed: "Read file" },
+        icon: { glyph: "FileText" },
+      },
+    });
+    const tool = toolRow({
+      id: "tool-1",
+      toolName: "update_steps",
+      presentation: {
+        label: { pending: "Running tool", completed: "Ran tool" },
+        icon: { glyph: "Toolbox" },
+        title: "update_steps",
+      },
+    });
+    const compacted = systemRow({
+      id: "sys-compact",
+      operationKind: "compaction",
+      title: "Context compacted",
+      detail: null,
+    });
+    const stopped = systemRow({
+      id: "sys-stop",
+      operationKind: "thread-interrupted",
+      title: "Stopped manually",
+      detail: null,
+      status: "interrupted",
+    });
+    try {
+      setPreferredLocale("en");
+      renderRows(
+        <ThreadTimelineRows
+          threadId="thr_main"
+          threadRuntimeDisplayStatus="idle"
+          timelineRows={[read, tool, compacted, stopped]}
+        />,
+      );
+      expect(screen.getByText("Read file")).toBeTruthy();
+      expect(screen.getByText("Ran tool")).toBeTruthy();
+      expect(screen.getByText("Context compacted")).toBeTruthy();
+      expect(screen.getByText("Stopped manually")).toBeTruthy();
+
+      act(() => {
+        setPreferredLocale("zh-CN");
+      });
+      await settleLazyModules(loadCoreLocaleBundle("zh-CN"));
+      expect(screen.getByText("已读取文件")).toBeTruthy();
+      expect(screen.getByText("已调用工具")).toBeTruthy();
+      expect(screen.getByText("已压缩上下文")).toBeTruthy();
+      expect(screen.getByText("已手动停止")).toBeTruthy();
+
+      act(() => {
+        setPreferredLocale("zh-TW");
+      });
+      await settleLazyModules(loadCoreLocaleBundle("zh-TW"));
+      expect(screen.getByText("已讀取檔案")).toBeTruthy();
+      expect(screen.getByText("已呼叫工具")).toBeTruthy();
+      expect(screen.getByText("已壓縮上下文")).toBeTruthy();
+      expect(screen.getByText("已手動停止")).toBeTruthy();
     } finally {
       act(() => {
         setPreferredLocale(original);

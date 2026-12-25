@@ -993,3 +993,108 @@ await test("validates core.json against external platform-neutral Core catalogs"
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+await test("catches untranslated presentation labels, badges, system titles, and timeline-row-title bypasses", () => {
+  const dir = createFixture({
+    "scripts/i18n-baseline.json": VALID_BASELINE,
+    "packages/thread-view/src/presentation-text.ts": `
+      export const EXACT_PRESENTATION_LABEL_KEYS = {
+        "Read file": "presentation.readFile",
+      } as const;
+      export const EXACT_PRESENTATION_BADGE_KEYS = {
+        "Outside of sandbox": "presentation.badge.outsideSandbox",
+      } as const;
+      export const PRESENTATION_LABEL_TEMPLATE_RULES = [
+        { pattern: /^Running (.+)$/u, key: "presentation.tpl.runningTool", param: "tool" },
+      ] as const;
+    `,
+    "packages/thread-view/src/system-title-text.ts": `
+      export const EXACT_SYSTEM_TITLE_KEYS = {
+        "Context compacted": "system.compaction.completed",
+      } as const;
+      export const SYSTEM_TITLE_TEMPLATE_RULES = [
+        { pattern: /^Unhandled (.+) event$/u, key: "system.operation.unhandledProviderEvent", param: "provider" },
+      ] as const;
+    `,
+    "packages/provider-bridge-acp/src/presentation.ts": `
+      export const ok = {
+        label: { pending: \`Running \${tool}\`, completed: "Read file" },
+        badge: { glyph: "Lock", label: "Outside of sandbox" },
+      };
+      export const missing = {
+        label: { pending: "Deploying cluster", completed: "Deployed cluster" },
+        badge: { glyph: "Alert", label: "Untrusted host", hint: "Custom hint" },
+      };
+    `,
+    "packages/thread-view/src/parse-operation-message.ts": `
+      export function sampleTitle(flag: boolean) {
+        const title = flag ? "Context compacted" : "Unexpected system notice";
+        return flag ? \`Unhandled \${provider} event\` : "Stopped by mystery";
+      }
+    `,
+    "packages/thread-view/src/timeline-row-title.ts": `
+      function presentationLabel(p: { label: { pending: string; completed: string } }) {
+        return p.label.pending;
+      }
+      function mapFormTitle(p: { label: { pending: string; completed: string } }) {
+        return p.label.completed;
+      }
+      function badgeDecorations(badge: { label: string }) {
+        return badge.label;
+      }
+      function mapSystemTitle(row: { title: string }) {
+        return row.title;
+      }
+    `,
+  });
+  try {
+    const result = runI18nCheck({ rootDir: dir });
+    assert.equal(result.ok, false);
+    const combined = result.failures.join("\n");
+    assert.match(
+      combined,
+      /untranslated presentation label "Deploying cluster"/,
+    );
+    assert.match(
+      combined,
+      /untranslated presentation label "Deployed cluster"/,
+    );
+    assert.match(
+      combined,
+      /untranslated presentation badge text "Untrusted host"/,
+    );
+    assert.match(
+      combined,
+      /untranslated presentation badge text "Custom hint"/,
+    );
+    assert.doesNotMatch(combined, /Read file/);
+    assert.doesNotMatch(combined, /Outside of sandbox/);
+    assert.match(
+      combined,
+      /untranslated thread-view system title "Unexpected system notice"/,
+    );
+    assert.match(
+      combined,
+      /untranslated thread-view system title "Stopped by mystery"/,
+    );
+    assert.doesNotMatch(combined, /Context compacted/);
+    assert.match(
+      combined,
+      /direct presentation\.label\.completed read bypasses presentationLabel/,
+    );
+    assert.match(
+      combined,
+      /presentationLabel\(\) must route through translateTimelinePresentationLabel/,
+    );
+    assert.match(
+      combined,
+      /badgeDecorations\(\) must route through translateTimelinePresentationBadgeText/,
+    );
+    assert.match(
+      combined,
+      /mapSystemTitle\(\) must route through translateTimelineSystemTitle/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

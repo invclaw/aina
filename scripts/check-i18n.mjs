@@ -1477,6 +1477,440 @@ function scanUserVisibleLiteralsInFile(rel, sf) {
   return occurrences;
 }
 
+const PRESENTATION_SCAN_ROOTS = [
+  "packages/provider-bridge-protocol/src",
+  "packages/provider-bridge-acp/src",
+  "packages/thread-view/src",
+  "plugins",
+  "apps/server/src",
+];
+
+const THREAD_VIEW_TITLE_EXCLUDED_FILES = new Set([
+  "packages/thread-view/src/timeline-text.ts",
+  "packages/thread-view/src/presentation-text.ts",
+  "packages/thread-view/src/provisioning-detail-text.ts",
+  "packages/thread-view/src/system-title-text.ts",
+  "packages/thread-view/src/timeline-row-title.ts",
+]);
+
+function extractExportedKeySetAndRegexes(
+  filePath,
+  { mapExports = [], ruleArrayExports = [] },
+) {
+  const sf = parseSource(filePath, readFileSync(filePath, "utf8"));
+  const maps = new Map(mapExports.map((name) => [name, new Set()]));
+  const regexes = new Map(ruleArrayExports.map((name) => [name, []]));
+
+  for (const stmt of sf.statements) {
+    if (!ts.isVariableStatement(stmt)) continue;
+    for (const decl of stmt.declarationList.declarations) {
+      if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
+      const name = decl.name.text;
+      const unwrapped = unwrapExpression(decl.initializer);
+      if (maps.has(name) && ts.isObjectLiteralExpression(unwrapped)) {
+        const parsed = extractStringMapObject(unwrapped);
+        if (parsed) {
+          for (const key of parsed.entries.keys()) {
+            maps.get(name).add(key);
+          }
+        }
+      } else if (regexes.has(name) && ts.isArrayLiteralExpression(unwrapped)) {
+        for (const elem of unwrapped.elements) {
+          const obj = unwrapExpression(elem);
+          if (!ts.isObjectLiteralExpression(obj)) continue;
+          for (const prop of obj.properties) {
+            if (
+              ts.isPropertyAssignment(prop) &&
+              getPropertyKeyName(prop.name) === "pattern"
+            ) {
+              const init = unwrapExpression(prop.initializer);
+              if (ts.isRegularExpressionLiteral(init)) {
+                const raw = init.text;
+                const lastSlash = raw.lastIndexOf("/");
+                if (lastSlash > 0) {
+                  regexes
+                    .get(name)
+                    .push(
+                      new RegExp(
+                        raw.slice(1, lastSlash),
+                        raw.slice(lastSlash + 1),
+                      ),
+                    );
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return { maps, regexes };
+}
+
+function collectExpressionTextSamples(expr, out) {
+  if (!expr) return;
+  const unwrapped = unwrapExpression(expr);
+  if (
+    ts.isStringLiteral(unwrapped) ||
+    ts.isNoSubstitutionTemplateLiteral(unwrapped)
+  ) {
+    out.push({
+      node: unwrapped,
+      sample: unwrapped.text,
+      display: unwrapped.text,
+      isTemplate: false,
+    });
+  } else if (ts.isTemplateExpression(unwrapped)) {
+    const sample =
+      unwrapped.head.text +
+      unwrapped.templateSpans
+        .map((span) => `sample${span.literal.text}`)
+        .join("");
+    const display =
+      unwrapped.head.text +
+      unwrapped.templateSpans.map((span) => `{}${span.literal.text}`).join("");
+    const hasLiteralWords = [
+      unwrapped.head.text,
+      ...unwrapped.templateSpans.map((span) => span.literal.text),
+    ].some((part) => /[A-Za-z]{2,}/u.test(part));
+    if (hasLiteralWords) {
+      out.push({ node: unwrapped, sample, display, isTemplate: true });
+    }
+  } else if (ts.isConditionalExpression(unwrapped)) {
+    collectExpressionTextSamples(unwrapped.whenTrue, out);
+    collectExpressionTextSamples(unwrapped.whenFalse, out);
+  } else if (
+    ts.isBinaryExpression(unwrapped) &&
+    [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(
+      unwrapped.operatorToken.kind,
+    )
+  ) {
+    collectExpressionTextSamples(unwrapped.left, out);
+    collectExpressionTextSamples(unwrapped.right, out);
+  } else if (
+    ts.isCallExpression(unwrapped) &&
+    ts.isIdentifier(unwrapped.expression) &&
+    (unwrapped.expression.text === "clamp" ||
+      unwrapped.expression.text === "clampToLength") &&
+    unwrapped.arguments.length > 0
+  ) {
+    collectExpressionTextSamples(unwrapped.arguments[0], out);
+  }
+}
+
+function checkPresentationLabelCoverage(rootDir, errors) {
+  const presentationTextPath = join(
+    rootDir,
+    "packages",
+    "thread-view",
+    "src",
+    "presentation-text.ts",
+  );
+  if (!existsSync(presentationTextPath)) return;
+
+  const { maps, regexes } = extractExportedKeySetAndRegexes(
+    presentationTextPath,
+    {
+      mapExports: [
+        "EXACT_PRESENTATION_LABEL_KEYS",
+        "EXACT_PRESENTATION_BADGE_KEYS",
+      ],
+      ruleArrayExports: ["PRESENTATION_LABEL_TEMPLATE_RULES"],
+    },
+  );
+  const exactLabels = maps.get("EXACT_PRESENTATION_LABEL_KEYS");
+  const exactBadges = maps.get("EXACT_PRESENTATION_BADGE_KEYS");
+  const templateRules = regexes.get("PRESENTATION_LABEL_TEMPLATE_RULES");
+
+  const isLabelCovered = (sample) =>
+    exactLabels.has(sample) || templateRules.some((re) => re.test(sample));
+
+  const files = PRESENTATION_SCAN_ROOTS.flatMap((dir) =>
+    collectFiles(rootDir, join(rootDir, dir), (rel) => /\.[jt]sx?$/u.test(rel)),
+  );
+
+  for (const { rel, fullPath } of files) {
+    if (rel === "packages/thread-view/src/presentation-text.ts") continue;
+    const sf = parseSource(fullPath, readFileSync(fullPath, "utf8"));
+
+    function visit(node) {
+      if (ts.isObjectLiteralExpression(node)) {
+        const props = new Map();
+        for (const prop of node.properties) {
+          if (!ts.isPropertyAssignment(prop)) continue;
+          const key = getPropertyKeyName(prop.name);
+          if (key !== null) props.set(key, prop.initializer);
+        }
+
+        if (props.has("pending") && props.has("completed")) {
+          const pendingVal = getStaticStringValue(props.get("pending"));
+          const completedVal = getStaticStringValue(props.get("completed"));
+          const isStatusIdentityMap =
+            pendingVal === "pending" && completedVal === "completed";
+          if (!isStatusIdentityMap) {
+            const samples = [];
+            collectExpressionTextSamples(props.get("pending"), samples);
+            collectExpressionTextSamples(props.get("completed"), samples);
+            for (const entry of samples) {
+              if (
+                /[A-Za-z]{2,}/u.test(entry.display) &&
+                !isLabelCovered(entry.sample)
+              ) {
+                const pos = sf.getLineAndCharacterOfPosition(
+                  entry.node.getStart(sf),
+                );
+                errors.push(
+                  `${rel}:${pos.line + 1}: untranslated presentation label "${entry.display}" (add to packages/thread-view/src/presentation-text.ts and timeline-text.ts)`,
+                );
+              }
+            }
+          }
+        }
+
+        if (props.has("glyph") && (props.has("label") || props.has("hint"))) {
+          const samples = [];
+          collectExpressionTextSamples(props.get("label"), samples);
+          collectExpressionTextSamples(props.get("hint"), samples);
+          for (const entry of samples) {
+            if (
+              /[A-Za-z]{2,}/u.test(entry.display) &&
+              !exactBadges.has(entry.sample)
+            ) {
+              const pos = sf.getLineAndCharacterOfPosition(
+                entry.node.getStart(sf),
+              );
+              errors.push(
+                `${rel}:${pos.line + 1}: untranslated presentation badge text "${entry.display}" (add to packages/thread-view/src/presentation-text.ts and timeline-text.ts)`,
+              );
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+
+    visit(sf);
+  }
+}
+
+function checkThreadViewSystemTitleCoverage(rootDir, errors) {
+  const systemTitleTextPath = join(
+    rootDir,
+    "packages",
+    "thread-view",
+    "src",
+    "system-title-text.ts",
+  );
+  if (!existsSync(systemTitleTextPath)) return;
+
+  const { maps, regexes } = extractExportedKeySetAndRegexes(
+    systemTitleTextPath,
+    {
+      mapExports: ["EXACT_SYSTEM_TITLE_KEYS"],
+      ruleArrayExports: ["SYSTEM_TITLE_TEMPLATE_RULES"],
+    },
+  );
+  const exactTitles = maps.get("EXACT_SYSTEM_TITLE_KEYS");
+  const templateRules = regexes.get("SYSTEM_TITLE_TEMPLATE_RULES");
+
+  const isTitleCovered = (sample) =>
+    exactTitles.has(sample) || templateRules.some((re) => re.test(sample));
+
+  const files = collectFiles(
+    rootDir,
+    join(rootDir, "packages", "thread-view", "src"),
+    (rel) => /\.[jt]sx?$/u.test(rel),
+  );
+
+  for (const { rel, fullPath } of files) {
+    if (THREAD_VIEW_TITLE_EXCLUDED_FILES.has(rel)) continue;
+    const sf = parseSource(fullPath, readFileSync(fullPath, "utf8"));
+
+    function checkExpr(expr) {
+      const samples = [];
+      collectExpressionTextSamples(expr, samples);
+      for (const entry of samples) {
+        if (
+          /[A-Za-z]{2,}/u.test(entry.display) &&
+          !isTitleCovered(entry.sample)
+        ) {
+          const pos = sf.getLineAndCharacterOfPosition(entry.node.getStart(sf));
+          errors.push(
+            `${rel}:${pos.line + 1}: untranslated thread-view system title "${entry.display}" (add to packages/thread-view/src/system-title-text.ts and timeline-text.ts)`,
+          );
+        }
+      }
+    }
+
+    function visit(node, fnName) {
+      const nextFn =
+        ts.isFunctionDeclaration(node) && node.name ? node.name.text : fnName;
+
+      if (ts.isObjectLiteralExpression(node)) {
+        let isReasoningOp = false;
+        for (const prop of node.properties) {
+          if (
+            ts.isPropertyAssignment(prop) &&
+            getPropertyKeyName(prop.name) === "opType" &&
+            getStaticStringValue(prop.initializer) === "reasoning"
+          ) {
+            isReasoningOp = true;
+            break;
+          }
+        }
+        if (!isReasoningOp) {
+          for (const prop of node.properties) {
+            if (
+              ts.isPropertyAssignment(prop) &&
+              getPropertyKeyName(prop.name) === "title"
+            ) {
+              checkExpr(prop.initializer);
+            }
+          }
+        }
+      }
+
+      if (
+        ts.isBinaryExpression(node) &&
+        node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+        ts.isPropertyAccessExpression(node.left) &&
+        node.left.name.text === "title"
+      ) {
+        checkExpr(node.right);
+      }
+
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer
+      ) {
+        const varName = node.name.text;
+        if (varName === "title" || varName.endsWith("Title")) {
+          checkExpr(node.initializer);
+        } else if (varName.endsWith("Titles")) {
+          const obj = unwrapExpression(node.initializer);
+          if (ts.isObjectLiteralExpression(obj)) {
+            for (const prop of obj.properties) {
+              if (ts.isPropertyAssignment(prop)) {
+                checkExpr(prop.initializer);
+              }
+            }
+          }
+        }
+      }
+
+      if (nextFn && nextFn.endsWith("Title") && ts.isReturnStatement(node)) {
+        checkExpr(node.expression);
+      }
+
+      ts.forEachChild(node, (child) => visit(child, nextFn));
+    }
+
+    visit(sf, null);
+  }
+}
+
+function checkTimelineRowTitleNoBypass(rootDir, errors) {
+  const rowTitlePath = join(
+    rootDir,
+    "packages",
+    "thread-view",
+    "src",
+    "timeline-row-title.ts",
+  );
+  if (!existsSync(rowTitlePath)) return;
+
+  const rel = "packages/thread-view/src/timeline-row-title.ts";
+  const sf = parseSource(rowTitlePath, readFileSync(rowTitlePath, "utf8"));
+  let presentationLabelCallsTranslator = false;
+  let badgeDecorationsCallsTranslator = false;
+  let mapSystemTitleCallsTranslator = false;
+
+  function isMemberChain(node, parts) {
+    let cur = node;
+    for (let i = parts.length - 1; i >= 0; i -= 1) {
+      if (i === 0) {
+        return ts.isIdentifier(cur) && cur.text === parts[0];
+      }
+      if (!ts.isPropertyAccessExpression(cur) || cur.name.text !== parts[i]) {
+        return false;
+      }
+      cur = cur.expression;
+    }
+    return false;
+  }
+
+  function visit(node, fnName) {
+    const nextFn =
+      ts.isFunctionDeclaration(node) && node.name ? node.name.text : fnName;
+
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      if (
+        nextFn === "presentationLabel" &&
+        node.expression.text === "translateTimelinePresentationLabel"
+      ) {
+        presentationLabelCallsTranslator = true;
+      }
+      if (
+        nextFn === "badgeDecorations" &&
+        node.expression.text === "translateTimelinePresentationBadgeText"
+      ) {
+        badgeDecorationsCallsTranslator = true;
+      }
+      if (
+        nextFn === "mapSystemTitle" &&
+        node.expression.text === "translateTimelineSystemTitle"
+      ) {
+        mapSystemTitleCallsTranslator = true;
+      }
+    }
+
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      (node.name.text === "pending" || node.name.text === "completed") &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "label" &&
+      nextFn !== "presentationLabel"
+    ) {
+      const pos = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+      errors.push(
+        `${rel}:${pos.line + 1}: direct presentation.label.${node.name.text} read bypasses presentationLabel() translation`,
+      );
+    }
+
+    if (
+      (isMemberChain(node, ["badge", "label"]) ||
+        isMemberChain(node, ["badge", "hint"])) &&
+      nextFn !== "badgeDecorations"
+    ) {
+      const pos = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+      errors.push(
+        `${rel}:${pos.line + 1}: direct badge.${node.name.text} read bypasses badgeDecorations() translation`,
+      );
+    }
+
+    ts.forEachChild(node, (child) => visit(child, nextFn));
+  }
+
+  visit(sf, null);
+
+  if (!presentationLabelCallsTranslator) {
+    errors.push(
+      `${rel}: presentationLabel() must route through translateTimelinePresentationLabel()`,
+    );
+  }
+  if (!badgeDecorationsCallsTranslator) {
+    errors.push(
+      `${rel}: badgeDecorations() must route through translateTimelinePresentationBadgeText()`,
+    );
+  }
+  if (!mapSystemTitleCallsTranslator) {
+    errors.push(
+      `${rel}: mapSystemTitle() must route through translateTimelineSystemTitle()`,
+    );
+  }
+}
+
 export function scanRepository(rootDir) {
   const errors = [];
   const literalCounts = {};
@@ -1562,6 +1996,9 @@ export function scanRepository(rootDir) {
     sharedUiEnNamespaces,
     errors,
   );
+  checkPresentationLabelCoverage(rootDir, errors);
+  checkThreadViewSystemTitleCoverage(rootDir, errors);
+  checkTimelineRowTitleNoBypass(rootDir, errors);
 
   const sortedCounts = Object.fromEntries(
     Object.entries(literalCounts).sort(([a], [b]) => a.localeCompare(b)),
