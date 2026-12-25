@@ -56,7 +56,7 @@ export function ComposerEditorSlot({
         "w-full overflow-y-auto bg-transparent px-4 pb-1 pr-14 pt-3 outline-none",
         COARSE_POINTER_INPUT_TEXT_CLASS,
         fitDraft ? "leading-normal py-1" : "leading-relaxed",
-        fitDraft && isCompactLayout && "pl-2 max-md:pointer-coarse:pl-1",
+        fitDraft && isCompactLayout && "pl-1",
         isCompactLayout && "h-12 overflow-hidden pb-0 pr-2 pt-0",
       )}
       style={{
