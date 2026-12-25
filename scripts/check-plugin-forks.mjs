@@ -322,6 +322,23 @@ async function checkPlugin(pluginDir, workDir, sdkTarball, log) {
   }
 }
 
+async function writePluginEvidence(evidenceDir, workDir, result) {
+  const target = join(evidenceDir, basename(result.pluginDir));
+  await mkdir(target, { recursive: true });
+  for (const name of ["package.json", "package-lock.json"]) {
+    await cp(
+      join(workDir, basename(result.pluginDir), name),
+      join(target, name),
+    ).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+  }
+  await writeFile(
+    join(target, "result.json"),
+    `${JSON.stringify(result, null, 2)}\n`,
+  );
+}
+
 const workDir = await mkdtemp(join(tmpdir(), "bb-plugin-fork-"));
 const evidenceDir =
   process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_TEMP
@@ -380,7 +397,6 @@ try {
       Number(longRunningPlugins.has(b)) - Number(longRunningPlugins.has(a)),
   );
   const failures = [];
-  const results = [];
   await Promise.all(
     Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
       for (
@@ -399,30 +415,22 @@ try {
             typeof error?.stage === "string"
               ? error.stage
               : "fork preparation or artifact validation";
+        } finally {
+          const result = { pluginDir, stage };
+          if (evidenceDir !== null) {
+            await writePluginEvidence(evidenceDir, workDir, result);
+          }
+          if (!keep) {
+            await rm(join(workDir, basename(pluginDir)), {
+              recursive: true,
+              force: true,
+            });
+          }
         }
-        results.push({ pluginDir, stage });
         console.log(`\n${pluginDir}\n${log.join("\n")}`);
       }
     }),
   );
-  if (evidenceDir !== null) {
-    for (const result of results) {
-      const target = join(evidenceDir, basename(result.pluginDir));
-      await mkdir(target, { recursive: true });
-      for (const name of ["package.json", "package-lock.json"]) {
-        await cp(
-          join(workDir, basename(result.pluginDir), name),
-          join(target, name),
-        ).catch((error) => {
-          if (error.code !== "ENOENT") throw error;
-        });
-      }
-      await writeFile(
-        join(target, "result.json"),
-        `${JSON.stringify(result, null, 2)}\n`,
-      );
-    }
-  }
   if (failures.length > 0) {
     failed = true;
     for (const { pluginDir, error } of failures) {
