@@ -13,6 +13,8 @@ describe("computeProviderProfileBadges", () => {
   it("distinguishes profiles served from separate logo endpoints", () => {
     const catalog = [
       "Codex",
+      "Codex · Cloud",
+      "Codex · Cloud · 备用",
       "Codex · codex-1",
       "Codex · codex-2",
       "Codex · 工作",
@@ -27,7 +29,9 @@ describe("computeProviderProfileBadges", () => {
     }));
     const badges = computeProviderProfileBadges(catalog);
     expect(catalog.map(({ id }) => badges.get(id)?.text)).toEqual([
+      undefined,
       "C",
+      "备",
       "1",
       "2",
       "工",
@@ -43,8 +47,8 @@ describe("computeProviderProfileBadges", () => {
   it("assigns separated, deterministic hues to profiles sharing a logo", () => {
     const catalog = [
       {
-        id: "codex",
-        displayName: "Codex",
+        id: "codex-team",
+        displayName: "Codex · Team",
         pluginId: "provider-codex",
         logoUrl: "/api/v1/plugins/provider-codex/assets/icon?h=abc",
       },
@@ -71,7 +75,7 @@ describe("computeProviderProfileBadges", () => {
     const hues = computeProviderProfileBadges(catalog);
     expect(hues.has("claude-code")).toBe(false);
     const codexHues = [
-      hues.get("codex")!.hue,
+      hues.get("codex-team")!.hue,
       hues.get("codex-work")!.hue,
       hues.get("codex-personal")!.hue,
     ];
@@ -91,9 +95,9 @@ describe("computeProviderProfileBadges", () => {
 
     const reordered = computeProviderProfileBadges(
       [...catalog].reverse(),
-      new Set(["codex-work", "codex", "claude-code"]),
+      new Set(["codex-work", "codex-team", "claude-code"]),
     );
-    expect(reordered.get("codex")).toEqual(hues.get("codex"));
+    expect(reordered.get("codex-team")).toEqual(hues.get("codex-team"));
     expect(reordered.get("codex-work")).toEqual(hues.get("codex-work"));
     expect(reordered.has("codex-personal")).toBe(false);
   });
