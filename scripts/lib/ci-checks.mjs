@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve, matchesGlob } from "node:path";
 import { isBbBoxPath } from "./ci-paths.mjs";
+import { affectedPluginForks } from "./ci-plugin-forks.mjs";
 
 export const FORK_MAINTENANCE_PATTERNS = [
   "scripts/**",
@@ -97,6 +98,12 @@ export function loadShards(repoRoot) {
   return JSON.parse(
     readFileSync(join(repoRoot, "scripts/ci-test-shards.json"), "utf8"),
   );
+}
+
+function loadForkablePlugins(repoRoot) {
+  const path = join(repoRoot, "scripts/forkable-plugins.json");
+  if (!existsSync(path)) return null;
+  return JSON.parse(readFileSync(path, "utf8")).plugins;
 }
 
 export function shellQuote(value) {
@@ -605,8 +612,14 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       when: (ctx) => ctx.depsChanged,
       skipReason: () => "dependency inputs unchanged",
       reason: () => "dependency inputs changed",
-      resolve: () => pnpm(["audit", "--audit-level", "moderate"]),
-      semantic: semanticCheck({ scripts: ["pnpm audit"] }),
+      resolve: (ctx) =>
+        node([
+          "scripts/check-dependencies-audit.mjs",
+          ...(ctx.baseSha ? ["--base", ctx.baseSha] : []),
+        ]),
+      semantic: semanticCheck({
+        scripts: ["scripts/check-dependencies-audit.mjs"],
+      }),
     }),
     definition({
       id: "format",
@@ -818,7 +831,15 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       gate: "Required PR checks",
       dependencyScope: "workspace",
       resumable: false,
-      profile: "package",
+      profile: (ctx) => {
+        if (ctx.fullRun || !ctx.baseSha) return "package";
+        const forkable = loadForkablePlugins(ctx.repoRoot);
+        if (!forkable) return "package";
+        return affectedPluginForks(ctx.repoRoot, ctx.baseSha, forkable)
+          .length <= 4
+          ? "verification"
+          : "package";
+      },
       localOnly: true,
       actions: {
         workflow: ".github/workflows/ci.yml",
@@ -1460,10 +1481,15 @@ export function selectCiChecks({
       }
       const resolved = check.resolve(ctx);
       const commands = resolved.sequence ?? [resolved];
+      const profile =
+        typeof check.profile === "function"
+          ? check.profile(ctx)
+          : check.profile;
       selected.push({
         ...check,
+        profile,
         nativeIsolation: Boolean(
-          check.dependencyScope !== "none" || check.profile === "package",
+          check.dependencyScope !== "none" || profile === "package",
         ),
         semantic:
           typeof check.semantic === "function"

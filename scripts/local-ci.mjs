@@ -28,6 +28,7 @@ import {
 import { executeChecks } from "./lib/ci-execute.mjs";
 import { CiSelectionError, checkMappings } from "./lib/ci-paths.mjs";
 import { QueueStore, defaultQueueDir, evaluateWaiters } from "./ci-queue.mjs";
+import { scheduleStatus } from "./ci-schedule.mjs";
 import { ReceiptStore, computeReceiptInputs } from "./ci-receipts.mjs";
 import {
   buildKey,
@@ -587,6 +588,22 @@ function writeFailureReport(reportFile, headSha, error) {
 
 async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
+  if (!opts.json && process.platform === "linux") {
+    const stateDir = join(
+      process.env.XDG_STATE_HOME ||
+        join(process.env.HOME || "", ".local/state"),
+      "bb-ci",
+      "linux",
+    );
+    if (existsSync(join(stateDir, "poll.json"))) {
+      const sched = scheduleStatus(stateDir);
+      if (sched.missing || sched.nightlyMissing) {
+        process.stderr.write(
+          `[schedule] warning: bb-ci-regression is stale (poll missing=${sched.missing}, nightly missing=${sched.nightlyMissing}); run scripts/ci-schedule status\n`,
+        );
+      }
+    }
+  }
   const repoRoot = git(["rev-parse", "--show-toplevel"], process.cwd());
   if (
     opts.executionMode === "native" &&

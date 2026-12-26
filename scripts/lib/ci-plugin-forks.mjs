@@ -1,5 +1,8 @@
 import { execFileSync } from "node:child_process";
 
+const NON_FORK_INFRA_PATH =
+  /^(?:apps\/(?:app\/(?!package\.json$)|web\/|server\/|desktop\/|mobile\/)|docs\/|tests\/|plugins\/)/u;
+
 export function affectedPluginForks(root, base, forkable) {
   if (!base) return forkable;
   try {
@@ -21,7 +24,7 @@ export function affectedPluginForks(root, base, forkable) {
     for (const path of paths) {
       const plugin = forkable.find((dir) => path.startsWith(`${dir}/`));
       if (plugin) selected.add(plugin);
-      else return forkable;
+      else if (!NON_FORK_INFRA_PATH.test(path)) return forkable;
     }
     return forkable.filter((dir) => selected.has(dir));
   } catch {

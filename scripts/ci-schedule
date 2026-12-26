@@ -8,6 +8,10 @@ unit=bb-ci-regression
 units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 case "${1:-}" in
   enable)
+    if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1 || [ -f .git ]; then
+      echo "Refusing to enable $unit from a linked git worktree or non-repository ($PWD); run from the persistent main checkout." >&2
+      exit 1
+    fi
     mkdir -p "$units"
     cat > "$units/$unit.service" <<SERVICE
 [Unit]

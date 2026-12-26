@@ -208,24 +208,28 @@ function select() {
       throw new Error("Invalid affected task");
     return { name: item.name, package: item.package.name };
   });
-  const standalone =
-    paths.length > 0 &&
-    paths.every(
-      (path) =>
-        /^(?:apps|packages|plugins)\/[^/]+\/.+\.test\.[cm]?[jt]sx?$/u.test(
-          path,
-        ) &&
-        !/(?:^|\/)(?:helpers|fixtures|__fixtures__|test-helpers|drizzle|plugin-sdk|desktop|db)(?:\/|$)/u.test(
-          path,
-        ),
+  const isStandaloneTest = (path) =>
+    /^(?:apps|packages|plugins)\/[^/]+\/.+\.test\.[cm]?[jt]sx?$/u.test(path) &&
+    !/(?:^|\/)(?:helpers|fixtures|__fixtures__|test-helpers|drizzle|plugin-sdk|desktop|db)(?:\/|$)/u.test(
+      path,
     );
+  const isLeafSource = (path) =>
+    /^(?:apps\/(?:app|web)\/src|plugins\/(?!provider-|mcp-gateway\/)[^/]+\/src)\/.+\.[jt]sx?$/u.test(
+      path,
+    ) &&
+    !/(?:^|\/)(?:helpers?|fixtures?|__fixtures__|shared|test-helpers)(?:\/|$)|(?:^|\/)(?:test|helper|fixture|shared)[.-]|\.(?:test|spec|helpers?|fixtures?)\./iu.test(
+      path,
+    );
+  const standalone = paths.length > 0 && paths.every(isStandaloneTest);
   const leaf =
     paths.length > 0 &&
     paths.every(
       (path) =>
-        /^(?:apps\/(?:app|web)\/src|plugins\/(?!provider-|mcp-gateway\/)[^/]+\/src)\/.+\.[jt]sx?$/u.test(
-          path,
-        ) && !/(?:test|helper|fixture|shared)/iu.test(path),
+        isLeafSource(path) ||
+        (isStandaloneTest(path) &&
+          /^(?:apps\/(?:app|web)\/|plugins\/(?!provider-|mcp-gateway\/)[^/]+\/)/u.test(
+            path,
+          )),
     );
   const dirs = [
     ...new Set(paths.map((path) => path.split("/").slice(0, 2).join("/"))),
