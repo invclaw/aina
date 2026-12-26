@@ -344,11 +344,16 @@ await test(
  if(mode==="native")ids.splice(0,ids.length,...args[args.indexOf("--only")+1].split(","));
  const unverified=full&&mode==="docker"?[{id:"appimage-lifecycle"},{id:"fork-maintenance"}]:[];
  const meta={headSha:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),treeSha:"tree",stage:full?"full":"incremental",baseSha:args[args.indexOf("--base")+1],dirty:false};
+ const step=args.includes("--dry-run")?"preview":"execute";
+ if(process.env.FAIL_BATCH===mode+"-"+step){
+   writeFileSync(args[args.indexOf("--report-file")+1],JSON.stringify({...meta,schemaVersion:2,environment:{mode},outcome:"failed",ok:false,failure:{phase:step==="preview"?"queue-preview":"queue-acquire",kind:"queue-lock-timeout"}, error:"Timed out waiting for the CI queue lock."}));
+   process.exit(1);
+ }
  if(args.includes("--dry-run")) console.log(JSON.stringify({...meta,executionMode:mode,unverified,steps:ids.map(id=>({id,status:"run"}))}));
  else {
  if(!args.includes("--retry-failed"))process.exit(1);
  writeFileSync(args[args.indexOf("--report-file")+1],JSON.stringify({...meta,schemaVersion:2,environment:{mode},coverage:{unverified},outcome:"incomplete",platform:"linux",ok:true,results:ids.map(id=>({id,status:"passed"}))}));
- if(process.env.FAIL_BATCH)process.exit(1);
+ if(process.env.FAIL_BATCH==="yes")process.exit(1);
  }
  `,
     );
@@ -371,12 +376,44 @@ await test(
           encoding: "utf8",
         },
       );
+    for (const [mode, step] of [
+      ["docker", "preview"],
+      ["native", "preview"],
+      ["docker", "execute"],
+      ["native", "execute"],
+    ]) {
+      assert.equal(run(mode + "-" + step).status, 1);
+      const file = readdirSync(state)
+        .filter((name) => /^\d+-[a-f0-9]+\.json$/u.test(name))
+        .sort()
+        .at(-1);
+      const failed = JSON.parse(readFileSync(join(state, file)));
+      assert.equal(failed.status, "failed");
+      assert.equal(failed.failure.mode, mode);
+      assert.equal(failed.failure.step, step);
+      assert.equal(
+        failed.failure.phase,
+        step === "preview" ? "queue-preview" : "queue-acquire",
+      );
+      assert.equal(failed.failure.kind, "queue-lock-timeout");
+      assert.match(failed.error, /queue lock/u);
+      assert.ok(readFileSync(join(state, failed.failure.diagnostic)).length);
+      assert.ok(!readdirSync(state).includes("green.json"));
+      assert.ok(!readdirSync(state).includes("nightly.json"));
+    }
     const result = run();
     assert.equal(result.status, 0, result.stderr);
     const green = () => JSON.parse(readFileSync(join(state, "green.json")));
     assert.equal(green().sha, first);
     const second = commit();
     assert.notEqual(run("yes").status, 0);
+    const record = readdirSync(state).find((name) =>
+      name.endsWith("-" + second + ".json"),
+    );
+    const failed = JSON.parse(readFileSync(join(state, record)));
+    assert.equal(failed.failure.step, "execute");
+    assert.equal(failed.failure.kind, "command-failed");
+    assert.match(failed.error, /execute failed \(1\)/u);
     assert.deepEqual(readdirSync(temp), []);
     assert.equal(green().sha, first);
     assert.equal(run().status, 0);
@@ -464,7 +501,7 @@ await test("Local CI retries only failed checks and returns nonzero on persisten
   );
   writeFileSync(
     join(cwd, ".github/workflows/check-plugin-sdk-version.mjs"),
-    'import {appendFileSync,readFileSync} from "node:fs";appendFileSync("attempts","b"); if(readFileSync("attempts","utf8")==="ab") console.log("Cached: 1 cached, 2 total"); console.error("version drift");process.exit(1);',
+    'import {appendFileSync,readFileSync} from "node:fs";appendFileSync("attempts","b"); if(readFileSync("attempts","utf8")==="ab") console.log("Cached: 1 cached, 2 total"); console.error("version drift TOKEN=private",process.cwd());process.exit(1);',
   );
   git("add", ".");
   const base = commit();
@@ -489,19 +526,24 @@ await test("Local CI retries only failed checks and returns nonzero on persisten
   const report = JSON.parse(result.stdout);
   assert.equal(report.ok, false);
   const failed = report.results[1];
-  assert.match(
-    failed.firstFailure,
-    /Cached: 1 cached, 2 total\nversion drift/u,
-  );
-  assert.match(failed.tail, /version drift/u);
+  assert.equal(report.failure.phase, "execution");
+  assert.equal(report.failure.kind, "execution-failed");
+  assert.match(report.error, /plugin-sdk-version/u);
+  assert.doesNotMatch(result.stdout, /TOKEN|private/u);
+  assert.ok(!result.stdout.includes(cwd));
+  assert.match(result.stderr, /Cached: 1 cached, 2 total\nversion drift/u);
+  assert.equal(result.stderr.match(/version drift/gu).length, 2);
   assert.deepEqual(failed.cacheSummary, []);
   assert.deepEqual(failed.firstAttempt.cacheSummary, [
     "Cached: 1 cached, 2 total",
   ]);
   assert.ok(failed.durationMs >= failed.firstAttempt.durationMs);
-  assert.notEqual(failed.firstAttempt.logPath, failed.logPath);
-  for (const path of [failed.firstAttempt.logPath, failed.logPath])
-    assert.match(readFileSync(path, "utf8"), /version drift/);
+  const logs = join(
+    cwd,
+    readdirSync(cwd).find((name) => name.startsWith("bb-local-ci-")),
+  );
+  for (const name of ["plugin-sdk-version.log", "plugin-sdk-version.retry.log"])
+    assert.match(readFileSync(join(logs, name), "utf8"), /version drift/);
 });
 
 await test(

@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import test from "node:test";
@@ -16,17 +23,45 @@ import {
 import { dedupeTestShards, selectCiChecks } from "./lib/ci-checks.mjs";
 import { QueueStore, detectQueueCapacity } from "./ci-queue.mjs";
 
-function cli(args, env = {}) {
+const clock =
+  "data:text/javascript," +
+  encodeURIComponent(`
+  import {existsSync} from "node:fs";
+  const now = Date.now;
+  let offset = 0;
+  Date.now = () => {
+    if (existsSync(process.env.BB_CI_QUEUE_DIR + "/held")) offset += 11000;
+    return now() + offset;
+  };
+`);
+
+function holdLock(dir) {
+  mkdirSync(join(dir, "lock"));
+  writeFileSync(
+    join(dir, "lock/owner.json"),
+    JSON.stringify({ pid: process.pid, at: Date.now() }),
+  );
+  writeFileSync(join(dir, "held"), "");
+}
+
+function cli(args, env = {}, onQueue) {
   return new Promise((resolvePromise) => {
-    const child = spawn(process.execPath, ["scripts/local-ci.mjs", ...args], {
-      cwd: process.cwd(),
-      env: { ...process.env, ...env },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const child = spawn(
+      process.execPath,
+      ["--import", clock, "scripts/local-ci.mjs", ...args],
+      {
+        cwd: process.cwd(),
+        env: { ...process.env, TMPDIR: env.BB_CI_QUEUE_DIR, ...env },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk) => (stdout += chunk));
-    child.stderr.on("data", (chunk) => (stderr += chunk));
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+      if (chunk.toString().includes("[queue]")) onQueue?.(child);
+    });
     child.on("close", (status) => resolvePromise({ status, stdout, stderr }));
   });
 }
@@ -306,10 +341,98 @@ await test(
       );
       assert.notEqual(result.status, 0);
       assert.match(result.stderr, /Corrupt CI queue state/u);
+      assert.equal(
+        readFileSync(join(queueDir, "state.json"), "utf8"),
+        "{not-json\n",
+      );
       assert.equal(result.stdout, "");
     } finally {
       rmSync(queueDir, { recursive: true, force: true });
     }
+  },
+);
+
+await test(
+  "preview lock timeout writes redacted reports and preserves the original error on write failure",
+  { skip: !existsSync("node_modules") },
+  async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "bb-lock-secret-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    holdLock(dir);
+    for (const path of [
+      join(dir, "failure.json"),
+      join(dir, "failure.md"),
+      dir,
+    ]) {
+      const result = await cli(
+        [
+          "--base",
+          "HEAD",
+          "--full",
+          "--only",
+          "version-lockstep",
+          "--native-diagnostics",
+          "--dry-run",
+          "--skip-dirty-check",
+          "--json",
+          "--report-file",
+          path,
+        ],
+        { BB_CI_QUEUE_DIR: dir },
+      );
+      assert.equal(result.status, 1);
+      assert.equal(result.stdout, "");
+      assert.match(result.stderr, /Timed out waiting for the CI queue lock/u);
+      if (path === dir) assert.match(result.stderr, /write.*report/iu);
+      else {
+        const text = readFileSync(path, "utf8");
+        assert.ok(!text.includes(dir));
+        assert.match(text, /queue-preview/u);
+        assert.match(text, /queue-lock-timeout/u);
+        if (path.endsWith(".json")) {
+          const report = JSON.parse(text);
+          assert.equal(report.headSha, report.baseSha);
+          assert.match(report.treeSha, /^[a-f0-9]{40}$/u);
+          assert.equal(report.environment.mode, "native");
+          assert.deepEqual(report.results, []);
+        }
+      }
+      assert.equal(
+        JSON.parse(readFileSync(join(dir, "lock/owner.json"))).pid,
+        process.pid,
+      );
+      assert.ok(!existsSync(join(dir, "state.json")));
+    }
+  },
+);
+
+await test(
+  "unavailable Docker is a probe failure",
+  { skip: !existsSync("node_modules") || process.platform !== "linux" },
+  async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "bb-probe-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(
+      join(dir, "docker"),
+      "#!/bin/sh\necho TOKEN=private >&2\nexit 1\n",
+      { mode: 0o755 },
+    );
+    const path = join(dir, "failure.json");
+    const result = await cli(
+      [
+        "--docker",
+        "--skip-dirty-check",
+        "--base",
+        "HEAD",
+        "--report-file",
+        path,
+      ],
+      { PATH: dir + delimiter + process.env.PATH, BB_CI_QUEUE_DIR: dir },
+    );
+    assert.equal(result.status, 1);
+    const text = readFileSync(path, "utf8");
+    assert.equal(JSON.parse(text).failure.kind, "docker-probe-failed");
+    assert.doesNotMatch(text, /TOKEN|private/u);
   },
 );
 
@@ -360,25 +483,54 @@ await test(
         { BB_CI_QUEUE_DIR: queueDir },
       );
       assert.equal(result.status, 0, result.stderr);
-      const run = await cli(
-        [
-          "--base",
-          "HEAD",
-          "--full",
-          "--skip-dirty-check",
-          "--native-diagnostics",
-          "--no-resume",
-          "--only",
-          "test:packages-other",
-          "--queue-timeout",
-          "100",
-        ],
-        { BB_CI_QUEUE_DIR: queueDir },
-      );
-      assert.notEqual(run.status, 0);
-      assert.match(run.stderr, /Timed out|queue|waiting/u);
-    } finally {
+      for (const kind of [
+        "queue-capacity-timeout",
+        "interrupted",
+        "queue-lock-timeout",
+      ]) {
+        const path = join(queueDir, kind + ".json");
+        const run = await cli(
+          [
+            "--base",
+            "HEAD",
+            "--full",
+            "--skip-dirty-check",
+            "--native-diagnostics",
+            "--no-resume",
+            "--only",
+            "test:packages-other",
+            "--queue-timeout",
+            kind === "queue-capacity-timeout" ? "100" : "3000",
+            "--report-file",
+            path,
+          ],
+          { BB_CI_QUEUE_DIR: queueDir, BB_CI_QUEUE: "1" },
+          (child) => {
+            if (kind === "queue-lock-timeout") holdLock(queueDir);
+            if (kind === "interrupted") child.kill("SIGTERM");
+          },
+        );
+        assert.equal(run.status, kind === "interrupted" ? 143 : 1, run.stderr);
+        const text = readFileSync(path, "utf8");
+        const report = JSON.parse(text);
+        assert.equal(report.failure.kind, kind);
+        assert.equal(report.failure.phase, "queue-acquire");
+        assert.equal(report.failure.position, 1);
+        assert.ok(!text.includes(queueDir));
+        assert.doesNotMatch(text, /held-by-test/u);
+        assert.deepEqual(report.results, []);
+        if (kind === "queue-lock-timeout") {
+          assert.equal(
+            JSON.parse(readFileSync(join(queueDir, "lock/owner.json"))).pid,
+            process.pid,
+          );
+          rmSync(join(queueDir, "lock"), { recursive: true });
+        }
+      }
       store.release(held.reservation.token);
+      const next = store.acquire({ profile: "heavy", timeoutMs: 100 });
+      store.release(next.reservation.token);
+    } finally {
       rmSync(queueDir, { recursive: true, force: true });
     }
   },

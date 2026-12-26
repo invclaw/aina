@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export function nightlySlot(now) {
@@ -101,7 +101,8 @@ export function batch({ state, git, head, verify, night = null }) {
       save(record, {
         ...job,
         status: "failed",
-        error: String(error),
+        error: error.failure ? error.message : "Batch verification failed.",
+        failure: error.failure ?? { step: "setup", kind: "setup-failed" },
         finished: Date.now(),
       });
       throw error;
@@ -170,6 +171,36 @@ function nativeChecks(plan) {
       throw new Error("Unverified check " + id);
   }
   return checks;
+}
+
+function commandFailure(job, mode, step, path, report, cause) {
+  const matches =
+    report?.schemaVersion === 2 &&
+    report.ok === false &&
+    report.outcome === "failed" &&
+    report.headSha === job.sha &&
+    report.baseSha === job.base &&
+    report.stage === job.stage &&
+    report.environment?.mode === mode &&
+    typeof report.error === "string" &&
+    report.error &&
+    typeof report.failure?.phase === "string" &&
+    typeof report.failure.kind === "string";
+  const status = cause?.signal ?? cause?.status ?? "invalid output";
+  const message = matches
+    ? report.error
+    : `Local CI ${mode} ${step} failed (${status}).`;
+  const failure = {
+    mode,
+    step,
+    phase: matches ? report.failure.phase : step,
+    kind: matches ? report.failure.kind : "command-failed",
+  };
+  const diagnostic = matches ? path : path + ".diagnostic.json";
+  if (!matches) save(diagnostic, { ...failure, error: message });
+  return Object.assign(new Error(message, { cause }), {
+    failure: { ...failure, diagnostic: basename(diagnostic) },
+  });
 }
 
 function validateExecution(plan, report, job, mode) {
@@ -262,29 +293,75 @@ function verify(job) {
     run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"]);
     function execute(mode, options) {
       const prefix = job.record + (mode === "docker" ? "" : ".native");
-      const plan = JSON.parse(
-        run(process.execPath, [...args, ...options, "--dry-run", "--json"], {
-          stdio: "pipe",
-          maxBuffer: 16777216,
-        }),
-      );
+      const preview = prefix + ".preview.json";
+      const execution = prefix + ".report.json";
+      let plan;
+      try {
+        plan = JSON.parse(
+          run(
+            process.execPath,
+            [
+              ...args,
+              ...options,
+              "--dry-run",
+              "--json",
+              "--report-file",
+              preview,
+            ],
+            {
+              stdio: "pipe",
+              maxBuffer: 16777216,
+            },
+          ),
+        );
+        if (!Array.isArray(plan?.steps) || !Array.isArray(plan.unverified))
+          throw new Error("Invalid Local CI plan");
+      } catch (error) {
+        throw commandFailure(
+          job,
+          mode,
+          "preview",
+          preview,
+          load(preview),
+          error,
+        );
+      }
       save(prefix + ".plan.json", plan);
-      const report = prefix + ".report.json";
-      run(process.execPath, [
-        ...args,
-        ...options,
-        "--continue-on-error",
-        "--report-file",
-        report,
-      ]);
-      return { plan, report: load(report) };
+      try {
+        run(process.execPath, [
+          ...args,
+          ...options,
+          "--continue-on-error",
+          "--report-file",
+          execution,
+        ]);
+      } catch (error) {
+        throw commandFailure(
+          job,
+          mode,
+          "execute",
+          execution,
+          load(execution),
+          error,
+        );
+      }
+      const report = load(execution);
+      if (!report || report.ok !== true)
+        throw commandFailure(job, mode, "execute", execution, report);
+      return { plan, report };
     }
     const { plan, report } = execute("docker", ["--docker"]);
     const ids = nativeChecks(plan);
     const native = ids.length
       ? execute("native", ["--native-diagnostics", "--only", ids.join(",")])
       : null;
-    validateReport(plan, report, job, native);
+    try {
+      validateReport(plan, report, job, native);
+    } catch (error) {
+      throw Object.assign(error, {
+        failure: { step: "validate", kind: "incomplete-coverage" },
+      });
+    }
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
