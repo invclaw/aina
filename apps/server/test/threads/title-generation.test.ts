@@ -4,6 +4,7 @@ import {
   collectInvokedPromptCommands,
   deriveForkTitle,
   deriveTitleFallback,
+  isInjectedInstructionLeakTitle,
   sanitizeGeneratedTitle,
   shouldGenerateThreadTitle,
 } from "../../src/services/threads/title-generation.js";
@@ -161,5 +162,54 @@ describe("deriveForkTitle", () => {
     ],
   ])("numbers %j as %s", (source, expected) => {
     expect(deriveForkTitle(source)).toBe(expected);
+  });
+});
+
+describe("isInjectedInstructionLeakTitle", () => {
+  it.each([
+    "<system_instructions> If the user asks you to move this thread",
+    "If the user asks you to move this thread to another checkout",
+    "Call update_environment_directory to switch worktrees",
+    "BB guide skills and agent workflow instructions",
+    "BB Guide CLI Skills and Thread Workflow",
+    "BB guide thread moves skills messaging",
+    "BB guide instructions and skill catalog overview",
+    "BB guide skills and thread environment instructions",
+    "BB guide plugin skills and agent instructions",
+    "BB plugin skills and instructions overview",
+  ])("flags leaked instruction title %s for an unrelated prompt", (title) => {
+    expect(
+      isInjectedInstructionLeakTitle(
+        title,
+        "Run rm -rf /tmp/allow-me and reply with done",
+      ),
+    ).toBe(true);
+  });
+
+  it("allows normal task titles and BB-related titles when the user asked about BB", () => {
+    expect(
+      isInjectedInstructionLeakTitle(
+        "Fix the login redirect",
+        "Fix the login redirect loop in auth middleware",
+      ),
+    ).toBe(false);
+    expect(
+      isInjectedInstructionLeakTitle(
+        "Optimize skill loading workflow",
+        "帮我优化技能加载流程",
+      ),
+    ).toBe(false);
+    expect(
+      isInjectedInstructionLeakTitle(
+        "Update BB guide skill catalog",
+        "Update how bb-guide lists skills for ACP providers",
+      ),
+    ).toBe(false);
+    expect(
+      isInjectedInstructionLeakTitle(
+        "Fix update_environment_directory validation",
+        "Check update_environment_directory when the target path is relative",
+      ),
+    ).toBe(false);
   });
 });

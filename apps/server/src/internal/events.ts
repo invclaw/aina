@@ -61,10 +61,7 @@ import { deferAfterResponse } from "../services/lib/response-deferral.js";
 import { runtimeErrorLogFields } from "../services/lib/error-log-fields.js";
 import { dropSettledThreadSessionOptionSelections } from "../services/threads/thread-session-options.js";
 import { rememberSessionModelCatalog } from "../services/providers/session-model-catalog.js";
-import {
-  applyGeneratedThreadTitle,
-  sanitizeGeneratedTitle,
-} from "../services/threads/title-generation.js";
+import { applyAgentThreadTitle } from "../services/threads/thread-metadata-inference.js";
 import {
   getInactiveSessionLogFields,
   requireAuthenticatedDaemonSession,
@@ -359,13 +356,10 @@ async function applyEventEffects(
 
       if (event.type === "thread/name/updated") {
         if (event.source === "agent") {
-          const title = sanitizeGeneratedTitle(event.threadName);
-          if (title !== null) {
-            applyGeneratedThreadTitle(deps, {
-              threadId: entry.threadId,
-              title,
-            });
-          }
+          applyAgentThreadTitle(deps, {
+            threadId: entry.threadId,
+            threadName: event.threadName,
+          });
         }
         continue;
       }
