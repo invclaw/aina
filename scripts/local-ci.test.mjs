@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import {
   appendFileSync,
@@ -21,6 +22,7 @@ import {
   frozenEnv,
   formatMarkdownReport,
   parseCliArgs,
+  planningTurboLock,
   queueProfile,
 } from "./local-ci.mjs";
 import { dedupeTestShards, selectCiChecks } from "./lib/ci-checks.mjs";
@@ -711,7 +713,7 @@ function historyFixture(t) {
   put(
     join(repo, "node_modules/.bin/turbo"),
     `#!/bin/sh
-if [ "$1" = --version ]; then echo "2.11.13"; else echo '{}'; fi
+if [ "$1" = --version ]; then echo "${planningTurboLock(repo).version}"; else echo '{}'; fi
 `,
     0o755,
   );
@@ -987,23 +989,89 @@ await test(
     const f = historyFixture(t);
     const file = join(f.repo, "node_modules/.bin/turbo");
     const original = readFileSync(file, "utf8");
-    writeFileSync(file, original.replace("2.11.13", "2.11.12"));
+    writeFileSync(file, "#!/bin/sh\necho 0.0.0\n");
     f.git(f.repo, "commit", "-qam", "wrong binary");
     const wrong = await f.run(f.repo);
     assert.match(wrong.stderr, /Turbo version mismatch/u);
     writeFileSync(file, original);
     const lock = join(f.repo, "pnpm-lock.yaml");
-    writeFileSync(
-      lock,
-      readFileSync(lock, "utf8").replace(
-        "version: 2.11.13",
-        "version: 2.11.12",
-      ),
-    );
+    writeFileSync(lock, "importers:\n  .: {}\n");
     f.git(f.repo, "commit", "-qam", "wrong lock");
     const drift = await f.run(f.repo);
-    assert.match(drift.stderr, /Expected root turbo/u);
+    assert.match(drift.stderr, /Expected one root turbo/u);
     assert.equal(existsSync(join(f.home, ".local/bin/docker.json")), false);
+  },
+);
+
+await test(
+  "clean planning follows an upgraded lock and rejects invalid platform pins before execution",
+  historyTest,
+  async (t) => {
+    const f = historyFixture(t);
+    const name = process.arch === "arm64" ? "linux-arm64" : "linux-64";
+    const version = "9.8.7";
+    const archive = join(f.home, "turbo.tgz");
+    const bin = join(f.home, "package/bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(
+      join(bin, "turbo"),
+      `#!/bin/sh
+if [ "$1" = --version ]; then echo ${version}; else echo '{}'; fi
+`,
+      { mode: 0o755 },
+    );
+    execFileSync("tar", ["-czf", archive, "-C", f.home, "package"]);
+    const digest = createHash("sha512")
+      .update(readFileSync(archive))
+      .digest("base64");
+    const url = `https://registry.npmjs.org/@turbo/${name}/-/${name}-${version}.tgz`;
+    writeFileSync(
+      join(f.home, ".local/bin/curl"),
+      `#!/bin/sh
+for arg do
+  if [ "$arg" = "${url}" ]; then cat "$HOME/turbo.tgz"; exit; fi
+done
+exit 1
+`,
+      { mode: 0o755 },
+    );
+    rmSync(join(f.repo, "node_modules"), { recursive: true });
+    const root = `importers:
+  .:
+    devDependencies:
+      turbo:
+        specifier: ^${version}
+        version: ${version}
+`;
+    const entry = `  '@turbo/${name}@${version}':
+    resolution: {integrity: sha512-${digest}}
+`;
+    const preview = async (packages, importers = root) => {
+      writeFileSync(
+        join(f.repo, "pnpm-lock.yaml"),
+        importers + "packages:\n" + packages + "snapshots:\n" + entry,
+      );
+      return f.run(f.repo, ["--skip-dirty-check", "--dry-run", "--no-queue"]);
+    };
+    const upgraded = await preview(entry);
+    assert.equal(upgraded.status, 0, upgraded.stderr);
+    assert.equal(existsSync(join(f.repo, "node_modules")), false);
+    for (const invalid of [
+      "",
+      entry + entry,
+      entry.replace(version, "9.8.6"),
+      entry.replace(digest, ""),
+    ]) {
+      const result = await preview(invalid);
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /Expected one SHA-512 integrity/u);
+    }
+    assert.match(
+      (await preview(entry, root + root)).stderr,
+      /Expected one root turbo/u,
+    );
+    writeFileSync(archive, "corrupt");
+    assert.match((await preview(entry)).stderr, /archive integrity mismatch/u);
   },
 );
 

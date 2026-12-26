@@ -13,6 +13,8 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 
+import { planningTurboLock } from "./local-ci.mjs";
+
 const root = resolve(import.meta.dirname, "..");
 const script = (name) => join(import.meta.dirname, name);
 const MAPPINGS = "scripts/ci-path-mappings.json";
@@ -28,7 +30,7 @@ function fixture(t, files = {}) {
   const calls = join(home, "turbo-calls");
   writeFileSync(
     join(cwd, "node_modules/.bin/turbo"),
-    `#!/bin/sh\nif [ "$1" = --version ]; then echo 2.11.13; exit; fi\necho "$@" >> '${calls}'\necho "query exploded" >&2\nexit 1\n`,
+    `#!/bin/sh\nif [ "$1" = --version ]; then echo ${planningTurboLock(root).version}; exit; fi\necho "$@" >> '${calls}'\necho "query exploded" >&2\nexit 1\n`,
     { mode: 0o755 },
   );
   const git = (...args) =>

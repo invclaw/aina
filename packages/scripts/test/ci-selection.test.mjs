@@ -83,7 +83,7 @@ function fixture({ database = false } = {}) {
   );
   put(
     "pnpm-lock.yaml",
-    "lockfileVersion: '9.0'\nimporters:\n  .:\n    devDependencies:\n      turbo:\n        specifier: ^2.11.13\n        version: 2.11.13\n  apps/app:\n    dependencies:\n      '@bb/config':\n        specifier: workspace:*\n        version: link:../../packages/config\n  packages/config: {}\n  packages/text-utils: {}\n  apps/mobile: {}\n  plugins/with-app: {}\n  plugins/server-only: {}\n",
+    "lockfileVersion: '9.0'\nimporters:\n  .: {}\n  apps/app:\n    dependencies:\n      '@bb/config':\n        specifier: workspace:*\n        version: link:../../packages/config\n  packages/config: {}\n  packages/text-utils: {}\n  apps/mobile: {}\n  plugins/with-app: {}\n  plugins/server-only: {}\n",
   );
   put(
     "turbo.json",
@@ -1262,6 +1262,9 @@ it.skipIf(process.platform !== "linux")(
   "local-ci preview uses XDG_STATE_HOME ci-schedule state to widen and recover fast leaf selection",
   () => {
     const f = fixture();
+    f.put("pnpm-lock.yaml", readFileSync(join(root, "pnpm-lock.yaml")));
+    f.git("commit", "-am", "use the installed workspace lock");
+    const base = f.git("rev-parse", "HEAD");
     const scratch = tempDir("ci-local-preview-");
     const xdgHome = join(scratch, "xdg");
     const stateDir = join(xdgHome, "bb-ci", "linux");
@@ -1284,7 +1287,7 @@ it.skipIf(process.platform !== "linux")(
             "--queue-dir",
             queueDir,
             "--base",
-            f.base,
+            base,
           ],
           {
             cwd: f.cwd,
@@ -1318,7 +1321,7 @@ it.skipIf(process.platform !== "linux")(
       step.id.startsWith("test:"),
     );
     expect(healthyStep?.command).toContain("resolve-vitest-tests.mjs");
-    expect(healthyStep?.command).toContain(`--base ${f.base}`);
+    expect(healthyStep?.command).toContain(`--base ${base}`);
     expect(healthy.selectionNotes.join("\n")).toMatch(
       /deferred until installed environment/u,
     );

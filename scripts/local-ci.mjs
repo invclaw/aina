@@ -335,43 +335,73 @@ function dockerAvailable() {
   );
 }
 
-const turboVersion = "2.11.13";
-const turboIntegrity = {
-  x64: "R5RIQflV4ffBDNuUwjmtmzIr6Y2UeyeeHTtultYF7cnFn3tG1RZ4GRBlpjUhHB6JxuR7l1B450hlbzdtlD3ghg==",
-  arm64:
-    "AwV8pVO/cH/lwx1B7SGfzUA/3e6vmPaygFp9NOSRESs6t3Wr63zrBuXlluDogAOIxIMlHDB2ZbBueDsBnQxh2Q==",
-};
+export function planningTurboLock(repoRoot) {
+  const lock = readFileSync(
+    join(repoRoot, "pnpm-lock.yaml"),
+    "utf8",
+  ).replaceAll("\r\n", "\n");
+  const sections = lock.split(/^(?=\S)/mu);
+  const blocks = (section, key) =>
+    sections
+      .filter((text) => text.startsWith(section + ":\n"))
+      .flatMap((text) =>
+        text
+          .split(/^  (?=\S)/mu)
+          .filter((block) => block.startsWith(key + ":\n")),
+      );
+  const roots = blocks("importers", ".");
+  const entries = roots.flatMap(
+    (section) => section.match(/^      turbo:(?:\n        .*)*/gmu) ?? [],
+  );
+  const version =
+    entries.length === 1 &&
+    /^      turbo:\n        specifier: .*\n        version: (\d+\.\d+\.\d+(?:-[\w.-]+)?)$/u.exec(
+      entries[0],
+    )?.[1];
+  if (!version)
+    throw new Error("Expected one root turbo version in pnpm-lock.yaml");
+  const name =
+    process.platform === "linux" &&
+    { x64: "linux-64", arm64: "linux-arm64" }[process.arch];
+  if (!name) return { version };
+  const key = `'@turbo/${name}@${version}'`;
+  const matches = blocks("packages", key);
+  const resolutions =
+    matches.length === 1 && matches[0].match(/^    resolution:.*$/gmu);
+  const integrity =
+    resolutions?.length === 1 &&
+    /^    resolution: \{integrity: (sha512-[A-Za-z0-9+/]{86}==)\}$/u.exec(
+      resolutions[0],
+    )?.[1];
+  if (!integrity)
+    throw new Error(
+      `Expected one SHA-512 integrity for ${key} in pnpm-lock.yaml`,
+    );
+  return { version, name, integrity };
+}
 
 function planningTurbo(repoRoot, tempDir, env) {
-  const lock = readFileSync(join(repoRoot, "pnpm-lock.yaml"), "utf8");
-  const root = lock.match(/^  \.:(?:\r?\n(?: {4}.*)?)*/gmu) ?? [];
-  const versions = root.flatMap((section) =>
-    Array.from(
-      section.matchAll(
-        /^      turbo:\r?\n        specifier: .*\r?\n        version: (\S+)\s*$/gmu,
-      ),
-      (match) => match[1],
-    ),
-  );
-  if (versions.length !== 1 || versions[0] !== turboVersion)
-    throw new Error(
-      `Expected root turbo ${turboVersion} in pnpm-lock.yaml, found ${versions.join(", ") || "no version"}`,
-    );
+  const {
+    version: turboVersion,
+    name,
+    integrity,
+  } = planningTurboLock(repoRoot);
   let binary = join(repoRoot, "node_modules/.bin/turbo");
   if (!existsSync(binary)) {
-    const integrity = turboIntegrity[process.arch];
-    if (process.platform !== "linux" || !integrity)
+    if (!name)
       throw new Error(
         "Standalone planning requires Linux x64 or arm64. Install workspace dependencies on this platform.",
       );
-    const name = process.arch === "x64" ? "linux-64" : "linux-arm64";
     const url = `https://registry.npmjs.org/@turbo/${name}/-/${name}-${turboVersion}.tgz`;
     const archive = execFileSync(
       "curl",
       ["-q", "-fsS", "--max-time", "60", url],
       { maxBuffer: 64 * 1024 * 1024 },
     );
-    if (createHash("sha512").update(archive).digest("base64") !== integrity)
+    if (
+      "sha512-" + createHash("sha512").update(archive).digest("base64") !==
+      integrity
+    )
       throw new Error("Standalone Turbo archive integrity mismatch");
     execFileSync("tar", ["-xz", "-C", tempDir, "--strip-components=1"], {
       input: archive,
