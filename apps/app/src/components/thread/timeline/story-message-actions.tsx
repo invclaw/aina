@@ -71,6 +71,7 @@ export function useStoryMessageActions({
         sourceSeqEnd: 1,
         experimental_messageSeq: 1,
         experimental_settled: true,
+        experimental_turnCompleted: role === "assistant" ? true : null,
         experimental_attachments: [],
         experimental_imageUrls: [],
       },

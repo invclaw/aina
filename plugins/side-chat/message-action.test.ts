@@ -40,17 +40,24 @@ const message = {
   sourceSeqEnd: 42,
   experimental_messageSeq: 42,
   experimental_settled: true,
+  experimental_turnCompleted: true,
   experimental_attachments: [],
   experimental_imageUrls: [],
 };
 
-function itemInput(panel: ReturnType<typeof panelStub>) {
+function itemInput(
+  panel: ReturnType<typeof panelStub>,
+  overrides: {
+    message?: Partial<typeof message>;
+    data?: boolean;
+  } = {},
+) {
   return {
     ...experimental_makeActionContext({ panel }),
     composer: null,
-    message,
+    message: { ...message, ...overrides.message },
     requestEdit: null,
-    data: undefined,
+    data: overrides.data ?? true,
   };
 }
 
@@ -169,5 +176,32 @@ describe("reply-in-side-chat message action", () => {
         }),
       }),
     );
+  });
+
+  it("hides row and selection actions when the turn has not completed or the thread is not forkable", () => {
+    const panel = panelStub();
+    const slot = app.messageActions[0]!;
+    const selection = { text: "selected", markdown: "selected" };
+
+    expect(
+      slot.experimental_item!(
+        itemInput(panel, { message: { experimental_turnCompleted: false } }),
+      ),
+    ).toBeNull();
+    expect(
+      slot.experimental_selectionItem!({
+        ...itemInput(panel, { message: { experimental_turnCompleted: false } }),
+        selection,
+      }),
+    ).toBeNull();
+    expect(
+      slot.experimental_item!(itemInput(panel, { data: false })),
+    ).toBeNull();
+    expect(
+      slot.experimental_selectionItem!({
+        ...itemInput(panel, { data: false }),
+        selection,
+      }),
+    ).toBeNull();
   });
 });

@@ -40,6 +40,7 @@ test("saving a selection uses the message anchor and opens the pinned tab", asyn
       sourceSeqEnd: 99,
       experimental_messageSeq: 42,
       experimental_settled: true,
+      experimental_turnCompleted: true,
       experimental_attachments: [],
       experimental_imageUrls: [],
     },

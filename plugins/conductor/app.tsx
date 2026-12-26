@@ -8,7 +8,11 @@ import {
   type PluginThreadListProps,
 } from "@get-bb/plugin-sdk/app";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { forkToNewWorkspace, useForkable } from "./app/fork.js";
+import {
+  canForkToNewWorkspace,
+  forkToNewWorkspace,
+  useForkable,
+} from "./app/fork.js";
 import { WorkspaceBreadcrumb } from "./app/header/WorkspaceBreadcrumb.js";
 import { NewChatPage } from "./app/new-chat/NewChatPage.js";
 import {
@@ -129,9 +133,7 @@ export default definePluginApp((app) => {
     icon: "FolderGit",
     experimental_useData: useForkable,
     experimental_item: (input) =>
-      input.message.role === "assistant" &&
-      input.composer !== null &&
-      input.data
+      canForkToNewWorkspace(input.message, input.composer !== null, input.data)
         ? {
             label: "Fork to new workspace",
             async run() {

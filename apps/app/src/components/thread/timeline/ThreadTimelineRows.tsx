@@ -650,26 +650,16 @@ function findLastActionableAssistantMessageId(
 ): string | null {
   let lastMessageId: string | null = null;
 
-  const visitRows = (candidateRows: readonly ThreadTimelineViewRow[]): void => {
-    for (const row of candidateRows) {
-      if (row.kind === "conversation") {
-        if (row.role === "assistant") {
-          lastMessageId = row.id;
-        }
-        continue;
-      }
-
-      if (
-        row.kind === "turn" &&
-        row.status === "pending" &&
-        row.children !== null
-      ) {
-        visitRows(row.children);
-      }
+  for (const row of rows) {
+    if (
+      row.kind === "conversation" &&
+      row.role === "assistant" &&
+      row.phase === "final"
+    ) {
+      lastMessageId = row.id;
     }
-  };
+  }
 
-  visitRows(rows);
   return lastMessageId;
 }
 
@@ -907,6 +897,8 @@ const ConversationRowContent = memo(function ConversationRowContent({
     experimental_messageSeq: row.messageSeq,
     experimental_settled:
       row.role === "user" ? row.turnRequest.status !== "pending" : !streaming,
+    experimental_turnCompleted:
+      row.role === "assistant" ? row.phase !== "in-progress" : null,
     experimental_attachments: messageAttachments,
     experimental_imageUrls: messageImageUrls,
   };
@@ -998,7 +990,7 @@ const ConversationRowContent = memo(function ConversationRowContent({
         projectId={projectId}
         resolveUserAttachmentImageSrc={resolveUserAttachmentImageSrc}
         role="assistant"
-        showActions={showAssistantMessageActions}
+        showActions={showAssistantMessageActions && row.phase === "final"}
         mobileActionDisplay={mobileActionDisplay}
         streaming={streaming}
         text={row.text}
@@ -1131,9 +1123,7 @@ function TimelineExpandableBodyContent({
         <TurnRowBody
           row={row}
           compactActivityIntents={compactActivityIntents}
-          showAssistantMessageActions={
-            showAssistantMessageActions && row.status === "pending"
-          }
+          showAssistantMessageActions={false}
         />
       );
     case "work":

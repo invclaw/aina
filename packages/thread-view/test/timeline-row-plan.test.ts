@@ -164,4 +164,84 @@ describe("timeline row planning", () => {
       expect(details).toEqual({ kind: "matched", rows: group.children });
     }
   });
+
+  it("classifies assistant rows as in-progress, commentary, or final across pending and completed turns", () => {
+    const event = createTimelineEventFactory({ threadId: "thread-1" });
+    const pendingEvents = [
+      event.turnStarted({ turnId: "turn-1" }),
+      event.assistantCompleted({
+        turnId: "turn-1",
+        itemId: "step-1",
+        text: "Running checks.",
+      }),
+      event.commandCompleted({
+        turnId: "turn-1",
+        itemId: "cmd-1",
+        command: "make check",
+        aggregatedOutput: "ok",
+      }),
+      event.assistantCompleted({
+        turnId: "turn-1",
+        itemId: "step-2",
+        text: "All checks passed.",
+      }),
+    ];
+
+    const pendingAssistantPhases = timeline(pendingEvents, true)
+      .rows.filter(
+        (row) => row.kind === "conversation" && row.role === "assistant",
+      )
+      .map((row) => [row.text, row.phase]);
+    expect(pendingAssistantPhases).toEqual([
+      ["Running checks.", "in-progress"],
+      ["All checks passed.", "in-progress"],
+    ]);
+
+    const completedEvents = [
+      ...pendingEvents,
+      event.turnCompleted({ turnId: "turn-1" }),
+    ];
+
+    const collapsedRows = timeline(completedEvents, true).rows;
+    const summaryTurn = collapsedRows.find((row) => row.kind === "turn");
+    expect(summaryTurn?.kind).toBe("turn");
+    const summaryAssistantPhases =
+      summaryTurn?.kind === "turn"
+        ? (summaryTurn.children ?? [])
+            .filter(
+              (row) => row.kind === "conversation" && row.role === "assistant",
+            )
+            .map((row) => [row.text, row.phase])
+        : [];
+    expect(summaryAssistantPhases).toEqual([["Running checks.", "commentary"]]);
+    expect(
+      collapsedRows
+        .filter(
+          (row) => row.kind === "conversation" && row.role === "assistant",
+        )
+        .map((row) => [row.text, row.phase]),
+    ).toEqual([["All checks passed.", "final"]]);
+
+    const flatRows = buildThreadTimelineFromEvents({
+      acceptedClientRequestContext: EMPTY_ACCEPTED_CLIENT_REQUEST_CONTEXT,
+      contextWindowEvents: [],
+      events: fromRows(completedEvents),
+      options: {
+        ...options,
+        completedTurnDisplay: "flat",
+        includeNestedRows: true,
+        omitSettledDelegationChildRows: false,
+      },
+    }).rows;
+    expect(
+      flatRows
+        .filter(
+          (row) => row.kind === "conversation" && row.role === "assistant",
+        )
+        .map((row) => [row.text, row.phase]),
+    ).toEqual([
+      ["Running checks.", "commentary"],
+      ["All checks passed.", "final"],
+    ]);
+  });
 });
