@@ -2064,7 +2064,8 @@ export interface ExperimentalThreadRowMetadataDataInput {
 /** Where an `experimental_threadRowMetadata` item renders on a thread row. */
 export type ExperimentalThreadRowMetadataPlacement =
   | "metadata"
-  | "before-title";
+  | "before-title"
+  | "before-project";
 
 /**
  * A small item rendered on a thread row in bb's sidebar (and any list that
@@ -2078,6 +2079,8 @@ export type ExperimentalThreadRowMetadataPlacement =
  *   control between the provider icon and the thread title, always active when
  *   registered. Interactive buttons or popovers inside it should stop click
  *   propagation so they do not open the thread row.
+ * - `placement: "before-project"`: same inline behavior, aligned to the right
+ *   before the optional project label and date, even without a project label.
  *
  * Load data in `useData`, a React hook bb calls once for the whole app while
  * any list mounts that placement, never per row; each placement's collectors

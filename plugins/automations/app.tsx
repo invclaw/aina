@@ -56,7 +56,7 @@ export default definePluginApp((app) => {
   });
   app.slots.experimental_threadRowMetadata({
     id: "automation-status",
-    placement: "before-title",
+    placement: "before-project",
     order: 0,
     useData: useThreadAutomationsBatch,
     component: ThreadRowAutomationBadge,
