@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { parseArgs, stripVTControlCharacters } from "node:util";
 import { resolveCiStage } from "./lib/ci-stage.mjs";
 import {
   dedupeTestShards,
@@ -736,8 +736,9 @@ function isMainlineCommit(repoRoot, sha) {
   );
 }
 
-function commandCause(check, result, output) {
+function commandCause(check, result, rawOutput) {
   if (result.scopeRefused) return "isolation-failed";
+  const output = stripVTControlCharacters(rawOutput);
   if (
     result.oomKilled ||
     result.exitCode === 137 ||

@@ -506,6 +506,17 @@ await test("the blocking policy independently retains high-risk and ambiguous ch
 });
 
 await test("Local CI stops on version drift and redacts failure output", (t) => {
+  checkDeterministicFailure(
+    t,
+    "The plugin SDK surface changed without a version bump: version drift",
+  );
+});
+
+await test("Local CI recognizes a coloured assertion failure", (t) => {
+  checkDeterministicFailure(t, "\x1b[31mAssertionError\x1b[0m: values differ");
+});
+
+function checkDeterministicFailure(t, message) {
   const { cwd, git, commit } = fixture(t);
   for (const dir of ["scripts", ".github/workflows", "node_modules"])
     mkdirSync(join(cwd, dir), { recursive: true });
@@ -524,7 +535,7 @@ await test("Local CI stops on version drift and redacts failure output", (t) => 
   );
   writeFileSync(
     join(cwd, ".github/workflows/check-plugin-sdk-version.mjs"),
-    'import {appendFileSync,readFileSync} from "node:fs";appendFileSync("attempts","b"); if(readFileSync("attempts","utf8")==="ab") console.log("Cached: 1 cached, 2 total"); console.error("The plugin SDK surface changed without a version bump: version drift TOKEN=private",process.cwd());process.exit(1);',
+    `import {appendFileSync,readFileSync} from "node:fs";appendFileSync("attempts","b"); if(readFileSync("attempts","utf8")==="ab") console.log("Cached: 1 cached, 2 total"); console.error(${JSON.stringify(message)}, "TOKEN=private",process.cwd());process.exit(1);`,
   );
   git("add", ".");
   const base = commit();
@@ -553,11 +564,8 @@ await test("Local CI stops on version drift and redacts failure output", (t) => 
   assert.match(report.error, /plugin-sdk-version/u);
   assert.doesNotMatch(result.stdout, /TOKEN|private/u);
   assert.ok(!result.stdout.includes(cwd));
-  assert.match(
-    result.stderr,
-    /Cached: 1 cached, 2 total\nThe plugin SDK surface changed without a version bump: version drift/u,
-  );
-  assert.equal(result.stderr.match(/version drift/gu).length, 1);
+  assert.ok(result.stderr.includes(`Cached: 1 cached, 2 total\n${message}`));
+  assert.equal(result.stderr.split(message).length, 2);
   assert.deepEqual(failed.cacheSummary, ["Cached: 1 cached, 2 total"]);
   assert.ok(report.coverage.unverified.length);
   assert.ok(
@@ -565,7 +573,7 @@ await test("Local CI stops on version drift and redacts failure output", (t) => 
       .slice(2)
       .every((r) => ["unverified", "skipped"].includes(r.status)),
   );
-});
+}
 
 await test(
   "a refused scope cannot turn green through retries",
@@ -717,7 +725,7 @@ await test(
   },
 );
 
-for (const kind of ["deterministic", "transient"]) {
+for (const kind of ["deterministic", "transient", "unknown"]) {
   await test(`same-slot ${kind} failure survives a scheduler restart`, (t) => {
     const { cwd, git, commit } = fixture(t);
     const state = join(cwd, "state");

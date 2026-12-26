@@ -108,9 +108,7 @@ function previousFailure(state, job) {
       prior.finished >= prior.started &&
       prior.night?.day === job.night?.day &&
       prior.failureKey === job.failureKey &&
-      ((job.night &&
-        (prior.failure?.kind === "deterministic" ||
-          prior.failure?.deterministic)) ||
+      (job.night ||
         prior.failure?.retryExhausted ||
         (prior.failure?.kind === "transient" && prior.failure.retries === 1))
     )
