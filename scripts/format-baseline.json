@@ -2,7 +2,6 @@
   "apps/app/scripts/check-bundle-budget.mjs",
   "apps/app/src/bundle-budget.test.ts",
   "apps/app/src/components/commands/AppCommandProvider.availability.test.tsx",
-  "apps/app/src/components/layout/useMobileVisualViewportHeight.test.tsx",
   "apps/app/src/components/plugin/ExperimentalFileLink.tsx",
   "apps/app/src/components/plugin/LazyPluginThreadChat.tsx",
   "apps/app/src/components/plugin/PluginThreadHeaderRows.tsx",
