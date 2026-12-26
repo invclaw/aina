@@ -84,7 +84,18 @@ node scripts/verify-ci-inputs.mjs
 ```
 
 Remove `--dry-run --json` and add `--report-file /absolute/path/run.json`
-for execution. Run Local CI directly so its queue can admit Docker and native checks. Scheduled runs supplement Docker with native package smoke (including AppImage lifecycle under Xvfb) and fork maintenance whenever selected. Full regression retains ordinary
+for execution. Run Local CI directly so its queue can admit Docker and native checks.
+The scheduler runs fork maintenance separately when selected.
+
+The scheduler maps Docker's unverified `appimage-lifecycle` to native
+`package-smoke` to rebuild on the host. The `afterPack` hook checks SQLite,
+the file watcher and offline packaged npm against host libraries. The same
+check also exercises the `bb-app` tarball under Node 24. Before switching to
+one build, demonstrate equivalent host checks and Node 24 tarball coverage,
+and verify that the full Xvfb/FUSE lifecycle runs on the exact AppImage from
+the trusted build.
+
+Full regression retains ordinary
 integration tests and recorded provider fixtures. It does not exercise live models. The input probe uses the Git index and real Turbo dry runs.
 Fast selection limits standalone tests and ordinary client or plugin leaf edits
 to their owner. Helpers, shared packages, mixed edits and risk paths retain
