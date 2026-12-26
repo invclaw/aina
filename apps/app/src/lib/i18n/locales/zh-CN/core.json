@@ -1002,6 +1002,12 @@
     "label": "服务商图标",
     "monochrome": "单色"
   },
+  "components-settings-thread-header-style-setting": {
+    "bar": "经典横条",
+    "description": "以半透明悬浮胶囊覆盖在对话上方，或使用经典顶部横条。",
+    "floating": "沉浸悬浮",
+    "label": "会话顶栏样式"
+  },
   "components-settings-providers-settings-section": {
     "actionsForAria": "{name} 操作",
     "asap": "尽快释放",

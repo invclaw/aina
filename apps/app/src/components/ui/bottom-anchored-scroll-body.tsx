@@ -41,6 +41,7 @@ interface BottomAnchoredScrollBodyProps {
   children: ReactNode;
   footer: ReactNode;
   scrollOverlay?: ReactNode;
+  scrollOverlayClassName?: string;
   contentCenteredMinWidthPx?: number;
   scrollAreaClassName?: string;
   contentClassName?: string;
@@ -129,6 +130,7 @@ export function BottomAnchoredScrollBody({
   maxWidthClassName,
   footer,
   scrollOverlay,
+  scrollOverlayClassName,
   contentCenteredMinWidthPx,
   children,
   scrollAnchorThreadId,
@@ -410,7 +412,10 @@ export function BottomAnchoredScrollBody({
           {scrollOverlay ? (
             <div
               data-scroll-overlay=""
-              className="pointer-events-none z-30 col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col items-end px-3 py-3"
+              className={cn(
+                "pointer-events-none z-30 col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col items-end px-3 py-3",
+                scrollOverlayClassName,
+              )}
             >
               {scrollOverlay}
             </div>

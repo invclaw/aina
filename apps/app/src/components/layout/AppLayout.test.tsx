@@ -135,6 +135,7 @@ vi.mock("@/components/dialogs/ProjectPathDialog", () => ({
 
 vi.mock("./AppPageHeader", () => ({
   HEADER_ICON_BUTTON_CLASS: "header-icon-button",
+  FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS: "floating-header-glass-icon-button",
   AppPageHeader: () => <header />,
 }));
 

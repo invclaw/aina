@@ -68,6 +68,7 @@ interface SecondaryPanelLayoutProps {
   drawerFallback: ReactNode;
   mainPanelId: string;
   mainHeader?: ReactNode;
+  floatingHeader?: boolean;
   main: ReactNode;
   collapse?: {
     active: boolean;
@@ -91,6 +92,7 @@ export function SecondaryPanelLayout({
   drawerFallback,
   mainPanelId,
   mainHeader,
+  floatingHeader = false,
   main,
   collapse,
   renderPanel: renderWorkspacePanel,
@@ -332,6 +334,7 @@ export function SecondaryPanelLayout({
       inert={isMainCollapsed}
       className={cn(
         "flex min-h-0 min-w-0 flex-1 flex-col transition-opacity",
+        floatingHeader && "relative",
         secondaryPanelHost === null && "h-full",
         getPanelCollapseTransitionClass(transitionsReady),
         isMainCollapsed && "opacity-0",
@@ -343,7 +346,12 @@ export function SecondaryPanelLayout({
   );
 
   if (secondaryPanelHost !== null) {
-    return (
+    return floatingHeader ? (
+      <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+        {mainHeader}
+        {mainContent}
+      </div>
+    ) : (
       <>
         {mainHeader}
         {mainContent}

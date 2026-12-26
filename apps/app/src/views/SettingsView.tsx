@@ -63,6 +63,7 @@ import {
 } from "@/components/settings/PluginChoiceSettings";
 import { SplitDimmingSetting } from "@/components/settings/SplitDimmingSetting";
 import { ProviderIconColorSetting } from "@/components/settings/ProviderIconColorSetting";
+import { ThreadHeaderStyleSetting } from "@/components/settings/ThreadHeaderStyleSetting";
 import { useSettingsNavState } from "@/components/settings/settings-nav";
 import {
   SettingsPage,
@@ -974,6 +975,7 @@ export function AppearanceSettingsSection({
           />
 
           <ProviderIconColorSetting />
+          <ThreadHeaderStyleSetting />
         </div>
       </SettingsSection>
       <SettingsSection

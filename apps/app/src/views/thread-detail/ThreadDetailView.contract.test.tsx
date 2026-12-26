@@ -150,19 +150,40 @@ vi.mock("./ThreadDetailSecondaryContent", async () => {
     ),
   };
 });
+import { getDefaultStore } from "jotai";
+import { threadHeaderStyleAtom } from "@/lib/thread-header-style-preference";
+import type { ThreadDetailHeaderActionsMenuArgs } from "./ThreadDetailHeader";
+
 vi.mock("./ThreadDetailHeader", async () => {
   const { useThreadHeaderActionEntries } =
     await import("@/lib/thread-actions/thread-action-registry");
   return {
     ThreadDetailHeader: ({
+      actionsMenu,
       thread,
       pluginActions,
     }: {
+      actionsMenu?:
+        | ((args: ThreadDetailHeaderActionsMenuArgs) => React.ReactNode)
+        | null;
       thread: { id: string };
       pluginActions: React.ReactNode;
     }) => {
-      useThreadHeaderActionEntries(thread);
-      return <header data-testid="thread-header">{pluginActions}</header>;
+      const headerActions = useThreadHeaderActionEntries(thread);
+      const isFloatingHeader =
+        getDefaultStore().get(threadHeaderStyleAtom) === "floating";
+      return (
+        <header data-testid="thread-header">
+          {pluginActions}
+          {actionsMenu?.({
+            includeResponsiveActions: isFloatingHeader,
+            isFloatingHeader,
+            headerActions,
+            requestRename: () => {},
+            onCloseAutoFocus: () => {},
+          })}
+        </header>
+      );
     },
   };
 });
@@ -738,14 +759,24 @@ describe("experimental_threadHeaderRow", () => {
 });
 
 it("opens the native conversation search tab from the header without a search plugin", async () => {
-  const surface = await mountThreadView("prompt");
-  fireEvent.click(screen.getByRole("button", { name: "Find in conversation" }));
-  await waitFor(() => {
-    const { tabs, selectedKey } = surface.tabs();
-    expect(tabs.find((tab) => tab.key === selectedKey)?.detail).toMatchObject({
-      kind: "plugin",
-      pluginId: "thread-search",
-      tab: { id: "find" },
+  const store = getDefaultStore();
+  store.set(threadHeaderStyleAtom, "bar");
+  try {
+    const surface = await mountThreadView("prompt");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Find in conversation" }),
+    );
+    await waitFor(() => {
+      const { tabs, selectedKey } = surface.tabs();
+      expect(tabs.find((tab) => tab.key === selectedKey)?.detail).toMatchObject(
+        {
+          kind: "plugin",
+          pluginId: "thread-search",
+          tab: { id: "find" },
+        },
+      );
     });
-  });
+  } finally {
+    store.set(threadHeaderStyleAtom, "floating");
+  }
 });

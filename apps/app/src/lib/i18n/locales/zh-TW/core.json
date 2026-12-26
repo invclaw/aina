@@ -1002,6 +1002,12 @@
     "label": "服務商圖示",
     "monochrome": "單色"
   },
+  "components-settings-thread-header-style-setting": {
+    "bar": "經典橫條",
+    "description": "以半透明懸浮膠囊覆蓋在對話上方，或使用經典頂部橫條。",
+    "floating": "沉浸懸浮",
+    "label": "對話頂欄樣式"
+  },
   "components-settings-providers-settings-section": {
     "actionsForAria": "{name} 操作",
     "asap": "盡快釋放",

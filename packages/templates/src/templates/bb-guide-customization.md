@@ -348,6 +348,9 @@ Sidebar preferences
 shared by every window, device, and the CLI. The same registry stores whether
 provider logos render in brand colors or monochrome
 (`appearance.providerIconColor`: `color` or `monochrome`, default `color`),
+whether thread headers float as translucent glass controls over the timeline or
+render as a classic full-width bar (`threadHeader.style`: `floating` or `bar`,
+default `floating`),
 which thread Info panel sections are collapsed (`infoPanel.collapsedSections`),
 whether a thread pane's thread context card stays pinned open
 (`threadContextCard.pinned`), which of its sections are folded

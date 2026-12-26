@@ -178,6 +178,18 @@ export const SETTINGS_SEARCH_INDEX: Record<
           "providers",
         ],
       },
+      {
+        title: "Thread header style",
+        keywords: [
+          "floating",
+          "glass",
+          "immersive",
+          "bar",
+          "header",
+          "pill",
+          "title",
+        ],
+      },
       { title: "Fade inactive splits", keywords: ["dim", "panes", "focus"] },
       {
         title: "Navigation",

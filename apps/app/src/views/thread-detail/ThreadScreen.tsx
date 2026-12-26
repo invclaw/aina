@@ -56,6 +56,7 @@ import {
 } from "@/components/plugin/PluginThreadContextCard";
 import { BottomAnchoredScrollBody } from "@/components/ui/bottom-anchored-scroll-body";
 import { PageShell } from "@/components/ui/page-shell.js";
+import { useThreadHeaderStyle } from "@/lib/thread-header-style-preference";
 import { appToast } from "@/components/ui/app-toast";
 import { SelectionAddToChatContext } from "@/components/thread/SelectionAddToChatContext";
 import {
@@ -583,6 +584,7 @@ export function ThreadScreen({
     threadId: thread.id,
   });
   const activeTurnDisplay = useProviderActiveTurnDisplay(thread.providerId);
+  const isFloatingHeader = useThreadHeaderStyle() === "floating";
   const transcriptCenteredMinWidth =
     useThreadContextCardTranscriptCenteredMinWidth();
   const pendingInteractionsQuery = useThreadPendingInteractions(thread.id);
@@ -772,8 +774,11 @@ export function ThreadScreen({
               scrollAnchorThreadId={thread.id}
               scrollContentCenteredMinWidthPx={transcriptCenteredMinWidth}
               shellClassName="!mx-0 !mt-0 md:!mx-0 md:!mt-0"
-              scrollAreaClassName="scroll-pt-4"
-              contentClassName="gap-2 pt-4"
+              scrollAreaClassName={
+                isFloatingHeader ? "scroll-pt-16" : "scroll-pt-4"
+              }
+              contentClassName={isFloatingHeader ? "gap-2 pt-16" : "gap-2 pt-4"}
+              scrollOverlayClassName={isFloatingHeader ? "pt-14" : undefined}
               footerClassName="chat-prompt-box"
               footer={composerFooter}
               scrollOverlay={
