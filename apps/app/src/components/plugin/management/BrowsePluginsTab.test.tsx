@@ -44,9 +44,9 @@ const MEMORY_ENTRY: PluginCatalogSearchEntry = {
   source: "builtin:memory",
   repositoryUrl: null,
   marketplace: "bb-official",
-  marketplaceDisplayName: "BB Official",
+  marketplaceDisplayName: "aina Official",
   publisherKey: "bb-official",
-  publisherLabel: "BB Official",
+  publisherLabel: "aina Official",
   official: true,
   listings: [],
   author: {
@@ -247,7 +247,7 @@ describe("BrowsePluginsTab", () => {
       onOpenPlugin,
     );
 
-    fireEvent.click(await screen.findByRole("link", { name: "BB Official" }));
+    fireEvent.click(await screen.findByRole("link", { name: "aina Official" }));
     expect(screen.getByTestId("location").textContent).toBe(
       "/plugins?category=memory-and-context&sort=recently-added&author=11%3Abb-official%3Agithub%3Aget-bb",
     );

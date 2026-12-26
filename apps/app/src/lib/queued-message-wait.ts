@@ -112,7 +112,7 @@ export function queuedMessageFallbackTitle(args: {
 }): string {
   if (args.payload.kind !== "retry") return "Queued message";
   if (args.payload.reason === RESTART_RESUME_RETRY_REASON) {
-    return `Resume after ${RESTART_RESUME_RETRY_REASON}`;
+    return "Resume after aina restarted";
   }
   return `Retry failed turn from ${formatScheduledTime({
     now: args.now,
@@ -165,7 +165,7 @@ export function describeQueuedMessageWait(
     case "interaction":
       return "Waiting for your reply";
     case "app-update":
-      return "Sending after bb restarts to update";
+      return "Sending after aina restarts to update";
     case "plugin":
       return `Held by ${args.pluginDisplayName ?? args.waitingOn.pluginId} · ${args.waitingOn.reason}`;
   }

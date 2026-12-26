@@ -6,9 +6,9 @@ The project distinguishes ownership of a capability from how people install and 
 
 **Core**: The shared behavior and state that bb needs to provide a working development workspace even when optional features are disabled.
 
-**Official plugin**: A plugin maintained and tested by invclaw/bb as part of the product. Official status does not imply that a plugin must be enabled.
+**Official plugin**: A plugin maintained and tested by invclaw/aina as part of the product. Official status does not imply that a plugin must be enabled.
 
-**Third-party plugin**: A plugin maintained and released independently of invclaw/bb.
+**Third-party plugin**: A plugin maintained and released independently of invclaw/aina.
 
 **Optional plugin**: A plugin that users can choose independently of the distribution and its **agent enhancements**. It may be an **official plugin** or a **third-party plugin**.
 

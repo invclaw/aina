@@ -57,14 +57,14 @@ export function runningThreadsError(
     409,
     "threads_running",
     threadsResume
-      ? `${running} Updating restarts bb, and ${count === 1 ? "it resumes" : "they resume"} after the update.`
-      : `${running} Updating restarts bb and interrupts ${count === 1 ? "it" : "them"}.`,
+      ? `${running} Updating restarts aina, and ${count === 1 ? "it resumes" : "they resume"} after the update.`
+      : `${running} Updating restarts aina and interrupts ${count === 1 ? "it" : "them"}.`,
     { details: { runningThreadCount: count } },
   );
 }
 
 export function threadsStartedMessage(count: number): string {
-  return `${String(count)} thread${count === 1 ? "" : "s"} started while bb was downloading the update. Update again to restart.`;
+  return `${String(count)} thread${count === 1 ? "" : "s"} started while aina was downloading the update. Update again to restart.`;
 }
 
 interface CreateAppUpdateServiceArgs {
@@ -432,7 +432,7 @@ export function createAppUpdateService(
         throw new ApiError(
           409,
           "app_update_unavailable",
-          "bb is already up to date.",
+          "aina is already up to date.",
         );
       }
       if (runningThreads.kind === "wait") {
@@ -458,7 +458,7 @@ export function createAppUpdateService(
         throw new ApiError(
           409,
           "app_update_unavailable",
-          "bb is already up to date.",
+          "aina is already up to date.",
         );
       }
       runningThreadsPolicy = runningThreads;

@@ -1494,7 +1494,7 @@ export function PreferenceSectionVariations() {
         <div className="w-full">
           <UpdatePreferencesSection
             autoAppUpdate={{
-              label: "Restart and update bb automatically",
+              label: "Restart and update aina automatically",
               checked: true,
               onCheckedChange: noop,
             }}

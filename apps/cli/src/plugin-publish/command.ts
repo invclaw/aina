@@ -100,7 +100,7 @@ export function formatPublishCheck(report: PublishCheckReport): string[] {
   if (report.findings.length > 0) lines.push("");
   lines.push(
     report.ok
-      ? "Ready to publish. Listings are not reviewed by BB. Next steps:"
+      ? "Ready to publish. Listings are not reviewed by aina. Next steps:"
       : "Not ready to publish. Next steps:",
   );
   report.nextSteps.forEach((step, index) => {

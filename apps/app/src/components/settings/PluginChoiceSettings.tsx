@@ -75,10 +75,10 @@ const pluginChoiceI18n = createAppI18n(
   "components-settings-plugin-choice-settings",
   {
     en: {
-      bbBuiltIn: "bb (built-in)",
+      bbBuiltIn: "aina (built-in)",
       builtInPreview: "Built-in preview",
-      builtInPreviewDesc: "bb's file preview.",
-      builtInCodeBlockDesc: "bb's code block.",
+      builtInPreviewDesc: "aina's file preview.",
+      builtInCodeBlockDesc: "aina's code block.",
       showAsText: "Show as text",
       showAsTextDesc: "Shows the directive's source text.",
       navigationLabel: "Navigation",
@@ -89,10 +89,10 @@ const pluginChoiceI18n = createAppI18n(
       sourceCodeLabel: "Source code",
       sourceCodeDesc: "Source files in the file preview and plugin views.",
       sourceCodeBuiltInDesc:
-        "Syntax highlighting and gutters from the bb code theme.",
+        "Syntax highlighting and gutters from the aina code theme.",
       diffsLabel: "Diffs",
       diffsDesc: "File diffs in threads, the diff panel, and plugin views.",
-      diffsBuiltInDesc: "Unified and split diffs from the bb code theme.",
+      diffsBuiltInDesc: "Unified and split diffs from the aina code theme.",
       composerLabel: "Composer",
       composerDesc:
         "The prompt box in threads, the New thread screen, and message editors.",

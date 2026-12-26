@@ -140,12 +140,12 @@ const updatesSettingsI18n = createAppI18n(
     en: {
       updatePreferencesTitle: "Update preferences",
       autoUpdateDesc:
-        "Checks every hour and restarts bb into a new version once no thread has run for 15 minutes.",
+        "Checks every hour and restarts aina into a new version once no thread has run for 15 minutes.",
       showProviderClisLabel: "Show provider CLI updates in the sidebar",
       showProviderClisDesc:
-        "Turn this off if your agent CLIs are updated outside bb. This page still lists their updates.",
+        "Turn this off if your agent CLIs are updated outside aina. This page still lists their updates.",
       autoUpdateServerLabel: "Restart and update the server automatically",
-      autoUpdateBbLabel: "Restart and update bb automatically",
+      autoUpdateBbLabel: "Restart and update aina automatically",
       providerClisTitle: "Provider CLIs",
       noMachinesAvailable: "No machines available.",
       serverTag: "Server",
@@ -574,7 +574,7 @@ function ReleaseNotesToggleButton({
       type="button"
       aria-expanded={expanded}
       aria-controls={expanded ? panelId : undefined}
-      aria-label={`Changelog for bb ${version}`}
+      aria-label={`Changelog for aina ${version}`}
       className="inline-flex w-fit shrink-0 cursor-pointer items-center gap-0.5 rounded-sm text-xs text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none aria-expanded:text-foreground"
       onClick={onToggle}
     >
@@ -677,7 +677,7 @@ export function BbAppUpdateRows({
         <RowStateControl
           state="restart-required"
           buttonLabel="Relaunch"
-          actionLabel="Relaunch bb to finish updating"
+          actionLabel="Relaunch aina to finish updating"
           onClick={() => onRelaunchDesktop?.()}
         />,
       );
@@ -863,7 +863,7 @@ function ScheduledUpdateSplitButton({
       primaryAction={{ label: "Update now", onSelect: onUpdateNow }}
       primaryTooltip="Restart into the update without waiting for threads"
       triggerLabel="More update options"
-      mobileTitle="Update bb"
+      mobileTitle="Update aina"
       secondaryActions={[
         {
           id: "skip-version",
@@ -980,7 +980,7 @@ function InAppUpdateRow({
           failure === null ? undefined : (RETRY_ACTION_ICON as IconName)
         }
         actionTooltip={failure === null ? undefined : "Retry"}
-        actionLabel="Download the update and restart bb"
+        actionLabel="Download the update and restart aina"
         loading={applyPending}
         onClick={onApply}
       />
@@ -991,7 +991,7 @@ function InAppUpdateRow({
       updateButton,
       <FailureIndicator
         reason="Last update failed"
-        openLabel="View the failed bb update"
+        openLabel="View the failed aina update"
         openTooltip="View details"
         onOpen={onShowResult === null ? undefined : () => onShowResult(failure)}
       />,
@@ -1419,7 +1419,7 @@ function MachineRowNote({
   if (daemon === "updating") {
     return (
       <>
-        <RowStateCaption state="in-progress">Updating bb</RowStateCaption>
+        <RowStateCaption state="in-progress">Updating aina</RowStateCaption>
         <RowStateControl live state="in-progress" />
       </>
     );
@@ -2098,7 +2098,7 @@ function blockedPluginReason(
 ): string {
   const version = item.version;
   return item.reasons.length === 0
-    ? `${version} isn’t compatible with this bb`
+    ? `${version} isn’t compatible with this aina`
     : `${version}: ${item.reasons.join("; ")}`;
 }
 
@@ -2163,7 +2163,7 @@ function PluginUpdateRow({
               reason={
                 failure.detail.length > 0
                   ? failure.detail
-                  : `bb couldn’t activate ${failure.label} and restored ${plugin.version}.`
+                  : `aina couldn’t activate ${failure.label} and restored ${plugin.version}.`
               }
             />
             <RowStateControl

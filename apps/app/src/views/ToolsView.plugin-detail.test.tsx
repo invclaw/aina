@@ -117,8 +117,8 @@ const GITHUB_PLUGIN = makePluginListItem({
   app: { hasApp: true, bundle: null },
   provenance: "catalog",
   catalogEntryId: "github",
-  publisherLabel: "BB Official",
-  sourceDisplay: "BB Official · GitHub",
+  publisherLabel: "aina Official",
+  sourceDisplay: "aina Official · GitHub",
 });
 
 const GITHUB_CATALOG_ENTRY = {
@@ -135,9 +135,9 @@ const GITHUB_CATALOG_ENTRY = {
   collections: [],
   source: "builtin:github",
   repositoryUrl: null,
-  marketplaceDisplayName: "BB Official",
+  marketplaceDisplayName: "aina Official",
   publisherKey: "bb-official",
-  publisherLabel: "BB Official",
+  publisherLabel: "aina Official",
   official: true,
   listings: [],
   author: null,
@@ -369,11 +369,11 @@ describe("PluginDetail official catalog lifecycle", () => {
       provenance: "builtin" as const,
       catalogEntryId: null,
       publisherKey: "bb-official",
-      publisherLabel: "BB Official",
+      publisherLabel: "aina Official",
     };
     renderPluginDetail(builtinPlugin, { onDelete });
 
-    expect(screen.getAllByText("BB Official").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("aina Official").length).toBeGreaterThan(0);
     expect(
       screen.getByRole("switch", { name: "Disable Automations" }),
     ).toBeTruthy();
@@ -390,7 +390,7 @@ describe("PluginDetail official catalog lifecycle", () => {
     fireEvent.pointerMove(uninstall);
     expect(
       await screen.findAllByText(
-        "Included with BB; disable this plugin instead.",
+        "Included with aina; disable this plugin instead.",
       ),
     ).not.toHaveLength(0);
   });
@@ -504,7 +504,7 @@ describe("PluginDetail official catalog lifecycle", () => {
   });
 });
 
-describe("BB Official plugin detail routing", () => {
+describe("aina Official plugin detail routing", () => {
   it.each([
     {
       action: "Close other tabs",
@@ -633,7 +633,7 @@ describe("BB Official plugin detail routing", () => {
                     name: "GitHub",
                     source: "builtin:github",
                     provenance: "builtin",
-                    publisherLabel: "BB Official",
+                    publisherLabel: "aina Official",
                   }),
                 ],
               }),
@@ -667,18 +667,21 @@ describe("BB Official plugin detail routing", () => {
       expect(header).not.toBeNull();
       if (!header) throw new Error("Plugin header missing");
       const authorLink = await within(header).findByRole("link", {
-        name: "BB Official",
+        name: "aina Official",
       });
       expect(within(header).queryByText(/^By/u)).toBeNull();
-      expect(within(header).getAllByText("BB Official")).toHaveLength(1);
+      expect(within(header).getAllByText("aina Official")).toHaveLength(1);
       expect(
         within(header).getByRole("img", {
-          name: "BB Official's GitHub avatar",
+          name: "aina Official's GitHub avatar",
         }),
       ).toBeTruthy();
       fireEvent.click(authorLink);
       expect(
-        await screen.findByRole("heading", { name: /^BB Official/u, level: 1 }),
+        await screen.findByRole("heading", {
+          name: /^aina Official/u,
+          level: 1,
+        }),
       ).toBeTruthy();
       if (compact) {
         await waitFor(() =>
@@ -1357,23 +1360,23 @@ describe("BB Official plugin detail routing", () => {
     );
 
     fireEvent.click(
-      (await screen.findAllByRole("link", { name: "BB Official" }))[0]!,
+      (await screen.findAllByRole("link", { name: "aina Official" }))[0]!,
     );
-    expect(await screen.findByRole("heading", { name: /^BB/u })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /^aina/u })).toBeTruthy();
     expect(screen.getByTestId("location").textContent).toBe(
       "/plugins?category=code-and-reviews&sort=recently-added&author=11%3Abb-official%3Agithub%3Aget-bb",
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
     await waitFor(() => {
-      expect(screen.queryByRole("heading", { name: /^BB/u })).toBeNull();
+      expect(screen.queryByRole("heading", { name: /^aina/u })).toBeNull();
     });
     expect(screen.getByTestId("location").textContent).toBe(
       "/plugins?category=code-and-reviews&sort=recently-added",
     );
 
     fireEvent.click(
-      (await screen.findAllByRole("link", { name: "BB Official" }))[0]!,
+      (await screen.findAllByRole("link", { name: "aina Official" }))[0]!,
     );
     const card = await screen.findByRole("button", {
       name: "Open GitHub details",
@@ -1438,14 +1441,14 @@ describe("BB Official plugin detail routing", () => {
     expect(
       await screen.findByRole("heading", { name: "More from this author" }),
     ).toBeTruthy();
-    const authorLinks = screen.getAllByRole("link", { name: "BB Official" });
+    const authorLinks = screen.getAllByRole("link", { name: "aina Official" });
     fireEvent.click(authorLinks.at(-1)!);
     await waitFor(() => {
       expect(screen.getByTestId("location").textContent).toBe(
         "/plugins?author=11%3Abb-official%3Agithub%3Aget-bb",
       );
     });
-    expect(await screen.findByRole("heading", { name: /^BB/u })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /^aina/u })).toBeTruthy();
   });
 });
 
@@ -1618,7 +1621,7 @@ describe("PluginDetail runtime health", () => {
         source: "builtin:github",
         provenance: "builtin",
         catalogEntryId: null,
-        publisherLabel: "BB Official",
+        publisherLabel: "aina Official",
         status,
         statusDetail: "The runtime reported a problem.",
         ...overrides,

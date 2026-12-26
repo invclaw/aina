@@ -4,7 +4,7 @@ The packaged `npx bb-app` flow stores persistent package settings under
 `~/.bb/config.json`, provider environment values under `~/.bb/env.json`, and
 client SSH target mappings under `~/.bb/client.json`.
 
-Use `bb-app config` for non-secret bb settings and `bb-app env` for provider
+Use `bb-app config` for non-secret aina settings and `bb-app env` for provider
 credentials and provider-specific environment:
 
 ```bash
@@ -29,8 +29,8 @@ takes precedence. In-place progress updates require a stdout TTY.
 
 ## Outbound proxies and trusted certificates
 
-The packaged server and daemon launchers start bb's own Node processes with
-`--use-system-ca` and `--use-env-proxy`, and bb's forked workers and provider
+The packaged server and daemon launchers start aina's own Node processes with
+`--use-system-ca` and `--use-env-proxy`, and aina's forked workers and provider
 bridge workers inherit them.
 The flags are not exported as environment variables, so terminals, provider
 CLIs, and agent shells keep the Node networking defaults of the user's
@@ -41,14 +41,14 @@ bundled roots; `NODE_EXTRA_CA_CERTS` still adds a PEM bundle. Set
 Set `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` (or their lowercase forms) in the
 launch environment or with `bb-app env set`. Proxy URLs need an `http://` or
 `https://` scheme: when any `HTTP_PROXY`/`HTTPS_PROXY` variable (either case)
-lacks one, such as `proxy.corp:3128`, bb starts that Node process without
+lacks one, such as `proxy.corp:3128`, aina starts that Node process without
 `--use-env-proxy` and prints a `BB_INVALID_PROXY_ENV` warning instead of letting
-Node fail at startup. bb checks this against each process's final environment,
+Node fail at startup. aina checks this against each process's final environment,
 including forked and provider bridge workers that inherit the flag. When a
-process keeps `--use-env-proxy` with a proxy set, bb appends
+process keeps `--use-env-proxy` with a proxy set, aina appends
 `localhost,127.0.0.1,::1,[::1]` to its existing `NO_PROXY`/`no_proxy` values
-(a `*` entry is left as is), so local bb connections stay direct; that process's
-children inherit those entries. Restart bb after changing these settings;
+(a `*` entry is left as is), so local aina connections stay direct; that process's
+children inherit those entries. Restart aina after changing these settings;
 existing sockets and workers keep their startup configuration.
 
 Built-in proxy support requires Node 22.21+ or 24.5+ (or Node 26); on older
@@ -95,7 +95,7 @@ installed, so their initial Node/package acquisition remains self-contained.
 ## Repository worktree hooks
 
 Commit `.bb-env-setup.sh` when a managed worktree needs repository setup.
-Commit `.bb-env-teardown.sh` when bb must release external resources before it
+Commit `.bb-env-teardown.sh` when aina must release external resources before it
 removes that worktree. See [Worktrees, setup scripts, and teardown
 scripts](worktrees.md) for the lifecycle, environment, timeout, and failure
 contracts.
@@ -115,7 +115,7 @@ over shell variables. Source-development commands still load `.env` files
 (see [Source Development](#source-development)).
 
 After `bb-app config` writes `~/.bb/config.json` or `bb-app env` writes
-`~/.bb/env.json`, it asks the running local server to reload. If bb is not
+`~/.bb/env.json`, it asks the running local server to reload. If aina is not
 running, the new values apply on the next start. If you edit either file by
 hand, run `npx bb-app config refresh` to apply it to a running server.
 
@@ -145,10 +145,10 @@ startup-only keys present in `config.json` or `env.json`.
 
 A running `bb-app start` writes `<dataDir>/bb-app-runtime.json` (launcher
 process id, server URL, version, start time, and launch mode) and removes it on
-exit. Do not edit it. `npx bb-app stop` uses it to stop the bb that owns the
+exit. Do not edit it. `npx bb-app stop` uses it to stop the aina that owns the
 data directory; pass the same `--data-dir` you started with when it is not the
-default `~/.bb/`. The macOS desktop app uses it to offer stopping a bb it did
-not start. Both verify the recorded process is a bb launcher before signalling
+default `~/.bb/`. The macOS desktop app uses it to offer stopping an aina it did
+not start. Both verify the recorded process is an aina launcher before signalling
 it, so a stale file cannot stop an unrelated process.
 
 ## The bb Command On PATH
@@ -156,7 +156,7 @@ it, so a stale file cannot stop an unrelated process.
 Settings → General → Command line has an **Install** button that installs the
 bb CLI for use outside bb: it puts the `bb` command on your PATH, so you, a
 script, or an agent running outside bb (such as Claude Code or Codex) can
-control bb with `bb thread list` and every other CLI command. Threads in bb
+control bb with `bb thread list` and every other CLI command. Threads in aina
 already have `bb` on their PATH and need nothing. **Remove** takes it off again. Nothing changes your PATH until
 you choose Install. The CLI equivalent is `bb settings cli-command` (show),
 `bb settings cli-command install`, and `bb settings cli-command remove`; the
@@ -165,13 +165,13 @@ SDK methods are `system.experimental_cliCommand()`,
 `system.experimental_removeCliCommand()`, over
 `GET /api/v1/system/cli-command` and `POST .../install` and `.../remove`.
 
-- Every start of an installed bb (`npx bb-app` or the desktop app) writes a
+- Every start of an installed aina (`npx bb-app` or the desktop app) writes a
   small launcher to `<dataDir>/bin/bb` (`bb.cmd` on Windows). It runs the bb
   CLI of the install that started last, with that install's own Node runtime,
-  so the desktop app needs no separate Node. After bb moves or updates, start
+  so the desktop app needs no separate Node. After aina moves or updates, start
   it once to refresh the launcher. Source checkouts (`pnpm start`, `pnpm dev`)
   write no launcher and do not show the setting.
-- Install acts on the computer that runs the bb server. On macOS and Linux it
+- Install acts on the computer that runs the aina server. On macOS and Linux it
   links the launcher into the first usable folder of `/opt/homebrew/bin` and
   `/usr/local/bin` (macOS only), `~/.local/bin`, and `~/bin`, preferring one
   already on your PATH. If the folder is not on your PATH, the setting says so.
@@ -183,14 +183,14 @@ SDK methods are `system.experimental_cliCommand()`,
   dir's `<dataDir>/bin/bb` launcher (or the machine's npm install when the
   data dir has none). The machine install writes that launcher pointing at
   its npm install, which the daemon keeps updated, unless the data dir already
-  has one. Once the data dir runs a bb server, each start points the launcher
-  at that bb instead. After the server moves away,
+  has one. Once the data dir runs an aina server, each start points the launcher
+  at that aina instead. After the server moves away,
   `bb server install-machine-service` reinstalls the machine and points the
   launcher back at the npm install. Older machine installs wrote a
   `~/.local/bin/bb` that always runs the npm install from enrollment, which
   goes stale after in-app updates. Install replaces either kind with a link
-  to this bb's launcher, in the same place.
-- Remove deletes only links that point at a bb launcher, or the
+  to this aina's launcher, in the same place.
+- Remove deletes only links that point at an aina launcher, or the
   `<dataDir>\bin` PATH entry on Windows.
 - Machine credentials cannot install or remove the command.
 
@@ -210,10 +210,10 @@ are ready, the launcher starts the previous runtime. Use `--bundled` to start
 the original installation for troubleshooting. Installation needs tar, gzip
 and access to GitHub. Older archives need one manual upgrade to this channel.
 
-In-app updates are on when you start bb with `npx bb-app start` (or a global
-`bb-app`) or with `pnpm start` from a source checkout. bb runs under a small
-update shim, so Settings → Updates and `bb updates app apply` can update bb
-without a terminal. Pass `--no-in-app-updates` to turn them off: bb then starts
+In-app updates are on when you start aina with `npx bb-app start` (or a global
+`bb-app`) or with `pnpm start` from a source checkout. aina runs under a small
+update shim, so Settings → Updates and `bb updates app apply` can update aina
+without a terminal. Pass `--no-in-app-updates` to turn them off: aina then starts
 without the shim and Settings → Updates shows the npm upgrade command for
 release installs. `--in-app-updates`, which earlier releases needed, is still
 accepted and changes nothing. Source checkouts show their
@@ -227,16 +227,16 @@ with `sdk.system.version({ force: true })`, or by rerunning `bb updates`.
 - **npm installs** download the release into
   `<dataDir>/app-versions/<version>/` and restart into it. The shim runs
   whichever is newer, that install or the launched `npx` copy; `--bundled`
-  always runs the launched copy. bb keeps the running and previous versions.
+  always runs the launched copy. aina keeps the running and previous versions.
   Stable installs follow the `latest` dist-tag and nightly builds `nightly`.
 - **Source checkouts** update only from a clean `main` that fast-forwards to
-  `origin/main`; bb fast-forwards, runs `pnpm install --frozen-lockfile`,
+  `origin/main`; aina fast-forwards, runs `pnpm install --frozen-lockfile`,
   rebuilds, and restarts. The sidebar badges a source update once the server
   is more than 30 commits behind `origin/main`, or six hours after the oldest
   missing commit was committed. `available.behindSince` in
   `GET /api/v1/system/app-update` and `bb updates app` report that commit time.
 
-bb does not roll back an update; a version that fails to start runs again on
+aina does not roll back an update; a version that fails to start runs again on
 the next start, and an older release may not open a database the new version
 migrated. The outcome is recorded in `<dataDir>/bb-app-update.json` (do not
 edit it). Only one launcher manages updates for a data directory; a second
@@ -265,23 +265,23 @@ change the host-daemon protocol.
 
 ## Common Keys
 
-| Key                            | Set with                                           | When to set             | Used for                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------------ | -------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BB_APP_URL`                   | `bb-app config`                                    | Optional for remote use | Human-facing app URL used for generated links, allowed browser origins, and the allowed DNS hostname for requests. Leave empty for local-only use. Live when set with `bb-app config`.                                                                                                                                                                                           |
-| `BB_EXTERNAL_URL`              | `bb-app env`, or environment                       | Startup-only            | Internet-facing HTTPS base URL for generated public links; the fallback for `machineServerUrl`.                                                                                                                                                                                                                                                                                  |
-| `BB_MARKETPLACE_URL`           | `bb-app env`, or environment                       | Startup-only testing    | Manifest URL of the reserved `bb-community` marketplace. Default `https://getbb.app/marketplace/v2/marketplace.json` (falls back to v1 on 404); a custom URL is requested without fallback. Changes only `bb-community`.                                                                                                                                                         |
-| `BB_SERVER_URL`                | `bb-app config`                                    | Remote CLI/host use     | Server targeted by the standalone `bb` CLI and `host-daemon` commands on this machine. Defaults to `http://127.0.0.1:38886`. It does not change where `npx bb-app` binds. Inside bb terminals, agent shells, and automation scripts (where `BB_CLI` is set), the standalone `bb` launcher hands off to `BB_CLI` with that shell's own environment and ignores this stored value. |
-| `BB_SERVER_BIND_HOST`          | `bb-app env`, environment, or `--server-bind-host` | Startup-only            | Server listener host: `127.0.0.1` (default) or `0.0.0.0`. Not a `bb-app config` key. See [Startup Flags](#startup-flags).                                                                                                                                                                                                                                                        |
-| `BB_SERVER_PORT`               | `bb-app env`, environment, or `--server-port`      | Startup-only            | HTTP listener port. Defaults to `38886`.                                                                                                                                                                                                                                                                                                                                         |
-| `BB_HOST_DAEMON_PORT`          | `bb-app env`, environment, or `--host-daemon-port` | Startup-only            | Local host-daemon API port. Defaults to `38887`.                                                                                                                                                                                                                                                                                                                                 |
-| `BB_LOG_LEVEL`                 | `bb-app config`                                    | Startup-only debugging  | `trace`, `debug`, `info`, `warn`, `error`, or `fatal`.                                                                                                                                                                                                                                                                                                                           |
-| `BB_TELEMETRY`                 | `bb-app env`, or environment                       | Startup-only            | `false` always disables anonymous usage telemetry, overriding the `telemetryEnabled` setting.                                                                                                                                                                                                                                                                                    |
-| `BB_SKIP_ONBOARDING`           | Environment                                        | Startup-only            | Default false. `1` marks first-run setup completed at startup when it is not yet, so the setup screen is skipped. Settings → General can still replay it. `pnpm dev`, `pnpm start:worktree`, and `pnpm desktop:worktree` default it to `1`; an explicit `0` retains setup.                                                                                                       |
-| `BB_PERF_DIAGNOSTICS`          | `bb-app env`, environment, or `--perf-diagnostics` | Startup-only            | Default false. Permits the `performanceDiagnostics` experiment; see [Experiments](#experiments).                                                                                                                                                                                                                                                                                 |
-| `BB_QUERY_PLAN_AUDIT`          | Environment                                        | Startup-only debugging  | Default false. `1` logs `Slow SQLite query plan` for each query whose plan walks a large table or picks a weaker index. `pnpm dev`, `pnpm start:worktree`, and `pnpm desktop:worktree` default it to `1`. The `performanceDiagnostics` experiment also turns it on.                                                                                                              |
-| `BB_CLI_ERROR_LOG`             | Environment of the `bb` process                    | Optional                | `0` stops the CLI recording failed invocations (command path, error code, no argument values) to `<dataDir>/logs/cli-errors.jsonl`. See `bb guide overview`.                                                                                                                                                                                                                     |
-| `BB_ACCOUNT_POOL_PARENT_URL`   | Set automatically by a parent bb server            | Nested bb servers       | Account Pooler hub of the bb server whose thread launched this one. When present the Account Pooler plugin is enabled on first run and proxies to that parent; `bb pool parent isolate` opts out. Not a `bb-app config` key.                                                                                                                                                     |
-| `BB_ACCOUNT_POOL_PARENT_TOKEN` | Set automatically by a parent bb server            | Nested bb servers       | Machine token this nested server presents to the parent hub. Both parent variables must be well formed or proxying stays off.                                                                                                                                                                                                                                                    |
+| Key                            | Set with                                           | When to set             | Used for                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------ | -------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BB_APP_URL`                   | `bb-app config`                                    | Optional for remote use | Human-facing app URL used for generated links, allowed browser origins, and the allowed DNS hostname for requests. Leave empty for local-only use. Live when set with `bb-app config`.                                                                                                                                                                                             |
+| `BB_EXTERNAL_URL`              | `bb-app env`, or environment                       | Startup-only            | Internet-facing HTTPS base URL for generated public links; the fallback for `machineServerUrl`.                                                                                                                                                                                                                                                                                    |
+| `BB_MARKETPLACE_URL`           | `bb-app env`, or environment                       | Startup-only testing    | Manifest URL of the reserved `bb-community` marketplace. Default `https://getbb.app/marketplace/v2/marketplace.json` (falls back to v1 on 404); a custom URL is requested without fallback. Changes only `bb-community`.                                                                                                                                                           |
+| `BB_SERVER_URL`                | `bb-app config`                                    | Remote CLI/host use     | Server targeted by the standalone `bb` CLI and `host-daemon` commands on this machine. Defaults to `http://127.0.0.1:38886`. It does not change where `npx bb-app` binds. Inside aina terminals, agent shells, and automation scripts (where `BB_CLI` is set), the standalone `bb` launcher hands off to `BB_CLI` with that shell's own environment and ignores this stored value. |
+| `BB_SERVER_BIND_HOST`          | `bb-app env`, environment, or `--server-bind-host` | Startup-only            | Server listener host: `127.0.0.1` (default) or `0.0.0.0`. Not a `bb-app config` key. See [Startup Flags](#startup-flags).                                                                                                                                                                                                                                                          |
+| `BB_SERVER_PORT`               | `bb-app env`, environment, or `--server-port`      | Startup-only            | HTTP listener port. Defaults to `38886`.                                                                                                                                                                                                                                                                                                                                           |
+| `BB_HOST_DAEMON_PORT`          | `bb-app env`, environment, or `--host-daemon-port` | Startup-only            | Local host-daemon API port. Defaults to `38887`.                                                                                                                                                                                                                                                                                                                                   |
+| `BB_LOG_LEVEL`                 | `bb-app config`                                    | Startup-only debugging  | `trace`, `debug`, `info`, `warn`, `error`, or `fatal`.                                                                                                                                                                                                                                                                                                                             |
+| `BB_TELEMETRY`                 | `bb-app env`, or environment                       | Startup-only            | `false` always disables anonymous usage telemetry, overriding the `telemetryEnabled` setting.                                                                                                                                                                                                                                                                                      |
+| `BB_SKIP_ONBOARDING`           | Environment                                        | Startup-only            | Default false. `1` marks first-run setup completed at startup when it is not yet, so the setup screen is skipped. Settings → General can still replay it. `pnpm dev`, `pnpm start:worktree`, and `pnpm desktop:worktree` default it to `1`; an explicit `0` retains setup.                                                                                                         |
+| `BB_PERF_DIAGNOSTICS`          | `bb-app env`, environment, or `--perf-diagnostics` | Startup-only            | Default false. Permits the `performanceDiagnostics` experiment; see [Experiments](#experiments).                                                                                                                                                                                                                                                                                   |
+| `BB_QUERY_PLAN_AUDIT`          | Environment                                        | Startup-only debugging  | Default false. `1` logs `Slow SQLite query plan` for each query whose plan walks a large table or picks a weaker index. `pnpm dev`, `pnpm start:worktree`, and `pnpm desktop:worktree` default it to `1`. The `performanceDiagnostics` experiment also turns it on.                                                                                                                |
+| `BB_CLI_ERROR_LOG`             | Environment of the `bb` process                    | Optional                | `0` stops the CLI recording failed invocations (command path, error code, no argument values) to `<dataDir>/logs/cli-errors.jsonl`. See `bb guide overview`.                                                                                                                                                                                                                       |
+| `BB_ACCOUNT_POOL_PARENT_URL`   | Set automatically by a parent aina server          | Nested aina servers     | Account Pooler hub of the aina server whose thread launched this one. When present the Account Pooler plugin is enabled on first run and proxies to that parent; `bb pool parent isolate` opts out. Not a `bb-app config` key.                                                                                                                                                     |
+| `BB_ACCOUNT_POOL_PARENT_TOKEN` | Set automatically by a parent aina server          | Nested aina servers     | Machine token this nested server presents to the parent hub. Both parent variables must be well formed or proxying stays off.                                                                                                                                                                                                                                                      |
 
 BB accepts request hosts that are `localhost`, IP addresses (including LAN and
 Tailscale IPs), the address of an available machine access provider (such as
@@ -298,7 +298,7 @@ configuration.
 `idleProviderSessionTimeoutMinutes` (default `30`) sets how long an agent can sit idle after its last turn before every machine stops its provider process to free memory. Allowed values are `0` (ASAP), `5`, `10`, `30`, and `60`. Use Settings → Providers → Configuration → Release idle agent sessions, `bb settings general idleProviderSessionTimeoutMinutes 5`, or SDK `system.updateGeneralSettings({ ...config.generalSettings, idleProviderSessionTimeoutMinutes: 5 })`. Read `config` with `system.config()` or inspect the value with `bb settings show`. Changes apply live and on reconnect. Machines check every five minutes, so release can take up to five minutes beyond the timeout. Only restorable sessions without active, pending, or background work are eligible; threads keep their history and resume on the next message. Manual `bb thread stop` still works. This is not a memory or loaded-process limit.
 `hiddenProviders` is a global list of provider IDs hidden from new-thread pickers. Set it with `bb settings general hiddenProviders '["provider-id"]'`. Existing threads keep their provider and may still select hidden providers; new-thread defaults fall back to a visible provider.
 
-Server-wide preferences, stored in the bb database and applied live to every
+Server-wide preferences, stored in the aina database and applied live to every
 client. Set them in Settings, with `bb settings general <key> <value>`, or with
 SDK `system.updateGeneralSettings`, which takes the full settings object (read
 the current `generalSettings` and change one key). See `bb guide customization`
@@ -306,7 +306,7 @@ for the command surface.
 
 | Key                                                                                            | Default                             | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ---------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `showDiagnosticEvents`                                                                         | `false` in all builds               | Settings → General → Privacy & diagnostics → Show diagnostic events. Shows provider environment resolution and raw provider events bb does not yet understand in the timeline. Warnings, errors, and model fallback stay visible. Hidden diagnostics do not count toward timeline event or byte limits.                                                                                                                                                                                                                                        |
+| `showDiagnosticEvents`                                                                         | `false` in all builds               | Settings → General → Privacy & diagnostics → Show diagnostic events. Shows provider environment resolution and raw provider events aina does not yet understand in the timeline. Warnings, errors, and model fallback stay visible. Hidden diagnostics do not count toward timeline event or byte limits.                                                                                                                                                                                                                                      |
 | `steerActiveThreadOnEnter`                                                                     | `true`                              | Settings → General → Default thread followup behavior, when no typeahead suggestion is active. `true` ("Steer"): Enter sends to the agent during its current run and Mod+Enter queues the message until the agent stops; `false` ("Queue") swaps them. Installs with saved settings or work from before the setting were migrated once to `false`.                                                                                                                                                                                             |
 | `confirmThreadArchive`                                                                         | `true`                              | Settings → General → Thread archive confirmation. `false` archives a thread and its children in the app without a confirmation popup; the toast still offers Undo. CLI and SDK archives never prompt.                                                                                                                                                                                                                                                                                                                                          |
 | `confirmDesktopQuit`                                                                           | `true`                              | Settings → General → Ask before quitting. `false` quits the desktop app without asking; see [Desktop quit confirmation](#desktop-quit-confirmation).                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -314,7 +314,7 @@ for the command surface.
 | `summarizeShellCommands`                                                                       | `true`                              | Settings → General → Summarize shell commands. `true` titles a shell command that runs `ls`, `find`, `grep`, `rg`, `cat`, `head`, `tail`, `nl`, or `sed -n` with a summary such as `Searched for X`, and the row does not expand. `false` titles every shell command row with its command (`Running …`, `Ran …`), expands it to the command and its output, and counts it as a command in step summaries. Native read and search tool rows keep their titles.                                                                                  |
 | `streamerMode`                                                                                 | `false`                             | Settings → General. Hides every `customModels` entry from the web and mobile pickers, `bb provider models`, and `sdk.providers.models`, for example before a screen share. Entries stay in `config.json`; a thread that names a hidden model still runs, and default model resolution keeps the full list, so a provider whose only models are custom still starts. A composer whose stored selection is hidden falls back to the provider default and records it on the next send; reselect the custom model after turning streamer mode off. |
 | `allowFastServiceTier`                                                                         | `true`                              | Settings → Providers. `false` hides the service tier control and runs every new turn at the default tier, including explicit requests for another tier (`fast`, Codex `ultrafast`, or any tier a provider lists), automations, and queued messages. Completed turns and project defaults saved while off keep the default tier.                                                                                                                                                                                                                |
-| `managedBranchPrefix`                                                                          | `bb/`                               | Settings → General → New branch prefix. Prefix for branches bb creates for worktrees and new checkout branches (`bb/fix-login-flow-thr_ab12cd34ef`); empty for none. At most 64 characters and must start a valid git branch name (no space or leading `-`). Existing branches and worktrees keep their names.                                                                                                                                                                                                                                 |
+| `managedBranchPrefix`                                                                          | `bb/`                               | Settings → General → New branch prefix. Prefix for branches aina creates for worktrees and new checkout branches (`bb/fix-login-flow-thr_ab12cd34ef`); empty for none. At most 64 characters and must start a valid git branch name (no space or leading `-`). Existing branches and worktrees keep their names.                                                                                                                                                                                                                               |
 | `providerOrder`                                                                                | `[]`                                | Settings → Providers (move a provider up or down). JSON list of provider ids that lead the picker, such as `'["claude-code","codex"]'`; unlisted ids follow in plugin install order and unknown ids are ignored.                                                                                                                                                                                                                                                                                                                               |
 | `defaultProviderId`                                                                            | `null`                              | Settings → Providers. Provider for new threads when neither caller nor project chose one; `null` means the first available provider in picker order.                                                                                                                                                                                                                                                                                                                                                                                           |
 | `telemetryEnabled`                                                                             | `true`                              | Settings → General → Privacy & diagnostics → Share anonymous usage data. Takes effect immediately; `BB_TELEMETRY=false` overrides it.                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -372,12 +372,12 @@ Every install gets the same guide. `GET /api/v1/system/setup-guide` stays for
 older apps and always returns `{ "variant": "new" }`.
 
 **Anonymous usage telemetry.** The server batches events to
-`BB_TELEMETRY_URL` (default `https://getbb.app/api/telemetry/v1/batch`, bb's
+`BB_TELEMETRY_URL` (default `https://getbb.app/api/telemetry/v1/batch`, aina's
 telemetry Worker in `apps/telemetry`), about once a minute and at shutdown. The
 Worker checks each batch, adds approximate location (country, region, city)
 from Cloudflare without passing on the IP address, and forwards it to PostHog
 with `$process_person_profile: false`, so PostHog keeps no person profile for
-an install. It also writes every event to bb's own ClickHouse database
+an install. It also writes every event to aina's own ClickHouse database
 (`apps/telemetry/db`). Batches carry a random install id, app version, install kind,
 platform, OS release, architecture, and Node version. The id lives in
 `telemetry-id-v2` in the data directory; the older `telemetry-id` is no longer
@@ -405,7 +405,7 @@ submits only),
 `plugin_creation_started` (no properties; sent when you choose New plugin in
 the app or run `bb plugin new`, so it records intent, not a finished plugin),
 and `release_notes_opened` from Settings → Updates (`view` `inline` when the
-notes open under the bb row, `web` for the full notes on getbb.app).
+notes open under the aina row, `web` for the full notes on getbb.app).
 `onboarding_operation` records setup-guide work by `operation`: `import`
 (selected repos imported together, or one folder added through "Add a folder
 that isn't listed", with `item_count` 1), `remote_access` (`started` when
@@ -469,7 +469,7 @@ once per guide, in either guide, when the page unloads (the browser's
 guide is open and before `onboarding_finished`; switching tabs or apps doesn't
 count. It goes as a keepalive request so it survives the unload. In the
 desktop app, closing the window sends it, but quitting the app while a guide
-is open may not when the app runs its own bb server, which stops before the
+is open may not when the app runs its own aina server, which stops before the
 window unloads.
 `onboarding_error` (`step`, the step on screen, `entry`, and `kind`) is sent
 while a guide is open, in either guide, when the app hits an error: `render`
@@ -477,7 +477,7 @@ while a guide is open, in either guide, when the app hits an error: `render`
 uncaught error anywhere in the app window), or `unhandled_rejection` (an
 unhandled promise rejection). It is sent at most once per `kind` and step and
 at most five times per guide, and carries no error message, stack, or file
-name. Crashes of the desktop app's main process, the bb server, or a machine's
+name. Crashes of the desktop app's main process, the aina server, or a machine's
 host daemon aren't reported.
 A failed `new_thread_submit` adds `failure_reason` (`host_unavailable`,
 `timed_out`, `not_found`, `permission`, or `other`), from the same mapping as
@@ -501,8 +501,8 @@ sign-in failed, with `failure_detail` `login_failed`), `no_host`, `not_found`
 its terminal couldn't be created. A sign-in that couldn't start records only
 `failed`, without `started`.
 `bb plugin new` sends `plugin_creation_started` with `app_surface` `api`, skips
-it inside a bb agent thread (so an agent acting on New plugin isn't counted
-twice), and skips it silently when no bb server answers within 2 seconds. The
+it inside an aina agent thread (so an agent acting on New plugin isn't counted
+twice), and skips it silently when no aina server answers within 2 seconds. The
 route accepts only allow-listed events and values, plus a
 `release_version` of digits and dots (such as `0.47.0`): no custom provider ids,
 account details, prompts, release-note text, project or file names, terminal
@@ -510,7 +510,7 @@ output, error messages, or session ids. Sign-in `exited` means the command exite
 readiness was observed, not that authentication succeeded.
 By default (`BB_FF_INITIATOR_TELEMETRY=false` turns it off), `usage_counts` events are also split by
 `initiator`: `user`, `agent`, `automation` (started by the automations
-plugin), `plugin` (any other plugin), or `system` (bb's own retries and follow-ups). Sends from a plugin carry its ID (the plugin SDK adds `originPluginId`), so automation
+plugin), `plugin` (any other plugin), or `system` (aina's own retries and follow-ups). Sends from a plugin carry its ID (the plugin SDK adds `originPluginId`), so automation
 runs into an existing thread report `automation`. `bb thread spawn` run inside a thread
 sends that thread as `senderThreadId`; the new thread reports `agent` when the sender has a
 turn running, and `user` otherwise.
@@ -518,7 +518,7 @@ turn running, and `user` otherwise.
 Resume interrupted threads after a restart is available in Settings → General (default off). Toggle it with `bb settings general resumeThreadsAfterRestart true` or `false`, or through the SDK’s `system.updateGeneralSettings`. Existing experiment opt-ins are preserved.
 
 - `resumeThreadsAfterRestart` resumes threads a
-  restart cut off. When a machine's daemon comes back as a new process (bb
+  restart cut off. When a machine's daemon comes back as a new process (aina
   quit, crashed, or updated, or the machine restarted), the server marks the
   turns it was running as interrupted (`host-daemon-restarted`) and the
   background tasks it was tracking as stopped, as before, and then queues a
@@ -529,10 +529,10 @@ Resume interrupted threads after a restart is available in Settings → General 
     background command its agent was waiting on (the retry re-runs the
     thread's latest turn).
 
-  The retry is the same row as `bb thread retry`, titled "Resume after bb
+  The retry is the same row as `bb thread retry`, titled "Resume after aina
   restarted" in the app's queue and in `bb thread queue list`. When the provider had
   accepted the turn's input, it sends an agent-only message instead of
-  "Please continue.": it says bb restarted, names the command the turn was
+  "Please continue.": it says aina restarted, names the command the turn was
   running and any background work the restart stopped (command and
   description, one per line when there are several, up to ten), says the
   restart, not the user, cut them off, and asks the agent to check their
@@ -543,10 +543,10 @@ Resume interrupted threads after a restart is available in Settings → General 
   attempt 4 (three restarts in a row). A child thread that resumes does not notify its parent
   that it was interrupted; the parent hears when the child finishes.
   `bb thread wait` keeps waiting on a thread whose resume is queued.
-  Updating bb counts as a restart, so threads that Update now (or
+  Updating aina counts as a restart, so threads that Update now (or
   `bb updates app apply --yes`) cuts resume after the update. With the
   setting on, the Update now dialog, the CLI prompt, and the
-  `threads_running` error say "Updating restarts bb, and they resume after
+  `threads_running` error say "Updating restarts aina, and they resume after
   the update" instead of "interrupts them".
   The setting also makes every queued retry, including `bb thread retry` and
   provider-retry ones, go first: a new retry row is placed at the front of the
@@ -583,7 +583,7 @@ Codex AI services use the primary machine's `HTTP_PROXY`, `HTTPS_PROXY`, and
 applies to thread titles, commit messages, and transcription. The host daemon
 must inherit these variables when it starts.
 
-bb accepts voice recordings up to 25 MB; a service may set a lower limit, and
+aina accepts voice recordings up to 25 MB; a service may set a lower limit, and
 Codex transcribes up to 20 MB and bb cloud up to 10 MB. With a ChatGPT
 subscription login, Codex transcription can be blocked by Cloudflare bot
 protection on some networks; run `codex login --with-api-key` on the primary
@@ -667,7 +667,7 @@ untouched. Previous and next thread use `Mod+Shift+[/]` on desktop and
 `history.back` / `history.forward` (Go back / Go forward) do the same thing
 as the sidebar's back and forward arrows: they move through the pages opened
 in the current window, like browser history. They use `Mod+[` / `Mod+]` on
-desktop and the web; in the browser, bb handles the key instead of the
+desktop and the web; in the browser, aina handles the key instead of the
 browser's own Back while it has somewhere to go. At either end the desktop app
 does nothing, while the web app leaves the key to the browser's own Back or
 Forward. The commands appear in the command palette only when there is
@@ -746,7 +746,7 @@ the current model's supported efforts from low to high.
 
 ## Client SSH Targets
 
-In Settings → Files, map each BB machine to a local SSH config Host alias. Browser-local mappings open paths through VS Code Remote-SSH without a local helper. `bb file vscode-url /absolute/path --ssh-host devbox` prints the URL without opening it.
+In Settings → Files, map each aina machine to a local SSH config Host alias. Browser-local mappings open paths through VS Code Remote-SSH without a local helper. `bb file vscode-url /absolute/path --ssh-host devbox` prints the URL without opening it.
 
 `~/.bb/client.json` is local to the machine showing the UI; the remote server
 does not read it. It maps a server and work host to an SSH target (the value
@@ -803,11 +803,11 @@ bb plugin config provider-acp set customAgents '[
 
 The enhanced Linux archives include Cursor SDK. A custom `cursor-sdk` entry takes precedence. Remove it and restart to switch to the bundled adapter. Sign in with `bin/bb-cursor login`.
 
-The independent [Antigravity plugin](agy-acp.md) reserves `agy`. Configure the execution host CLI in its settings. BB migrates recognized older launch settings during upgrade.
+The independent [Antigravity plugin](agy-acp.md) reserves `agy`. Configure the execution host CLI in its settings. aina migrates recognized older launch settings during upgrade.
 
 Each entry needs `id` (lowercase letters, digits, and dashes), `displayName`,
-and `command`. bb derives the provider id `acp-<id>`, which never changes once
-a thread has used it. An entry with an id bb lists only
+and `command`. aina derives the provider id `acp-<id>`, which never changes once
+a thread has used it. An entry with an id aina lists only
 where the agent is installed (`opencode`, `omp`, `hermes-agent`,
 `fx`)
 replaces the shipped agent and keeps its `nativeSkillRoots` unless it sets its
@@ -816,12 +816,12 @@ selection), `reasoningCli` (launch-time reasoning flags), `nativeReasoning`
 (ACP `session/set_config_option` reasoning), `nativeSkillRoots`
 (`{"user": [...], "project": [...]}` relative paths; an entry is a path or
 `{"path": ..., "recursive": true, "ancestors": true}`), `permissionCli`
-(permission-mode launch flags, see below), `supportsManualCompaction` (bb hides
+(permission-mode launch flags, see below), `supportsManualCompaction` (aina hides
 `/compact` otherwise), `providerUsage`, and `dialect` (`grok`, `opencode`,
 `omp`, or `fx`).
 
 `permissionCli` sets the launch flags for each permission mode: `full` for the
-`full` mode and `workspaceWrite` for the `accept-edits` mode. bb puts the flags
+`full` mode and `workspaceWrite` for the `accept-edits` mode. aina puts the flags
 for the thread's mode after the first `insertAfterArgs` entries of `args`. The
 default is `0`, which puts the flags before all `args`. When `command` is a
 shell that runs a script, the flags must come after the script. Set
@@ -843,7 +843,7 @@ shell that runs a script, the flags must come after the script. Set
 If `insertAfterArgs` is `0` here, the shell reads the flag as its own option,
 rejects it, and exits before the agent starts.
 
-`insertAfterArgs` moves only the `permissionCli` flags. bb puts the
+`insertAfterArgs` moves only the `permissionCli` flags. aina puts the
 `modelCli` and `reasoningCli` flags before all `args`, so do not set them on a
 shell wrapper. A value larger than the length of `args` puts the flags after
 all `args`.
@@ -854,7 +854,7 @@ key in `config.json` is no longer read. Known agents, OpenCode launch settings,
 and OpenCode Go usage are covered by the `acp-provider` skill.
 
 Every ACP agent, shipped or custom, also receives the MCP servers declared in
-the thread folder's `.mcp.json` at session start, next to bb's own `bb-bridge`
+the thread folder's `.mcp.json` at session start, next to aina's own `bb-bridge`
 server; see the `acp-provider` skill for expansion and transport rules.
 
 Agents from the official ACP registry can be added in the same settings
@@ -867,7 +867,7 @@ the registry's `npx` or `uvx` package on the thread's host.
 Register extra picker models with top-level `customModels` in
 `~/.bb/config.json`, for a model the provider accepts but does not list. There
 is no set/unset CLI: edit the JSON, then run `npx bb-app config refresh` or
-restart bb. `bb-app config list` prints the entries.
+restart aina. `bb-app config list` prints the entries.
 
 ```json
 {
@@ -883,7 +883,7 @@ restart bb. `bb-app config list` prints the entries.
 ```
 
 `providerId` accepts `codex`, `claude-code`, `pi`, or any `acp-*` provider
-id. `displayName` is optional. bb skips an invalid entry with
+id. `displayName` is optional. aina skips an invalid entry with
 a warning. Entries appear after the provider's own catalog in the model picker
 and `bb provider models`; the provider catalog wins on an id collision, and
 `streamerMode` hides them. An entry only makes the id selectable:
@@ -893,14 +893,14 @@ OpenCode models (and default agents) to the OpenCode config instead.
 
 ## Agent Instructions
 
-bb appends user-level and folder-level instructions to every
+aina appends user-level and folder-level instructions to every
 provider-backed thread's system prompt when a provider session starts:
 
 - `<dataDir>/AGENTS.md` for defaults across projects.
 - `<folder>/.bb/AGENTS.md` for repo-specific guidance.
 
 When both exist, the data-dir file comes first. An empty or whitespace-only
-file is treated as absent. bb injects these itself, so they apply to every
+file is treated as absent. aina injects these itself, so they apply to every
 provider; provider-native files such as a repo-root `AGENTS.md` or `CLAUDE.md`
 remain separate. See `bb guide agent-configuration`.
 
@@ -925,7 +925,7 @@ or `SKILL.md` is supported.
 name and identical `SKILL.md` bytes, preferring provider-neutral and user-wide
 registrations. Different contents with the same name, and identical contents under
 different names, remain distinct. Previously issued registration IDs still address
-their original registration. Linked registrations are read-only in bb. Runtime
+their original registration. Linked registrations are read-only in aina. Runtime
 catalogs collapse skills with the same name and identical trees, and Claude Code
 omits injected copies already visible under the same name in its native user or
 project roots. Selected Codex skills are sent as structured skill inputs with the
@@ -935,11 +935,11 @@ catalog is sent as plain text only.
 
 Top-level `sharedSkillRoots` in `~/.bb/config.json` adds one provider-neutral
 skill collection: `{"user": [...], "project": [...]}` relative paths, resolved
-from the home directory and the thread's folder. bb indexes them read-only and
-injects selected skills into every provider; bb user and project skills win on
+from the home directory and the thread's folder. aina indexes them read-only and
+injects selected skills into every provider; aina user and project skills win on
 a name collision. Apply edits with `npx bb-app config refresh`.
 
-bb also indexes each provider's native skill roots for that provider's `/`
+aina also indexes each provider's native skill roots for that provider's `/`
 menu, the Skills page, and `bb skill list`. The shipped provider plugins
 declare:
 
@@ -970,7 +970,7 @@ example one under `~/.agents/skills` or `~/.claude/skills`, or a Claude Code
 plugin skill that Grok also loads. The Skills page lists such a skill once as
 Shared, and under each of those providers in the Provider filter; `bb skill
 list` prints `shared`. bb skills and configured shared roots have an empty
-`providers` list and are listed as bb.
+`providers` list and are listed as aina.
 
 ## Multi-machine
 
@@ -995,7 +995,7 @@ network, private overlay such as the Tailscale plugin's Serve address, relay
 such as bb connect, custom; otherwise by install order with Manual last;
 providers of one kind follow the earliest-installed plugin). Plugin routes are
 set up and turned off in their plugin's settings. `localNetworkEnabled`
-(default `false`) adds `local-network`, which makes bb also listen on this
+(default `false`) adds `local-network`, which makes aina also listen on this
 computer's private LAN addresses without a restart (only with the
 `serverRoutes` experiment, which also controls whether routes are advertised);
 `tailscale` uses the Tailscale plugin's Serve address; `direct` (Manual) uses
@@ -1005,7 +1005,7 @@ sets the URL.
 
 **Daemon updates.** Machines install the host package from the owning server
 (falling back to npm only when the server has no package route) under the
-machine's bb data directory, so enrollment needs no `sudo`. Installed services
+machine's aina data directory, so enrollment needs no `sudo`. Installed services
 run with `--auto-update`: daemons follow newer server protocols, never
 downgrade, and retry failures with backoff from 5 seconds to 5 minutes. Remove
 the flag from the launchd plist or systemd user unit and reload the service to
@@ -1024,7 +1024,7 @@ without systemd as init it runs a detached daemon instead. Set
 `BB_INSTALL_SKIP_SERVICE=1` on the installer command only when running without a
 service is intentional; nothing then restarts the daemon after a reboot.
 
-The installer writes these `config.json` fields; they are managed by bb, not
+The installer writes these `config.json` fields; they are managed by aina, not
 user knobs. Do not copy, edit, or commit them, and re-add the machine instead of
 changing them:
 
@@ -1087,13 +1087,13 @@ list|get|set|reset` or `sdk.system.uiPreferences` (see
 | `sidebar.threadListProvider`          | Plugin key or `__automatic__` (default): the first installed thread list plugin other than the bundled `thread-list/thread-list`, else the bundled one                                                        |
 | `sidebar.navigationProvider`          | Plugin key or `__automatic__` (default): the first navigation from a plugin other than the bundled Navigation plugin, else its `navigation/rail`                                                              |
 | `composer.provider`                   | Plugin key or `__automatic__` (default): the composer that draws the input box                                                                                                                                |
-| `diff.provider`                       | Plugin key, `__builtin__` (bb's diff), or `__automatic__` (default)                                                                                                                                           |
-| `sourceCode.provider`                 | Plugin key, `__builtin__` (bb's source viewer), or `__automatic__` (default)                                                                                                                                  |
-| `threadHeader.titleProvider`          | Plugin key, `__builtin__` (bb's thread title), or `__automatic__` (default)                                                                                                                                   |
-| `threadRail.outlineProvider`          | Plugin key, `__builtin__` (bb's thread outline), or `__automatic__` (default)                                                                                                                                 |
-| `fileOpener.byExtension`              | JSON map of extension to plugin key or `__builtin__` (bb's preview), such as `{"md":"simple-notes/docs"}`; a missing extension is Automatic                                                                   |
+| `diff.provider`                       | Plugin key, `__builtin__` (aina's diff), or `__automatic__` (default)                                                                                                                                         |
+| `sourceCode.provider`                 | Plugin key, `__builtin__` (aina's source viewer), or `__automatic__` (default)                                                                                                                                |
+| `threadHeader.titleProvider`          | Plugin key, `__builtin__` (aina's thread title), or `__automatic__` (default)                                                                                                                                 |
+| `threadRail.outlineProvider`          | Plugin key, `__builtin__` (aina's thread outline), or `__automatic__` (default)                                                                                                                               |
+| `fileOpener.byExtension`              | JSON map of extension to plugin key or `__builtin__` (aina's preview), such as `{"md":"simple-notes/docs"}`; a missing extension is Automatic                                                                 |
 | `fileOpener.byFilename`               | JSON map of lowercase file name or `*` pattern to plugin key or `__builtin__`, such as `{".env.*":"monaco-editor/monaco"}`; claimed names route before extensions, and a missing name is Automatic            |
-| `codeFence.byLanguage`                | JSON map of code fence language to plugin key or `__builtin__` (bb's code block); a missing language is Automatic                                                                                             |
+| `codeFence.byLanguage`                | JSON map of code fence language to plugin key or `__builtin__` (aina's code block); a missing language is Automatic                                                                                           |
 | `messageDirective.byName`             | JSON map of directive name to plugin key or `__builtin__` (show as text); a name several plugins claim shows a plugin picker in the message until it is listed                                                |
 | `sidebar.pluginPanelOrder`            | Navigation destination order                                                                                                                                                                                  |
 | `sidebar.visiblePluginPanels`         | Navigation destinations shown, or `null` for every destination                                                                                                                                                |
@@ -1102,17 +1102,17 @@ list|get|set|reset` or `sdk.system.uiPreferences` (see
 | `sidebar.updates.providerCli`         | `true` (default) counts provider CLI updates in the sidebar update button; `false` leaves them out of its count, card, and the card's update button (Settings → Updates and `bb updates` still list them)     |
 | `sidebar.updates.skipped`             | Updates hidden by Skip on the sidebar update card; the button stays hidden until an update outside this list arrives, and `[]` (default) shows it again (Settings → Updates and `bb updates` still list them) |
 | `threadContextCard.pinned`            | `true` (default) keeps a thread pane's thread context card open beside the transcript when the pane is wide enough; `false` opens it only from the header                                                     |
-| `threadContextCard.collapsedSections` | Folded thread context card sections (`<pluginId>/<sectionId>`, or `bb--core/<sectionId>` for bb's own); sections start open and the list is shared by every thread                                            |
+| `threadContextCard.collapsedSections` | Folded thread context card sections (`<pluginId>/<sectionId>`, or `bb--core/<sectionId>` for aina's own); sections start open and the list is shared by every thread                                          |
 | `infoPanel.collapsedSections`         | Collapsed thread Info panel sections as `<pluginId>/<sectionId>`, such as `bb--core/forks` or `bb--git/commits`; legacy bare ids still resolve                                                                |
 
 A legacy `__builtin__` thread list selection resolves to the bundled plugin.
 
 The provider keys above pick which plugin draws a surface only one plugin can
-draw, with one rule for every slot and every map key, bb's bundled plugins
+draw, with one rule for every slot and every map key, aina's bundled plugins
 included. A plugin key (`<pluginId>/<registrationId>`) wins while its plugin is
 installed and enabled; otherwise the pick behaves as `__automatic__` until the
 plugin returns. Automatic picks the first plugin you installed (by plugin id),
-then bb's own (bundled or from bb's official marketplace), then bb's built-in view. A message directive claimed by
+then aina's own (bundled or from aina's official marketplace), then aina's built-in view. A message directive claimed by
 several plugins has no automatic winner. Each device remembers its last value
 of these keys so the first paint already uses your pick, and picks this device
 made before they were synced (diff and source renderers, file openers) move to
@@ -1174,8 +1174,8 @@ notification they are showing for it. Phones need a mobile app version with
 the background task; an older Android app in the foreground would list the
 silent push as a blank notification.
 
-bb skips the push-notifications plugin's web and desktop system notification
-for a thread that is open in a visible, focused bb window or browser tab of the
+aina skips the push-notifications plugin's web and desktop system notification
+for a thread that is open in a visible, focused aina window or browser tab of the
 same origin. Each such window holds a shared Web Lock for its thread, so the
 window that claims a notification also sees threads focused in other windows.
 Other threads, notifications without a thread, and mobile push are unaffected.
@@ -1184,12 +1184,12 @@ Thread row metadata adds Metadata to the built-in
 thread list's Organize → Rows menu. With it checked (`showRowMetadata`), plugins draw details such as
 GitHub PR Status's pull request number on a line under each thread title.
 
-Updating when idle lets bb update itself once no
+Updating when idle lets aina update itself once no
 thread is running instead of interrupting them. Settings → Updates gains an
-"Restart and update bb automatically" switch ("Restart and update the server
+"Restart and update aina automatically" switch ("Restart and update the server
 automatically" when the desktop app talks to a separate server), saved as the `autoAppUpdate` app
 setting and off until you turn it on; `bb updates app auto on|off` does the
-same. While it is on, bb checks for an update right away, 30 seconds after the
+same. While it is on, aina checks for an update right away, 30 seconds after the
 server starts, and every hour (a `git fetch` of origin/main in source
 mode, the npm registry, or the desktop updater) and installs what it finds
 once no thread is running; turning it off stops the checks and drops a
@@ -1200,14 +1200,14 @@ version (stored as the `skippedAppUpdate` app setting) until a newer one
 appears, and the automatic check also skips a version whose last update
 attempt failed; Update still installs a skipped version.
 `bb updates app apply --when-idle` waits for threads once, without the
-switch, so an agent can update bb from its own thread. bb starts a waiting
+switch, so an agent can update aina from its own thread. aina starts a waiting
 update after running threads stay at zero for five seconds and waits again if
-a thread starts before it restarts. From the moment bb decides to restart
+a thread starts before it restarts. From the moment aina decides to restart
 into an update (Update, Update now, a waiting update, or
 `bb updates app apply`) until it
 stops, new sends, including Send now and retries, wait in the thread's queue
-as "Sending after bb restarts to update" (`app-update` in `bb thread queue`)
-instead of starting turns the restart would cut. bb sends them when it starts
+as "Sending after aina restarts to update" (`app-update` in `bb thread queue`)
+instead of starting turns the restart would cut. aina sends them when it starts
 again, after any resume `resumeThreadsAfterRestart` queues, in order; if the
 update is deferred, cancelled, or fails, it sends them at once. See `bb guide machines`.
 
@@ -1225,7 +1225,7 @@ and each side re-sends only the messages the other has not acknowledged. Past
 ## Thread context card
 
 A running thread's details sit in the thread context card at the upper-right
-of its pane: bb's parent thread and child threads, the Git plugin's changes,
+of its pane: aina's parent thread and child threads, the Git plugin's changes,
 which open the Diff tab, and GitHub PR Status's pull request. The context row
 above the composer drops those segments and keeps other plugins' segments; the
 project, environment, and branch stay below the composer, side chats keep
@@ -1239,19 +1239,19 @@ moves when rows load. If no row has anything to show after a second, the
 card fades in saying "Nothing to show yet". Before the saved pin arrives, the card lays out from the
 pin this device last saw, or pinned if it has seen none. Phones keep the
 context row above the composer and show no card. Plugins register thread context with
-`app.slots.experimental_threadContextItem` and bb places it in the context row,
+`app.slots.experimental_threadContextItem` and aina places it in the context row,
 the card, or both.
 
 ## CPU priority, plugin styles, and database checkpoints
 
-bb keeps itself responsive when agents saturate the CPU. The host daemon
+aina keeps itself responsive when agents saturate the CPU. The host daemon
 starts provider processes and environment setup and teardown scripts at nice
 10 (below-normal on Windows), inherited by the builds and tests they run;
 terminals keep normal priority. On macOS the launcher also starts the server
 and daemon with application scheduling (`taskpolicy -a`).
 
 The app requests each plugin's stylesheet with
-`css-scope=plugin-attribute-v1`. bb then keys the plugin's utilities on an
+`css-scope=plugin-attribute-v1`. aina then keys the plugin's utilities on an
 attribute named after the plugin, `data-bb-plugin-scope-<id>`, so style
 updates inside other plugins' UI, such as the sidebar and composer, skip that
 plugin's rules. The app adds the attribute to every element labeled
@@ -1280,7 +1280,7 @@ commit and bb logs a warning; a worker that had started restarts after
 
 Experimental surfaces are changed in Settings → Experiments or with
 `bb settings experiment <key> <true|false>`. All experiments start off.
-bb stores only the experiments you set; the others follow the shipped default.
+aina stores only the experiments you set; the others follow the shipped default.
 
 The `earlyAdopter` general setting (the Become an early adopter banner on
 Settings → Experiments, `bb settings general earlyAdopter on`) switches the
@@ -1341,7 +1341,7 @@ either way.
   Reply to N threads in the sidebar selection menu. It opens one composer
   whose message is sent to every selected thread as a follow-up, queued
   behind a running turn or steered in as `steerActiveThreadOnEnter` decides,
-  with bb's model picker when the threads share a provider. It gates only the menu entry; the plugin's
+  with aina's model picker when the threads share a provider. It gates only the menu entry; the plugin's
   `bb bulk-reply send` command works either way.
 - `mcpGateway` (on for early adopters) turns on the MCP connections plugin. Connect an MCP server to
   bb once with `bb mcp-gateway add <url>`, and its tools can be listed and
@@ -1350,11 +1350,11 @@ either way.
   never returned. While it is off, the plugin registers nothing: no
   `bb mcp-gateway` command and no MCP address; stored connections are kept.
 - `bbHarness` (on for early adopters) turns on the bb harness plugin: an
-  agent that runs inside the bb server and reaches machines only through its
+  agent that runs inside the aina server and reaches machines only through its
   tools, so a thread needs no project, environment or machine. While it is
   off, the plugin registers nothing: no `bb-harness` provider in the model
   picker, no sign-in, no AI service, and its harness file is not opened. A
-  change takes effect at once, with no restart: bb reloads the plugin, which
+  change takes effect at once, with no restart: aina reloads the plugin, which
   stops a bb harness turn that is running. With it off, an existing bb harness
   thread can be read but not continued until it is turned on again.
 
@@ -1379,12 +1379,12 @@ stalls over 500 ms log `Event loop stalled`, both at `info`.
 
 ## Plugins
 
-Plugins are on by default. Builtin plugins ship with bb; the official plugins
+Plugins are on by default. Builtin plugins ship with aina; the official plugins
 (GitHub, Docs, Memory, Tasks) ship bundled in the app, install from that copy
-without network access, and update with bb releases. See `bb guide plugins` for
+without network access, and update with aina releases. See `bb guide plugins` for
 installing, sources, updates, and marketplaces, and the `bb-plugin-authoring`
 skill for manifests and `engines` ranges. Plugins are full-trust code running
-inside the bb server process.
+inside the aina server process.
 
 Plugin state lives under the data dir:
 
@@ -1407,7 +1407,7 @@ Plugin state lives under the data dir:
                                    plugin-commands skill)
 ```
 
-Marketplace catalogs live in the bb database. The reserved `bb-community`
+Marketplace catalogs live in the aina database. The reserved `bb-community`
 marketplace comes from `BB_MARKETPLACE_URL`. A `git:` marketplace reads
 `marketplace.json` from the repository root, or from the directory saved with
 `bb marketplace add --subdirectory <relative-path>`. The server checks installed
@@ -1447,7 +1447,7 @@ identity, branding, entry points, or engine ranges. Select an entry with
 ### BB guide
 
 BB guide is installed and enabled by default. Its boolean settings, all
-default `true`, are `introduction` (the BB introduction), `skills` (all four
+default `true`, are `introduction` (the aina introduction), `skills` (all four
 bundled skills), and `bbCli`, `pluginAuthoring`, `skillCreator`, and
 `submitPlugin` (individual skills; `submitPlugin` controls `publish-a-plugin`
 and keeps its old key). They apply the next time agent
@@ -1456,15 +1456,15 @@ skills.
 
 ### Claude Code provider
 
-| Setting                      | Default | Effect                                                                                                                                                                                                                                                                |
-| ---------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subagentsDisabled`          | `false` | Removes native Agent, Task, and ListAgents tools from the model context. Changes restart Claude before the next turn, preserving the conversation.                                                                                                                    |
-| `disable1MContext`           | `false` | Sets `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` (`0` when off).                                                                                                                                                                                                               |
-| `chromeEnabled`              | `false` | Starts Claude Code with `--chrome` for Claude in Chrome tools, which bb otherwise leaves off even when the interactive `claude` CLI enables them; the host needs the extension and a claude.ai login (API-key sessions stay off).                                     |
-| `artifactsEnabled`           | `false` | Sets `CLAUDE_CODE_ARTIFACT=1` so Claude Code loads its Artifact tools (read, publish, and edit claude.ai artifacts), which it withholds from SDK sessions by default; when off, bb leaves any inherited value alone. Claude may publish private pages without asking. |
-| `sandboxEnabled`             | `true`  | Runs Bash in Claude Code's sandbox in Accept Edits and Approve for me modes; `false` uses Claude Code's own approvals and sandbox settings.                                                                                                                           |
-| `fullAccessApprovalsEnabled` | `false` | Shows Claude Code's own prompts in Full Access (`permissions.ask` rules, PreToolUse hooks that answer `ask`, and built-in safety checks); `false` approves every request. Applies from the next turn without a restart.                                               |
-| `commandDescriptionsEnabled` | `false` | Titles Bash command rows with Claude's short description of the command instead of the command itself; approval prompts and the expanded row still show the command. Takes effect from each thread's next message; existing rows keep their titles.                   |
+| Setting                      | Default | Effect                                                                                                                                                                                                                                                                  |
+| ---------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subagentsDisabled`          | `false` | Removes native Agent, Task, and ListAgents tools from the model context. Changes restart Claude before the next turn, preserving the conversation.                                                                                                                      |
+| `disable1MContext`           | `false` | Sets `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` (`0` when off).                                                                                                                                                                                                                 |
+| `chromeEnabled`              | `false` | Starts Claude Code with `--chrome` for Claude in Chrome tools, which aina otherwise leaves off even when the interactive `claude` CLI enables them; the host needs the extension and a claude.ai login (API-key sessions stay off).                                     |
+| `artifactsEnabled`           | `false` | Sets `CLAUDE_CODE_ARTIFACT=1` so Claude Code loads its Artifact tools (read, publish, and edit claude.ai artifacts), which it withholds from SDK sessions by default; when off, aina leaves any inherited value alone. Claude may publish private pages without asking. |
+| `sandboxEnabled`             | `true`  | Runs Bash in Claude Code's sandbox in Accept Edits and Approve for me modes; `false` uses Claude Code's own approvals and sandbox settings.                                                                                                                             |
+| `fullAccessApprovalsEnabled` | `false` | Shows Claude Code's own prompts in Full Access (`permissions.ask` rules, PreToolUse hooks that answer `ask`, and built-in safety checks); `false` approves every request. Applies from the next turn without a restart.                                                 |
+| `commandDescriptionsEnabled` | `false` | Titles Bash command rows with Claude's short description of the command instead of the command itself; approval prompts and the expanded row still show the command. Takes effect from each thread's next message; existing rows keep their titles.                     |
 
 Set them with `bb plugin config provider-claude-code set <key> <value>`. Unless
 noted, a change restarts the thread's Claude process before its next turn,
@@ -1500,7 +1500,7 @@ even after removal. Restore the same ID and directory to resume old threads.
 Optional `reasoningLevels` overrides the advertised effort ladder;
 `defaultReasoningLevel` must be included in that ladder. Set
 `supportsFastMode: false` for endpoints that do not support Claude's Fast
-service tier. These fields configure BB's controls, not the remote model.
+service tier. These fields configure aina's controls, not the remote model.
 For example, Ollama GLM-5.3-Flash uses `low`, `high`, and `max`. Credentials
 remain host-local; the binding contains no key or token. A ready health check
 confirms local CLI authentication, not remote model availability. Bound providers
@@ -1513,17 +1513,17 @@ do not publish Anthropic subscription quota readings.
 | `promptCacheRetention` | `default` | `long` starts Pi with `PI_CACHE_RETENTION=long`, so model providers that support it keep the prompt cache longer (1 hour instead of 5 minutes on Anthropic). `default` leaves any `PI_CACHE_RETENTION` on the host alone. |
 
 Set it with `bb plugin config provider-pi set promptCacheRetention long`. It
-applies from the next Pi session, without restarting bb. `PI_CACHE_RETENTION`,
+applies from the next Pi session, without restarting aina. `PI_CACHE_RETENTION`,
 `BB_PI_BRIDGE_COMMAND`, and `BB_PI_BRIDGE_ARGS` set on the host daemon reach the
 Pi bridge. See the `pi-provider` skill.
 
 ### Account Pooler [Experimental]
 
-The builtin Account Pooler plugin pools Claude and Codex accounts behind the bb
+The builtin Account Pooler plugin pools Claude and Codex accounts behind the aina
 server. It is disabled on fresh installations (`bb plugin enable
 account-pool`), except that a nested server with `BB_ACCOUNT_POOL_PARENT_URL`
 enables it. Account tokens and per-machine hub tokens are 0600 files under
-`<dataDir>/plugins/account-pool/files/accounts/`. A pool from an earlier bb
+`<dataDir>/plugins/account-pool/files/accounts/`. A pool from an earlier aina
 keeps them in `secrets/accounts/`; the plugin moves them on its next load.
 
 | Setting                    | Default                                 | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -1579,7 +1579,7 @@ other item, or disable the plugin again to remove it.
 ### Keep Awake
 
 The builtin Keep Awake plugin prevents idle system sleep on selected macOS and
-Windows hosts while bb runs; on macOS it runs
+Windows hosts while aina runs; on macOS it runs
 `/usr/bin/caffeinate -i -w <worker-pid>`. Closing the lid or choosing Sleep
 still sleeps the machine. Its settings are an enable switch and an
 all-or-selected host list, set on its autosaving plugin page or with
@@ -1600,7 +1600,7 @@ thread notifications first to the kind of device (phone, browser, or desktop
 app) used in the last two minutes, and to the others 90 seconds later only if
 the thread is still unread. Set them with
 `bb plugin config push-notifications set <key> <value>`. Web and desktop
-notifications need an open bb tab or window, HTTPS or localhost, and
+notifications need an open aina tab or window, HTTPS or localhost, and
 per-device permission; the plugin's settings page offers permission and test
 controls. See the `push-notifications` skill for levels, devices, and
 `bb push-notifications test|thread`.
@@ -1807,13 +1807,13 @@ The official Tailscale plugin (`bb plugin install tailscale`, plugin id
 `bb--tailscale`) makes this server reachable at
 `https://<machine>.<tailnet>.ts.net` through Tailscale Serve. Settings →
 Tailscale → **Set up** or `bb tailscale setup` runs
-`tailscale serve --bg --yes --https=443 <loopback URL>`, or uses bb's own port
+`tailscale serve --bg --yes --https=443 <loopback URL>`, or uses aina's own port
 (for example `:38886`) when another service has 443 or already listens on the
-tailnet address at that port; a Serve mapping to bb made by hand is adopted
-unchanged. bb changes Serve only on setup and on **Remove** (`bb tailscale
-teardown`), which removes only the mapping bb created; stopping bb or
-disabling the plugin leaves it in place. Once Serve reaches bb, the address is
-the `tailscale` machine access provider, and bb accepts it as a request host
+tailnet address at that port; a Serve mapping to aina made by hand is adopted
+unchanged. aina changes Serve only on setup and on **Remove** (`bb tailscale
+teardown`), which removes only the mapping aina created; stopping aina or
+disabling the plugin leaves it in place. Once Serve reaches aina, the address is
+the `tailscale` machine access provider, and aina accepts it as a request host
 without `BB_APP_URL`. See the `tailscale` skill.
 
 | Variable           | Effect                                                                                 |
@@ -1932,15 +1932,15 @@ The Codex provider plugin's `homeBindings` setting is a JSON list, default `[]`:
 bb plugin config provider-codex set homeBindings '[{"id":"work","displayName":"Work","codexHome":"~/.codex-work"}]'
 ```
 
-Each entry adds `codex-<id>` to the provider picker, CLI and SDK. The local Codex CLI uses that home for sessions, models, login state, usage and native skills. Paths resolve on each execution machine and must be absolute or start with `~/`. File authentication is required for BB's account and quota inspection; existing `auth.json` symlinks work without importing tokens.
+Each entry adds `codex-<id>` to the provider picker, CLI and SDK. The local Codex CLI uses that home for sessions, models, login state, usage and native skills. Paths resolve on each execution machine and must be absolute or start with `~/`. File authentication is required for aina's account and quota inspection; existing `auth.json` symlinks work without importing tokens.
 
 Display names may change. A binding ID retains its directory expression after deletion and restart; use a new ID for a different directory. Removal preserves history and Codex data; restoring the same binding permits continuation. Fork and Side chat use the source binding. Fixed bindings bypass Account Pooler, including inherited pool variables. Default `codex` and the Codex AI service keep their existing behavior. See the [Codex plugin overview](../plugins/provider-codex/PLUGIN_OVERVIEW.md) for preparation and examples.
 
 A binding may also set `command` to an absolute executable path or a `~/` path
-on the execution machine. BB invokes it with `app-server`, without a shell, and
+on the execution machine. aina invokes it with `app-server`, without a shell, and
 sets that binding's `CODEX_HOME` and `CODEX_SQLITE_HOME`. Use a wrapper when the
 Codex process needs credentials from a local credential store; the wrapper must
-preserve stdio and forward arguments. Store only its path in BB settings, never
+preserve stdio and forward arguments. Store only its path in aina settings, never
 keys or tokens. Bindings without `command` keep the normal Codex launch path.
 Launcher-managed custom providers that report `requiresOpenaiAuth: false` are
 recognized without a local subscription login. A failed probe returns structured health and waits for its child process to exit.
@@ -1980,7 +1980,7 @@ and links plugins open through `navigate.openUrl` open in their apps, for
 example `linear://` and `slack://`. Bare custom-scheme text is not auto-linked.
 The shared web UI asks before opening an app on the viewing device; choose
 Always allow to remember that URL scheme. All clients save approvals in
-localStorage for this BB site on this device. They do not sync between devices,
+localStorage for this aina site on this device. They do not sync between devices,
 browsers, app profiles, or server addresses. Settings → General → Links → App links lists
 saved schemes; the trash button next to a scheme revokes it.
 The Plugin SDK can list and revoke through the same implementation; it cannot
@@ -1991,13 +1991,13 @@ UI approves it. Native code does not show a second confirmation or store
 permissions. Failed native launches do not save new approvals. Resetting
 approvals invalidates pending remember choices. Old native clients show an
 update message. Web browsers control their own handoff and may show a second
-prompt; BB cannot reliably detect missing apps in a browser. Executable web
+prompt; aina cannot reliably detect missing apps in a browser. Executable web
 schemes, local-file launch schemes, and reserved editor-action schemes remain
 blocked.
 
 ## Codex Workspace Sandbox Directories
 
-BB preserves the selected Codex home's native writable directories. In that
+aina preserves the selected Codex home's native writable directories. In that
 home's `config.toml`, configure an array of absolute paths:
 
 ```toml
@@ -2005,10 +2005,10 @@ home's `config.toml`, configure an array of absolute paths:
 writable_roots = ["/var/cache/example-build", "/var/cache/example-lint"]
 ```
 
-In workspace permission scope, the Codex provider merges these paths with BB's
-workspace support roots, normalizes paths, and removes duplicates. No BB setting
+In workspace permission scope, the Codex provider merges these paths with aina's
+workspace support roots, normalizes paths, and removes duplicates. No aina setting
 or permission-mode change is required. With no native writable roots configured,
-BB's existing behavior is unchanged. Each session uses its own `CODEX_HOME`,
+aina's existing behavior is unchanged. Each session uses its own `CODEX_HOME`,
 falling back to the execution user's `.codex`.
 Invalid TOML, unreadable configuration, non-array values, and non-absolute entries
 fail the request with an error naming the config file. A missing file is allowed.
@@ -2025,7 +2025,7 @@ switch appears only in the desktop app while the window shows that server
 server, do not show it.
 
 When quitting would stop the bundled runtime and agents are working on it, a
-native dialog says how many agents are working on this computer's bb server and
+native dialog says how many agents are working on this computer's aina server and
 offers Quit anyway, Cancel, and Don't ask again. This still applies after
 Choose server… switches the window to another server, because the bundled
 runtime keeps running. Quitting covers ⌘Q, the app menu, and Dock → Quit on

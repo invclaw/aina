@@ -189,7 +189,7 @@ export function getRequestUser(context: {
     throw new Error("request user was read before it was resolved");
   }
   if (userId === null) {
-    throw new ApiError(401, "unauthenticated", "Sign in to this bb first");
+    throw new ApiError(401, "unauthenticated", "Sign in to this aina first");
   }
   return userId;
 }

@@ -26,13 +26,13 @@ function installPlanFor(url: string): unknown {
     marketplace,
     marketplaceDisplayName:
       marketplace === "bb-official"
-        ? "BB Official"
+        ? "aina Official"
         : marketplace === "bb-community"
           ? "BB Community"
           : "Acme Plugins",
     publisherLabel:
       marketplace === "bb-official"
-        ? "BB Official"
+        ? "aina Official"
         : marketplace === "bb-community"
           ? "BB Community"
           : "Acme Plugins",
@@ -207,7 +207,7 @@ describe("AddPluginDialog", () => {
       entryId: "linear",
       pluginId: "linear",
       marketplace: "bb-official",
-      publisherLabel: "BB Official",
+      publisherLabel: "aina Official",
       displayName: "Linear",
       icon: "Github",
       iconUrl: null,
@@ -244,7 +244,7 @@ describe("AddPluginDialog", () => {
           entryId: "linear",
           pluginId: "linear",
           marketplace: "bb-official",
-          publisherLabel: "BB Official",
+          publisherLabel: "aina Official",
           displayName: "Linear",
           icon: null,
           iconUrl: null,
@@ -323,7 +323,7 @@ describe("AddPluginDialog", () => {
       entryId: "linear",
       pluginId: "linear",
       marketplace: "bb-official",
-      publisherLabel: "BB Official",
+      publisherLabel: "aina Official",
       displayName: "Linear",
       icon: "Github",
       iconUrl: null,

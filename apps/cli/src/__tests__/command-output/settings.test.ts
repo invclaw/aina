@@ -474,8 +474,8 @@ describe("bb settings commands", () => {
     expect(install).toHaveBeenCalledTimes(1);
     expect(remove).toHaveBeenCalledTimes(1);
     expect(collectLogLines(vi.mocked(console.log))).toEqual([
-      "The bb CLI is not installed for use outside bb. Another bb at /usr/local/bin/bb comes first on your PATH.",
-      "The bb CLI is installed at /home/me/.local/bin/bb for use outside bb.",
+      "The bb CLI is not installed for use outside aina. Another bb at /usr/local/bin/bb comes first on your PATH.",
+      "The bb CLI is installed at /home/me/.local/bin/bb for use outside aina.",
       "Removed the bb CLI from your PATH.",
     ]);
   });

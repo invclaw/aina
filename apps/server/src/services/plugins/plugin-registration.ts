@@ -170,7 +170,7 @@ export function createPluginRegistration(context: PluginRegistrationContext) {
     if (bundledName === undefined) {
       if (!pluginId.startsWith(BUILTIN_PLUGIN_ID_PREFIX)) return;
       throw new Error(
-        `install refused: plugin ids starting with "${BUILTIN_PLUGIN_ID_PREFIX}" are reserved for plugins bundled with bb; rename the package so its id "${pluginId}" does not start with "${BUILTIN_PLUGIN_ID_PREFIX}"`,
+        `install refused: plugin ids starting with "${BUILTIN_PLUGIN_ID_PREFIX}" are reserved for plugins bundled with aina; rename the package so its id "${pluginId}" does not start with "${BUILTIN_PLUGIN_ID_PREFIX}"`,
       );
     }
     throw new Error(
@@ -540,17 +540,17 @@ export function createPluginRegistration(context: PluginRegistrationContext) {
   }): string | null {
     const copy = preservedSourcePath(plugin.id);
     if (isThreadStoragePath({ dataDir: deps.dataDir, path: plugin.rootDir })) {
-      return `Installed from a thread's storage folder. When bb deletes that thread, it copies this plugin to ${copy} and runs it from there.`;
+      return `Installed from a thread's storage folder. When aina deletes that thread, it copies this plugin to ${copy} and runs it from there.`;
     }
     if (
       findProviderEnvironmentContainingPath(deps.db, plugin.rootDir) !== null
     ) {
-      return `Installed from a bb-managed folder. When bb removes that folder, it copies this plugin to ${copy} and runs it from there.`;
+      return `Installed from a bb-managed folder. When aina removes that folder, it copies this plugin to ${copy} and runs it from there.`;
     }
     if (
       isBbManagedWorkspacePath({ dataDir: deps.dataDir, path: plugin.rootDir })
     ) {
-      return `Installed from inside bb's data folder, where bb can delete it. Reinstall it from a folder outside ${deps.dataDir} to keep it.`;
+      return `Installed from inside aina's data folder, where aina can delete it. Reinstall it from a folder outside ${deps.dataDir} to keep it.`;
     }
     return null;
   }

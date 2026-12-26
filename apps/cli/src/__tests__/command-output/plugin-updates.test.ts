@@ -79,7 +79,7 @@ describe("bb plugin update commands", () => {
               basis: "release",
               candidate: version("0.3.1"),
               breaking: true,
-              reasons: ["requires bb >=9.0.0, running bb is 1.0.0"],
+              reasons: ["requires bb >=9.0.0, running aina is 1.0.0"],
             },
           },
         ],
@@ -94,7 +94,7 @@ describe("bb plugin update commands", () => {
       "theme-toggle: 0.3.0 is outside your saved range ^0.2.0; its marketplace now lists >=0.2.0 <0.4.0. It may include breaking changes. Review it with `bb plugin update theme-toggle --range '>=0.2.0 <0.4.0'`.",
     );
     expect(output).toContain(
-      "genui: 0.3.1 is outside your saved range ^0.1.0, but it does not run on this bb: requires bb >=9.0.0, running bb is 1.0.0.",
+      "genui: 0.3.1 is outside your saved range ^0.1.0, but it does not run on this bb: requires bb >=9.0.0, running aina is 1.0.0.",
     );
   });
 
@@ -268,7 +268,7 @@ describe("bb plugin update commands", () => {
               blocked: {
                 version: "2",
                 label: "2",
-                reasons: ["requires newer bb"],
+                reasons: ["requires newer aina"],
               },
             },
             {
@@ -294,7 +294,9 @@ describe("bb plugin update commands", () => {
 
     const output = collectLogPayloads(vi.mocked(console.log)).join("\n");
     expect(output).toContain("pin: skipped — pinned");
-    expect(output).toContain("bad: skipped — incompatible: requires newer bb");
+    expect(output).toContain(
+      "bad: skipped — incompatible: requires newer aina",
+    );
     expect(output).toContain("good: updated and activated 1 → 2");
     expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({});
   });

@@ -780,7 +780,7 @@ const pluginLocalItems = [
   { label: "Edit", icon: "Edit" as const, onSelect: noop },
   { label: "Open source", icon: "ExternalLink" as const, onSelect: noop },
   {
-    label: "Remove from bb",
+    label: "Remove from aina",
     icon: "Trash2" as const,
     tone: "destructive" as const,
     onSelect: noop,

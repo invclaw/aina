@@ -44,7 +44,7 @@ export function derivePluginId(packageName: string): string {
   }
   if (coreOwnedPluginDirectoryNames.has(id)) {
     throw new Error(
-      `package name "${packageName}" gives plugin id "${id}", which bb reserves for its own folders under plugins/; rename the package`,
+      `package name "${packageName}" gives plugin id "${id}", which aina reserves for its own folders under plugins/; rename the package`,
     );
   }
   return id;

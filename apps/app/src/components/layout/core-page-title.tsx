@@ -68,7 +68,7 @@ export function useCorePageTitle({
       : null;
   const trail = breadcrumbs.slice(1);
   if (shelf && trail.length === 1) trail.push({ label: shelf.label });
-  const sectionLabel = breadcrumbs[0]?.label ?? "BB";
+  const sectionLabel = breadcrumbs[0]?.label ?? "aina";
   const leaf = trail.at(-1)?.label ?? sectionLabel;
   return {
     ...(trail.length === 1 ? { title: leaf } : { breadcrumbs: trail }),

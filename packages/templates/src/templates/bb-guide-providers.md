@@ -7,8 +7,8 @@ editingNotes: Keep flags accurate against the CLI implementation.
 ---
 Provider commands
 
-Antigravity routes unconditional one-shot timers to BB Automations in the
-originating thread. A native timer denial with a BB automation ID means the
+Antigravity routes unconditional one-shot timers to aina Automations in the
+originating thread. A native timer denial with an aina automation ID means the
 follow-up is already scheduled. Check `bb automation list --target-thread
 "$BB_THREAD_ID"` before retrying an uncertain request. Use `bb automation runs
 <id> --project "$BB_PROJECT_ID"` to see the outcome if the target is unavailable.
@@ -99,7 +99,7 @@ controls both recall (`memories.use_memories`) and future generation
 (`memories.generate_memories`). Claude Code memory controls native auto-memory
 reads and writes (`autoMemoryEnabled`). Both preferences default on and apply
 when a provider thread is started, resumed, or forked; they do not interrupt
-an active turn. These settings are separate from bb's optional Memory plugin,
+an active turn. These settings are separate from aina's optional Memory plugin,
 an official plugin bundled with the app.
 
 Provider-native subagents can also be disabled on those provider pages: Codex
@@ -121,10 +121,10 @@ subscription-window limits come from the bundled Provider retry plugin
 failed turn, use `bb thread retry`.
 
 The Antigravity plugin (`bb--provider-antigravity`) provides `acp-agy`
-independently of ACP providers on every installation where BB runs: source,
+independently of ACP providers on every installation where aina runs: source,
 desktop, standalone/npm and the Linux enhanced distribution. Install and sign
 in to the official `agy` CLI on the execution host. The bundled adapter runs on
-BB's Node runtime, so neither BB nor the CLI needs Bun. Use
+aina's Node runtime, so neither aina nor the CLI needs Bun. Use
 `bb provider enable acp-agy` or `bb provider disable acp-agy` to change its
 availability. Antigravity discovers account models from `agy models`
 (refreshing on account or CLI changes without a hardcoded whitelist), exposes
@@ -192,7 +192,7 @@ customAgents setting, are documented in the acp-provider skill.
 
 Top-level customModels in the app data-dir config.json adds extra picker
 entries. Each entry has a providerId (a built-in provider id or any acp-*
-provider id), a model id, and an optional displayName. bb skips an invalid
+provider id), a model id, and an optional displayName. aina skips an invalid
 entry with a warning. The entry then appears in bb provider models output and
 in the model picker, but the provider must still accept the id: claude-code
 and codex accept unlisted ids, while an ACP agent can reject an id it does
@@ -203,9 +203,9 @@ General setting hides every entry from these lists; see the customization
 chapter.
 
 Use top-level sharedSkillRoots for one provider-neutral skill collection. The
-user and project paths use the same relative-path rules. bb indexes these roots
+user and project paths use the same relative-path rules. aina indexes these roots
 as read-only sources. It then injects the selected skills into all providers.
-The bb user and project roots keep higher precedence than matching shared roots.
+The aina user and project roots keep higher precedence than matching shared roots.
 
 
 The Codex plugin supports named home bindings through `homeBindings`:
@@ -221,10 +221,10 @@ changing a directory requires a new ID. Restore a removed binding with the same
 ID and home to continue its threads. See the Codex provider skill for preparation.
 
 A binding may also set `command` to an absolute executable path or a `~/` path
-on the execution machine. BB invokes it with `app-server`, without a shell, and
+on the execution machine. aina invokes it with `app-server`, without a shell, and
 sets that binding's `CODEX_HOME` and `CODEX_SQLITE_HOME`. Use a wrapper when the
 Codex process needs credentials from a local credential store; the wrapper must
-preserve stdio and forward arguments. Store only its path in BB settings, never
+preserve stdio and forward arguments. Store only its path in aina settings, never
 keys or tokens. Bindings without `command` keep the normal Codex launch path.
 Launcher-managed custom providers that report `requiresOpenaiAuth: false` are
 recognized without a local subscription login. A failed probe returns structured health and waits for its child process to exit.
@@ -248,5 +248,5 @@ choices; ACP probes only that model and caches the result.
 Each model reports reasoningDiscovery: unknown means its choices have not been
 discovered yet, and known with an empty supportedReasoningEfforts list means it
 has no selectable reasoning levels. Sending never waits for discovery. When the
-cached catalog lists a model without the thread's reasoning level, BB leaves
+cached catalog lists a model without the thread's reasoning level, aina leaves
 reasoning out of the provider request and the agent keeps its own setting.

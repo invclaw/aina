@@ -92,10 +92,10 @@ const machinesSettingsI18n = createAppI18n(
       offline: "Offline",
       cleanupFailed: "Cleanup failed",
       cleanupFailedWithReason: "Cleanup failed: {reason}",
-      aboutServerAria: "About the bb server",
+      aboutServerAria: "About the aina server",
       howMachinesConnectTitle: "How machines connect",
       howMachinesConnectBody:
-        "All your machines connect to one central bb server, where your threads and settings are stored. Choose a machine that can stay awake and online to run the server.",
+        "All your machines connect to one central aina server, where your threads and settings are stored. Choose a machine that can stay awake and online to run the server.",
       moveServerNotePrefix:
         "To change which machine runs the server, open the ⋯ menu on another machine below and choose",
       moveServerNoteHighlight: "Move server here",

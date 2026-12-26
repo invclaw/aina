@@ -368,7 +368,7 @@ function resolveRouteTitle(
   if (matchPath(`${SETTINGS_ROUTE_PATH}/*`, pathname)) {
     return { title: appLayoutI18n.translate(locale, "settings") };
   }
-  if (pathname === "/") return { title: "bb" };
+  if (pathname === "/") return { title: "aina" };
   if (pathname === "/settings") {
     return { title: appLayoutI18n.translate(locale, "settings") };
   }

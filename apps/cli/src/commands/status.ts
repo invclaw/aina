@@ -315,7 +315,7 @@ export function registerStatusCommand(
           failure:
             serverError !== null
               ? {
-                  message: `The bb server at ${getUrl()} did not answer: ${serverError}`,
+                  message: `The aina server at ${getUrl()} did not answer: ${serverError}`,
                   code: "server_unreachable",
                   hint: null,
                 }

@@ -213,9 +213,9 @@ describe("plugin catalog service", () => {
       ],
       source: "builtin:docs",
       marketplace: "bb-official",
-      marketplaceDisplayName: "BB Official",
+      marketplaceDisplayName: "aina Official",
       publisherKey: "bb-official",
-      publisherLabel: "BB Official",
+      publisherLabel: "aina Official",
       author: { name: "BB", url: null },
       installed: false,
       installedByDefault: false,
@@ -236,7 +236,7 @@ describe("plugin catalog service", () => {
     expect(catalog.collections()).toEqual([
       {
         id: "bb-official",
-        displayName: "BB Official",
+        displayName: "aina Official",
         pluginIds: OFFICIAL_ORDER,
       },
     ]);
@@ -584,7 +584,7 @@ describe("plugin catalog service", () => {
       expect(catalog.collections()).toEqual([
         {
           id: "bb-official",
-          displayName: "BB Official",
+          displayName: "aina Official",
           pluginIds: OFFICIAL_ORDER,
         },
         {
@@ -633,7 +633,7 @@ describe("plugin catalog service", () => {
       expect(catalog.collections()).toEqual([
         {
           id: "bb-official",
-          displayName: "BB Official",
+          displayName: "aina Official",
           pluginIds: OFFICIAL_ORDER,
         },
       ]);

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { CliUsageError } from "./cli-usage-error.js";
 
 export const TEXT_FILE_HELP_SUFFIX =
-  "use - to read stdin. Prefer this for multi-line text: inside double quotes the shell runs `backticks` and $(...) before bb sees them";
+  "use - to read stdin. Prefer this for multi-line text: inside double quotes the shell runs `backticks` and $(...) before aina sees them";
 
 export interface ResolveTextInputArgs {
   file: string | undefined;

@@ -7,27 +7,27 @@ editingNotes: Keep accurate against the server's agent-instructions reader and s
 ---
 Agent configuration
 
-bb reads agent configuration from the app data dir and from a project's .bb/
+aina reads agent configuration from the app data dir and from a project's .bb/
 directory. These files shape how agents behave in provider-backed threads.
 
 User instructions (<dataDir>/AGENTS.md):
 
-  Add an AGENTS.md file to the bb data dir (usually ~/.bb/AGENTS.md) to give
+  Add an AGENTS.md file to the aina data dir (usually ~/.bb/AGENTS.md) to give
   every provider-backed thread across all projects default user-level
-  instructions. bb reads <dataDir>/AGENTS.md and appends its contents to the
+  instructions. aina reads <dataDir>/AGENTS.md and appends its contents to the
   thread system prompt for all providers when a provider session starts.
 
 Folder instructions (.bb/AGENTS.md):
 
   Add a .bb/AGENTS.md file to a folder to give every thread that runs there
-  repo-specific instructions. bb reads <folder>/.bb/AGENTS.md and appends its
+  repo-specific instructions. aina reads <folder>/.bb/AGENTS.md and appends its
   contents to the thread system prompt for all providers, after any
   <dataDir>/AGENTS.md instructions, when a provider session starts. Track it with
   git so fresh managed worktrees include it.
 
   Only the plural AGENTS.md is read, only from the exact data-dir and
-  folder-root .bb/ locations above (bb does not walk parent directories), and
-  an empty file is ignored. This is bb's own provider-agnostic instruction
+  folder-root .bb/ locations above (aina does not walk parent directories), and
+  an empty file is ignored. This is aina's own provider-agnostic instruction
   injection, separate from provider-native instruction files. Codex reads a
   repo-root AGENTS.md. Claude Code 2.1.277 and later also reads AGENTS.md when
   no project or ancestor CLAUDE.md or CLAUDE.local.md takes precedence. Older
@@ -36,7 +36,7 @@ Folder instructions (.bb/AGENTS.md):
 
 Skills (.bb/skills/):
 
-  A skill is a reusable instruction file that bb injects into a thread and
+  A skill is a reusable instruction file that aina injects into a thread and
   exposes to the agent as a slash command. Place project skills under
   .bb/skills/<name>/SKILL.md in a folder. Each SKILL.md has YAML frontmatter
   with `name` (lowercase, hyphenated, matching the directory) and `description`,
@@ -83,12 +83,12 @@ Skills (.bb/skills/):
   `installs` counts the `ranking` window; `lifetimeInstalls` may be null. Use `bb skill registry detail
   <registry-skill-id>` to inspect metadata and the bounded file preview, and
   `bb skill install <registry-skill-id>` to install that canonical registry
-  identity into bb user skills. Registry commands are server-wide and do not
+  identity into aina user skills. Registry commands are server-wide and do not
   accept folder selectors.
 
-  Use `bb skill install-cli-skills` to copy bb's built-in CLI skills into a
+  Use `bb skill install-cli-skills` to copy aina's built-in CLI skills into a
   machine's global agent skill roots (`~/.agents/skills` and
-  `~/.claude/skills`) so agents running outside bb can drive it. It installs on
+  `~/.claude/skills`) so agents running outside aina can drive it. It installs on
   every connected persistent machine unless you pass `--machine <id-or-name>`
   (repeatable; required for a sandbox) (Settings → General → Skills has the same action). Machines install
   independently, so the command reports each machine's outcome and exits
@@ -101,7 +101,7 @@ Skills (.bb/skills/):
 
 BB guide plugin:
 
-  The enabled-by-default BB guide plugin owns the BB introduction and the
+  The enabled-by-default BB guide plugin owns the aina introduction and the
   bb-cli, bb-plugin-authoring, skill-creator, and publish-a-plugin skills. Settings → Installed
   plugins → BB guide exposes introduction, a master skills switch, and one
   switch per skill. All default to true. Use:

@@ -146,10 +146,10 @@ in `bb guide machines`; prefer `bb server access` for the route keys.
   project defaults, automations, and messages queued before the change. Project
   defaults saved while it was off retain the default tier.
 - `managedBranchPrefix` (default `bb/`, at most 64 characters) prefixes every
-  branch bb creates for a worktree or a new checkout branch: the default gives
+  branch aina creates for a worktree or a new checkout branch: the default gives
   `bb/fix-login-flow-thr_ab12cd34ef`, `sawyer/wt-` gives
   `sawyer/wt-fix-login-flow-thr_ab12cd34ef`, and an empty value gives no
-  prefix. bb rejects a prefix that cannot start a valid git branch name.
+  prefix. aina rejects a prefix that cannot start a valid git branch name.
   Existing branches keep their names.
 - `providerOrder` (default `[]`) is a JSON array of provider ids, and
   `defaultProviderId` (default `null`) names the default provider; `null`
@@ -176,7 +176,7 @@ already have `bb`. `bb settings cli-command` shows the state, and `install` or
 folder such as `~/.local/bin` (on Windows it adds `~/.bb/bin` to the user
 PATH). bb never replaces another `bb`: install is refused while one runs first
 in a new terminal. The exception is the `~/.local/bin/bb` a bb machine install
-added, which install replaces with the launcher. Only an installed bb
+added, which install replaces with the launcher. Only an installed aina
 (`npx bb-app` or the desktop app) offers this; a source checkout does not.
 
 Completed turns: `bb settings completed-turns` lists how each provider shows a
@@ -193,21 +193,21 @@ App links: explicit Markdown links to apps such as Linear and Reflect open on
 the viewing device, with confirmation unless that scheme was previously
 allowed. Choose Always allow to save an approval on that device. Settings →
 General → Links → App links can revoke approvals. All clients store
-approvals locally for the current BB site and device profile. They do not sync
+approvals locally for the current aina site and device profile. They do not sync
 across devices or server addresses. The Plugin SDK can list and revoke the
 viewing client's approvals; there is no CLI command that reads or modifies a
 remote client's localStorage.
 
 Reading a thread removes a thread's push, web, and desktop
 notifications once the thread is read on any client, and a thread open in a
-visible, focused bb window or tab gets no web or desktop system notification.
+visible, focused aina window or tab gets no web or desktop system notification.
 
 A running thread's changes, pull request, and parent and child threads sit in a
 card at the upper-right of its pane, opened or pinned from the header; phones
 keep them above the composer.
 
-bb runs agent processes and setup and teardown scripts at a lower CPU priority
-(and, on macOS, the bb server and daemon with application scheduling) so it
+aina runs agent processes and setup and teardown scripts at a lower CPU priority
+(and, on macOS, the aina server and daemon with application scheduling) so it
 stays responsive under heavy agent load; terminals keep normal priority.
 
 A machine stays connected through a network drop of under 30 seconds: its
@@ -218,8 +218,8 @@ Thread row metadata adds Organize → Rows → Metadata to the built-in thread l
 a line under each thread title where plugins show details such as the pull
 request number.
 
-Updating when idle adds a "Restart and update bb automatically" switch to
-Settings → Updates (`bb updates app auto on|off`) that has bb check for updates
+Updating when idle adds a "Restart and update aina automatically" switch to
+Settings → Updates (`bb updates app auto on|off`) that has aina check for updates
 every hour and restart into a new version once no thread is running, and
 enables `bb updates app apply --when-idle`; see `bb guide machines`.
 
@@ -246,11 +246,11 @@ sidebar selection menu, one composer that sends a follow-up to every selected
 thread; `bb bulk-reply send` does the same from the CLI. It defaults on for
 early adopters.
 `bbHarness` adds bb harness to the model picker: an agent that runs inside the
-bb server and reaches machines only through its tools, so a thread needs no
+aina server and reaches machines only through its tools, so a thread needs no
 project and no machine. It defaults on for early adopters. While it is off, the
 bb harness plugin registers nothing and its threads can be read but not
 continued.
-`mcpGateway` turns on the MCP connections plugin: connect an MCP server to bb
+`mcpGateway` turns on the MCP connections plugin: connect an MCP server to aina
 once with `bb mcp-gateway add <url>` and call its tools from any thread. While
 it is off the plugin registers nothing and stored connections are kept. The
 `mcp-gateway` skill has the commands. It defaults on for early adopters.
@@ -272,8 +272,8 @@ not close a previous `0.0.0.0` listener.
 
 `--server-bind-host 0.0.0.0` (or `BB_SERVER_BIND_HOST=0.0.0.0`) listens on
 every interface for direct remote access; containers must also publish the
-port. To reach bb from a trusted LAN without a restart, prefer
-`bb server access add local-network` (`bb guide machines`). BB accepts
+port. To reach aina from a trusted LAN without a restart, prefer
+`bb server access add local-network` (`bb guide machines`). aina accepts
 request hosts that are `localhost`, IP addresses (including LAN and Tailscale
 IPs), the hostname of an available server access route (such as the Tailscale
 plugin's Serve address), or the hostname in
@@ -286,7 +286,7 @@ Keyboard shortcuts
 
 Settings → Keyboard records per-command shortcut overrides, persisted
 server-side and applied live to every connected window, including desktop menu
-accelerators. Reset removes an override and returns to bb's current default;
+accelerators. Reset removes an override and returns to aina's current default;
 `disabled` explicitly unbinds a command. `Mod` means Command on macOS and
 Control on Windows/Linux. The complete default table is in docs/configuration.md.
 
@@ -387,12 +387,12 @@ restore Automatic. A selected composer whose plugin is disabled or
 uninstalled behaves as Automatic until it returns. With no composer plugin
 enabled, no composer is shown.
 
-Every surface only one plugin can draw follows the same rule, bb's own
+Every surface only one plugin can draw follows the same rule, aina's own
 plugins included: your pick wins while its plugin is enabled, otherwise
-Automatic uses the first plugin you installed (by plugin id), then bb's own
-(bundled or from bb's official marketplace), then bb's built-in view. Besides the thread list, navigation and composer
+Automatic uses the first plugin you installed (by plugin id), then aina's own
+(bundled or from aina's official marketplace), then aina's built-in view. Besides the thread list, navigation and composer
 keys, the picks are `diff.provider`, `sourceCode.provider` and
-`threadHeader.titleProvider` (each also takes `__builtin__` for bb's own), and
+`threadHeader.titleProvider` (each also takes `__builtin__` for aina's own), and
 the JSON maps `fileOpener.byExtension`, `fileOpener.byFilename` (for files
 an opener claims by whole name, such as `dockerfile` or `.env`),
 `codeFence.byLanguage` and `messageDirective.byName`, where a missing key
@@ -485,7 +485,7 @@ working directory is inside the directory, including dev servers in nested
 checkouts (macOS and Linux only).
 
 Voice transcription uses the Voice input service chosen with
-`bb settings ai-services set voice <automatic|off|service-id>`. bb accepts
+`bb settings ai-services set voice <automatic|off|service-id>`. aina accepts
 recordings up to 25 MB, and each service may set a lower limit; Codex takes up
 to 20 MB. These limits apply to the app, SDK, and CLI. The app's microphone
 choice is per browser and has no `bb` command. Right-click the composer
@@ -547,7 +547,7 @@ metadata is preserved. This is a desktop-local preference, with no server
 settings CLI/SDK endpoint. Builds with tolerant readers ignore the field and
 may drop it on save; older strict readers can reject the whole file, so keep a
 backup before rolling back to a build predating the tolerant-reader fix #5286.
-Settings → Files maps BB machines to local SSH config Host aliases for VS Code Remote-SSH. These mappings belong to this browser and BB origin; no local helper is required.
+Settings → Files maps aina machines to local SSH config Host aliases for VS Code Remote-SSH. These mappings belong to this browser and aina origin; no local helper is required.
 
 ### Plugin thread grouping preferences
 
@@ -571,13 +571,13 @@ Account Pooler registers `codex-pool` for titles and commit messages when Codex 
 
 Outbound networking
 
-bb's own server, daemon, and worker processes trust OS-managed certificate
+aina's own server, daemon, and worker processes trust OS-managed certificate
 authorities and enable Node's environment proxy support by default; terminals,
 provider CLIs, and agent shells keep the user's Node networking defaults. Configure `HTTP_PROXY`,
 `HTTPS_PROXY`, and `NO_PROXY` with `bb-app env set` or in the launch environment;
 include `localhost,127.0.0.1,::1` in `NO_PROXY`. `NODE_EXTRA_CA_CERTS` adds a PEM
 bundle. `NODE_USE_SYSTEM_CA=0` and `NODE_USE_ENV_PROXY=0` opt out of the defaults.
-Restart bb after changes. Proxy support requires Node 22.21+, 24.5+, or 26;
+Restart aina after changes. Proxy support requires Node 22.21+, 24.5+, or 26;
 daemon WebSockets follow it, but other custom socket/agent libraries can still
 bypass it.
 

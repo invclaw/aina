@@ -378,7 +378,7 @@ describe("a queued bb notice", () => {
       });
       expect(rewrite.status).toBe(409);
       await expect(readJson(rewrite)).resolves.toMatchObject({
-        message: "bb system notices cannot be edited",
+        message: "aina system notices cannot be edited",
       });
       expect(getQueuedThreadMessage(harness.db, row.id)?.content).toBe(
         row.content,

@@ -8,11 +8,11 @@ import { showMutationErrorToast } from "@/lib/mutation-errors";
 import { sdk } from "@/lib/sdk";
 import { hydrateAppUpdateStatus } from "../cache-owners/app-update-cache-owner";
 
-const APPLY_APP_UPDATE_ERROR_MESSAGE = "Couldn't start the bb update.";
+const APPLY_APP_UPDATE_ERROR_MESSAGE = "Couldn't start the aina update.";
 const SET_AUTO_APP_UPDATE_ERROR_MESSAGE =
-  "Couldn't change automatic bb updates.";
+  "Couldn't change automatic aina updates.";
 const CANCEL_SCHEDULED_APP_UPDATE_ERROR_MESSAGE =
-  "Couldn't cancel the scheduled bb update.";
+  "Couldn't cancel the scheduled aina update.";
 
 export function useApplyAppUpdate() {
   const queryClient = useQueryClient();

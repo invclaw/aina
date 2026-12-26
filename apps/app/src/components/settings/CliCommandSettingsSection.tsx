@@ -27,14 +27,14 @@ const cliCommandI18n = createAppI18n(
       installAria: "Install {label}",
       removeAria: "Remove {label}",
       installedOnPath:
-        "Installed at {path}. You can control bb from any terminal, and so can agents outside bb, such as Claude Code or Codex.",
+        "Installed at {path}. You can control aina from any terminal, and so can agents outside aina, such as Claude Code or Codex.",
       installedNotOnPath:
         "Installed at {path}, but its folder is not on your PATH. Add the folder to your PATH to use bb outside bb.",
       notInstalled:
-        "Install the bb CLI for use outside bb. You can control bb from any terminal, and so can agents outside bb, such as Claude Code or Codex. Threads in bb already have it.",
-      shadowedNpm: "Already installed for use outside bb at {path}, by npm.",
+        "Install the bb CLI for use outside aina. You can control aina from any terminal, and so can agents outside aina, such as Claude Code or Codex. Threads in aina already have it.",
+      shadowedNpm: "Already installed for use outside aina at {path}, by npm.",
       shadowedMachine:
-        "The bb machine on this computer added a bb at {path} that can run an older bb. Install replaces it with this one.",
+        "The aina machine on this computer added a bb at {path} that can run an older aina. Install replaces it with this one.",
       shadowedOther:
         "Another bb at {path} comes first on your PATH. Remove it to install this one.",
     },

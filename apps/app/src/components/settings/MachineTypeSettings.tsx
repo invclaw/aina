@@ -49,7 +49,7 @@ const machineTypeI18n = createAppI18n(
       sectionTitle: "Machine type",
       typeLabel: "Type",
       typeDesc:
-        "Sets the machine's icon and whether it warns when offline. bb detects it from the hardware.",
+        "Sets the machine's icon and whether it warns when offline. aina detects it from the hardware.",
       warnOfflineLabel: "Warn when offline",
       warnOfflineDesc:
         "Show a warning in the sidebar while this machine is offline. {defaultText}",

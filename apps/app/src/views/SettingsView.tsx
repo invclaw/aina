@@ -274,7 +274,7 @@ const SETTINGS_DROPDOWN_CONTENT_CLASS =
   "min-w-[var(--radix-dropdown-menu-trigger-width)]";
 
 const CREATE_CUSTOM_PALETTE_PROMPT =
-  "Create a custom bb palette. First run `bb theme dir` to find the custom theme directory. Ask me for the palette name and visual direction, then create `<theme-dir>/<name>/theme.css` with light and dark theme variables compatible with bb's theme tokens.";
+  "Create a custom aina palette. First run `bb theme dir` to find the custom theme directory. Ask me for the palette name and visual direction, then create `<theme-dir>/<name>/theme.css` with light and dark theme variables compatible with aina's theme tokens.";
 
 interface PaletteMenuItemProps {
   active: boolean;
@@ -1414,7 +1414,7 @@ const EXPERIMENT_DEFINITIONS: Record<
   inlineVisEmbedAssets: {
     label: "Show images in remote inline visualizations",
     description:
-      "Inline visualizations of HTML files carry the images, stylesheets, scripts and media they reference, so those load when you use bb through bb connect. A page with many or large files takes longer to appear.",
+      "Inline visualizations of HTML files carry the images, stylesheets, scripts and media they reference, so those load when you use aina through bb connect. A page with many or large files takes longer to appear.",
   },
   replyToThreads: {
     label: "Reply to several threads",
@@ -1424,12 +1424,12 @@ const EXPERIMENT_DEFINITIONS: Record<
   bbHarness: {
     label: "bb harness",
     description:
-      "An agent that runs inside the bb server and reaches your machines through its tools, so a thread needs no project and no machine to start. Adds bb harness to the model picker; sign in to a model provider under Settings → Plugins → bb harness. While this is off, bb harness threads can be read but not continued.",
+      "An agent that runs inside the aina server and reaches your machines through its tools, so a thread needs no project and no machine to start. Adds bb harness to the model picker; sign in to a model provider under Settings → Plugins → bb harness. While this is off, bb harness threads can be read but not continued.",
   },
   mcpGateway: {
     label: "MCP connections",
     description:
-      "Connect an MCP server to bb once and its tools are there for agents. Manage connections with bb mcp-gateway; header values such as API keys are stored encrypted on this server and are never shown again.",
+      "Connect an MCP server to aina once and its tools are there for agents. Manage connections with bb mcp-gateway; header values such as API keys are stored encrypted on this server and are never shown again.",
   },
   sidebarPagination: {
     label: "Sidebar pagination",
@@ -1439,7 +1439,7 @@ const EXPERIMENT_DEFINITIONS: Record<
   serverMove: {
     label: "Server move",
     description:
-      "Move the bb server to another machine from Settings → Machines, and export or import server data with bb server.",
+      "Move the aina server to another machine from Settings → Machines, and export or import server data with bb server.",
   },
 };
 export function visibleExperimentKeys(

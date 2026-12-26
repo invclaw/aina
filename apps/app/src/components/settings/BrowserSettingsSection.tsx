@@ -56,7 +56,7 @@ const browserSettingsI18n = createAppI18n(
       readCookiesFailedToast: "Could not read {name}'s cookies.",
       sectionTitle: "Browsers on this machine",
       sectionDesc:
-        "Bring their signed-in sessions into the bb browser so previews and agent tabs open logged in.",
+        "Bring their signed-in sessions into the aina browser so previews and agent tabs open logged in.",
       refresh: "Refresh",
       desktopOnly: "Only available in the bb desktop app.",
       loading: "Loading…",

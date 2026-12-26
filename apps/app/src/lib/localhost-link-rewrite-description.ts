@@ -8,7 +8,7 @@ const localhostRewriteI18n = createAppI18n(
   {
     en: {
       description:
-        "When enabled, localhost URLs are rewritten to use the same host or IP address you use to open BB. For example: {from} → {to}",
+        "When enabled, localhost URLs are rewritten to use the same host or IP address you use to open aina. For example: {from} → {to}",
     },
   },
 );

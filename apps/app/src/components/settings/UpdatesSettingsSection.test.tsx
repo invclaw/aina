@@ -426,7 +426,7 @@ describe("UpdatesSettingsSection", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     ).toBeDefined();
     expect(screen.queryByText(/updating shortly/i)).toBeNull();
@@ -481,13 +481,13 @@ describe("UpdatesSettingsSection", () => {
 
     function releaseNotesButton(version: string): HTMLElement {
       return screen.getByRole("button", {
-        name: `Changelog for bb ${version}`,
+        name: `Changelog for aina ${version}`,
       });
     }
 
     function releaseNotesPanel(version: string): HTMLElement | null {
       return screen.queryByRole("region", {
-        name: `bb ${version} changelog`,
+        name: `aina ${version} changelog`,
       });
     }
 
@@ -539,7 +539,7 @@ describe("UpdatesSettingsSection", () => {
 
       const panel = releaseNotesPanel(nightly)!;
       expect(
-        within(panel).getByText("bb 0.48.0 · October 28, 2026"),
+        within(panel).getByText("aina 0.48.0 · October 28, 2026"),
       ).toBeDefined();
       expect(
         within(panel).getByText("This build includes changes since 0.48.0"),
@@ -614,7 +614,7 @@ The published lede.
         await within(panel).findByRole("heading", { name: "A tiny release" }),
       ).toBeDefined();
       expect(
-        within(panel).getByText("bb 0.0.5 · January 2, 2026"),
+        within(panel).getByText("aina 0.0.5 · January 2, 2026"),
       ).toBeDefined();
       expect(within(panel).getByText("A tiny lede.")).toBeDefined();
     });
@@ -857,7 +857,7 @@ The published lede.
     );
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByText("homelab")).toBeDefined();
-    expect(within(row as HTMLElement).getByText("Updating bb")).toBeDefined();
+    expect(within(row as HTMLElement).getByText("Updating aina")).toBeDefined();
     expect(
       row?.querySelector('[data-update-state="in-progress"]'),
     ).not.toBeNull();
@@ -1793,7 +1793,7 @@ The published lede.
     renderSection();
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     );
 
@@ -1818,7 +1818,7 @@ The published lede.
     renderSection();
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     );
 
@@ -1855,7 +1855,7 @@ The published lede.
     renderSection();
     fireEvent.click(
       await screen.findByRole("switch", {
-        name: "Restart and update bb automatically",
+        name: "Restart and update aina automatically",
       }),
     );
 
@@ -1907,7 +1907,7 @@ The published lede.
     expect(sdk.system.experimental_cancelScheduledAppUpdate).toHaveBeenCalled();
     expect(
       screen.getByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     ).toBeDefined();
   });
@@ -1964,7 +1964,7 @@ The published lede.
     renderSection();
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     );
 
@@ -2178,7 +2178,7 @@ The published lede.
       expect(screen.getByText("Source checkout")).toBeDefined();
       expect(
         screen.queryByRole("button", {
-          name: "Update available · Download the update and restart bb",
+          name: "Update available · Download the update and restart aina",
         }),
       ).toBeNull();
     },
@@ -2240,7 +2240,7 @@ The published lede.
     if (bbCard === null) throw new Error("expected the bb card");
     fireEvent.click(
       await within(bbCard).findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     );
     expect(within(bbCard).getByText("Server")).toBeDefined();
@@ -2314,7 +2314,7 @@ The published lede.
       vi.mocked(sdk.system.applyAppUpdate).mockResolvedValue(status);
       renderSection();
       const update = await screen.findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       });
       expect(screen.getByText("Server")).toBeDefined();
       expect(screen.queryByText("Desktop")).toBeNull();

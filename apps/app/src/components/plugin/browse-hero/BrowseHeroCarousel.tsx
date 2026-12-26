@@ -47,7 +47,7 @@ export function BrowseHeroCarousel({
       composingNoun: t("heroComposingNoun"),
       description: t("browseDescription"),
       tablistLabel: t("heroTablistLabel"),
-      frameTitlePrefix: "bb — ",
+      frameTitlePrefix: "aina — ",
       frameBadge: t("heroFrameBadge"),
     }),
     [t],

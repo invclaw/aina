@@ -22,3 +22,15 @@ Report `conflicted` and any affected paths in `conflicts` from the isolated merg
 ## Recommendations
 
 In a separate section, weigh benefit, semantic conflicts, compatibility risk and maintenance cost using the [development principles](../../../docs/DEVELOPMENT.md). Recommend a whole release trial, selected commits with source SHAs and prerequisites, or deferral. Name the local behavior, plugins and upgrades to verify. Return the report to the caller.
+
+## Keep the product name
+
+When integrating upstream, resolve conflicts that differ only in the product name
+by taking upstream's text. After the merge:
+
+1. Run `node scripts/check-product-name.mjs --write`.
+2. Review the diff for commands or identifiers that must stay bb.
+3. Run `node scripts/check-product-name.mjs` again; it must pass.
+
+Never rename identifiers, packages, environment variables or data paths to
+resolve a conflict.

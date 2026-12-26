@@ -478,11 +478,11 @@ function SidebarBbUpdateSection({
   onRestart: () => void;
 }) {
   return (
-    <section aria-label="bb update">
+    <section aria-label="aina update">
       <div className="flex items-center gap-1.5 max-md:pointer-coarse:gap-2">
         <BbLogo className={UPDATE_CARD_ICON_CLASS} />
         <span className="text-sm font-medium max-md:pointer-coarse:text-base">
-          {bb.version === null ? "bb update" : `bb ${bb.version}`}
+          {bb.version === null ? "aina update" : `aina ${bb.version}`}
         </span>
         {bb.currentVersion === null || bb.version === null ? null : (
           <span className="truncate text-muted-foreground tabular-nums">
@@ -503,7 +503,7 @@ function SidebarBbUpdateSection({
             ? "Restarting into the update…"
             : bb.installsWhenIdle
               ? "Installs itself when you're idle"
-              : "Installs when bb restarts"}
+              : "Installs when aina restarts"}
         </span>
       </div>
       {!bb.canRestart || bb.restarting ? null : (
@@ -515,8 +515,8 @@ function SidebarBbUpdateSection({
           onClick={onRestart}
         >
           {bb.version === null
-            ? "Restart bb now"
-            : `Restart into bb ${bb.version} now`}
+            ? "Restart aina now"
+            : `Restart into aina ${bb.version} now`}
         </Button>
       )}
     </section>

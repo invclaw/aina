@@ -768,7 +768,7 @@ describe("real-registration ja verification drill (app)", () => {
       expect(screen.getByText("Threads")).toBeTruthy();
       expect(
         screen.getByText(
-          "Choose the language used across the bb interface.",
+          "Choose the language used across the aina interface.",
         ),
       ).toBeTruthy();
 

@@ -47,7 +47,7 @@ export function pairingErrorMessage(error: unknown): string {
     return pairingCodeMessage(error.code) ?? error.message;
   }
   const httpError = asHttpError(error);
-  if (httpError === null) return "Could not reach this bb. Try again.";
+  if (httpError === null) return "Could not reach this aina. Try again.";
   return (
     pairingCodeMessage(httpError.code) ??
     getHttpErrorMessage(httpError) ??

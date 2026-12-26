@@ -31,6 +31,8 @@ const MAINTENANCE_FILES = new Set([
   MAPPING_FILE,
   "scripts/check-i18n.mjs",
   "scripts/check-i18n.test.mjs",
+  "scripts/check-product-name.mjs",
+  "scripts/check-product-name.test.mjs",
   "scripts/i18n-baseline.json",
   "scripts/ci-stage.test.mjs",
   "scripts/daily-security",

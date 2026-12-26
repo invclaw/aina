@@ -291,7 +291,7 @@ function selectedListingEntry(
 const OFFICIAL_BYLINE_ENTRY = {
   author: null,
   marketplace: OFFICIAL_PLUGIN_MARKETPLACE,
-  publisherLabel: "BB Official",
+  publisherLabel: "aina Official",
 } as const;
 
 export function CatalogPluginDetail({

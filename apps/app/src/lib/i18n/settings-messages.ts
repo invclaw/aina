@@ -18,7 +18,7 @@ export const EN_SETTINGS_MESSAGES = {
   "pageDesc.aiServices":
     "Choose services for thread titles, commit messages, and voice input. Automatic prefers bb cloud, then other available services. A service you choose stays selected.",
   "pageDesc.devices":
-    "Sign in other browsers, phones and computers to this bb.",
+    "Sign in other browsers, phones and computers to this aina.",
 
   "nav.general": "General",
   "nav.providers": "Providers",
@@ -41,7 +41,7 @@ export const EN_SETTINGS_MESSAGES = {
 
   "language.sectionTitle": "Language",
   "language.label": "Display language",
-  "language.description": "Choose the language used across the bb interface.",
+  "language.description": "Choose the language used across the aina interface.",
   "language.system": "System ({language})",
   "language.systemDescription": "Match your browser or system language.",
 
@@ -58,7 +58,7 @@ export const EN_SETTINGS_MESSAGES = {
     "Enter steers the run now. Command+Enter (Ctrl+Enter on Windows and Linux) adds a follow-up for later.",
   "threads.askBeforeQuitting": "Ask before quitting",
   "threads.askBeforeQuittingDescription":
-    "Ask first when quitting the desktop app would stop agents working on this computer's bb server. Shown only while this window uses that server.",
+    "Ask first when quitting the desktop app would stop agents working on this computer's aina server. Shown only while this window uses that server.",
   "threads.archiveConfirmation": "Thread archive confirmation",
   "threads.archiveConfirmationDescription":
     "Ask before archiving a thread with unarchived child threads.",
@@ -74,7 +74,7 @@ export const EN_SETTINGS_MESSAGES = {
 
   "links.sectionTitle": "Links",
   "links.openInAppBrowser": "Open links in the in-app browser",
-  "links.openInAppBrowserDescription": "Open web links inside bb.",
+  "links.openInAppBrowserDescription": "Open web links inside aina.",
   "links.rewriteLocalhost": "Rewrite localhost links",
 
   "terminals.sectionTitle": "Terminals",
@@ -86,7 +86,7 @@ export const EN_SETTINGS_MESSAGES = {
   "git.branchPrefixLabel": "New branch prefix",
   "git.branchPrefixPlaceholder": "No prefix",
   "git.branchPrefixDescription":
-    "bb puts this in front of every branch it creates for a worktree, such as {example}. Leave it empty for no prefix.",
+    "aina puts this in front of every branch it creates for a worktree, such as {example}. Leave it empty for no prefix.",
   "git.branchPrefixInvalid":
     "This prefix cannot start a valid git branch name.",
 
@@ -96,7 +96,7 @@ export const EN_SETTINGS_MESSAGES = {
     "Hide the custom models from config.json in every model picker, so a screen share does not show them.",
   "privacy.telemetry": "Share anonymous usage data",
   "privacy.telemetryDescription":
-    "Send anonymous usage data, such as app starts, setup progress and feature use, to help improve bb. Turning this off takes effect immediately for this server.",
+    "Send anonymous usage data, such as app starts, setup progress and feature use, to help improve aina. Turning this off takes effect immediately for this server.",
   "privacy.diagnostics": "Show diagnostic events",
   "privacy.diagnosticsDescription":
     "Show provider environment resolution and unhandled provider events for troubleshooting.",
@@ -107,15 +107,15 @@ export const EN_SETTINGS_MESSAGES = {
   "defaultApps.fileDefault": "File default",
   "defaultApps.fileEmpty": "No local app can open files.",
   "defaultApps.unavailable": "Unavailable",
-  "defaultApps.connectFailed": "Failed to connect to bb on this device",
+  "defaultApps.connectFailed": "Failed to connect to aina on this device",
   "defaultApps.localEditorLabel": "Local editor integration",
   "defaultApps.setupGuideLink": "Setup guide",
   "defaultApps.deniedDesc":
-    "Your browser blocked access to bb on this device. Allow local network access for this site in browser settings, then reload bb.",
+    "Your browser blocked access to aina on this device. Allow local network access for this site in browser settings, then reload aina.",
   "defaultApps.availableDesc":
-    "bb couldn’t connect to its local editor helper. Make sure the bb desktop app or CLI is running on this device, then retry. If it is already running, a remote browser origin may need to be configured.",
+    "aina couldn’t connect to its local editor helper. Make sure the bb desktop app or CLI is running on this device, then retry. If it is already running, a remote browser origin may need to be configured.",
   "defaultApps.promptDesc":
-    "Connect this browser to bb on this device so it can discover installed editors. bb only contacts the local helper after you choose Enable; your browser may ask for local network access.",
+    "Connect this browser to aina on this device so it can discover installed editors. aina only contacts the local helper after you choose Enable; your browser may ask for local network access.",
   "defaultApps.enable": "Enable",
   "defaultApps.enabling": "Enabling…",
   "defaultApps.retry": "Retry",
@@ -129,7 +129,7 @@ export const EN_SETTINGS_MESSAGES = {
   "appearance.themeDark": "Dark",
   "appearance.paletteLabel": "Palette",
   "appearance.paletteDescription":
-    "Palettes change bb's colors, including syntax colors in diffs and file previews. Choose a built-in palette or create one from a prompt.",
+    "Palettes change aina's colors, including syntax colors in diffs and file previews. Choose a built-in palette or create one from a prompt.",
   "appearance.createPalette": "Create",
   "appearance.faviconLabel": "Favicon color",
   "appearance.faviconDescription": "Tint browser tabs to tell instances apart.",
@@ -164,22 +164,22 @@ export const EN_SETTINGS_MESSAGES = {
   "experiments.inlineVisEmbedAssets.label":
     "Show images in remote inline visualizations",
   "experiments.inlineVisEmbedAssets.description":
-    "Inline visualizations of HTML files carry the images, stylesheets, scripts and media they reference, so those load when you use bb through bb connect. A page with many or large files takes longer to appear.",
+    "Inline visualizations of HTML files carry the images, stylesheets, scripts and media they reference, so those load when you use aina through bb connect. A page with many or large files takes longer to appear.",
   "experiments.replyToThreads.label": "Reply to several threads",
   "experiments.replyToThreads.description":
     "Select threads in the sidebar and choose Reply to N threads to send one follow-up to all of them from a single composer. Threads that are working queue it or take it now, following your follow-up setting.",
   "experiments.bbHarness.label": "bb harness",
   "experiments.bbHarness.description":
-    "An agent that runs inside the bb server and reaches your machines through its tools, so a thread needs no project and no machine to start. Adds bb harness to the model picker; sign in to a model provider under Settings → Plugins → bb harness. While this is off, bb harness threads can be read but not continued.",
+    "An agent that runs inside the aina server and reaches your machines through its tools, so a thread needs no project and no machine to start. Adds bb harness to the model picker; sign in to a model provider under Settings → Plugins → bb harness. While this is off, bb harness threads can be read but not continued.",
   "experiments.mcpGateway.label": "MCP connections",
   "experiments.mcpGateway.description":
-    "Connect an MCP server to bb once and its tools are there for agents. Manage connections with bb mcp-gateway; header values such as API keys are stored encrypted on this server and are never shown again.",
+    "Connect an MCP server to aina once and its tools are there for agents. Manage connections with bb mcp-gateway; header values such as API keys are stored encrypted on this server and are never shown again.",
   "experiments.sidebarPagination.label": "Sidebar pagination",
   "experiments.sidebarPagination.description":
     "Load the Custom thread list in pages on desktop and mobile when using default sorting and grouping. Pinned threads are always shown.",
   "experiments.serverMove.label": "Server move",
   "experiments.serverMove.description":
-    "Move the bb server to another machine from Settings → Machines, and export or import server data with bb server.",
+    "Move the aina server to another machine from Settings → Machines, and export or import server data with bb server.",
 
   "community.helpTitle": "Help",
   "community.setupGuideLabel": "Setup guide",
@@ -194,7 +194,7 @@ export const EN_SETTINGS_MESSAGES = {
     "Join the server for support, feedback, and announcements.",
   "community.joinDiscord": "Join Discord",
   "community.githubDescription":
-    "Source code, issues, and releases for the bb project.",
+    "Source code, issues, and releases for the aina project.",
   "community.viewOnGithub": "View on GitHub",
 } as const;
 

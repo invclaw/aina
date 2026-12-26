@@ -296,7 +296,7 @@ describe("bb updates command output", () => {
     );
 
     expect(collectLogPayloads(vi.mocked(console.log))).toEqual([
-      "No updates bb can apply on the machines it could check.",
+      "No updates aina can apply on the machines it could check.",
     ]);
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("Couldn't check 1 machine for updates."),
@@ -320,7 +320,7 @@ describe("bb updates command output", () => {
     vi.mocked(console.log).mockClear();
     await runCommand(["updates", "apply"], register);
     expect(collectLogPayloads(vi.mocked(console.log))).toEqual([
-      "No updates bb can apply. Run bb updates status for manual updates.",
+      "No updates aina can apply. Run bb updates status for manual updates.",
     ]);
   });
 });
@@ -383,7 +383,7 @@ describe("bb updates app command output", () => {
 
       expect(collectLogPayloads(vi.mocked(console.log))).toEqual([
         "bb-app 0.0.32 -> 0.0.33",
-        "Run bb updates app apply to update and restart bb.",
+        "Run bb updates app apply to update and restart aina.",
       ]);
       expect(getStatus).toHaveBeenCalledWith({ query: { force: "true" } });
     },
@@ -496,9 +496,9 @@ describe("bb updates app command output", () => {
       json: { confirmInterruptingThreads: true },
     });
     expect(collectLogPayloads(vi.mocked(console.log))).toEqual([
-      "Updating bb to 0.0.33",
+      "Updating aina to 0.0.33",
       "Downloading bb-app 0.0.33…",
-      "Updated bb to 0.0.33.",
+      "Updated aina to 0.0.33.",
     ]);
   });
 
@@ -557,7 +557,7 @@ describe("bb updates app command output", () => {
     ).rejects.toThrow("process.exit:1");
     expect(apply).not.toHaveBeenCalled();
     expect(vi.mocked(console.error)).toHaveBeenCalledWith(
-      "Error: 1 thread is running. Updating restarts bb and interrupts it. Re-run with --when-idle to update once they finish, or --yes to interrupt them.",
+      "Error: 1 thread is running. Updating restarts aina and interrupts it. Re-run with --when-idle to update once they finish, or --yes to interrupt them.",
     );
   });
 
@@ -582,7 +582,7 @@ describe("bb updates app command output", () => {
     ).rejects.toThrow("process.exit:1");
     expect(apply).not.toHaveBeenCalled();
     expect(vi.mocked(console.error)).toHaveBeenCalledWith(
-      "Error: 2 threads are running. Updating restarts bb, and they resume after the update. Re-run with --when-idle to update once they finish, or --yes to update now.",
+      "Error: 2 threads are running. Updating restarts aina, and they resume after the update. Re-run with --when-idle to update once they finish, or --yes to update now.",
     );
   });
 
@@ -610,7 +610,7 @@ describe("bb updates app command output", () => {
     expect(schedule).toHaveBeenCalledOnce();
     expect(apply).not.toHaveBeenCalled();
     expect(collectLogPayloads(vi.mocked(console.log))).toEqual([
-      "bb will update to 0.0.33 when all threads are idle (2 running).",
+      "aina will update to 0.0.33 when all threads are idle (2 running).",
       "Run bb updates app apply --yes to update now, or bb updates app cancel to skip this version.",
     ]);
   });
@@ -668,9 +668,9 @@ describe("bb updates app command output", () => {
       [{ json: { enabled: false } }],
     ]);
     expect(collectLogPayloads(vi.mocked(console.log))).toEqual([
-      "Automatic updates are on: bb checks every hour and restarts into a new version once no thread has run for 15 minutes.",
+      "Automatic updates are on: aina checks every hour and restarts into a new version once no thread has run for 15 minutes.",
       "Automatic updates are off.",
-      "Automatic updates are on: bb checks every hour and restarts into a new version once no thread has run for 15 minutes.",
+      "Automatic updates are on: aina checks every hour and restarts into a new version once no thread has run for 15 minutes.",
     ]);
   });
 
@@ -718,9 +718,9 @@ describe("bb updates app command output", () => {
     await command;
 
     expect(collectLogPayloads(vi.mocked(console.log))).toEqual([
-      "Updating bb to 0.0.33",
+      "Updating aina to 0.0.33",
       "Downloading bb-app 0.0.33…",
-      "bb will update to 0.0.33 when all threads are idle (1 running).",
+      "aina will update to 0.0.33 when all threads are idle (1 running).",
       "Run bb updates app apply --yes to update now, or bb updates app cancel to skip this version.",
     ]);
   });
@@ -743,7 +743,7 @@ describe("bb updates app command output", () => {
       json: { confirmInterruptingThreads: true },
     });
     expect(collectLogPayloads(vi.mocked(console.log))).toEqual([
-      "Updating bb to 0.0.33. Run bb updates app to follow it.",
+      "Updating aina to 0.0.33. Run bb updates app to follow it.",
     ]);
   });
 

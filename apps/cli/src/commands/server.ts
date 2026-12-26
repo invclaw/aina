@@ -79,7 +79,7 @@ interface UnlockCommandOptions extends LocalServerCommandOptions {
 }
 
 const SERVER_EXPORT_UNENCRYPTED_WARNING =
-  "This export is not encrypted and holds the server's credentials and plugin secrets. Keep it private; bb wrote it with mode 0600.";
+  "This export is not encrypted and holds the server's credentials and plugin secrets. Keep it private; aina wrote it with mode 0600.";
 
 function startServerHint(dataDir: string): string {
   return isDefaultDataDir(dataDir)
@@ -232,7 +232,7 @@ async function runServerMove(
   if (
     !opts.yes &&
     !(await confirmDestructiveAction(
-      `Stop all running work and move the bb server to ${check.targetHostName}?`,
+      `Stop all running work and move the aina server to ${check.targetHostName}?`,
     ))
   ) {
     return;
@@ -294,13 +294,13 @@ export function registerServerCommands(
   const server = program
     .command("server")
     .description(
-      "Manage how devices reach the bb server, and move, export, or import it",
+      "Manage how devices reach the aina server, and move, export, or import it",
     );
   registerServerAccessCommands(server, getUrl);
 
   const move = server
     .command("move")
-    .description("Move the bb server to another machine (experimental)")
+    .description("Move the aina server to another machine (experimental)")
     .option("--to <machine>", "Machine ID or name that should run the server")
     .option(
       "--address <url>",
@@ -309,7 +309,7 @@ export function registerServerCommands(
     .option("--check", "Print the checklist without moving")
     .option(
       "--archive-existing-data",
-      "Move existing bb server data on the target aside before the move",
+      "Move existing aina server data on the target aside before the move",
     )
     .option("--yes", "Skip the confirmation prompt")
     .option("--json", "Print machine-readable JSON output")
@@ -386,7 +386,7 @@ export function registerServerCommands(
 
   server
     .command("export")
-    .description("Export the bb server's data to an archive")
+    .description("Export the aina server's data to an archive")
     .requiredOption("--out <file>", "Write the archive to this file")
     .option("--json", "Print machine-readable JSON output")
     .action(
@@ -412,7 +412,7 @@ export function registerServerCommands(
         };
         if (outputJson(opts, result)) return;
         console.log(
-          `Exported the bb server to ${outPath} (${formatServerDataSize(exported.sizeBytes)})`,
+          `Exported the aina server to ${outPath} (${formatServerDataSize(exported.sizeBytes)})`,
         );
         console.error(SERVER_EXPORT_UNENCRYPTED_WARNING);
       }),
@@ -448,11 +448,11 @@ export function registerServerCommands(
           console.log(`Rolled back an interrupted import in ${dataDir}.`);
         }
         console.log(
-          `Imported the bb server into ${dataDir} (${String(result.importedEntries.length)} files from ${result.sourceDataDir}, exported by bb ${result.bbVersion}).`,
+          `Imported the aina server into ${dataDir} (${String(result.importedEntries.length)} files from ${result.sourceDataDir}, exported by bb ${result.bbVersion}).`,
         );
         console.log("");
         console.log(
-          "Stop the original bb server before you start this one. Two servers holding the same bb connect credential take each other's tunnel.",
+          "Stop the original aina server before you start this one. Two servers holding the same bb connect credential take each other's tunnel.",
         );
         console.log(
           `bb connect stays off in this copy until you run ${allowConnectCommand(dataDir)}.`,
@@ -489,7 +489,7 @@ export function registerServerCommands(
         }
         if (lock.oldCopyEntries.length === 0) {
           throw new Error(
-            `The old server copy in ${dataDir} was deleted, so there is nothing to unlock. Unlocking would start an empty bb server.`,
+            `The old server copy in ${dataDir} was deleted, so there is nothing to unlock. Unlocking would start an empty aina server.`,
           );
         }
         const serviceFile = await findLocalMachineServiceFile(dataDir);
@@ -512,18 +512,18 @@ export function registerServerCommands(
           }
         }
         console.error(
-          `This bb server moved to ${lock.toHostName} (${lock.serverUrl}) on ${new Date(lock.movedAt).toLocaleString()}.`,
+          `This aina server moved to ${lock.toHostName} (${lock.serverUrl}) on ${new Date(lock.movedAt).toLocaleString()}.`,
         );
         console.error(
           `Unlocking starts this old copy again. Everything since the move is lost here: threads, settings, and plugin data changed on ${lock.toHostName} stay there.`,
         );
         console.error(
-          `Stop the bb server on ${lock.toHostName} first. Two servers holding the same bb connect credential take each other's tunnel.`,
+          `Stop the aina server on ${lock.toHostName} first. Two servers holding the same bb connect credential take each other's tunnel.`,
         );
         if (
           !opts.yes &&
           !(await confirmDestructiveAction(
-            `Unlock the old bb server copy in ${dataDir}?`,
+            `Unlock the old aina server copy in ${dataDir}?`,
           ))
         ) {
           return;
@@ -537,7 +537,7 @@ export function registerServerCommands(
           );
         }
         console.log(
-          `Unlocked ${dataDir}. bb on this computer starts the old server again within a few seconds; if bb isn't running, start it with ${startServerHint(dataDir)}.`,
+          `Unlocked ${dataDir}. aina on this computer starts the old server again within a few seconds; if aina isn't running, start it with ${startServerHint(dataDir)}.`,
         );
       }),
     );
@@ -567,7 +567,7 @@ export function registerServerCommands(
         if (result === null) return;
         if (outputJson(opts, result)) return;
         console.log(
-          `This computer now stays connected to ${result.toHostName} as a machine, even when bb is closed. The service updates bb whenever the server does.`,
+          `This computer now stays connected to ${result.toHostName} as a machine, even when aina is closed. The service updates aina whenever the server does.`,
         );
       }),
     );
@@ -593,12 +593,12 @@ export function registerServerCommands(
           return;
         }
         console.error(
-          "Stop the original bb server first. Two servers holding the same bb account credential take each other's tunnel and spend the same hosted quota.",
+          "Stop the original aina server first. Two servers holding the same bb account credential take each other's tunnel and spend the same hosted quota.",
         );
         if (
           !opts.yes &&
           !(await confirmDestructiveAction(
-            `Let bb account and bb connect start from the imported bb server in ${dataDir}?`,
+            `Let bb account and bb connect start from the imported aina server in ${dataDir}?`,
           ))
         ) {
           return;
@@ -606,7 +606,7 @@ export function registerServerCommands(
         const connectHoldRemoved = await removeServerConnectHoldFile(dataDir);
         if (outputJson(opts, { dataDir, connectHoldRemoved })) return;
         console.log(
-          `Removed the bb connect hold from ${dataDir}. bb account and bb connect start the next time this server starts; restart bb if it's already running.`,
+          `Removed the bb connect hold from ${dataDir}. bb account and bb connect start the next time this server starts; restart aina if it's already running.`,
         );
       }),
     );
@@ -693,7 +693,7 @@ export function registerServerCommands(
         if (
           !opts.yes &&
           !(await confirmDestructiveAction(
-            `Delete the old bb server copy in ${dataDir} (${String(lock.oldCopyEntries.length)} entries)? The server now runs on ${lock.toHostName}; this cannot be undone.`,
+            `Delete the old aina server copy in ${dataDir} (${String(lock.oldCopyEntries.length)} entries)? The server now runs on ${lock.toHostName}; this cannot be undone.`,
           ))
         ) {
           return;
@@ -701,7 +701,7 @@ export function registerServerCommands(
         const result = await deleteOldServerCopy(dataDir, lock);
         if (outputJson(opts, result)) return;
         console.log(
-          `Deleted the old bb server copy from ${dataDir} (${String(result.deletedEntries.length)} entries). This computer keeps running as a regular machine.`,
+          `Deleted the old aina server copy from ${dataDir} (${String(result.deletedEntries.length)} entries). This computer keeps running as a regular machine.`,
         );
       }),
     );

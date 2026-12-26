@@ -484,6 +484,21 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       semantic: semanticCheck({ scripts: ["scripts/check-i18n.mjs"] }),
     }),
     definition({
+      id: "product-name",
+      title: "Check product name",
+      gate: "Required PR checks",
+      actions: {
+        workflow: ".github/workflows/ci.yml",
+        job: "plan",
+        step: "Check product name",
+        mode: "check",
+      },
+      when: () => true,
+      reason: () => "required on every change",
+      resolve: () => node(["scripts/check-product-name.mjs"]),
+      semantic: semanticCheck({ scripts: ["scripts/check-product-name.mjs"] }),
+    }),
+    definition({
       id: "test-process-identity",
       title: "Check tests observe processes by handle",
       gate: "Required PR checks",
@@ -529,6 +544,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
           "scripts/ci-docker.test.mjs",
           "scripts/resource-runtime.test.mjs",
           "scripts/check-i18n.test.mjs",
+          "scripts/check-product-name.test.mjs",
           "scripts/ci-mappings.test.mjs",
         ]),
       semantic: semanticCheck({
@@ -547,6 +563,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
           "scripts/ci-docker.test.mjs",
           "scripts/resource-runtime.test.mjs",
           "scripts/check-i18n.test.mjs",
+          "scripts/check-product-name.test.mjs",
           "scripts/ci-mappings.test.mjs",
         ],
       }),

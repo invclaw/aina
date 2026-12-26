@@ -20,11 +20,11 @@ Making your repo work with bb:
 
   If the default environment plugin is disabled or missing, creation fails
   before inserting a thread. Enable the plugin or explicitly choose another
-  environment; BB does not silently replace an isolated worktree with a checkout.
+  environment; aina does not silently replace an isolated worktree with a checkout.
   Host-dependent preflight checks require the selected machine to be connected.
 
-  Commit a .bb-env-setup.sh script at the repo root when new bb worktrees need
-  repo-specific setup. After bb creates a new managed worktree environment, it
+  Commit a .bb-env-setup.sh script at the repo root when new aina worktrees need
+  repo-specific setup. After aina creates a new managed worktree environment, it
   looks for .bb-env-setup.sh inside that new worktree. If the file is absent,
   provisioning continues with no error.
 
@@ -32,12 +32,12 @@ Making your repo work with bb:
   files, so an untracked .bb-env-setup.sh in your source checkout will not be
   present and will not run.
 
-  BB runs the hook as `env bash .bb-env-setup.sh` with cwd set to the new
+  aina runs the hook as `env bash .bb-env-setup.sh` with cwd set to the new
   worktree. On Windows it runs the script with the bash that Git for Windows
   installs, so the same script works there; without Git for Windows the hook
   fails with a message naming it. The hook
   inherits the host daemon's sanitized environment: NODE_ENV and every BB_*
-  variable are removed, and bb does not inject BB_PROJECT_ID, BB_ENVIRONMENT_ID,
+  variable are removed, and aina does not inject BB_PROJECT_ID, BB_ENVIRONMENT_ID,
   or BB_SOURCE_PATH.
 
   When an environment also creates folder worktrees of the project's other
@@ -48,12 +48,12 @@ Making your repo work with bb:
   be moved to its repository's newer default branch runs its setup again,
   then the main folder's; untouched folders do not.
 
-  Hooks run only in paths bb created and owns, such as new worktrees and
-  checkouts bb cloned; attached project checkouts and personal folders never
+  Hooks run only in paths aina created and owns, such as new worktrees and
+  checkouts aina cloned; attached project checkouts and personal folders never
   run hooks. A server restart does not interrupt a running hook, but a daemon
   restart leaves its outcome unknown.
 
-  A non-zero exit, timeout (15 minutes), signal, or cancellation fails provisioning and bb
+  A non-zero exit, timeout (15 minutes), signal, or cancellation fails provisioning and aina
   removes the new worktree after confirming the script has stopped. An unknown
   hook outcome blocks automatic cleanup and requires inspection before recovery.
   Keep optional setup steps non-fatal inside the
@@ -62,13 +62,13 @@ Making your repo work with bb:
   ".bb-env-setup.sh failed", or ".bb-env-setup.sh cancelled".
 
   Commit a .bb-env-teardown.sh script at the repo root when setup creates
-  resources outside the managed worktree. BB runs the hook as
+  resources outside the managed worktree. aina runs the hook as
   `env bash .bb-env-teardown.sh` from the worktree before it removes the
   worktree. The hook receives the same sanitized environment as the setup
   hook, and stdin is closed.
 
   Teardown has a separate 15-minute timeout. A non-zero exit, timeout, or
-  signal reports failure in the destroy transcript, but bb still removes the
+  signal reports failure in the destroy transcript, but aina still removes the
   worktree once the script has stopped. An unreachable daemon leaves cleanup
   pending for retry; a hook whose outcome is unknown blocks cleanup with an
   explicit error.
@@ -76,7 +76,7 @@ Making your repo work with bb:
   New worktrees do not contain untracked files such as .env.local. To copy
   them from the source checkout, commit a .worktreeinclude file at the repo
   root. It uses gitignore syntax: one pattern per line, # for comments, ! to
-  negate an earlier pattern. bb copies each untracked file in the source
+  negate an earlier pattern. aina copies each untracked file in the source
   checkout that matches a pattern:
 
     .env
@@ -87,7 +87,7 @@ Making your repo work with bb:
   bb copies files only. It follows no symlinks, and it replaces nothing that
   the worktree already has. The copy runs after `git worktree add` and before
   .bb-env-setup.sh, so the setup script can read the copied files. A pattern
-  that matches nothing, or a file bb cannot read, is reported in the
+  that matches nothing, or a file aina cannot read, is reported in the
   provisioning transcript and does not fail provisioning.
 
   Large directories such as node_modules are copied file by file. Install
@@ -181,7 +181,7 @@ Making your repo work with bb:
   every process whose working directory is inside the worktree (the agent
   process, background jobs it left behind, and also shells, editors, or
   servers you started there yourself), removes the worktree, and records the
-  environment as destroyed. It deletes the branch bb created only when no
+  environment as destroyed. It deletes the branch aina created only when no
   other worktree has it checked out and every commit is on a remote, a tag, or
   its base, or squash-merged into its base; otherwise the branch is kept.
   Branches you created yourself are never deleted. Unarchiving a thread inside

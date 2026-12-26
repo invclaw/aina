@@ -78,7 +78,7 @@ describe("PluginDetailReleaseControl", () => {
       screen.getByRole("status", { name: "Update outside the version range" })
         .textContent,
     ).toBe(
-      "2.0.0 is available outside the version range ^1.6.0 this plugin follows. The marketplace now lists ^2.0.0. It may include breaking changes, so bb won’t install it until you review it.",
+      "2.0.0 is available outside the version range ^1.6.0 this plugin follows. The marketplace now lists ^2.0.0. It may include breaking changes, so aina won’t install it until you review it.",
     );
 
     cleanup();
@@ -161,7 +161,7 @@ describe("PluginDetailReleaseControl", () => {
 
     expect(
       screen.getByRole("status", { name: "Update failed" }).textContent,
-    ).toContain("bb couldn’t activate 4.0.0.");
+    ).toContain("aina couldn’t activate 4.0.0.");
     expect(
       screen.getByRole("status", { name: "Update outside the version range" })
         .textContent,
@@ -255,7 +255,7 @@ describe("PluginDetailReleaseControl", () => {
     const failedStatus = screen.getByRole("status", { name: "Update failed" });
     expect(screen.queryByText("Update failed")).toBeNull();
     expect(failedStatus.textContent).toContain(
-      "bb couldn’t activate 1.9.0. It restored 1.6.2 and its data.",
+      "aina couldn’t activate 1.9.0. It restored 1.6.2 and its data.",
     );
     expect(screen.queryByText("Technical details")).toBeNull();
     expect(screen.queryByText("The plugin failed to load.")).toBeNull();

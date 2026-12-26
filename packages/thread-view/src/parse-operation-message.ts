@@ -134,7 +134,7 @@ function threadInterruptedTitle(
     case "provider-turn-idle":
       return "Stopped — provider turn stopped responding";
     case "server-restarted":
-      return "Stopped because the bb server restarted";
+      return "Stopped because the aina server restarted";
     default:
       return assertNever(reason);
   }

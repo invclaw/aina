@@ -75,7 +75,7 @@ const LAN: ServerAccessProvider = {
   routeKind: "local-network",
   availability: {
     status: "setup-required",
-    message: "Add it to let devices on this network reach bb",
+    message: "Add it to let devices on this network reach aina",
   },
   urls: [],
 };
@@ -155,7 +155,7 @@ async function addRoute(name: string) {
 it("lists routes that are on and offers the rest from Add a route", async () => {
   renderSettings();
   expect(namesIn("Routes")).toEqual([]);
-  expect(screen.getByText(/Only this computer can reach bb/)).toBeTruthy();
+  expect(screen.getByText(/Only this computer can reach aina/)).toBeTruthy();
 
   await addRoute("Local network");
   expect(state.mutate).toHaveBeenLastCalledWith({ localNetworkEnabled: true });

@@ -240,19 +240,19 @@ function describeScheduledUpdate(status: SystemAppUpdateStatus): string {
     const minutes = Math.round(requiredIdleMs / 60_000);
     const idle = `${String(minutes)} minute${minutes === 1 ? "" : "s"}`;
     return count === 0
-      ? `bb will update to ${target} once no thread has run for ${idle}.`
-      : `bb will update to ${target} once no thread has run for ${idle} (${String(count)} running).`;
+      ? `aina will update to ${target} once no thread has run for ${idle}.`
+      : `aina will update to ${target} once no thread has run for ${idle} (${String(count)} running).`;
   }
   return count === 0
-    ? `All threads are idle; bb will update to ${target} shortly.`
-    : `bb will update to ${target} when all threads are idle (${String(count)} running).`;
+    ? `All threads are idle; aina will update to ${target} shortly.`
+    : `aina will update to ${target} when all threads are idle (${String(count)} running).`;
 }
 
 function describeAppUpdateResult(result: SystemAppUpdateResult): string {
   const target = formatRevision(result.to);
   switch (result.outcome) {
     case "updated":
-      return `Updated bb to ${target}.`;
+      return `Updated aina to ${target}.`;
     case "failed":
       return `Update to ${target} failed: ${result.message ?? "unknown error"}`;
   }
@@ -379,7 +379,7 @@ function printAppUpdateStatus(status: SystemAppUpdateStatus): void {
   } else if (isWaitingForThreads(status)) {
     printScheduledUpdate(status);
   } else if (target !== null && status.activity.phase === "idle") {
-    console.log("Run bb updates app apply to update and restart bb.");
+    console.log("Run bb updates app apply to update and restart aina.");
   }
   if (status.lastResult !== null && !status.lastResult.acknowledged) {
     console.log(describeAppUpdateResult(status.lastResult));
@@ -406,7 +406,7 @@ async function waitForAppUpdate(args: {
     await delay(APP_UPDATE_POLL_INTERVAL_MS);
     const status = await readAppUpdateStatus(args.sdk, false);
     if (status === null) {
-      report("Restarting bb…");
+      report("Restarting aina…");
       continue;
     }
     const result = status.lastResult;
@@ -417,11 +417,11 @@ async function waitForAppUpdate(args: {
     if (status.activity.phase === "preparing") {
       report(`${status.activity.step}…`);
     } else if (status.activity.phase === "restarting") {
-      report("Restarting bb…");
+      report("Restarting aina…");
     }
   }
   throw new CliExitError(
-    "Timed out waiting for the update to finish. Run bb updates app to check on it; if bb did not come back, check the terminal running it.",
+    "Timed out waiting for the update to finish. Run bb updates app to check on it; if aina did not come back, check the terminal running it.",
     1,
   );
 }
@@ -432,11 +432,11 @@ function registerAppUpdateCommands(
 ): void {
   const app = updates
     .command("app")
-    .description("Inspect and apply in-app updates to bb itself");
+    .description("Inspect and apply in-app updates to aina itself");
 
   app
     .command("status", { isDefault: true })
-    .description("Show whether bb can update itself and what is available")
+    .description("Show whether aina can update itself and what is available")
     .option("--json", "Print machine-readable JSON output")
     .action(
       action(async (opts: AppUpdateStatusOptions) => {
@@ -449,7 +449,7 @@ function registerAppUpdateCommands(
 
   app
     .command("apply")
-    .description("Download the available bb update and restart bb into it")
+    .description("Download the available aina update and restart aina into it")
     .option("--yes", "Update without asking about running threads")
     .option(
       "--when-idle",
@@ -504,8 +504,8 @@ function registerAppUpdateCommands(
             const threadsResume = generalSettings.resumeThreadsAfterRestart;
             const running = `${String(count)} thread${count === 1 ? " is" : "s are"} running.`;
             const warning = threadsResume
-              ? `${running} Updating restarts bb, and ${count === 1 ? "it resumes" : "they resume"} after the update.`
-              : `${running} Updating restarts bb and interrupts ${count === 1 ? "it" : "them"}.`;
+              ? `${running} Updating restarts aina, and ${count === 1 ? "it resumes" : "they resume"} after the update.`
+              : `${running} Updating restarts aina and interrupts ${count === 1 ? "it" : "them"}.`;
             if (!process.stdin.isTTY || !process.stdout.isTTY) {
               throw new CliExitError(
                 `${warning} Re-run with --when-idle to update once they finish, or --yes to ${threadsResume ? "update now" : "interrupt them"}.`,
@@ -529,12 +529,12 @@ function registerAppUpdateCommands(
         if (!opts.wait) {
           if (outputJson(opts, started)) return;
           console.log(
-            `Updating bb to ${status.available.version}. Run bb updates app to follow it.`,
+            `Updating aina to ${status.available.version}. Run bb updates app to follow it.`,
           );
           return;
         }
         if (!opts.json) {
-          console.log(`Updating bb to ${status.available.version}`);
+          console.log(`Updating aina to ${status.available.version}`);
         }
         const finished = await waitForAppUpdate({
           json: opts.json === true,
@@ -549,7 +549,7 @@ function registerAppUpdateCommands(
         const result = finished.lastResult;
         const summary =
           result === null
-            ? "bb did not report an update result. Run bb updates app to check on it."
+            ? "aina did not report an update result. Run bb updates app to check on it."
             : describeAppUpdateResult(result);
         reportCommandResult(
           opts,
@@ -585,7 +585,7 @@ function registerAppUpdateCommands(
   app
     .command("auto [state]")
     .description(
-      "Show whether bb updates itself automatically, or turn it on or off. `on` checks every hour and restarts bb into a new version once no thread has run for 15 minutes; `off` stops checking and drops a waiting update",
+      "Show whether aina updates itself automatically, or turn it on or off. `on` checks every hour and restarts aina into a new version once no thread has run for 15 minutes; `off` stops checking and drops a waiting update",
     )
     .option("--json", "Print machine-readable JSON output")
     .action(
@@ -608,7 +608,7 @@ function registerAppUpdateCommands(
           if (outputJson(opts, status)) return;
           console.log(
             status.autoUpdate
-              ? "Automatic updates are on: bb checks every hour and restarts into a new version once no thread has run for 15 minutes."
+              ? "Automatic updates are on: aina checks every hour and restarts into a new version once no thread has run for 15 minutes."
               : "Automatic updates are off.",
           );
         },
@@ -642,12 +642,12 @@ export function registerUpdatesCommands(
 ): void {
   const updates = program
     .command("updates")
-    .description("Inspect and apply bb and provider CLI updates");
+    .description("Inspect and apply aina and provider CLI updates");
   registerAppUpdateCommands(updates, getUrl);
 
   updates
     .command("status", { isDefault: true })
-    .description("Show bb and provider CLI update status across machines")
+    .description("Show aina and provider CLI update status across machines")
     .option("--machine <id-or-name>", "Limit to one machine")
     .option("--json", "Print machine-readable JSON output")
     .action(
@@ -723,10 +723,10 @@ export function registerUpdatesCommands(
             {
               text: [
                 hasManualUpdates
-                  ? "No updates bb can apply. Run bb updates status for manual updates."
+                  ? "No updates aina can apply. Run bb updates status for manual updates."
                   : uncheckedFailure === null
                     ? "Everything is up to date."
-                    : "No updates bb can apply on the machines it could check.",
+                    : "No updates aina can apply on the machines it could check.",
               ],
               failure:
                 uncheckedFailure === null

@@ -287,7 +287,7 @@ describe("MoveServerDialog", () => {
           {
             id: "existing-server-data",
             severity: "warning",
-            title: "desk already has bb server data",
+            title: "desk already has aina server data",
             detail: null,
           },
         ],
@@ -299,7 +299,7 @@ describe("MoveServerDialog", () => {
     renderDialog();
 
     const confirmation = await screen.findByRole("checkbox", {
-      name: /Archive the existing bb data at \/Users\/sawyer\/\.bb/u,
+      name: /Archive the existing aina data at \/Users\/sawyer\/\.bb/u,
     });
     expect(screen.getByText(/^5\.0 MB\./u)).toBeDefined();
     expect(startButton().hasAttribute("disabled")).toBe(true);

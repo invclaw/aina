@@ -35,8 +35,8 @@ const replacementProviderI18n = createAppI18n(
       automaticTitle: "Automatic",
       choosesBuiltin: "Chooses {name}.",
       choosesProvider: "Chooses {title} ({source}).",
-      fromBb: "from bb",
-      bundledTitle: "{title} (from bb)",
+      fromBb: "from aina",
+      bundledTitle: "{title} (from aina)",
       fromPlugin: "From the {pluginId} plugin.",
       pluginWithDesc: "{pluginId} plugin. {description}",
     },
@@ -85,7 +85,7 @@ export function ReplacementProviderSetting({
           title: t("automaticTitle"),
           description:
             automaticProvider === undefined
-              ? t("choosesBuiltin", { name: builtIn?.title ?? "bb" })
+              ? t("choosesBuiltin", { name: builtIn?.title ?? "aina" })
               : t("choosesProvider", {
                   title: automaticProvider.title,
                   source: isBundled(automaticProvider)

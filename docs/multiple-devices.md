@@ -2,17 +2,17 @@
 
 There are two separate ways to use more than one device with bb:
 
-- A browser device is a control surface for one bb server. It can view projects,
+- A browser device is a control surface for one aina server. It can view projects,
   send prompts, and manage threads, but it does not execute them.
-- An execution machine runs a host daemon. One bb server can dispatch project
+- An execution machine runs a host daemon. One aina server can dispatch project
   sources and thread environments across several enrolled machines.
 
 You can use either story independently or combine them.
 
-In both stories one computer runs the bb server. It stores your threads, the
+In both stories one computer runs the aina server. It stores your threads, the
 database, and settings, and every browser and execution machine connects to it.
 Pick a computer that stays on, such as a desktop, home server, or VM: while the
-server machine is asleep or off, nothing can reach bb and running threads may
+server machine is asleep or off, nothing can reach aina and running threads may
 stop. Settings → Machines badges it `server` once several machines are
 connected, `bb machine list` shows `server` in its Role column, and the server
 machine cannot be removed.
@@ -24,7 +24,7 @@ account from Settings → bb connect (or `bb account login`, or
 `bb connect --code ...` with a dashboard code), then open its getbb.app URL.
 The server owns the tunnel and reconnects after restart.
 
-For a private tailnet route, keep bb on its loopback default and install the
+For a private tailnet route, keep aina on its loopback default and install the
 official Tailscale plugin on the server's machine (Plugins → Browse →
 Tailscale), then choose Settings → Tailscale → **Set up**. From the CLI:
 
@@ -33,13 +33,13 @@ bb plugin install tailscale
 bb tailscale setup
 ```
 
-Setup publishes bb through Tailscale Serve at
-`https://<machine>.<tailnet>.ts.net` (on bb's own port, such as `:38886`, when
-another service already uses 443), and bb accepts that address without
-`BB_APP_URL`. A Serve mapping to bb that you made by hand is adopted unchanged. Tailscale must be installed
+Setup publishes aina through Tailscale Serve at
+`https://<machine>.<tailnet>.ts.net` (on aina's own port, such as `:38886`, when
+another service already uses 443), and aina accepts that address without
+`BB_APP_URL`. A Serve mapping to aina that you made by hand is adopted unchanged. Tailscale must be installed
 and signed in on the server's machine, with MagicDNS and HTTPS certificates on
 in the tailnet; `bb tailscale status` says what is missing. **Remove** (or
-`bb tailscale teardown`) turns off only the mapping bb created. Tailscale ACLs
+`bb tailscale teardown`) turns off only the mapping aina created. Tailscale ACLs
 are the access boundary for this route; do not expose the server through
 Funnel or the public internet. bb connect URLs require the paired account
 owner's session.
@@ -57,15 +57,15 @@ Settings → Machines → How devices reach this server (or run
 With the **Multiple server routes and device sign-in** experiment
 (`serverRoutes`, on for early adopters), add **Local network** from
 **Add a route** in Settings → Machines → How devices reach this server (or run
-`bb server access add local-network`) and bb also listens on this
+`bb server access add local-network`) and aina also listens on this
 computer's private LAN addresses, without a restart. Devices and machines on
-that network then reach bb at `http://<LAN address>:38886`; the address is
+that network then reach aina at `http://<LAN address>:38886`; the address is
 shown in Settings and `bb server access list`. Connected machines learn the
 route the next time their session opens and Settings → Machines shows "via
 Local network" for those using it.
 
 The route opens only while **Require sign-in** is on (see
-[Sign in](#sign-in)); until then its status says to turn it on, and bb does not
+[Sign in](#sign-in)); until then its status says to turn it on, and aina does not
 listen on the network. Devices on that network sign in, but the traffic is
 plain HTTP that anyone on the network can read. Add it only for a network you
 trust, and never on public Wi-Fi.
@@ -83,7 +83,7 @@ within 30 seconds. Attachments and daemon updates stay on an
 encrypted (HTTPS) route while a machine uses the local network, unless the
 local network is the only route.
 
-`npx bb-app --server-bind-host 0.0.0.0` serves bb on every IPv4 interface, so
+`npx bb-app --server-bind-host 0.0.0.0` serves aina on every IPv4 interface, so
 other devices on a trusted network can open `http://<lan-ip>:38886`. Turn on
 **Require sign-in** first unless everyone on that network should have full
 access.
@@ -96,14 +96,14 @@ Settings → Experiments (or `bb settings experiment serverRoutes true`) to add
 Settings → Devices. There, **Require sign-in** (or
 `bb access require-sign-in on|off`) decides whether other devices must sign in.
 Sign-in is enforced only while both are on. Require sign-in is off by default,
-and then bb works as it always has: anyone who can reach the server can use it,
+and then aina works as it always has: anyone who can reach the server can use it,
 and a stale or foreign sign-in is ignored rather than refused. Turning the
 experiment off, or on again, also turns Require sign-in off, including when
 leaving early adopter changes it, so the experiment alone never starts
 enforcing sign-in.
 
-Turn it on before you open bb to a network. While it is on, every request needs
-a credential, including requests from the server machine itself. bb never
+Turn it on before you open aina to a network. While it is on, every request needs
+a credential, including requests from the server machine itself. aina never
 trusts a request for its address: Tailscale Serve, nginx, socat or an SSH
 forward all reach the server from loopback, and some of them hide the real
 client. Turning it on never locks you out: the server refuses a caller that
@@ -115,7 +115,7 @@ CLI on another computer signs that CLI in first. What stops working while it is 
 - bb mobile app versions without device sign-in cannot add this server, and on
   iPhone their notifications stop re-registering until the app is updated;
   updated apps sign themselves in from their signed-in web view.
-- Marketplace plugins that call bb's API directly instead of through the plugin
+- Marketplace plugins that call aina's API directly instead of through the plugin
   SDK are refused until they are updated.
 
 Devices can sign in while it is off; revoking one takes effect once it is on.
@@ -137,7 +137,7 @@ To sign a device in:
    on the server machine, or open Settings → Devices → **Sign in another
    device** on a signed-in device (QR code, the code, and a countdown). Codes
    last 10 minutes and work once.
-2. On the new device, open bb and enter the code, or scan the QR code.
+2. On the new device, open aina and enter the code, or scan the QR code.
 3. Settings → Devices and `bb access list` show every signed-in device;
    **Revoke** or `bb access revoke <id>` signs one out at once and closes its
    open connections.
@@ -151,7 +151,7 @@ lasts at most an hour and is renewed by the app with its key.
 A sign-in made over HTTPS (Tailscale Serve, a TLS reverse proxy) is never
 accepted over plain HTTP: the browser cookie is `Secure`, the server refuses it
 on an HTTP request, and the CLI sends a token only to the exact origin it signed
-in at. After ten wrong codes within five minutes, bb answers further wrong
+in at. After ten wrong codes within five minutes, aina answers further wrong
 codes with "too many wrong codes" for a few minutes; a correct code still
 works.
 
@@ -161,30 +161,30 @@ header `Authorization: Bearer bbl_<contents of local-access-token>`.
 Inside a container, `0.0.0.0` listens on the container's IPv4 interfaces; the
 container runtime must still publish that port to the host (for example,
 `docker run -p 3000:3000 ...`). Host firewall and upstream network rules also
-remain separate from bb's bind setting.
+remain separate from aina's bind setting.
 
 ### Use editors installed on the browser device
 
-To open remote workspaces and files in VS Code without a local bb helper, use
+To open remote workspaces and files in VS Code without a local aina helper, use
 Settings → Files → **VS Code over SSH**. Install VS Code and its Remote-SSH
 extension on the browser device, verify `ssh <alias>` works there, then save
-that SSH config Host alias beside the corresponding bb machine. Jump hosts
+that SSH config Host alias beside the corresponding aina machine. Jump hosts
 and authentication stay in the device's SSH config. On Windows this route
-does not require WSL2 or a local bb process.
+does not require WSL2 or a local aina process.
 
-Mappings are saved only in this browser for this bb origin. A mapped machine's
+Mappings are saved only in this browser for this aina origin. A mapped machine's
 VS Code actions use `vscode://` links; clearing its alias restores the existing
 helper behavior. The browser may ask to open VS Code, and SSH errors appear in
 VS Code. Handing off a link does not confirm that the connection succeeded.
 The normal file-click behavior still follows File openers.
 
-Local editor integration is optional. It connects the remote bb page to the
+Local editor integration is optional. It connects the remote aina page to the
 loopback-only helper started by the bb desktop app or `npx bb-app` on the
 computer running the browser. The helper discovers installed editors and opens
 paths without exposing its API to the network.
 
 For helper-based opening of work-host files in local editors, first make
-sure bb is running on the browser device. Verify `ssh <work-host>` succeeds
+sure aina is running on the browser device. Verify `ssh <work-host>` succeeds
 there, then map the server/work-host to that SSH target:
 
 ```bash
@@ -199,30 +199,30 @@ helper after you enable integration.
 
 Then open Settings → Files in that browser and enable **Local editor
 integration**. The browser may ask once for permission to connect to software
-on the computer. bb does not request that permission during normal remote page
+on the computer. aina does not request that permission during normal remote page
 loads; it is only needed for discovering and launching local editors.
 
 If Settings reports that it cannot connect to the helper:
 
 1. Confirm the bb desktop app or `npx bb-app` is running on the browser device.
-2. Confirm the browser allows local network access for the bb page.
+2. Confirm the browser allows local network access for the aina page.
 3. A helper enrolled with this exact server trusts its origin automatically.
-   For a separate local bb helper serving a custom HTTPS or Tailscale browser,
+   For a separate local aina helper serving a custom HTTPS or Tailscale browser,
    configure that exact origin with
-   `npx bb-app config set BB_APP_URL <origin>` and restart bb.
+   `npx bb-app config set BB_APP_URL <origin>` and restart aina.
 4. Return to Settings → Files and choose **Retry**.
 
 Phones and tablets need no helper; editor-launch actions are simply unavailable.
 
 ## Use the bb mobile app
 
-The bb mobile app is a client for a bb server; it runs nothing itself. Over
+The bb mobile app is a client for an aina server; it runs nothing itself. Over
 bb connect it pairs the same way the desktop app does: the phone enrolls as a
-connect machine with its own credential, which works for every bb on the
+connect machine with its own credential, which works for every aina on the
 account. The getbb.app dashboard lists the phone under Devices, where you
 can remove it.
 
-1. Sign the bb server in to your bb account first (Settings → bb account, `bb account login`, or `bb connect --code …`).
+1. Sign the aina server in to your bb account first (Settings → bb account, `bb account login`, or `bb connect --code …`).
 2. Mint a pairing code for the phone: Settings → Mobile → **Add mobile device** (QR code plus the code as text, with a countdown), or run
    `bb connect machine-code` (`--json` prints
    `{code, serverUrl, apex, expiresAt}`).
@@ -257,7 +257,7 @@ settings are in [configuration.md](configuration.md).
 
 The desktop app's Server menu lists "This Mac", every bb connect server on the
 account, and a custom URL. When you select a remote server, the app stops
-starting a bb server on this Mac. It starts one again only when you select
+starting an aina server on this Mac. It starts one again only when you select
 "This Mac".
 
 To reach bb connect without a local server, the app enrolls itself once as a
@@ -299,7 +299,7 @@ native host dependencies, and bundled `bb` CLI, but no web app or server. A
 `bb-app` already on PATH, or the npm registry, is used only when the server
 provides no package. The installer verifies the route's SHA-256 digest and
 skips reinstalling an identical artifact. Like `/install.sh`, the package route
-is public. npm installs the package into the machine's bb data directory, not
+is public. npm installs the package into the machine's aina data directory, not
 its system-wide global prefix, so enrollment needs neither `sudo` nor a PATH
 change.
 
@@ -308,10 +308,10 @@ Each joined server gets its own daemon instance, data directory
 installer), local API port, and launchd/systemd service. The installer persists
 the selected port in that data directory. Subsequent runs reuse it; pass
 `--host-daemon-port <port>` to the installer to override the selection. One machine can therefore
-serve several bb servers at once, and joining never touches a full local bb
+serve several aina servers at once, and joining never touches a full local bb
 install's `~/.bb`. Each instance keeps its own `bb-app` under that data
 directory and self-updates against its own server, so servers running different
-bb versions on one machine remain isolated.
+aina versions on one machine remain isolated.
 
 On Linux, the installer uses the current user's systemd manager (or a system
 unit when run as root on a non-container systemd host). If the user bus is
@@ -347,8 +347,8 @@ After it connects:
 
 Machine names are conveniences and may be duplicated; CLI targeting by name
 requires an unambiguous match. IDs are always accepted. Removing a machine from
-Settings stops bb from dispatching new work to it; remove a lost machine's bb
+Settings stops aina from dispatching new work to it; remove a lost machine's bb
 connect access from the getbb.app dashboard as well.
 
-Browser access and execution remain independent: opening bb on a laptop does
-not enroll that laptop, and enrolling it as a machine does not expose the bb UI.
+Browser access and execution remain independent: opening aina on a laptop does
+not enroll that laptop, and enrolling it as a machine does not expose the aina UI.

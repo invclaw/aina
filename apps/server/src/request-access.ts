@@ -21,7 +21,7 @@ export const TUNNEL_MARKER_HEADER_NAME = "x-bb-tunnel-marker";
 const GATE_HEADER_PREFIX = "x-bb-gate-";
 const REQUEST_ACCESS_CONTEXT_KEY = "bbRequestAccess";
 export const UNAUTHENTICATED_MESSAGE =
-  "Sign in to this bb first: get a pairing code from `bb access pair` on the server machine or Settings → Devices on a signed-in device, then enter it on bb's sign-in screen (reload any open bb page) or run `bb access login --code <code>`. On the server machine the bb CLI signs in with <data dir>/local-access-token; set BB_DATA_DIR if bb uses another data directory.";
+  "Sign in to this aina first: get a pairing code from `bb access pair` on the server machine or Settings → Devices on a signed-in device, then enter it on aina's sign-in screen (reload any open aina page) or run `bb access login --code <code>`. On the server machine the bb CLI signs in with <data dir>/local-access-token; set BB_DATA_DIR if aina uses another data directory.";
 export const CREDENTIAL_REQUIRES_HTTPS_MESSAGE =
   "This sign-in was made over HTTPS and is not accepted over plain HTTP. Use the HTTPS address, or sign in again on this address.";
 
