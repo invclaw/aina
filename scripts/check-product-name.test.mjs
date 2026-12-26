@@ -18,7 +18,7 @@ const commands = new Set([
   "updates",
 ]);
 
-test("product copy says aina", () => {
+await test("product copy says aina", () => {
   for (const [input, kind, expected] of [
     ["Update bb now?", "text", "Update aina now?"],
     ["Open a BB thread", "text", "Open an aina thread"],
@@ -33,7 +33,7 @@ test("product copy says aina", () => {
     assert.equal(rewriteText(input, kind, commands), expected);
 });
 
-test("commands, upstream services and identifiers stay bb", () => {
+await test("commands, upstream services and identifiers stay bb", () => {
   for (const [input, kind] of [
     ["If it stops, run bb server unlock here.", "text"],
     ["Run bb status", "text"],
@@ -54,7 +54,7 @@ test("commands, upstream services and identifiers stay bb", () => {
     assert.equal(rewriteText(input, kind, commands), input);
 });
 
-test("source rewriting touches only visible copy and is idempotent", () => {
+await test("source rewriting touches only visible copy and is idempotent", () => {
   const kept = [
     'import x from "bb";',
     'const same = kind === "bb";',
@@ -72,7 +72,7 @@ test("source rewriting touches only visible copy and is idempotent", () => {
   );
 });
 
-test("CLI console output is visible copy", () => {
+await test("CLI console output is visible copy", () => {
   const source = "console.log(`Updating bb to ${version}. Run bb status.`);\n";
   assert.equal(
     rewriteFile("apps/cli/src/x.ts", source, commands).text,
@@ -80,7 +80,7 @@ test("CLI console output is visible copy", () => {
   );
 });
 
-test("plugins, tests and persisted values are out of scope", () => {
+await test("plugins, tests and persisted values are out of scope", () => {
   assert.equal(inScope("apps/app/src/a.tsx"), true);
   for (const rel of [
     "plugins/tasks/app.tsx",
