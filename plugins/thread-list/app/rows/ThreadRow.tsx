@@ -896,7 +896,7 @@ function ThreadRowComponent({
           ) : null}
           <span
             className={cn(
-              "ml-auto shrink-0 items-center gap-1.5",
+              "ml-auto shrink-0 items-center gap-1",
               badge || (!isEditing && date)
                 ? "flex"
                 : "hidden has-[[data-bb-plugin-root]:not(:empty)]:flex",
@@ -924,7 +924,10 @@ function ThreadRowComponent({
                     dateTime={date.iso}
                     data-sidebar-thread-date=""
                     title={date.full}
-                    className="pointer-events-auto relative z-[31] shrink-0 text-2xs leading-none tabular-nums text-subtle-foreground"
+                    className={cn(
+                      "pointer-events-auto relative z-[31] shrink-0 text-2xs leading-none tabular-nums text-subtle-foreground",
+                      badge && "ml-0.5",
+                    )}
                     onClick={(event) => {
                       event.preventDefault();
                       event.stopPropagation();
