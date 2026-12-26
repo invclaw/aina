@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   mkdtempSync,
   rmSync,
   writeFileSync,
@@ -660,3 +661,290 @@ for (const stage of ["fast", "incremental", "full", "nightly"]) {
     }
   });
 }
+
+const fakeDocker = `#!/usr/bin/env node
+const { readFileSync, writeFileSync } = require("node:fs");
+const [verb, ...args] = process.argv.slice(2);
+const state = __dirname + "/docker.json";
+const load = () => JSON.parse(readFileSync(state, "utf8"));
+const after = (list, flag) => list[list.indexOf(flag) + 1];
+if (verb === "info") console.log(JSON.stringify({ NCPU: 8, MemTotal: 34359738368 }));
+if (verb === "build") writeFileSync(__dirname + "/key", args.find((a) => a.startsWith("bb.ci.build-key=")).split("=")[1]);
+if (verb === "image") console.log(JSON.stringify({ Id: "sha256:fake", Os: "linux", Architecture: process.arch === "arm64" ? "arm64" : "amd64", Config: { Labels: { "bb.ci.build-key": readFileSync(__dirname + "/key", "utf8") } } }));
+if (verb === "create") writeFileSync(state, JSON.stringify(args));
+if (verb === "inspect" && args[1] === "{{json .State}}") console.log(JSON.stringify({ Status: "exited", OOMKilled: false, ExitCode: process.env.FAIL_CHECK && !load().at(-1).includes("install") ? 1 : 0 }));
+else if (verb === "inspect") {
+  const created = load();
+  console.log(JSON.stringify({ Config: { User: after(created, "--user"), Env: [] }, HostConfig: { NanoCpus: Number(after(created, "--cpus")) * 1e9, Memory: Number(after(created, "--memory")), MemorySwap: Number(after(created, "--memory-swap")), PidsLimit: Number(after(created, "--pids-limit")), CapDrop: ["ALL"] } }));
+}
+if (verb === "start") console.log("TOKEN=private-log-line");
+`;
+
+function historyFixture(t) {
+  const home = mkdtempSync(join(tmpdir(), "bb-history-secret-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const repo = join(home, "repo");
+  const bin = join(home, ".local/bin");
+  const put = (path, contents, mode) => {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, contents, { mode });
+  };
+  const git = (cwd, ...args) =>
+    execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
+  put(join(bin, "claude"), "");
+  put(join(bin, "docker"), fakeDocker, 0o755);
+  put(join(bin, "pnpm"), "#!/bin/sh\necho '{}'\n", 0o755);
+  put(join(bin, "gh"), "#!/bin/sh\n", 0o755);
+  put(join(repo, ".gitignore"), "/.local/\n");
+  put(
+    join(repo, "scripts/plan-ci.mjs"),
+    "console.log(JSON.stringify({ mcpGateway: true }));",
+  );
+  put(
+    join(repo, "scripts/ci-dependencies-changed.mjs"),
+    'console.log("false");',
+  );
+  for (const file of [
+    "scripts/ci-test-shards.json",
+    "docker/local-ci/Dockerfile",
+    "docker/local-ci/image.json",
+  ])
+    put(join(repo, file), readFileSync(file));
+  git(home, "init", "-q", "-b", "main", repo);
+  git(repo, "config", "user.name", "CI");
+  git(repo, "config", "user.email", "ci@example.test");
+  git(repo, "config", "commit.gpgsign", "false");
+  git(repo, "add", ".");
+  git(repo, "commit", "-qm", "base");
+  const worktree = (name) => {
+    const path = join(home, name);
+    git(repo, "worktree", "add", "-q", "--detach", path);
+    return path;
+  };
+  const script = join(process.cwd(), "scripts/local-ci.mjs");
+  const run = (cwd, args = [], { env = {}, onQueue } = {}) =>
+    new Promise((done) => {
+      const childEnv = {
+        ...process.env,
+        HOME: home,
+        TMPDIR: home,
+        PATH: bin + delimiter + process.env.PATH,
+        BB_CI_QUEUE: "1",
+        BB_CI_QUEUE_DIR: join(home, "queue"),
+        BB_CI_CACHE_DIR: join(home, "cache"),
+        BB_CI_RECEIPT_DIR: join(home, "receipts"),
+        BB_CI_MIN_FREE_BYTES: "1",
+        SECRET_TOKEN: "private-env-value",
+        ...env,
+      };
+      if (!("CI" in env)) delete childEnv.CI;
+      const child = spawn(
+        process.execPath,
+        [script, "--docker", "--base", "HEAD", ...args],
+        { cwd, env: childEnv, stdio: ["ignore", "pipe", "pipe"] },
+      );
+      let stderr = "";
+      child.stdout.resume();
+      child.stderr.on("data", (chunk) => {
+        stderr += chunk;
+        if (chunk.toString().includes("[queue]")) onQueue?.(child);
+      });
+      child.on("close", (status, signal) => done({ status, signal, stderr }));
+    });
+  const historyDir = join(repo, ".local/ci-history");
+  const records = () =>
+    (existsSync(historyDir) ? readdirSync(historyDir) : [])
+      .sort()
+      .map((name) => {
+        const text = readFileSync(join(historyDir, name), "utf8");
+        assert.doesNotMatch(text, /private|TOKEN|bb-history-secret/u);
+        const record = JSON.parse(text);
+        assert.equal(name, record.runId + ".json");
+        return record;
+      });
+  const reportAt = (name) => join(home, name);
+  const readReport = (name) => JSON.parse(readFileSync(reportAt(name), "utf8"));
+  return {
+    home,
+    repo,
+    git,
+    worktree,
+    run,
+    records,
+    historyDir,
+    reportAt,
+    readReport,
+  };
+}
+
+const historyTest = { skip: process.platform !== "linux" };
+
+await test(
+  "formal runs from two worktrees each keep one summary in the main checkout",
+  historyTest,
+  async (t) => {
+    const f = historyFixture(t);
+    const trees = [f.worktree("one"), f.worktree("two")];
+    const first = await Promise.all(
+      trees.map((tree, index) =>
+        f.run(tree, ["--report-file", f.reportAt(index + ".json")]),
+      ),
+    );
+    for (const result of first) assert.equal(result.status, 0, result.stderr);
+    assert.equal(f.records().length, 2);
+    for (const index of [0, 1]) {
+      const report = f.readReport(index + ".json");
+      const record = f.records().find((entry) => entry.runId === report.runId);
+      assert.equal(record.status, "finished");
+      assert.equal(record.result, report.outcome);
+      assert.equal(record.headSha, report.headSha);
+      assert.equal(record.baseSha, report.baseSha);
+      assert.equal(record.mode, "docker");
+      assert.equal(record.stage, "fast");
+      assert.equal(record.image, "sha256:fake");
+      assert.equal(record.budget.memoryMaxBytes, report.budget.memoryMaxBytes);
+      assert.equal(record.waitedMs, report.queue.waitedMs);
+      assert.equal(record.durationMs, report.durationMs);
+      assert.deepEqual(
+        record.checks.map((entry) => entry.id),
+        report.results.map((entry) => entry.id),
+      );
+    }
+
+    const retry = await f.run(trees[0], [
+      "--post-pr",
+      "1",
+      "--report-file",
+      f.reportAt("retry.json"),
+    ]);
+    assert.equal(retry.status, 1, retry.stderr);
+    assert.equal(f.records().length, 3);
+    const published = f
+      .records()
+      .find((entry) => entry.runId === f.readReport("retry.json").runId);
+    assert.equal(published.failure.phase, "publish");
+    assert.ok(published.checks.some((entry) => entry.reused));
+
+    for (const [args, env] of [
+      [["--dry-run"]],
+      [["--list-checks"]],
+      [["--only", "safari"]],
+      [["--no-queue"]],
+      [["--skip-dirty-check"]],
+      [[], { CI: "true" }],
+    ]) {
+      const result = await f.run(trees[0], args, { env });
+      assert.equal(result.status, 0, result.stderr);
+    }
+    assert.equal(f.records().length, 3);
+
+    for (const tree of trees)
+      f.git(f.repo, "worktree", "remove", "--force", tree);
+    assert.equal(f.records().length, 3);
+  },
+);
+
+await test(
+  "failed and interrupted runs never read as passed",
+  historyTest,
+  async (t) => {
+    const f = historyFixture(t);
+    const failed = await f.run(f.repo, [], { env: { FAIL_CHECK: "1" } });
+    assert.equal(failed.status, 1, failed.stderr);
+    const [failure] = f.records();
+    assert.equal(failure.result, "failed");
+    assert.deepEqual(failure.failure, {
+      phase: "execution",
+      kind: "unknown",
+    });
+    assert.ok(failure.checks.some((entry) => entry.status === "failed"));
+    rmSync(f.historyDir, { recursive: true });
+
+    const host = {
+      effectiveCpus: 8,
+      totalBytes: 32 * 1024 ** 3,
+      availableBytes: 32 * 1024 ** 3,
+    };
+    const store = new QueueStore({
+      dir: join(f.home, "queue"),
+      capacity: detectQueueCapacity({
+        detect: () => host,
+        dockerInfo: () => host,
+      }),
+    });
+    const held = store.acquire({
+      profile: "heavy",
+      exclusive: true,
+      label: "held-by-test",
+      timeoutMs: 10_000,
+      pollMs: 10,
+    });
+    t.after(() => store.release(held.reservation.token));
+
+    await f.run(f.repo, ["--no-resume"], {
+      onQueue: (child) => child.kill("SIGKILL"),
+    });
+    const [killed] = f.records();
+    assert.equal(killed.status, "running");
+    assert.match(killed.baseSha, /^[a-f0-9]{40}$/u);
+    assert.equal(killed.result, undefined);
+    assert.equal(killed.finishedAt, undefined);
+    rmSync(f.historyDir, { recursive: true });
+
+    const stopped = await f.run(f.repo, ["--no-resume"], {
+      onQueue: (child) => child.kill("SIGTERM"),
+    });
+    assert.equal(stopped.status, 143, stopped.stderr);
+    const [interrupted] = f.records();
+    assert.equal(interrupted.result, "failed");
+    assert.deepEqual(interrupted.failure, {
+      phase: "queue-acquire",
+      kind: "interrupted",
+    });
+  },
+);
+
+await test(
+  "an unwritable history directory warns once and changes nothing else",
+  historyTest,
+  async (t) => {
+    const f = historyFixture(t);
+    const observe = async (name, env) => {
+      const result = await f.run(
+        f.repo,
+        ["--no-resume", "--report-file", f.reportAt(name)],
+        { env },
+      );
+      const report = f.readReport(name);
+      return {
+        warnings: result.stderr.match(/run summary/gu)?.length ?? 0,
+        status: result.status,
+        outcome: report.outcome,
+        keys: Object.keys(report),
+        results: report.results.map(({ id, status, reused }) => ({
+          id,
+          status,
+          reused,
+        })),
+        admitted: report.queue?.allocationReason,
+        receipts: readdirSync(join(f.home, "receipts"), {
+          recursive: true,
+        }).sort(),
+        reservations: JSON.parse(
+          readFileSync(join(f.home, "queue/state.json"), "utf8"),
+        ).reservations,
+      };
+    };
+    for (const env of [{}, { FAIL_CHECK: "1" }]) {
+      const writable = await observe("writable.json", env);
+      rmSync(f.historyDir, { recursive: true });
+      writeFileSync(f.historyDir, "");
+      const blocked = await observe("blocked.json", env);
+      rmSync(f.historyDir);
+      assert.equal(writable.warnings, 0);
+      assert.equal(blocked.warnings, 1);
+      assert.equal(blocked.status, env.FAIL_CHECK ? 1 : 0);
+      assert.deepEqual({ ...blocked, warnings: 0 }, writable);
+    }
+  },
+);
