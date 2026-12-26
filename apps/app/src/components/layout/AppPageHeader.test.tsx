@@ -63,3 +63,30 @@ describe("AppPageHeader compact tap to scroll to top", () => {
     expect(scrollToTopRequests).toHaveLength(0);
   });
 });
+
+describe("AppPageHeader floating layout", () => {
+  it("centers the floating center slot symmetrically across the full header width", () => {
+    render(
+      <CompactViewportOverrideProvider isCompactViewport>
+        <SidebarProvider>
+          <AppPageHeader
+            variant="floating"
+            center={<span data-testid="floating-center-item">Gemini</span>}
+            actions={<button type="button">···</button>}
+          />
+        </SidebarProvider>
+      </CompactViewportOverrideProvider>,
+    );
+
+    const floatingCenter = screen.getByTestId(
+      "app-page-header-floating-center",
+    );
+    expect(floatingCenter.className).toContain("inset-x-0");
+    expect(floatingCenter.className).toContain("justify-center");
+    expect(
+      floatingCenter.contains(screen.getByTestId("floating-center-item")),
+    ).toBe(true);
+    const contentRow = screen.getByTestId("app-page-header-content-row");
+    expect(contentRow.className).not.toContain("pl-");
+  });
+});
