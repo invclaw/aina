@@ -146,7 +146,9 @@ await test("limits, clean environment and container arguments enforce the bounda
   assert.ok(!invocation.args.some((arg) => arg.includes("CODEX_HOME")));
   assert.ok(invocation.args.includes("pnpm_config_store_dir=/pnpm-store"));
   assert.ok(
-    invocation.args.includes("VITEST_FS_MODULE_CACHE_PATH=/vitest-cache"),
+    invocation.args.includes(
+      "VITEST_FS_MODULE_CACHE_PATH=/vitest-cache/workspace",
+    ),
   );
   assert.ok(
     invocation.args.some(

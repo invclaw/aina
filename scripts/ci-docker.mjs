@@ -196,7 +196,7 @@ export function planDockerInvocation({
     "--env",
     "TURBO_CACHE_DIR=/turbo-cache",
     "--env",
-    "VITEST_FS_MODULE_CACHE_PATH=/vitest-cache",
+    "VITEST_FS_MODULE_CACHE_PATH=/vitest-cache/workspace",
     ...envArgs(env),
     "--entrypoint",
     "bash",

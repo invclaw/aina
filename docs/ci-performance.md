@@ -298,9 +298,10 @@ Docker is the default Linux execution mode. It uses the image built from the
 shared `docker/local-ci/Dockerfile` and its digest-pinned base, runs as the host
 non-root UID/GID (`1000:1000` on a root host) with a clean HOME, a controlled
 environment, bounded CPU/memory/swap/PIDs and isolated outputs, while sharing
-pnpm, Turbo and image/Node-keyed Vitest module caches (mounted as
-`/vitest-cache` via `VITEST_FS_MODULE_CACHE_PATH` and pruned with the other
-Docker caches). Local builds are fully identical only when
+pnpm, Turbo and image/Node-keyed Vitest module caches (mounted at
+`/vitest-cache` with `VITEST_FS_MODULE_CACHE_PATH=/vitest-cache/workspace` so
+Vitest can atomically replace the cache directory on lockfile changes, and
+pruned with the other Docker caches). Local builds are fully identical only when
 `docker/local-ci/image.json` records a published image digest; without one they
 share the Dockerfile and base digest, and receipts bind the locally built image
 ID. `--native-diagnostics` runs on the host for investigation and is
