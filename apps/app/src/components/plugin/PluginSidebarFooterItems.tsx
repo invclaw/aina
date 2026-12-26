@@ -191,7 +191,7 @@ export function PluginSidebarFooterDisclosure({
     >
       <div
         ref={contentRef}
-        className="flex max-h-[50svh] flex-col overflow-auto"
+        className="flex max-h-[50svh] flex-col overflow-auto overscroll-y-none"
       >
         <PluginSlotMount
           pluginId={item.pluginId}
