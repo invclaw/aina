@@ -68,6 +68,17 @@ Routine changes only add rules. A rule may be removed once no file needs it.
 Whole-package or full coverage is valid when it matches the risk: record why.
 It is not a way to leave a path unexplained.
 
+## Selection boundaries
+
+Package selection belongs to Turbo's task graph (`package.json` and
+`turbo.json`), not parallel heuristics in CI scripts:
+
+- Do not add custom code or config parsers to infer affected packages or
+  related tests; if finer narrowing is ever needed, use the build or test
+  tool's own graph instead.
+- Do not add ad-hoc path or plugin blocklists in selector scripts to skip
+  checks; fix package boundaries or `turbo.json` inputs instead.
+
 ## Verify
 
 Commit the rule with the change, since validation reads committed trees.
