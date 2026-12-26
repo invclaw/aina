@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it, onTestFinished } from "vitest";
 import { parse } from "yaml";
 import { nightlySlot } from "../../../scripts/ci-schedule.mjs";
+import { resolveVitestFiles } from "../../../scripts/resolve-vitest-tests.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -1419,3 +1420,169 @@ it.skipIf(process.platform === "win32")(
   },
   30000,
 );
+
+it("resolve-vitest-tests matches cold and warm persisted cache and survives corrupt or missing cache", () => {
+  const tmpRoot = tempDir("bb-vitest-cache-parity-");
+  const cacheDir = join(tmpRoot, "vitest-cache");
+  const cases = [
+    {
+      id: "different-name",
+      source: "src/cart/shipping.ts",
+      direct: "src/cart/regular.test.ts",
+      expected: ["src/cart/checkout.test.ts", "src/cart/regular.test.ts"],
+    },
+    {
+      id: "same-name",
+      source: "src/cart/shipping.ts",
+      direct: "src/cart/shipping.test.ts",
+      expected: ["src/cart/checkout.test.ts", "src/cart/shipping.test.ts"],
+    },
+  ];
+  for (const entry of cases) {
+    const caseRoot = join(tmpRoot, entry.id);
+    const pkgDir = join(caseRoot, "apps/app");
+    mkdirSync(join(pkgDir, "src/cart"), { recursive: true });
+    writeFileSync(join(caseRoot, ".gitignore"), "node_modules\n");
+    writeFileSync(
+      join(pkgDir, "vitest.config.mjs"),
+      'export default { test: { include: ["src/**/*.test.ts"] } };\n',
+    );
+    writeFileSync(
+      join(pkgDir, entry.source),
+      "export const fee = (n: number) => n >= 100 ? 0 : 10;\n",
+    );
+    writeFileSync(
+      join(pkgDir, "src/cart/checkout.ts"),
+      'import { fee } from "./shipping";\nexport const total = (n: number) => n + fee(n);\n',
+    );
+    writeFileSync(
+      join(pkgDir, entry.direct),
+      'import { it, expect } from "vitest";\nimport { fee } from "./shipping";\nit("small", () => expect(fee(25)).toBe(10));\n',
+    );
+    writeFileSync(
+      join(pkgDir, "src/cart/checkout.test.ts"),
+      'import { it, expect } from "vitest";\nimport { total } from "./checkout";\nit("boundary", () => expect(total(100)).toBe(100));\n',
+    );
+    writeFileSync(
+      join(pkgDir, "src/cart/color.test.ts"),
+      'import { it, expect } from "vitest";\nit("unrelated", () => expect("blue").toHaveLength(4));\n',
+    );
+    const git = (...args) =>
+      execFileSync("git", args, { cwd: caseRoot, encoding: "utf8" }).trim();
+    git("init", "-q", "-b", "main");
+    git("config", "user.email", "ci@example.test");
+    git("config", "user.name", "CI");
+    git("config", "commit.gpgsign", "false");
+    git("add", ".");
+    git("commit", "-qm", "base");
+    const base = git("rev-parse", "HEAD");
+    writeFileSync(
+      join(pkgDir, entry.source),
+      "export const fee = (n: number) => n > 100 ? 0 : 10;\n",
+    );
+    git("add", ".");
+    git("commit", "-qm", "change");
+    symlinkSync(join(root, "node_modules"), join(caseRoot, "node_modules"));
+
+    const caseCache = join(cacheDir, entry.id);
+    const runWithCache = (extraCache) =>
+      resolveVitestFiles({
+        repoRoot: caseRoot,
+        dir: "apps/app",
+        owner: "@bb/app",
+        base,
+        env: { ...process.env, VITEST_FS_MODULE_CACHE_PATH: extraCache },
+      });
+
+    const missing = runWithCache(join(caseCache, "missing"));
+    expect(missing.ok, missing.reason).toBe(true);
+    expect(missing.files).toEqual(entry.expected);
+
+    const warm = runWithCache(join(caseCache, "missing"));
+    expect(warm.ok, warm.reason).toBe(true);
+    expect(warm.files).toEqual(missing.files);
+
+    const corruptDir = join(caseCache, "corrupt");
+    mkdirSync(corruptDir, { recursive: true });
+    writeFileSync(join(corruptDir, "_metadata.json"), "{not-json");
+    writeFileSync(join(corruptDir, "_manifest-fixture.json"), "{not-json");
+    const corrupt = runWithCache(corruptDir);
+    if (corrupt.ok) expect(corrupt.files).toEqual(entry.expected);
+    else expect(corrupt.interrupted).toBe(false);
+  }
+
+  const splitRoot = join(tmpRoot, "split");
+  const splitPkg = join(splitRoot, "apps/app");
+  const splitNames = [
+    "split-resize-snap",
+    "split-resize-snap.test",
+    "split-resize-snap.dom.test",
+    "parse-env-file",
+    "parse-env-file.test",
+    ...[
+      "sizing",
+      "computePaneRects",
+      "index",
+      "types",
+      "ops",
+      "persistence",
+    ].map((fn) => "split-layout/" + fn),
+  ];
+  for (const name of splitNames) {
+    const rel = `src/lib/${name}.ts`;
+    const dest = join(splitPkg, rel);
+    mkdirSync(dirname(dest), { recursive: true });
+    writeFileSync(dest, readFileSync(join(root, "apps/app", rel), "utf8"));
+  }
+  writeFileSync(join(splitRoot, ".gitignore"), "node_modules\n");
+  writeFileSync(
+    join(splitPkg, "vitest.config.mjs"),
+    `export default ${JSON.stringify({
+      test: { include: ["src/**/*.test.ts"] },
+      resolve: {
+        alias: {
+          "@": join(splitPkg, "src"),
+          zod: join(root, "apps/app/node_modules/zod"),
+        },
+      },
+    })};\n`,
+  );
+  const splitGit = (...args) =>
+    execFileSync("git", args, { cwd: splitRoot, encoding: "utf8" }).trim();
+  splitGit("init", "-q", "-b", "main");
+  splitGit("config", "user.email", "ci@example.test");
+  splitGit("config", "user.name", "CI");
+  splitGit("config", "commit.gpgsign", "false");
+  splitGit("add", ".");
+  splitGit("commit", "-qm", "base");
+  const splitBase = splitGit("rev-parse", "HEAD");
+  const snapFile = join(splitPkg, "src/lib/split-resize-snap.ts");
+  writeFileSync(
+    snapFile,
+    readFileSync(snapFile, "utf8").replace(
+      "guide.dataset.splitResizeSnapGuide = axis;",
+      'guide.dataset.splitResizeSnapGuide = "x";',
+    ),
+  );
+  splitGit("add", ".");
+  splitGit("commit", "-qm", "mutate");
+  symlinkSync(join(root, "node_modules"), join(splitRoot, "node_modules"));
+  const splitCache = join(cacheDir, "split");
+  const splitRun = (extraCache) =>
+    resolveVitestFiles({
+      repoRoot: splitRoot,
+      dir: "apps/app",
+      owner: "@bb/app",
+      base: splitBase,
+      env: { ...process.env, VITEST_FS_MODULE_CACHE_PATH: extraCache },
+    });
+  const splitCold = splitRun(splitCache);
+  expect(splitCold.ok, splitCold.reason).toBe(true);
+  expect(splitCold.files).toEqual([
+    "src/lib/split-resize-snap.dom.test.ts",
+    "src/lib/split-resize-snap.test.ts",
+  ]);
+  const splitWarm = splitRun(splitCache);
+  expect(splitWarm.ok, splitWarm.reason).toBe(true);
+  expect(splitWarm.files).toEqual(splitCold.files);
+}, 120000);
