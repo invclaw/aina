@@ -78,6 +78,8 @@ export const sidebarShowProviderIconsAtom =
   createSyncedPreferenceAtom("showProviderIcons");
 export const sidebarShowRowMetadataAtom =
   createSyncedPreferenceAtom("showRowMetadata");
+export const sidebarShowProjectNamesAtom =
+  createSyncedPreferenceAtom("showProjectNames");
 export const sidebarShowEmptyProjectsAtom =
   createSyncedPreferenceAtom("showEmptyProjects");
 export const sidebarDateGroupingAtom =
