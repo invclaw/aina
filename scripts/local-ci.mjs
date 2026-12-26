@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   appendFileSync,
@@ -334,6 +335,95 @@ function dockerAvailable() {
   );
 }
 
+const turboVersion = "2.11.13";
+const turboIntegrity = {
+  x64: "R5RIQflV4ffBDNuUwjmtmzIr6Y2UeyeeHTtultYF7cnFn3tG1RZ4GRBlpjUhHB6JxuR7l1B450hlbzdtlD3ghg==",
+  arm64:
+    "AwV8pVO/cH/lwx1B7SGfzUA/3e6vmPaygFp9NOSRESs6t3Wr63zrBuXlluDogAOIxIMlHDB2ZbBueDsBnQxh2Q==",
+};
+
+function planningTurbo(repoRoot, tempDir, env) {
+  const lock = readFileSync(join(repoRoot, "pnpm-lock.yaml"), "utf8");
+  const root = lock.match(/^  \.:(?:\r?\n(?: {4}.*)?)*/gmu) ?? [];
+  const versions = root.flatMap((section) =>
+    Array.from(
+      section.matchAll(
+        /^      turbo:\r?\n        specifier: .*\r?\n        version: (\S+)\s*$/gmu,
+      ),
+      (match) => match[1],
+    ),
+  );
+  if (versions.length !== 1 || versions[0] !== turboVersion)
+    throw new Error(
+      `Expected root turbo ${turboVersion} in pnpm-lock.yaml, found ${versions.join(", ") || "no version"}`,
+    );
+  let binary = join(repoRoot, "node_modules/.bin/turbo");
+  if (!existsSync(binary)) {
+    const integrity = turboIntegrity[process.arch];
+    if (process.platform !== "linux" || !integrity)
+      throw new Error(
+        "Standalone planning requires Linux x64 or arm64. Install workspace dependencies on this platform.",
+      );
+    const name = process.arch === "x64" ? "linux-64" : "linux-arm64";
+    const url = `https://registry.npmjs.org/@turbo/${name}/-/${name}-${turboVersion}.tgz`;
+    const archive = execFileSync(
+      "curl",
+      ["-q", "-fsS", "--max-time", "60", url],
+      { maxBuffer: 64 * 1024 * 1024 },
+    );
+    if (createHash("sha512").update(archive).digest("base64") !== integrity)
+      throw new Error("Standalone Turbo archive integrity mismatch");
+    execFileSync("tar", ["-xz", "-C", tempDir, "--strip-components=1"], {
+      input: archive,
+    });
+    binary = join(tempDir, "bin/turbo");
+  }
+  const actual = execFileSync(binary, ["--version"], {
+    cwd: repoRoot,
+    env,
+    encoding: "utf8",
+  }).trim();
+  if (actual !== turboVersion)
+    throw new Error(
+      `Turbo version mismatch: expected ${turboVersion}, got ${actual}`,
+    );
+  return binary;
+}
+
+function comparisonBase(repoRoot, base, head) {
+  const options = { cwd: repoRoot, encoding: "utf8" };
+  const find = () => spawnSync("git", ["merge-base", base, head], options);
+  let result = find();
+  if (result.status !== 0 && /^[0-9a-f]{40}$/u.test(base)) {
+    const shallow =
+      git(["rev-parse", "--is-shallow-repository"], repoRoot) === "true";
+    const fetch = spawnSync(
+      "git",
+      [
+        "fetch",
+        "--no-tags",
+        "--no-recurse-submodules",
+        ...(shallow ? ["--depth=64"] : ["--depth=1"]),
+        "origin",
+        base,
+        ...(shallow ? [head] : []),
+      ],
+      {
+        ...options,
+        timeout: 60000,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      },
+    );
+    if (fetch.status === 0) result = find();
+  }
+  if (result.status !== 0)
+    throw new CiSelectionError(
+      "CI_EVIDENCE_INVALID",
+      `No comparison base for ${base}. Fetch it or pass a valid --base. Do not edit path mappings for this error.`,
+    );
+  return result.stdout.trim();
+}
+
 function computeCiPlan({
   repoRoot,
   baseSha,
@@ -364,8 +454,8 @@ function computeCiPlan({
   }
   const affectedPath = join(tempDir, "ci-affected.json");
   const query = spawnSync(
-    "pnpm",
-    ["exec", "turbo", "query", "affected", "--base", baseSha, "--head", "HEAD"],
+    planningTurbo(repoRoot, tempDir, env),
+    ["query", "affected", "--base", baseSha, "--head", "HEAD"],
     {
       cwd: repoRoot,
       env,
@@ -376,7 +466,7 @@ function computeCiPlan({
   if (query.status !== 0) {
     throw new CiSelectionError(
       "CI_EVIDENCE_INVALID",
-      `turbo query affected failed (exit ${query.status}): ${(query.stderr || query.stdout || "").trim()}\nRestore the workspace install or comparison history, then rerun. Do not edit path mappings for this error.`,
+      `turbo query affected failed (exit ${query.status}): ${(query.stderr || query.stdout || "").trim()}\nCheck the planning tool and comparison history, then rerun. Do not edit path mappings for this error.`,
     );
   }
   writeFileSync(affectedPath, query.stdout);
@@ -854,17 +944,7 @@ async function runLocalCi(opts, run) {
     throw new Error("Refusing --post-pr on a dirty working tree.");
   }
   run.start("selection", "selection-failed");
-  const mergeBase = spawnSync("git", ["merge-base", opts.base, headSha], {
-    cwd: repoRoot,
-    encoding: "utf8",
-  });
-  if (mergeBase.status !== 0) {
-    throw new CiSelectionError(
-      "CI_EVIDENCE_INVALID",
-      `No comparison base for ${opts.base}. Fetch it or pass a valid --base. Do not edit path mappings for this error.`,
-    );
-  }
-  const baseSha = mergeBase.stdout.trim();
+  const baseSha = comparisonBase(repoRoot, opts.base, headSha);
   run.revisions.baseSha = baseSha;
   if (!(opts.stage === "full" && isMainlineCommit(repoRoot, headSha))) {
     checkMappings({ cwd: repoRoot, base: baseSha, head: headSha });

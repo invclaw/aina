@@ -103,6 +103,24 @@ export function inspectImage(imageId) {
   };
 }
 
+function verifyLocalImage(info, key, platform, expectedId) {
+  if (info.platform !== platform)
+    throw new Error(
+      `Local CI image platform mismatch: expected ${platform}, got ${info.platform}`,
+    );
+  if (info.key !== key)
+    throw new Error(
+      "Local CI image build key mismatch with Dockerfile and image.json base digest",
+    );
+  if (
+    !/^sha256:[a-f0-9]{64}$/u.test(info.id) ||
+    (expectedId && info.id !== expectedId)
+  )
+    throw new Error(
+      `Local CI image digest mismatch: expected ${expectedId ?? "sha256 ID"}, got ${info.id}`,
+    );
+}
+
 export function resolveImage({
   repoRoot = process.cwd(),
   env = process.env,
@@ -139,7 +157,9 @@ export function resolveImage({
       throw new Error(`Published Local CI image ${reference} is unavailable`);
     }
     if (
-      !inspected.digests.some((entry) => entry.endsWith(image.published.digest))
+      !inspected.digests.some((entry) =>
+        entry.endsWith("@" + image.published.digest),
+      )
     ) {
       throw new Error(
         `Local image digests do not include the published digest ${image.published.digest}`,
@@ -169,14 +189,18 @@ export function resolveImage({
     cache?.buildKey === key && typeof cache.imageId === "string"
       ? inspectImage(cache.imageId)
       : null;
-  if (
-    cached?.key === key &&
-    cached.platform === platform &&
-    cached.id === cache.imageId
-  ) {
+  const tag = imageTag(image, key);
+  const local = cached ?? inspectImage(tag);
+  if (local) {
+    verifyLocalImage(
+      local,
+      key,
+      platform,
+      cache?.buildKey === key ? cache.imageId : null,
+    );
     return {
-      reference: cache.imageId,
-      id: cache.imageId,
+      reference: local.id,
+      id: local.id,
       baseDigest: image.baseDigest,
       nodeVersion: image.nodeVersion,
       pnpmVersion: image.pnpmVersion,
@@ -190,7 +214,6 @@ export function resolveImage({
       "Local CI image is not built. Run `node scripts/ci-image.mjs build` first or allow the build.",
     );
   }
-  const tag = imageTag(image, key);
   log(`Building Local CI image ${tag} (${platform})`);
   const result = docker(
     [
@@ -216,6 +239,7 @@ export function resolveImage({
   }
   const inspected = inspectImage(tag);
   if (!inspected) throw new Error("Cannot inspect the built Local CI image");
+  verifyLocalImage(inspected, key, platform);
   mkdirSync(dirname(cachePath), { recursive: true });
   writeFileSync(
     cachePath,
