@@ -139,3 +139,66 @@ await test("pinned upstream facts are reproducible across clones without ref cha
     { commit: release, subject: "fix(sdk): support new mode" },
   ]);
 });
+
+await test("upstream intake distinguishes clean, equivalent and conflicting patches and resumes from a pin", (t) => {
+  const { root, write, commit } = fixture(t);
+  write("common", "original");
+  const base = commit("base");
+  git(root, "switch", "-qc", "upstream");
+  write("added", "new");
+  const first = commit("Avoid doing the same work twice");
+  write("shared", "same");
+  const second = commit("Include a change already applied locally");
+  write("common", "upstream");
+  const tip = commit("Change the default");
+  git(root, "switch", "-q", "main");
+  write("shared", "same");
+  commit("Local equivalent");
+  write("common", "local");
+  const project = commit(
+    `Adapt the default\n\n(cherry picked from commit ${tip})`,
+  );
+  const refs = () => git(root, "show-ref");
+  const before = refs();
+  const scan = (...args) =>
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          join(
+            import.meta.dirname,
+            "../.bb/skills/upstream-intake/scripts/scan.mjs",
+          ),
+          project,
+          tip,
+          ...args,
+        ],
+        { cwd: root, encoding: "utf8", stdio: "pipe" },
+      ),
+    );
+  const report = scan();
+  assert.equal(report.base, base);
+  assert.deepEqual(
+    report.candidates.filter((c) => c.sourceRecorded).map((c) => c.commit),
+    [tip],
+  );
+  assert.deepEqual(
+    report.candidates.map(({ commit, trial, patchMatch, conflicts }) => [
+      commit,
+      trial,
+      patchMatch,
+      conflicts,
+    ]),
+    [
+      [first, "clean", false, []],
+      [second, "unchanged", true, []],
+      [tip, "conflict", false, ["common"]],
+    ],
+  );
+  assert.deepEqual(scan(first).candidates, report.candidates.slice(1));
+  assert.deepEqual(scan(tip).candidates, []);
+  assert.throws(() => scan(project));
+  assert.throws(() => scan("main"));
+  assert.equal(refs(), before);
+  assert.equal(git(root, "status", "--porcelain"), "");
+});

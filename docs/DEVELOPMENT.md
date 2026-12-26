@@ -34,7 +34,7 @@ Plugins using the stable public API of the [verified baseline](adr/0003-plugin-c
 
 ## Evaluate upstream changes
 
-Use [upstream review](../.bb/skills/upstream-review/SKILL.md) to assess stable releases, significant fixes and API changes from [get-bb/bb](https://github.com/get-bb/bb). Prioritize security and compatibility. Weigh user benefit, dependencies, overlap and ongoing maintenance.
+Use [upstream review](../.bb/skills/upstream-review/SKILL.md) to assess stable releases, significant fixes and API changes from [get-bb/bb](https://github.com/get-bb/bb). Use [upstream intake](../.bb/skills/upstream-intake/SKILL.md) for a one-off or scheduled pass over upstream main and for porting selected fixes. Prioritize security and compatibility. Weigh user benefit, dependencies, overlap and ongoing maintenance.
 
 - Prefer a trial integration of a stable tag on a temporary branch from main when adaptation is manageable. Even a clean merge needs semantic review and tests for local features, conversation data, plugin contracts, upgrades and release channels.
 - For selected fixes, identify prerequisites and apply them in order with `git cherry-pick -x`. Preserve source SHAs through conflicts and record adaptations.
