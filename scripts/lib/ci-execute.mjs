@@ -1,5 +1,10 @@
 import { computeReceiptInputs, snapshotOutputs } from "../ci-receipts.mjs";
 
+const executions = new WeakMap();
+export function executionEvidence(execution) {
+  return executions.get(execution);
+}
+
 function unsafe(result) {
   return (
     result.signal ||
@@ -18,6 +23,7 @@ function unsafe(result) {
 
 export async function executeChecks({
   checks,
+  candidate,
   ctx,
   imageId = null,
   receipts = null,
@@ -27,6 +33,8 @@ export async function executeChecks({
   onProgress = () => {},
   snapshot = snapshotOutputs,
 }) {
+  const bound = candidate && structuredClone(candidate);
+  const validated = new Map();
   const results = [];
   let failed = false;
   let interrupted = false;
@@ -54,7 +62,9 @@ export async function executeChecks({
       : null;
     let evaluation = { valid: false, reason: "receipts disabled" };
     if (receipts && reuse && check.resumable) {
-      evaluation = receipts.evaluate(check, expected);
+      evaluation = receipts.evaluate(check, expected, (receipt) => {
+        validated.set(check.id, receipt);
+      });
     } else if (check.resumable && ctx.dirty) {
       evaluation = {
         valid: false,
@@ -160,6 +170,8 @@ export async function executeChecks({
           ? snapshot(check.outputs, { cwd: ctx.repoRoot })
           : [];
         expected.durationMs = outcome.durationMs ?? 0;
+        if (bound && !bound.diagnostics.length)
+          expected.shadowPolicy = bound.policyVersion;
         receipts.write(expected);
         result.receiptPath = receipts.pathFor(check.id);
       } catch (error) {
@@ -176,5 +188,22 @@ export async function executeChecks({
       interrupted = Boolean(unsafe(outcome));
     }
   }
-  return { results, failed, interrupted };
+  const execution = { results, failed, interrupted };
+  if (
+    bound &&
+    bound.headSha === ctx.headSha &&
+    bound.treeSha === ctx.treeSha &&
+    bound.baseSha === ctx.baseSha &&
+    bound.commitSha === ctx.headSha &&
+    bound.event === "local" &&
+    !ctx.dirty &&
+    ctx.executionMode === "docker"
+  ) {
+    executions.set(execution, {
+      candidate: bound,
+      results: results.map((entry) => ({ ...entry })),
+      receipts: validated,
+    });
+  }
+  return execution;
 }

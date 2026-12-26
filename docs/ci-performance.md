@@ -26,6 +26,35 @@ Selection fails when a changed path is unclassified or its evidence is unusable.
 Follow [CI selector maintenance](ci-selector-guidelines.md) to resolve it. PR
 quick checks, pre-push and local CI all apply this check.
 
+### Advisory coverage
+
+Run `node scripts/local-ci.mjs --docker --stage fast --report-file report.json`
+with the output path outside the checkout. Compare `ok` and `outcome` with
+`shadow.verdict` in the v2 JSON or the **Shadow coverage** section in Markdown.
+This view has no effect on exit codes, required checks, pre-push or merging.
+Keep reviewing the original report and matching hosted checks manually.
+
+- `shadow.candidate` identifies the local event, stage, purpose, comparison
+  base, head, tested commit and tree, policy version, required IDs, exclusions
+  and target platforms. A local run tests HEAD. It cannot certify a proposed
+  merge tree, another PR head or a merge group.
+- `shadow.checks` gives each check a reason and one state. A live command can
+  earn `executed-pass`. Only a resumable receipt validated by the runner from
+  a formal run under the same policy can earn `trusted-reuse`. Bump the local
+  policy version when the evidence rules change. Cold runs disable reuse.
+  Only an explicit selector exclusion with a reason earns
+  `not-required-by-policy`. Other results are `failed` or `unverified`.
+- `shadow.platformGaps` includes native work absent from Docker. Missing tasks,
+  empty requirements, diagnostic runs and unexplained skips cannot pass.
+  `shadow.warnings` separates Actions cache health from code coverage. The
+  existing gate still applies. A warning cannot clear a native gap.
+- `node scripts/ci-status.mjs --pr NUMBER --repo invclaw/aina --json` keeps
+  the existing SHA summary and reports missing evidence alongside it. Check
+  names and conclusions alone cannot establish workflow origin or the tested
+  tree. Even a successful snapshot stays unverified. Treat missing or null
+  fields in older reports as unknown. Saved JSON, history and editable PR
+  comments are for comparison only and cannot establish a new pass.
+
 ### Moving checks to a self-managed server
 
 Move one group of heavy checks at a time using the existing check definitions

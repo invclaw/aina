@@ -795,6 +795,16 @@ await test(
     for (const index of [0, 1]) {
       const report = f.readReport(index + ".json");
       const record = f.records().find((entry) => entry.runId === report.runId);
+      assert.equal(report.shadow.candidate.commitSha, report.headSha);
+      assert.equal(report.shadow.candidate.treeSha, report.treeSha);
+      assert.deepEqual(
+        report.shadow.checks
+          .filter((item) => item.state === "executed-pass")
+          .map((item) => item.id),
+        report.results
+          .filter((item) => item.status === "passed" && !item.reused)
+          .map((item) => item.id),
+      );
       assert.equal(record.status, "finished");
       assert.equal(record.result, report.outcome);
       assert.equal(record.headSha, report.headSha);

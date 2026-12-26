@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 
+import { unverifiedShadow } from "./lib/ci-shadow.mjs";
+
 const CAPACITY_PATTERNS = [
   /not acquired by Runner/iu,
   /capacity constraints/iu,
@@ -68,6 +70,7 @@ export function evaluateShaChecks({
   requiredContexts,
   checkRuns,
   annotationsById = new Map(),
+  pr,
 }) {
   const latestByName = new Map();
   for (const run of checkRuns) {
@@ -118,7 +121,40 @@ export function evaluateShaChecks({
       const item = items.find((entry) => entry.name === name);
       return item && item.category === "passed";
     });
+  const observations = new Map();
+  for (const name of requiredContexts) {
+    const run = latestByName.get(name);
+    observations.set(
+      name,
+      !run
+        ? "missing check"
+        : run.head_sha !== sha || (pr && sha !== pr.headRefOid)
+          ? "wrong SHA"
+          : run.status !== "completed"
+            ? run.status
+            : run.conclusion !== "success"
+              ? run.conclusion
+              : "unverified workflow origin and candidate tree",
+    );
+  }
+  const shadow = unverifiedShadow(
+    {
+      event: pr ? "pull_request" : null,
+      baseSha: pr?.baseRefOid ?? null,
+      headSha: pr?.headRefOid ?? sha,
+      commitSha: sha,
+      treeSha: null,
+      policyVersion: null,
+      required: requiredContexts,
+      targets: null,
+    },
+    requiredContexts.length
+      ? "missing trusted candidate evidence"
+      : "empty required checks",
+    observations,
+  );
   return {
+    shadow,
     sha,
     requiredContexts,
     missingRequired,
@@ -165,7 +201,7 @@ function fetchRequiredContexts(repo, branch = "main") {
   }
 }
 
-function fetchSnapshot(repo, sha, requiredContexts) {
+function fetchSnapshot(repo, sha, requiredContexts, pr) {
   const checkRuns = [];
   for (let page = 1; page <= 5; page++) {
     const response = ghJson([
@@ -202,6 +238,7 @@ function fetchSnapshot(repo, sha, requiredContexts) {
     requiredContexts,
     checkRuns,
     annotationsById,
+    pr,
   });
 }
 
@@ -209,6 +246,9 @@ function formatSummary(snapshot) {
   const lines = [
     `SHA ${snapshot.sha.slice(0, 10)}: ${snapshot.passedCount}/${snapshot.totalCount} passed | pending=${snapshot.pending.length} | failures=${snapshot.failures.length} | runner-capacity=${snapshot.runnerCapacity.length} | missing-required=${snapshot.missingRequired.length}`,
   ];
+  lines.push(`Shadow: ${snapshot.shadow.verdict} (${snapshot.shadow.reason})`);
+  for (const item of snapshot.shadow.checks)
+    lines.push(`  [${item.state}] ${item.id}: ${item.reason}`);
   for (const name of snapshot.missingRequired) {
     lines.push(`  [missing-required] ${name}`);
   }
@@ -249,15 +289,16 @@ async function main() {
   const repo = resolveRepo(values.repo);
   let sha = values.sha;
   let branch = values.branch;
+  let pr;
   if (values.pr) {
-    const pr = ghJson([
+    pr = ghJson([
       "pr",
       "view",
       values.pr,
       "-R",
       repo,
       "--json",
-      "headRefOid,baseRefName,mergeCommit,state",
+      "headRefOid,baseRefOid,baseRefName,mergeCommit,state",
     ]);
     sha = sha || pr.headRefOid;
     branch = pr.baseRefName || branch;
@@ -271,7 +312,7 @@ async function main() {
   const intervalMs = Math.max(5, Number(values.interval) || 20) * 1000;
   let lastDigest = "";
   while (true) {
-    const snapshot = fetchSnapshot(repo, sha, requiredContexts);
+    const snapshot = fetchSnapshot(repo, sha, requiredContexts, pr);
     const digest = JSON.stringify({
       passed: snapshot.passedCount,
       total: snapshot.totalCount,
