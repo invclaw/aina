@@ -76,6 +76,30 @@ describe("openNewThread", () => {
     ).toBe("pane-1");
   });
 
+  it("skips a pinned focused pane at the cap and blocks when all panes are pinned", () => {
+    const withFocusedPinned = rowOf(
+      Array.from({ length: MAX_PANES }, (_, index) => ({
+        ...threadPane(index + 1),
+        ...(index === 0 ? { pinned: true } : {}),
+      })),
+    );
+    const replaced = open(withFocusedPinned);
+    expect(
+      findPaneByContent(replaced.layout!.root, { kind: "new-thread" })?.paneId,
+    ).toBe("pane-2");
+    expect(replaced.navigate).toHaveBeenCalledWith("/", {});
+
+    const allPinned = rowOf(
+      Array.from({ length: MAX_PANES }, (_, index) => ({
+        ...threadPane(index + 1),
+        pinned: true,
+      })),
+    );
+    const blocked = open(allPinned);
+    expect(blocked.layout).toBe(allPinned);
+    expect(blocked.navigate).not.toHaveBeenCalled();
+  });
+
   it("navigates without touching the panes on a compact viewport or without split", () => {
     const start = rowOf([threadPane(1), threadPane(2)]);
     for (const options of [{ isCompact: true }, { split: false }]) {

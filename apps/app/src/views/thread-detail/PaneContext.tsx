@@ -22,6 +22,8 @@ export interface PaneContextValue {
   onRequestClose: (() => void) | null;
   isMaximized: boolean;
   onToggleMaximize: (() => void) | null;
+  isPinned?: boolean;
+  onTogglePin?: (() => void) | null;
   onMoveToSide?: (side: SplitSide) => void;
   isBoundedPane: boolean;
   isTopRow: boolean;
@@ -154,6 +156,8 @@ export function DefaultPaneContextProvider({
       onRequestClose,
       isMaximized: false,
       onToggleMaximize: null,
+      isPinned: false,
+      onTogglePin: null,
       isBoundedPane: false,
       isTopRow: true,
       ownsWindowTopLeft: true,

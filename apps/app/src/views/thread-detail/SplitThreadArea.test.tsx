@@ -565,6 +565,15 @@ function ThreadPaneFixture({
           {pane.isMaximized ? "restore" : "maximize"}
         </button>
       ) : null}
+      {pane?.onTogglePin ? (
+        <button
+          type="button"
+          data-testid={`pin-${threadId}`}
+          onClick={pane.onTogglePin}
+        >
+          {pane.isPinned ? "unpin" : "pin"}
+        </button>
+      ) : null}
       {pane?.onMoveToSide ? (
         <button
           type="button"
@@ -2971,4 +2980,165 @@ describe("SplitThreadArea single-pane breakpoint contract", () => {
       }
     },
   );
+
+  it("pins a split pane so external navigation and New thread do not overwrite it", async () => {
+    threadStore.set("thr-c", { archivedAt: null, deletedAt: null });
+    const store = renderSplitArea({
+      path: threadPath("thr-b"),
+      layout: twoPaneLayout("pane-2"),
+      routeAwareContent: true,
+      externalTo: "/",
+    });
+
+    await screen.findByTestId("pane-thr-b");
+    fireEvent.click(screen.getByTestId("pin-thr-b"));
+    expect(screen.getByTestId("pin-thr-b").textContent).toBe("unpin");
+    expect(
+      screen
+        .getByTestId("pane-thr-b")
+        .closest("[data-split-pane-id]")
+        ?.getAttribute("data-pinned"),
+    ).toBe("true");
+
+    fireEvent.click(screen.getByTestId("external-nav"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("root-compose-view")).toBeTruthy();
+    });
+    expect(screen.getByTestId("pane-thr-b")).toBeTruthy();
+    expect(screen.queryByTestId("pane-thr-a")).toBeNull();
+    expect(store.get(splitLayoutAtom)?.focusedPaneId).toBe("pane-1");
+  });
+
+  it("opens a third split pane for New thread when every open pane is pinned", async () => {
+    const store = renderSplitArea({
+      path: threadPath("thr-b"),
+      layout: twoPaneLayout("pane-2"),
+      routeAwareContent: true,
+      externalTo: "/",
+    });
+
+    await screen.findByTestId("pane-thr-b");
+    fireEvent.click(screen.getByTestId("pin-thr-a"));
+    fireEvent.click(screen.getByTestId("pin-thr-b"));
+
+    fireEvent.click(screen.getByTestId("external-nav"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("root-compose-view")).toBeTruthy();
+    });
+    expect(screen.getByTestId("pane-thr-a")).toBeTruthy();
+    expect(screen.getByTestId("pane-thr-b")).toBeTruthy();
+    expect(listPanes(store.get(splitLayoutAtom)!.root)).toHaveLength(3);
+    expect(store.get(splitLayoutAtom)?.focusedPaneId).toBe("pane-3");
+    expect(
+      screen
+        .getByRole("button", { name: "Pin pane" })
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
+  });
+
+  it("toggles pin via the pane.pin.toggle command and via WebSocket pane actions without stealing focus", async () => {
+    const store = renderSplitArea({
+      path: threadPath("thr-b"),
+      layout: twoPaneLayout("pane-2"),
+    });
+    await screen.findByTestId("pane-thr-b");
+
+    act(() => {
+      expect(commandHandlers.get("pane.pin.toggle")?.()).toBe(true);
+    });
+    expect(screen.getByTestId("pin-thr-b").textContent).toBe("unpin");
+
+    act(() => {
+      wsManager.handleIncomingMessage(
+        JSON.stringify({
+          type: "thread-pane-action",
+          projectId: PERSONAL_PROJECT_ID,
+          threadId: "thr-a",
+          action: "pin",
+        }),
+      );
+    });
+    expect(screen.getByTestId("pin-thr-a").textContent).toBe("unpin");
+    expect(store.get(splitLayoutAtom)?.focusedPaneId).toBe("pane-2");
+    expect(screen.getByTestId("location").textContent).toBe(
+      threadPath("thr-b"),
+    );
+
+    act(() => {
+      wsManager.handleIncomingMessage(
+        JSON.stringify({
+          type: "thread-pane-action",
+          projectId: PERSONAL_PROJECT_ID,
+          threadId: "thr-a",
+          action: "unpin",
+        }),
+      );
+    });
+    expect(screen.getByTestId("pin-thr-a").textContent).toBe("pin");
+  });
+
+  it("keeps a pinned thread pane intact on in-pane thread links while still letting a pinned composer submit", async () => {
+    threadStore.set("thr-c", { archivedAt: null, deletedAt: null });
+    const store = renderSplitArea({
+      path: threadPath("thr-a"),
+      layout: twoPaneLayout("pane-1"),
+    });
+    await screen.findByTestId("pane-thr-a");
+    fireEvent.click(screen.getByTestId("pin-thr-a"));
+    await act(async () => {});
+    const threadPane = paneContextRenders.get("thr-a")?.at(-1);
+    if (threadPane === undefined || threadPane === null) {
+      throw new Error("Expected pane context for thr-a");
+    }
+
+    act(() =>
+      threadPane.navigateInPane({
+        projectId: PERSONAL_PROJECT_ID,
+        threadId: "thr-c",
+      }),
+    );
+
+    expect(await screen.findByTestId("pane-thr-c")).toBeTruthy();
+    expect(screen.getByTestId("pane-thr-a")).toBeTruthy();
+    expect(store.get(splitLayoutAtom)?.focusedPaneId).toBe("pane-2");
+  });
+
+  it("keeps all eight pinned panes intact and restores the URL when navigating to a ninth thread", async () => {
+    for (let index = 1; index <= 9; index += 1) {
+      threadStore.set(`thr-${index}`, { archivedAt: null, deletedAt: null });
+    }
+    const eightPinned: SplitLayout = {
+      root: {
+        type: "split",
+        dir: "row",
+        sizes: Array.from({ length: 8 }, () => 1 / 8),
+        children: Array.from({ length: 8 }, (_, index) => ({
+          type: "pane" as const,
+          paneId: `pane-${index + 1}`,
+          content: threadContent(`thr-${index + 1}`),
+          pinned: true,
+        })),
+      },
+      focusedPaneId: "pane-8",
+    };
+
+    const store = renderSplitArea({
+      path: threadPath("thr-8"),
+      layout: eightPinned,
+      externalTo: threadPath("thr-9"),
+    });
+    await screen.findByTestId("pane-thr-8");
+
+    fireEvent.click(screen.getByTestId("external-nav"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location").textContent).toBe(
+        threadPath("thr-8"),
+      );
+    });
+    expect(screen.queryByTestId("pane-thr-9")).toBeNull();
+    expect(listPanes(store.get(splitLayoutAtom)!.root)).toHaveLength(8);
+  });
 });

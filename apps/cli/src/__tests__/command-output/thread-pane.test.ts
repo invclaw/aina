@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  collectLogPayloads,
   runCommand,
   setupCommandOutputTestEnvironment,
   stubServerApi,
@@ -22,4 +23,28 @@ describe("bb thread pane command output", () => {
     ).rejects.toThrow();
     expect(paneAction).not.toHaveBeenCalled();
   });
+
+  it.each(["pin", "unpin", "toggle-pin"] as const)(
+    "sends the %s pane action and prints the result",
+    async (action) => {
+      const paneAction = vi.fn(async () => ({ delivered: 2 }));
+      stubServerApi({ "v1.threads.:id.pane-action.$post": paneAction });
+      const logSpy = vi.mocked(console.log);
+
+      await runCommand(
+        ["thread", "pane", action, "thr_explicit", "--json"],
+        register,
+      );
+
+      expect(paneAction).toHaveBeenCalledWith({
+        param: { id: "thr_explicit" },
+        json: { action },
+      });
+      expect(JSON.parse(collectLogPayloads(logSpy).join("\n"))).toEqual({
+        threadId: "thr_explicit",
+        action,
+        delivered: 2,
+      });
+    },
+  );
 });

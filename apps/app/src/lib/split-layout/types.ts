@@ -23,6 +23,7 @@ export interface PaneNode {
   type: "pane";
   paneId: string;
   content: PaneContent;
+  pinned?: boolean;
 }
 
 export interface SplitNode {

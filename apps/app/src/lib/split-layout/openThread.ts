@@ -1,11 +1,13 @@
+import type { Atom } from "jotai";
 import type { ThreadOpenSplit } from "@bb/server-contract";
 import { getThreadLocationPath } from "@/lib/route-paths";
 import { applyThreadOpenToLayout } from "@/views/thread-detail/splitThreadNavigation";
-import { splitLayoutAtom } from "./atoms";
+import { recentFocusedPaneIdsAtom, splitLayoutAtom } from "./atoms";
 import { findPaneByThread, type SplitLayout } from "./index";
+import { notifyAllPanesPinned } from "./pinnedNotice";
 
 interface SplitLayoutStore {
-  get(atom: typeof splitLayoutAtom): SplitLayout | null;
+  get<Value>(atom: Atom<Value>): Value;
   set(atom: typeof splitLayoutAtom, value: SplitLayout): void;
 }
 
@@ -69,7 +71,15 @@ export function openThread({
     layout,
     { projectId, threadId },
     split.zone,
+    { recentPaneIds: split.store.get(recentFocusedPaneIdsAtom) },
   );
+  if (
+    !alreadyOpen &&
+    findPaneByThread(next.root, projectId, threadId) === null
+  ) {
+    notifyAllPanesPinned();
+    return;
+  }
   if (next !== layout) {
     split.store.set(splitLayoutAtom, next);
   }

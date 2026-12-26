@@ -39,6 +39,7 @@ const paneNodeSchema: z.ZodType<PaneNode> = z
     type: z.literal("pane"),
     paneId: z.string().min(1),
     content: paneContentSchema,
+    pinned: z.boolean().optional(),
   })
   .strict();
 
@@ -110,6 +111,33 @@ const storedSplitLayoutSchema = z
   })
   .strict();
 
+function normalizeNodePinned(
+  node: LayoutNode,
+  allowPinned: boolean,
+): LayoutNode {
+  if (node.type === "pane") {
+    if (allowPinned && node.pinned === true) {
+      return {
+        type: "pane",
+        paneId: node.paneId,
+        content: node.content,
+        pinned: true,
+      };
+    }
+    return {
+      type: "pane",
+      paneId: node.paneId,
+      content: node.content,
+    };
+  }
+  return {
+    ...node,
+    children: node.children.map((child) =>
+      normalizeNodePinned(child, allowPinned),
+    ),
+  };
+}
+
 export function serializeSplitLayout(layout: SplitLayout): string {
   return JSON.stringify({ version: SPLIT_LAYOUT_SCHEMA_VERSION, layout });
 }
@@ -123,7 +151,14 @@ export function deserializeSplitLayout(
   try {
     const parsed: unknown = JSON.parse(storedValue);
     const result = storedSplitLayoutSchema.safeParse(parsed);
-    return result.success ? result.data.layout : null;
+    if (!result.success) {
+      return null;
+    }
+    const allowPinned = countPanes(result.data.layout.root) >= 2;
+    return {
+      ...result.data.layout,
+      root: normalizeNodePinned(result.data.layout.root, allowPinned),
+    };
   } catch {
     return null;
   }

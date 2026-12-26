@@ -37,10 +37,12 @@ export function registerPaneCommand(
   parent
     .command("pane")
     .description("Control an open thread pane in connected BB apps")
-    .usage("<maximize|restore|toggle|spotlight|clear-spotlight> [id] [options]")
+    .usage(
+      "<maximize|restore|toggle|spotlight|clear-spotlight|pin|unpin|toggle-pin> [id] [options]",
+    )
     .argument(
       "<action>",
-      "Pane action: maximize, restore, toggle, spotlight, or clear-spotlight",
+      "Pane action: maximize, restore, toggle, spotlight, clear-spotlight, pin, unpin, or toggle-pin",
     )
     .argument("[id]", "Thread ID. Omit inside a BB thread.")
     .option("--json", "Print machine-readable JSON output")

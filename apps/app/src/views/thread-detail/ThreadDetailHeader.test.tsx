@@ -350,6 +350,90 @@ describe("ThreadDetailHeader", () => {
     ).toBeNull();
   });
 
+  it("renders the pane pin toggle in split headers and hides it in single-pane headers", () => {
+    const onTogglePin = vi.fn();
+    render(
+      <TooltipProvider delayDuration={0}>
+        <PaneContext.Provider
+          value={{
+            ...PANE_CONTEXT,
+            isSplitPane: true,
+            isPinned: false,
+            onTogglePin,
+          }}
+        >
+          <ThreadDetailHeader
+            environmentId={null}
+            actionsMenu={null}
+            isSecondaryPanelOpen={false}
+            onToggleSecondaryPanel={vi.fn()}
+            thread={HEADER_THREAD}
+            threadTitle="Pinnable split"
+          />
+        </PaneContext.Provider>
+      </TooltipProvider>,
+    );
+
+    const pinButton = screen.getByRole("button", { name: "Pin pane" });
+    expect(pinButton.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(pinButton);
+    expect(onTogglePin).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    render(
+      <TooltipProvider delayDuration={0}>
+        <PaneContext.Provider
+          value={{
+            ...PANE_CONTEXT,
+            isSplitPane: true,
+            isPinned: true,
+            onTogglePin,
+          }}
+        >
+          <ThreadDetailHeader
+            environmentId={null}
+            actionsMenu={null}
+            isSecondaryPanelOpen={false}
+            onToggleSecondaryPanel={vi.fn()}
+            thread={HEADER_THREAD}
+            threadTitle="Pinnable split"
+          />
+        </PaneContext.Provider>
+      </TooltipProvider>,
+    );
+
+    const unpinButton = screen.getByRole("button", { name: "Unpin pane" });
+    expect(unpinButton.getAttribute("aria-pressed")).toBe("true");
+    expect(unpinButton.getAttribute("data-pinned")).toBe("true");
+
+    cleanup();
+    render(
+      <TooltipProvider delayDuration={0}>
+        <PaneContext.Provider
+          value={{
+            ...PANE_CONTEXT,
+            isSplitPane: false,
+            isPinned: false,
+            onTogglePin: null,
+          }}
+        >
+          <ThreadDetailHeader
+            environmentId={null}
+            actionsMenu={null}
+            isSecondaryPanelOpen={false}
+            onToggleSecondaryPanel={vi.fn()}
+            thread={HEADER_THREAD}
+            threadTitle="Single pane"
+          />
+        </PaneContext.Provider>
+      </TooltipProvider>,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: /Pin pane|Unpin pane/ }),
+    ).toBeNull();
+  });
+
   it("moves secondary controls into overflow for narrow split panes", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
       bottom: 40,

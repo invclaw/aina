@@ -1310,6 +1310,10 @@
   "lib-localhost-link-rewrite-description": {
     "description": "启用后，localhost 链接会自动重写为你访问 BB 时使用的主机名或 IP 地址。例如：{from} → {to}"
   },
+  "lib-split-layout-pinned-notice": {
+    "description": "取消固定或关闭一个分屏后再打开其他视图。",
+    "title": "所有分屏均已固定"
+  },
   "nav-rail-settings-button": {
     "settings": "设置"
   },
@@ -1341,6 +1345,7 @@
     "pane.focus.right": "聚焦当前窗格右侧的会话窗格。",
     "pane.focus.up": "聚焦当前窗格上方的会话窗格。",
     "pane.maximize.toggle": "最大化当前聚焦的会话窗格，或恢复其分屏布局。",
+    "pane.pin.toggle": "固定或取消固定当前聚焦的会话窗格，避免被侧边栏或会话导航覆盖。",
     "panel.close": "关闭当前活动的面板标签页或终端。",
     "panel.fullScreen.toggle": "将右侧面板全屏展开覆盖会话区，或恢复会话布局。",
     "panel.newTab": "在右侧辅助面板中打开新标签页。",
@@ -1405,6 +1410,7 @@
     "pane.focus.right": "聚焦右侧会话窗格",
     "pane.focus.up": "聚焦上方会话窗格",
     "pane.maximize.toggle": "最大化或还原当前会话窗格",
+    "pane.pin.toggle": "固定或取消固定当前会话窗格",
     "panel.close": "关闭面板标签页",
     "panel.fullScreen.toggle": "切换右侧面板全屏",
     "panel.newTab": "新建面板标签页",
@@ -1609,6 +1615,10 @@
     "moveTop": "移至上方",
     "paneArrangement": "窗格布局",
     "restoreSplit": "还原分屏"
+  },
+  "views-thread-detail-pane-pin-button": {
+    "pinPane": "固定窗格",
+    "unpinPane": "取消固定窗格"
   },
   "views-thread-detail-thread-detail-header": {
     "closePane": "关闭分屏",

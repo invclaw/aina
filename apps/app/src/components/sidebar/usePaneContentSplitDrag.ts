@@ -14,7 +14,9 @@ import { splitLayoutAtom } from "@/lib/split-layout/atoms";
 import { openPaneContentInSplit } from "@/lib/split-layout/openPaneContentInSplit";
 import {
   countPanes,
+  findPane,
   findPaneByContent,
+  isPanePinned,
   listPanes,
   MAX_PANES,
   replacePaneContent,
@@ -172,19 +174,36 @@ export function beginSidebarPaneContentSplitDrag({
             y,
             sidebarRightEdge,
           }),
-    decide: (_paneId, zone) => {
+    decide: (paneId, zone) => {
       const layout = store.get(splitLayoutAtom);
       if (layout === null || mentionsOnly) return null;
-      return decideThreadDrop({
+      const threadAlreadyOpen =
+        findPaneByContent(layout.root, content) !== null;
+      const targetPane = findPane(layout.root, paneId);
+      const targetPinned = targetPane !== null && isPanePinned(targetPane);
+      const decision = decideThreadDrop({
         zone,
-        threadAlreadyOpen: findPaneByContent(layout.root, content) !== null,
+        threadAlreadyOpen,
         atMaxPanes: countPanes(layout.root) >= MAX_PANES,
       });
+      if (!threadAlreadyOpen && targetPinned && decision.zone === "center") {
+        return null;
+      }
+      return decision;
     },
     onDrop: (target) => {
       const layout = store.get(splitLayoutAtom);
       if (layout === null) return;
       const existing = findPaneByContent(layout.root, content);
+      const targetPane = findPane(layout.root, target.paneId);
+      if (
+        existing === null &&
+        target.zone === "center" &&
+        targetPane !== null &&
+        isPanePinned(targetPane)
+      ) {
+        return;
+      }
       const next =
         existing !== null
           ? setFocus(layout, existing.paneId)

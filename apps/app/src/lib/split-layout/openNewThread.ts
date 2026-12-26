@@ -3,8 +3,9 @@ import { getRootComposeRoutePath } from "@/lib/route-paths";
 import { selectRootComposeProject } from "@/lib/root-compose-selection";
 import type { InitialPromptSeed } from "@/components/promptbox/mentions/initial-prompt-draft";
 import type { ThreadCreationPlacement } from "@/lib/thread-creation-placement";
-import { splitLayoutAtom } from "./atoms";
+import { recentFocusedPaneIdsAtom, splitLayoutAtom } from "./atoms";
 import { placePaneContentInSplit } from "./openPaneContentInSplit";
+import { notifyAllPanesPinned } from "./pinnedNotice";
 
 export interface NewThreadOptions {
   projectId?: string;
@@ -64,7 +65,13 @@ export function openNewThread({
   const layout =
     options.split === true && !isCompact ? store.get(splitLayoutAtom) : null;
   if (layout !== null) {
-    const placed = placePaneContentInSplit(layout, NEW_THREAD_CONTENT);
+    const placed = placePaneContentInSplit(layout, NEW_THREAD_CONTENT, {
+      recentPaneIds: store.get(recentFocusedPaneIdsAtom),
+    });
+    if (placed.blockedByPinned) {
+      notifyAllPanesPinned();
+      return;
+    }
     if (placed.layout !== layout) store.set(splitLayoutAtom, placed.layout);
     alreadyOpen = placed.alreadyOpen;
   }

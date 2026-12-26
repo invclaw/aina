@@ -5,11 +5,14 @@ import {
   findPane,
   findPaneByContent,
   findPaneByThread,
+  findReplaceablePane,
   isSamePaneContent,
   MAX_PANES,
   replacePaneContent,
   setFocus,
+  setPanePinned,
   splitPane,
+  togglePanePinned,
 } from "@/lib/split-layout";
 import { decideThreadDrop, type SplitZone } from "@/lib/split-drag";
 import type { PaneContent, SplitLayout } from "@/lib/split-layout";
@@ -135,6 +138,7 @@ export function paneContentForPathname(
 export function reconcileLayoutForContent(
   layout: SplitLayout | null,
   content: PaneContent,
+  options?: { recentPaneIds?: readonly string[] },
 ): SplitLayout {
   if (layout === null) {
     return createSinglePaneContentLayout(content);
@@ -152,7 +156,14 @@ export function reconcileLayoutForContent(
       ? withRouteState
       : setFocus(withRouteState, existing.paneId);
   }
-  return replacePaneContent(layout, layout.focusedPaneId, content);
+  const target = findReplaceablePane(layout, options?.recentPaneIds);
+  if (target !== null) {
+    return replacePaneContent(layout, target.paneId, content);
+  }
+  if (countPanes(layout.root) < MAX_PANES) {
+    return splitPane(layout, layout.focusedPaneId, "right", content);
+  }
+  return layout;
 }
 
 export function replaceOriginPaneContent(
@@ -184,6 +195,7 @@ export function applyThreadOpenToLayout(
   layout: SplitLayout | null,
   thread: ThreadRoutePathArgs,
   split: ThreadOpenSplit,
+  options?: { recentPaneIds?: readonly string[] },
 ): SplitLayout {
   if (layout === null) {
     return createSinglePaneLayout(thread);
@@ -204,9 +216,17 @@ export function applyThreadOpenToLayout(
       : setFocus(layout, existing.paneId);
   }
   const content = threadPaneContent(thread);
-  return decision.zone === "center"
-    ? replacePaneContent(layout, layout.focusedPaneId, content)
-    : splitPane(layout, layout.focusedPaneId, decision.zone, content);
+  if (decision.zone !== "center") {
+    return splitPane(layout, layout.focusedPaneId, decision.zone, content);
+  }
+  const target = findReplaceablePane(layout, options?.recentPaneIds);
+  if (target !== null) {
+    return replacePaneContent(layout, target.paneId, content);
+  }
+  if (countPanes(layout.root) < MAX_PANES) {
+    return splitPane(layout, layout.focusedPaneId, "right", content);
+  }
+  return layout;
 }
 
 interface ThreadPaneActionLayoutResult {
@@ -224,6 +244,16 @@ export function applyThreadPaneActionToLayout(
   const pane = findPaneByThread(layout.root, thread.projectId, thread.threadId);
   if (pane === null || countPanes(layout.root) < 2) {
     return { layout, maximizedPaneId, dimInactiveSplits: null };
+  }
+  if (action === "pin" || action === "unpin" || action === "toggle-pin") {
+    return {
+      layout:
+        action === "toggle-pin"
+          ? togglePanePinned(layout, pane.paneId)
+          : setPanePinned(layout, pane.paneId, action === "pin"),
+      maximizedPaneId,
+      dimInactiveSplits: null,
+    };
   }
   if (action === "spotlight" || action === "clear-spotlight") {
     return {

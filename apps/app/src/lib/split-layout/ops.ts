@@ -196,6 +196,77 @@ export function splitPane(
   };
 }
 
+export function isPanePinned(pane: PaneNode): boolean {
+  return pane.pinned === true;
+}
+
+function withPanePinned(pane: PaneNode, pinned: boolean): PaneNode {
+  if (pinned) {
+    return pane.pinned === true ? pane : { ...pane, pinned: true };
+  }
+  if (pane.pinned === undefined) {
+    return pane;
+  }
+  return {
+    type: "pane",
+    paneId: pane.paneId,
+    content: pane.content,
+  };
+}
+
+export function findReplaceablePane(
+  layout: SplitLayout,
+  recentPaneIds: readonly string[] = [],
+): PaneNode | null {
+  const panes = listPanes(layout.root);
+  if (panes.length < 2) {
+    return panes[0] ?? null;
+  }
+  const focused = findPane(layout.root, layout.focusedPaneId);
+  if (focused !== null && !isPanePinned(focused)) {
+    return focused;
+  }
+  for (const candidateId of recentPaneIds) {
+    const candidate = findPane(layout.root, candidateId);
+    if (candidate !== null && !isPanePinned(candidate)) {
+      return candidate;
+    }
+  }
+  return panes.find((pane) => !isPanePinned(pane)) ?? null;
+}
+
+export function setPanePinned(
+  layout: SplitLayout,
+  paneId: string,
+  pinned: boolean,
+): SplitLayout {
+  const pane = findPane(layout.root, paneId);
+  if (pane === null) {
+    return layout;
+  }
+  if (pinned && countPanes(layout.root) < 2) {
+    return layout;
+  }
+  if (isPanePinned(pane) === pinned) {
+    return layout;
+  }
+  return {
+    ...layout,
+    root: replacePaneNode(layout.root, paneId, withPanePinned(pane, pinned)),
+  };
+}
+
+export function togglePanePinned(
+  layout: SplitLayout,
+  paneId: string,
+): SplitLayout {
+  const pane = findPane(layout.root, paneId);
+  if (pane === null) {
+    return layout;
+  }
+  return setPanePinned(layout, paneId, !isPanePinned(pane));
+}
+
 export function replacePaneContent(
   layout: SplitLayout,
   paneId: string,
@@ -205,8 +276,12 @@ export function replacePaneContent(
   if (pane === null) {
     return layout;
   }
+  const nextPane =
+    countPanes(layout.root) < 2
+      ? withPanePinned({ ...pane, content }, false)
+      : { ...pane, content };
   return {
-    root: replacePaneNode(layout.root, paneId, { ...pane, content }),
+    root: replacePaneNode(layout.root, paneId, nextPane),
     focusedPaneId: paneId,
   };
 }
@@ -272,10 +347,14 @@ export function removePane(layout: SplitLayout, paneId: string): SplitLayout {
     return layout;
   }
   const panesAfter = listPanes(result.node);
+  const nextRoot =
+    panesAfter.length === 1 && result.node.type === "pane"
+      ? withPanePinned(result.node, false)
+      : result.node;
   const fallbackPane =
     panesAfter[Math.min(removedIndex, panesAfter.length - 1)];
   return {
-    root: result.node,
+    root: nextRoot,
     focusedPaneId:
       layout.focusedPaneId === paneId && fallbackPane !== undefined
         ? fallbackPane.paneId
@@ -319,15 +398,29 @@ export function swapPanes(
   if (pane === null || targetPane === null) {
     return layout;
   }
-  const withFirstSwap = replacePaneNode(layout.root, paneId, {
-    ...pane,
-    content: targetPane.content,
-  });
+  const withFirstSwap = replacePaneNode(
+    layout.root,
+    paneId,
+    withPanePinned(
+      {
+        ...pane,
+        content: targetPane.content,
+      },
+      isPanePinned(targetPane),
+    ),
+  );
   return {
-    root: replacePaneNode(withFirstSwap, targetPaneId, {
-      ...targetPane,
-      content: pane.content,
-    }),
+    root: replacePaneNode(
+      withFirstSwap,
+      targetPaneId,
+      withPanePinned(
+        {
+          ...targetPane,
+          content: pane.content,
+        },
+        isPanePinned(pane),
+      ),
+    ),
     focusedPaneId: targetPaneId,
   };
 }

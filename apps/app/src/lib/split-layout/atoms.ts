@@ -6,7 +6,7 @@ import {
   type SyncStorage,
 } from "@/lib/browser-storage";
 import type { ThreadRoutePathArgs } from "@/lib/route-paths";
-import { countPanes, findPane, listPanes, removePane } from "./ops";
+import { countPanes, findPane, listPanes, MAX_PANES, removePane } from "./ops";
 import {
   deserializeSplitLayout,
   serializeSplitLayout,
@@ -55,6 +55,28 @@ export const dimInactiveSplitsAtom = createBooleanPreferenceAtom(
   DIM_INACTIVE_SPLITS_STORAGE_KEY,
   true,
 );
+
+export const recentFocusedPaneIdsAtom = atom<readonly string[]>([]);
+
+export function appendRecentFocusedPaneId(
+  recentPaneIds: readonly string[],
+  paneId: string,
+  validPaneIds?: ReadonlySet<string>,
+): readonly string[] {
+  const filtered = recentPaneIds.filter(
+    (candidate) =>
+      candidate !== paneId &&
+      (validPaneIds === undefined || validPaneIds.has(candidate)),
+  );
+  const next = [paneId, ...filtered].slice(0, MAX_PANES);
+  if (
+    next.length === recentPaneIds.length &&
+    next.every((candidate, index) => candidate === recentPaneIds[index])
+  ) {
+    return recentPaneIds;
+  }
+  return next;
+}
 
 export interface ClosePanesForThreadsResult {
   removedAny: boolean;

@@ -256,4 +256,22 @@ describe("Top list", () => {
       { method: "setVisible", itemId: DOCS.id, isVisible: false },
     ]);
   });
+
+  it("offers Open in split in the New thread menu when split navigation is available", async () => {
+    const view = renderTopList([NEW_THREAD]);
+
+    fireEvent.contextMenu(
+      screen.getByRole("button", { name: "New thread (⌘N)" }),
+    );
+    const menu = await screen.findByRole("menu", {
+      name: "New thread options",
+    });
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Open in split" }),
+    );
+
+    expect(view.inspection.sidebarNavigationCalls).toEqual([
+      { method: "activate", itemId: NEW_THREAD.id, target: "split" },
+    ]);
+  });
 });

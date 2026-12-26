@@ -1310,6 +1310,10 @@
   "lib-localhost-link-rewrite-description": {
     "description": "啟用後，localhost 連結會自動改寫為你開啟 BB 時使用的主機名稱或 IP 位址。例如：{from} → {to}"
   },
+  "lib-split-layout-pinned-notice": {
+    "description": "取消釘選或關閉一個分割窗格後再開啟其他檢視。",
+    "title": "所有分割窗格均已釘選"
+  },
   "nav-rail-settings-button": {
     "settings": "設定"
   },
@@ -1341,6 +1345,7 @@
     "pane.focus.right": "聚焦目前窗格右側的對話窗格。",
     "pane.focus.up": "聚焦目前窗格上方的對話窗格。",
     "pane.maximize.toggle": "最大化目前聚焦的對話窗格，或還原其分割版面配置。",
+    "pane.pin.toggle": "釘選或取消釘選目前聚焦的對話窗格，避免被側邊欄或對話導覽覆蓋。",
     "panel.close": "關閉目前作用中的面板分頁或終端機。",
     "panel.fullScreen.toggle": "將右側面板全螢幕展開覆蓋對話區，或還原對話版面配置。",
     "panel.newTab": "在右側輔助面板中開啟新分頁。",
@@ -1405,6 +1410,7 @@
     "pane.focus.right": "聚焦右側對話窗格",
     "pane.focus.up": "聚焦上方對話窗格",
     "pane.maximize.toggle": "最大化或還原目前對話窗格",
+    "pane.pin.toggle": "釘選或取消釘選目前對話窗格",
     "panel.close": "關閉面板分頁",
     "panel.fullScreen.toggle": "切換右側面板全螢幕",
     "panel.newTab": "新增面板分頁",
@@ -1609,6 +1615,10 @@
     "moveTop": "移至上方",
     "paneArrangement": "窗格排列",
     "restoreSplit": "還原分割窗格"
+  },
+  "views-thread-detail-pane-pin-button": {
+    "pinPane": "釘選窗格",
+    "unpinPane": "取消釘選窗格"
   },
   "views-thread-detail-thread-detail-header": {
     "closePane": "關閉分割窗格",

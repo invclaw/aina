@@ -297,7 +297,7 @@ bb settings keyboard reset [command] [--platform mac|windows|linux]
 
 `keyboard list` prints core command ids with their effective bindings, plus
 every saved override; examples include `panel.previousTab` / `panel.nextTab`,
-`pane.focus.left|right|up|down`, `pane.maximize.toggle`, and the initially
+`pane.focus.left|right|up|down`, `pane.maximize.toggle`, `pane.pin.toggle`, and the initially
 unbound `panel.fullScreen.toggle`. A focused terminal keeps the keys a shell
 reads: keys without Ctrl, Alt or Cmd (Escape, Enter, arrows, typing) and plain
 Ctrl+letter, Ctrl+Space, Ctrl+[, Ctrl+], Ctrl+\ and Ctrl+/. Every other bound

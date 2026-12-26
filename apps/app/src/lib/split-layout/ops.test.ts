@@ -4,14 +4,18 @@ import {
   countPanes,
   findPane,
   findPaneByThread,
+  findReplaceablePane,
+  isPanePinned,
   listPanes,
   movePane,
   removePane,
   replacePaneContent,
   resizeSplit,
   setFocus,
+  setPanePinned,
   splitPane,
   swapPanes,
+  togglePanePinned,
 } from "./ops";
 import type { PaneContent, PaneNode, SplitLayout } from "./types";
 
@@ -227,5 +231,54 @@ describe("split layout operations", () => {
     expect(high.root.sizes.reduce((sum, size) => sum + size, 0)).toBe(1);
     expect(resizeSplit(high, [], 1, 0.5)).toBe(high);
     expect(resizeSplit(high, [0], 0, 0.5)).toBe(high);
+  });
+
+  it("pins and unpins split panes, preserves pin on swap, and clears pin when collapsing to one pane", () => {
+    const lone = singlePaneLayout();
+    expect(setPanePinned(lone, "pane-1", true)).toBe(lone);
+
+    const two = splitPane(lone, "pane-1", "right", threadContent("thread-2"));
+    const pinned = setPanePinned(two, "pane-2", true);
+    expect(isPanePinned(findPane(pinned.root, "pane-2")!)).toBe(true);
+    expect(isPanePinned(findPane(pinned.root, "pane-1")!)).toBe(false);
+    expect(setPanePinned(pinned, "pane-2", true)).toBe(pinned);
+
+    const swapped = swapPanes(pinned, "pane-2", "pane-1");
+    expect(findPane(swapped.root, "pane-1")?.content).toEqual(
+      threadContent("thread-2"),
+    );
+    expect(isPanePinned(findPane(swapped.root, "pane-1")!)).toBe(true);
+    expect(isPanePinned(findPane(swapped.root, "pane-2")!)).toBe(false);
+
+    const collapsed = removePane(swapped, "pane-2");
+    expect(countPanes(collapsed.root)).toBe(1);
+    expect(isPanePinned(findPane(collapsed.root, "pane-1")!)).toBe(false);
+    expect("pinned" in findPane(collapsed.root, "pane-1")!).toBe(false);
+
+    const unpinned = togglePanePinned(pinned, "pane-2");
+    expect(isPanePinned(findPane(unpinned.root, "pane-2")!)).toBe(false);
+    expect("pinned" in findPane(unpinned.root, "pane-2")!).toBe(false);
+  });
+
+  it("picks the most recently focused unpinned pane before falling back", () => {
+    let three = layoutAtPaneCount(3);
+    three = setPanePinned(three, "pane-3", true);
+
+    expect(
+      findReplaceablePane(three, ["pane-3", "pane-2", "pane-1"])?.paneId,
+    ).toBe("pane-2");
+    expect(
+      findReplaceablePane(three, ["pane-3", "pane-1", "pane-2"])?.paneId,
+    ).toBe("pane-1");
+    expect(findReplaceablePane(three)?.paneId).toBe("pane-1");
+
+    const allPinned = setPanePinned(
+      setPanePinned(three, "pane-1", true),
+      "pane-2",
+      true,
+    );
+    expect(
+      findReplaceablePane(allPinned, ["pane-3", "pane-2", "pane-1"]),
+    ).toBeNull();
   });
 });

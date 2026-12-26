@@ -109,6 +109,71 @@ describe("split layout persistence", () => {
     );
   });
 
+  it("round-trips pinned split panes and strips stale pin state on single-pane layouts", () => {
+    const pinnedLayout: SplitLayout = {
+      root: {
+        type: "split",
+        dir: "row",
+        sizes: [0.5, 0.5],
+        children: [
+          {
+            type: "pane",
+            paneId: "pane-1",
+            content: {
+              kind: "thread",
+              projectId: "project-1",
+              threadId: "thread-1",
+            },
+            pinned: true,
+          },
+          {
+            type: "pane",
+            paneId: "pane-2",
+            content: {
+              kind: "thread",
+              projectId: "project-2",
+              threadId: "thread-2",
+            },
+          },
+        ],
+      },
+      focusedPaneId: "pane-1",
+    };
+
+    expect(deserializeSplitLayout(serializeSplitLayout(pinnedLayout))).toEqual(
+      pinnedLayout,
+    );
+
+    const staleSingle: SplitLayout = {
+      root: {
+        type: "pane",
+        paneId: "pane-1",
+        content: {
+          kind: "thread",
+          projectId: "project-1",
+          threadId: "thread-1",
+        },
+        pinned: true,
+      },
+      focusedPaneId: "pane-1",
+    };
+    const restoredSingle = deserializeSplitLayout(
+      serializeSplitLayout(staleSingle),
+    );
+    expect(restoredSingle).toEqual({
+      root: {
+        type: "pane",
+        paneId: "pane-1",
+        content: {
+          kind: "thread",
+          projectId: "project-1",
+          threadId: "thread-1",
+        },
+      },
+      focusedPaneId: "pane-1",
+    });
+  });
+
   it("rejects malformed JSON, unknown versions, and invalid layout invariants", () => {
     expect(deserializeSplitLayout(null)).toBeNull();
     expect(deserializeSplitLayout("not json")).toBeNull();

@@ -32,14 +32,19 @@ import { useThread } from "@/hooks/queries/thread-queries";
 import { useIsSidebarFramed } from "@/components/ui/sidebar.js";
 import { useSplitWorkspaceActive } from "@/hooks/useSplitWorkspaceActive";
 import {
+  appendRecentFocusedPaneId,
   dimInactiveSplitsAtom,
   maximizedPaneIdAtom,
+  recentFocusedPaneIdsAtom,
   splitLayoutAtom,
 } from "@/lib/split-layout/atoms";
 import {
   computePaneRects,
   countPanes,
   findPane,
+  findPaneByContent,
+  isPanePinned,
+  isSamePaneContent,
   listPanes,
   movePane,
   removePane,
@@ -47,7 +52,9 @@ import {
   resizeSplit,
   setFocus,
   swapPanes,
+  togglePanePinned,
 } from "@/lib/split-layout";
+import { notifyAllPanesPinned } from "@/lib/split-layout/pinnedNotice";
 import {
   createSplitResizeFlexPair,
   createSplitResizeSnapSession,
@@ -118,6 +125,7 @@ import {
   CONTEXT_SELECTION_SURFACE_CLASS,
 } from "@bb/shared-ui/context-selection";
 import { PaneMaximizeButton } from "./PaneMaximizeButton";
+import { PanePinButton } from "./PanePinButton";
 import { wsManager } from "@/lib/ws";
 import { useImmediateRouteNavigate } from "@/components/ui/app-route-anchor";
 import { PluginDetailOpenerBoundary } from "@/components/plugin/plugin-detail-opener";
@@ -349,6 +357,7 @@ function SplitThreadAreaContent({ routeContent }: SplitThreadAreaProps) {
   const navigate = useImmediateRouteNavigate();
   const store = useStore();
   const [storedLayout, setLayout] = useAtom(splitLayoutAtom);
+  const recentPaneIds = useAtomValue(recentFocusedPaneIdsAtom);
   const dimsInactiveSplits = useAtomValue(dimInactiveSplitsAtom);
   const [maximizedPaneId, setMaximizedPaneIdAtom] =
     useAtom(maximizedPaneIdAtom);
@@ -377,7 +386,9 @@ function SplitThreadAreaContent({ routeContent }: SplitThreadAreaProps) {
       const next = {
         content: currentContent,
         from: storedLayout,
-        layout: reconcileLayoutForContent(storedLayout, currentContent),
+        layout: reconcileLayoutForContent(storedLayout, currentContent, {
+          recentPaneIds,
+        }),
       };
       setReconciliation(next);
       layout = next.layout;
@@ -390,10 +401,39 @@ function SplitThreadAreaContent({ routeContent }: SplitThreadAreaProps) {
     if (reconciliation === null) {
       return;
     }
-    setLayout((previous) =>
-      reconcileLayoutForContent(previous, reconciliation.content),
+    const previous = store.get(splitLayoutAtom);
+    const next = reconcileLayoutForContent(previous, reconciliation.content, {
+      recentPaneIds: store.get(recentFocusedPaneIdsAtom),
+    });
+    if (next !== previous) {
+      store.set(splitLayoutAtom, next);
+    }
+    if (findPaneByContent(next.root, reconciliation.content) === null) {
+      notifyAllPanesPinned();
+      const fallbackRoute = focusedPaneRoute(next);
+      if (fallbackRoute !== null) {
+        navigate(fallbackRoute, { replace: true });
+      }
+    }
+  }, [navigate, reconciliation, store]);
+
+  useEffect(() => {
+    if (storedLayout === null) {
+      return;
+    }
+    const validIds = new Set(
+      listPanes(storedLayout.root).map((pane) => pane.paneId),
     );
-  }, [reconciliation, setLayout]);
+    const previous = store.get(recentFocusedPaneIdsAtom);
+    const next = appendRecentFocusedPaneId(
+      previous,
+      storedLayout.focusedPaneId,
+      validIds,
+    );
+    if (next !== previous) {
+      store.set(recentFocusedPaneIdsAtom, next);
+    }
+  }, [store, storedLayout]);
   const panes = layout === null ? [] : listPanes(layout.root);
   const isSplitActive = splitWorkspaceActive && panes.length > 1;
   const maximizedPane =
@@ -435,9 +475,11 @@ function SplitThreadAreaContent({ routeContent }: SplitThreadAreaProps) {
         );
         if (next.layout !== current) {
           store.set(splitLayoutAtom, next.layout);
-          const route = focusedPaneRoute(next.layout);
-          if (route !== null) {
-            navigate(route, { replace: true });
+          if (next.layout.focusedPaneId !== current.focusedPaneId) {
+            const route = focusedPaneRoute(next.layout);
+            if (route !== null) {
+              navigate(route, { replace: true });
+            }
           }
         }
         if (next.maximizedPaneId !== previousMaximizedPaneId) {
@@ -477,11 +519,39 @@ function SplitThreadAreaContent({ routeContent }: SplitThreadAreaProps) {
     (paneId, originContent, thread) => {
       const current = store.get(splitLayoutAtom);
       if (current === null) return;
+      const originPane = findPane(current.root, paneId);
+      if (
+        originPane === null ||
+        !isSamePaneContent(originPane.content, originContent)
+      ) {
+        return;
+      }
+      const targetContent = threadPaneContent(thread);
+      if (
+        originContent.kind !== "new-thread" &&
+        countPanes(current.root) >= 2 &&
+        isPanePinned(originPane)
+      ) {
+        const next = reconcileLayoutForContent(current, targetContent, {
+          recentPaneIds: store.get(recentFocusedPaneIdsAtom),
+        });
+        if (findPaneByContent(next.root, targetContent) === null) {
+          notifyAllPanesPinned();
+          return;
+        }
+        if (next !== current) {
+          store.set(splitLayoutAtom, next);
+        }
+        if (workspaceMountedRef.current) {
+          navigate(getThreadLocationPath(thread));
+        }
+        return;
+      }
       const next = replaceOriginPaneContent(
         current,
         paneId,
         originContent,
-        threadPaneContent(thread),
+        targetContent,
       );
       if (next === null) return;
       store.set(splitLayoutAtom, next);
@@ -522,6 +592,12 @@ function SplitThreadAreaContent({ routeContent }: SplitThreadAreaProps) {
       }
       const pane = findPane(current.root, paneId);
       store.set(splitLayoutAtom, setFocus(current, paneId));
+      const validIds = new Set(listPanes(current.root).map((p) => p.paneId));
+      const recent = store.get(recentFocusedPaneIdsAtom);
+      const nextRecent = appendRecentFocusedPaneId(recent, paneId, validIds);
+      if (nextRecent !== recent) {
+        store.set(recentFocusedPaneIdsAtom, nextRecent);
+      }
       if (store.get(maximizedPaneIdAtom) !== null) {
         setMaximizedPaneId(paneId);
       }
@@ -583,6 +659,20 @@ function SplitThreadAreaContent({ routeContent }: SplitThreadAreaProps) {
       setMaximizedPaneId((previous) => (previous === paneId ? null : paneId));
     },
     [navigate, setMaximizedPaneId, store],
+  );
+
+  const togglePinPane = useCallback(
+    (paneId: string) => {
+      const current = store.get(splitLayoutAtom);
+      if (current === null || countPanes(current.root) < 2) {
+        return;
+      }
+      const next = togglePanePinned(current, paneId);
+      if (next !== current) {
+        store.set(splitLayoutAtom, next);
+      }
+    },
+    [store],
   );
 
   const movePaneToSide = useCallback(
@@ -750,6 +840,7 @@ function SplitThreadAreaContent({ routeContent }: SplitThreadAreaProps) {
       maximizedPaneId={effectiveMaximizedPaneId}
       panes={panes}
       toggleMaximizePane={toggleMaximizePane}
+      togglePinPane={togglePinPane}
     />
   ) : null;
 
@@ -776,6 +867,8 @@ function SplitThreadAreaContent({ routeContent }: SplitThreadAreaProps) {
           }
           isMaximized={false}
           onToggleMaximizePane={null}
+          isPinned={false}
+          onTogglePinPane={null}
           isBoundedPane={false}
           isTopRow
           ownsWindowTopLeft
@@ -815,6 +908,7 @@ function SplitThreadAreaContent({ routeContent }: SplitThreadAreaProps) {
             onFocusWithinPane={focusPane}
             onClosePane={closePane}
             onToggleMaximizePane={toggleMaximizePane}
+            onTogglePinPane={togglePinPane}
             onMovePaneToSide={movePaneToSide}
             onResize={resize}
             onNavigateInPane={navigateInPane}
@@ -835,6 +929,7 @@ interface SplitPaneCommandHandlersProps {
   maximizedPaneId: string | null;
   panes: readonly PaneNode[];
   toggleMaximizePane: (paneId: string) => void;
+  togglePinPane: (paneId: string) => void;
 }
 
 function SplitPaneCommandHandlers({
@@ -845,6 +940,7 @@ function SplitPaneCommandHandlers({
   maximizedPaneId,
   panes,
   toggleMaximizePane,
+  togglePinPane,
 }: SplitPaneCommandHandlersProps) {
   useAppCommandContext("splitActive", isSplitActive);
   const directionalTargets = useMemo(
@@ -898,6 +994,11 @@ function SplitPaneCommandHandlers({
     toggleMaximizePane(maximizedPaneId ?? layout.focusedPaneId);
     return true;
   });
+  useAppCommandHandler("pane.pin.toggle", () => {
+    if (!isSplitActive) return false;
+    togglePinPane(maximizedPaneId ?? layout.focusedPaneId);
+    return true;
+  });
   return null;
 }
 
@@ -916,6 +1017,7 @@ interface SplitTreeProps {
   onFocusWithinPane: (paneId: string) => void;
   onClosePane: (paneId: string) => void;
   onToggleMaximizePane: (paneId: string) => void;
+  onTogglePinPane: (paneId: string) => void;
   onMovePaneToSide: (paneId: string, side: SplitSide) => void;
   onResize: (
     splitPath: SplitPath,
@@ -942,6 +1044,7 @@ function SplitTree(props: SplitTreeProps) {
   if (node.type === "pane") {
     const isFocused = node.paneId === focusedPaneId;
     const isMaximized = node.paneId === props.maximizedPaneId;
+    const isPinned = isPanePinned(node);
     const isHiddenByMaximize = props.maximizedPaneId !== null && !isMaximized;
     return (
       <div
@@ -963,6 +1066,7 @@ function SplitTree(props: SplitTreeProps) {
         data-split-pane-id={node.paneId}
         data-focused={isFocused ? "true" : "false"}
         data-maximized={isMaximized ? "true" : undefined}
+        data-pinned={isPinned ? "true" : undefined}
       >
         {node.content.kind === "thread" ? (
           <PaneStaleWatcher
@@ -982,6 +1086,8 @@ function SplitTree(props: SplitTreeProps) {
           onClosePane={props.onClosePane}
           isMaximized={isMaximized}
           onToggleMaximizePane={props.onToggleMaximizePane}
+          isPinned={isPinned}
+          onTogglePinPane={props.onTogglePinPane}
           onMovePaneToSide={props.onMovePaneToSide}
           isBoundedPane
           isTopRow={isMaximized || isTopRow}
@@ -1066,6 +1172,8 @@ interface WorkspacePaneContentProps {
   onClosePane: ((paneId: string) => void) | null;
   isMaximized: boolean;
   onToggleMaximizePane: ((paneId: string) => void) | null;
+  isPinned: boolean;
+  onTogglePinPane: ((paneId: string) => void) | null;
   onMovePaneToSide?: (paneId: string, side: SplitSide) => void;
   isBoundedPane: boolean;
   isTopRow: boolean;
@@ -1085,6 +1193,8 @@ const WorkspacePaneContent = memo(function WorkspacePaneContent({
   onClosePane,
   isMaximized,
   onToggleMaximizePane,
+  isPinned,
+  onTogglePinPane,
   onMovePaneToSide,
   isBoundedPane,
   isTopRow,
@@ -1100,6 +1210,10 @@ const WorkspacePaneContent = memo(function WorkspacePaneContent({
     () =>
       onToggleMaximizePane === null ? null : () => onToggleMaximizePane(paneId),
     [onToggleMaximizePane, paneId],
+  );
+  const onTogglePin = useMemo(
+    () => (onTogglePinPane === null ? null : () => onTogglePinPane(paneId)),
+    [onTogglePinPane, paneId],
   );
   const onMoveToSide = useMemo(
     () =>
@@ -1140,6 +1254,8 @@ const WorkspacePaneContent = memo(function WorkspacePaneContent({
       onRequestClose,
       isMaximized,
       onToggleMaximize,
+      isPinned,
+      onTogglePin,
       onMoveToSide,
       isBoundedPane,
       isTopRow,
@@ -1158,6 +1274,8 @@ const WorkspacePaneContent = memo(function WorkspacePaneContent({
       onRequestClose,
       isMaximized,
       onToggleMaximize,
+      isPinned,
+      onTogglePin,
       onMoveToSide,
       paneId,
       reservesWindowPanelToggle,
@@ -1354,6 +1472,7 @@ function NonThreadPaneContent({
   };
   const paneActions = (
     <>
+      <PanePinButton />
       <PaneMaximizeButton />
       {onRequestClose ? (
         <Button

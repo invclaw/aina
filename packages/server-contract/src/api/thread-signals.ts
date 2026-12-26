@@ -35,6 +35,9 @@ export const threadPaneActionSchema = z.enum([
   "toggle",
   "spotlight",
   "clear-spotlight",
+  "pin",
+  "unpin",
+  "toggle-pin",
 ]);
 
 export const threadPaneActionSignalLenientSchema = z.object({

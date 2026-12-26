@@ -221,6 +221,11 @@ export const APP_COMMAND_GROUPS: readonly AppCommandGroup[] = [
         "Maximize the focused chat pane or restore its split layout.",
       ),
       command(
+        "pane.pin.toggle",
+        "Pin or unpin focused chat pane",
+        "Keep the focused chat pane from being replaced by sidebar or thread navigation.",
+      ),
+      command(
         "pane.close",
         "Close focused chat pane",
         "Close the focused chat pane when more than one is open.",

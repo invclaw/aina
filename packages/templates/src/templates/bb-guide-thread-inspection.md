@@ -179,20 +179,26 @@ Opening threads and files in the app:
   bb thread open <thread-id> [path]        Open a thread, optionally with a panel file
     --line <number>                        Line number to focus
     --split <placement>                    right, down, left, top, or replace (default)
-  bb thread pane <action> [thread-id]      Maximize, restore, toggle, spotlight, or clear spotlight
+  bb thread pane <action> [thread-id]      Maximize, restore, toggle, spotlight, clear-spotlight, pin, unpin, or toggle-pin
 
   Inside a BB thread, BB_THREAD_ID selects the current thread automatically and
   the thread ID argument is omitted for file-only opens. Outside a BB thread,
   pass the thread ID as the first argument. A thread already open in a pane is focused instead of
   duplicated. Edge placement creates panes through the eighth pane; at eight
-  panes, it replaces the focused pane.
+  panes, it replaces the focused pane (or another unpinned pane if the focused
+  pane is pinned).
   Pane actions broadcast to connected BB app windows and affect the matching
   already-open pane without changing its split tree, and report how many
   clients received the action (SDK: `threads.paneAction({ threadId, action })`).
   Spotlight focuses that
   pane and dims the others; clear-spotlight focuses it and removes split dimming.
+  Pin, unpin, and toggle-pin mark a split pane so ordinary navigation (sidebar
+  clicks, New thread, or thread links) leaves it in place instead of replacing
+  it; when every open pane is pinned and fewer than eight panes are open,
+  navigation opens a new split to the right instead.
   The app command `pane.maximize.toggle` (default `Mod+Shift+E`) maximizes or
-  restores the focused split pane and can be rebound with `bb settings keyboard set`.
+  restores the focused split pane, and `pane.pin.toggle` (initially unbound)
+  pins or unpins it; both can be bound with `bb settings keyboard set`.
   Paths can be thread-relative folder paths or absolute paths. Absolute
   paths inside the target thread's folder open as folder files, absolute
   paths under BB_THREAD_STORAGE open as thread-storage files for the current

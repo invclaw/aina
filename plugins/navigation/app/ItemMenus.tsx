@@ -62,23 +62,19 @@ function SidebarNavigationItemMenuItems({
   const isPluginItem = item.pluginId !== null;
   return (
     <>
-      {isPluginItem ? (
-        <>
-          {canOpenInSplit ? (
-            <Item
-              onSelect={() => actions.activate(item.id, { target: "split" })}
-            >
-              <Icon name="Columns2" aria-hidden="true" />
-              {t("openInSplit")}
-            </Item>
-          ) : null}
-          <Item onSelect={() => actions.openDetails(item.id)}>
-            <Icon name="Info" aria-hidden="true" />
-            {t("viewDetails")}
-          </Item>
-          <Separator />
-        </>
+      {canOpenInSplit ? (
+        <Item onSelect={() => actions.activate(item.id, { target: "split" })}>
+          <Icon name="Columns2" aria-hidden="true" />
+          {t("openInSplit")}
+        </Item>
       ) : null}
+      {isPluginItem ? (
+        <Item onSelect={() => actions.openDetails(item.id)}>
+          <Icon name="Info" aria-hidden="true" />
+          {t("viewDetails")}
+        </Item>
+      ) : null}
+      {canOpenInSplit || isPluginItem ? <Separator /> : null}
       <Item onSelect={() => actions.setVisible(item.id, false)}>
         <Icon name="EyeOff" aria-hidden="true" />
         {surface === "rail" ? t("hideFromRail") : t("hideFromSidebar")}

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  findPane,
   findPaneByContent,
   findPaneByThread,
+  isPanePinned,
   listPanes,
   MAX_PANES,
+  setPanePinned,
   splitPane,
 } from "@/lib/split-layout";
 import type { SplitLayout } from "@/lib/split-layout";
@@ -108,6 +111,85 @@ describe("mixed page navigation", () => {
 
     expect(paneContentRoute(content)).toBe("/plugins/evil/panel/x/settings");
   });
+
+  it("replaces the most recently focused unpinned pane when the focused pane is pinned", () => {
+    const three = splitPane(twoPaneLayout(), "pane-2", "right", {
+      kind: "thread",
+      projectId: "p1",
+      threadId: "thread-3",
+    });
+    const pinnedFocus = setPanePinned(three, "pane-3", true);
+
+    const after = reconcileLayoutForContent(
+      pinnedFocus,
+      { kind: "new-thread" },
+      { recentPaneIds: ["pane-3", "pane-1", "pane-2"] },
+    );
+
+    expect(listPanes(after.root)).toHaveLength(3);
+    expect(findPaneByThread(after.root, "p1", "thread-3")?.paneId).toBe(
+      "pane-3",
+    );
+    expect(isPanePinned(findPane(after.root, "pane-3")!)).toBe(true);
+    expect(findPaneByContent(after.root, { kind: "new-thread" })?.paneId).toBe(
+      "pane-1",
+    );
+    expect(after.focusedPaneId).toBe("pane-1");
+  });
+
+  it("opens a new split pane when every open pane is pinned and reuses it on later navigation", () => {
+    const bothPinned = setPanePinned(
+      setPanePinned(twoPaneLayout(), "pane-1", true),
+      "pane-2",
+      true,
+    );
+
+    const withNewThread = reconcileLayoutForContent(bothPinned, {
+      kind: "new-thread",
+    });
+    expect(listPanes(withNewThread.root)).toHaveLength(3);
+    expect(findPaneByThread(withNewThread.root, "p1", "thread-1")?.paneId).toBe(
+      "pane-1",
+    );
+    expect(findPaneByThread(withNewThread.root, "p1", "thread-2")?.paneId).toBe(
+      "pane-2",
+    );
+    expect(
+      findPaneByContent(withNewThread.root, { kind: "new-thread" })?.paneId,
+    ).toBe("pane-3");
+    expect(withNewThread.focusedPaneId).toBe("pane-3");
+
+    const withThreadThree = reconcileLayoutForContent(withNewThread, {
+      kind: "thread",
+      projectId: "p1",
+      threadId: "thread-3",
+    });
+    expect(listPanes(withThreadThree.root)).toHaveLength(3);
+    expect(
+      findPaneByThread(withThreadThree.root, "p1", "thread-3")?.paneId,
+    ).toBe("pane-3");
+    expect(
+      findPaneByThread(withThreadThree.root, "p1", "thread-1"),
+    ).not.toBeNull();
+    expect(
+      findPaneByThread(withThreadThree.root, "p1", "thread-2"),
+    ).not.toBeNull();
+  });
+
+  it("leaves the layout unchanged when all eight panes are pinned", () => {
+    let allPinned = eightPaneLayout();
+    for (const pane of listPanes(allPinned.root)) {
+      allPinned = setPanePinned(allPinned, pane.paneId, true);
+    }
+
+    expect(
+      reconcileLayoutForContent(allPinned, {
+        kind: "thread",
+        projectId: "p2",
+        threadId: "thread-9",
+      }),
+    ).toBe(allPinned);
+  });
 });
 
 describe("applyThreadOpenToLayout", () => {
@@ -165,6 +247,45 @@ describe("applyThreadOpenToLayout", () => {
       focusedPaneId,
     );
     expect(findPaneByThread(after.root, "p1", "thread-8")).toBeNull();
+  });
+
+  it("protects pinned panes on replace opens and at the eight-pane cap", () => {
+    const pinnedFocused = setPanePinned(twoPaneLayout(), "pane-2", true);
+    const replacedUnpinned = applyThreadOpenToLayout(
+      pinnedFocused,
+      { projectId: "p1", threadId: "thread-3" },
+      "replace",
+    );
+    expect(listPanes(replacedUnpinned.root)).toHaveLength(2);
+    expect(
+      findPaneByThread(replacedUnpinned.root, "p1", "thread-2")?.paneId,
+    ).toBe("pane-2");
+    expect(
+      findPaneByThread(replacedUnpinned.root, "p1", "thread-3")?.paneId,
+    ).toBe("pane-1");
+
+    const bothPinned = setPanePinned(pinnedFocused, "pane-1", true);
+    const splitInstead = applyThreadOpenToLayout(
+      bothPinned,
+      { projectId: "p1", threadId: "thread-3" },
+      "replace",
+    );
+    expect(listPanes(splitInstead.root)).toHaveLength(3);
+    expect(findPaneByThread(splitInstead.root, "p1", "thread-3")?.paneId).toBe(
+      "pane-3",
+    );
+
+    let allEightPinned = eightPaneLayout();
+    for (const pane of listPanes(allEightPinned.root)) {
+      allEightPinned = setPanePinned(allEightPinned, pane.paneId, true);
+    }
+    expect(
+      applyThreadOpenToLayout(
+        allEightPinned,
+        { projectId: "p2", threadId: "thread-9" },
+        "right",
+      ),
+    ).toBe(allEightPinned);
   });
 });
 
@@ -242,5 +363,48 @@ describe("applyThreadPaneActionToLayout", () => {
       maximizedPaneId: "pane-2",
       dimInactiveSplits: null,
     });
+  });
+
+  it("pins, unpins, and toggles pin on an open split pane without stealing focus", () => {
+    const before = twoPaneLayout();
+    expect(before.focusedPaneId).toBe("pane-2");
+
+    const pinned = applyThreadPaneActionToLayout(
+      before,
+      null,
+      { projectId: "p1", threadId: "thread-1" },
+      "pin",
+    );
+    expect(pinned.layout.focusedPaneId).toBe("pane-2");
+    expect(isPanePinned(findPane(pinned.layout.root, "pane-1")!)).toBe(true);
+    expect(pinned.maximizedPaneId).toBeNull();
+    expect(pinned.dimInactiveSplits).toBeNull();
+
+    const toggledOff = applyThreadPaneActionToLayout(
+      pinned.layout,
+      null,
+      { projectId: "p1", threadId: "thread-1" },
+      "toggle-pin",
+    );
+    expect(toggledOff.layout.focusedPaneId).toBe("pane-2");
+    expect(isPanePinned(findPane(toggledOff.layout.root, "pane-1")!)).toBe(
+      false,
+    );
+
+    const toggledOn = applyThreadPaneActionToLayout(
+      toggledOff.layout,
+      null,
+      { projectId: "p1", threadId: "thread-1" },
+      "toggle-pin",
+    );
+    expect(isPanePinned(findPane(toggledOn.layout.root, "pane-1")!)).toBe(true);
+
+    const unpinned = applyThreadPaneActionToLayout(
+      toggledOn.layout,
+      null,
+      { projectId: "p1", threadId: "thread-1" },
+      "unpin",
+    );
+    expect(isPanePinned(findPane(unpinned.layout.root, "pane-1")!)).toBe(false);
   });
 });
