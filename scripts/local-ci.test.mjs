@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import {
+  appendFileSync,
+  symlinkSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -19,6 +22,7 @@ import {
   frozenEnv,
   formatMarkdownReport,
   parseCliArgs,
+  planningTurboLock,
   queueProfile,
 } from "./local-ci.mjs";
 import { dedupeTestShards, selectCiChecks } from "./lib/ci-checks.mjs";
@@ -148,7 +152,7 @@ await test("parseCliArgs keeps the existing contract and validates new isolation
   assert.equal(parseCliArgs(["--native-diagnostics"]).executionMode, "native");
 });
 
-await test("queue allocations freeze the same budget for nested native execution", async () => {
+await test("queue allocations freeze the same budget for nested native execution", async (t) => {
   const allocation = {
     cpuQuotaPercent: 800,
     memoryMaxBytes: 8 * 1024 ** 3,
@@ -162,11 +166,22 @@ await test("queue allocations freeze the same budget for nested native execution
   const env = frozenEnv(budget);
   assert.equal(env.BB_RESOURCE_CPU_QUOTA_PERCENT, "800");
   const { resourceBudget } = await import("./resource-runtime.mjs");
+  const previous = process.env.VITEST_MAX_WORKERS;
+  t.after(() => {
+    if (previous === undefined) delete process.env.VITEST_MAX_WORKERS;
+    else process.env.VITEST_MAX_WORKERS = previous;
+  });
+  process.env.VITEST_MAX_WORKERS = env.VITEST_MAX_WORKERS;
   const inherited = resourceBudget("verification", env.BB_RESOURCE_BUDGET);
   assert.equal(inherited.selected.memoryMaxBytes, 8 * 1024 ** 3);
   assert.equal(inherited.selected.memoryHighBytes, 7 * 1024 ** 3);
   assert.equal(inherited.selected.cpuQuotaPercent, 800);
   assert.equal(inherited.vitestWorkers, 2);
+  process.env.VITEST_MAX_WORKERS = "1";
+  assert.equal(
+    resourceBudget("verification", env.BB_RESOURCE_BUDGET).vitestWorkers,
+    1,
+  );
 });
 
 await test("buildStepEnv keeps the pinned node ahead of host-local bins", () => {
@@ -670,7 +685,8 @@ const load = () => JSON.parse(readFileSync(state, "utf8"));
 const after = (list, flag) => list[list.indexOf(flag) + 1];
 if (verb === "info") console.log(JSON.stringify({ NCPU: 8, MemTotal: 34359738368 }));
 if (verb === "build") writeFileSync(__dirname + "/key", args.find((a) => a.startsWith("bb.ci.build-key=")).split("=")[1]);
-if (verb === "image") console.log(JSON.stringify({ Id: "sha256:fake", Os: "linux", Architecture: process.arch === "arm64" ? "arm64" : "amd64", Config: { Labels: { "bb.ci.build-key": readFileSync(__dirname + "/key", "utf8") } } }));
+if (verb === "image" && !require("node:fs").existsSync(__dirname + "/key")) process.exit(1);
+if (verb === "image") console.log(JSON.stringify({ Id: "sha256:" + (process.env.BAD_ID ? "b" : "a").repeat(64), Os: process.env.BAD_PLATFORM || "linux", Architecture: process.arch === "arm64" ? "arm64" : "amd64", Config: { Labels: { "bb.ci.build-key": readFileSync(__dirname + "/key", "utf8") } } }));
 if (verb === "create") writeFileSync(state, JSON.stringify(args));
 if (verb === "inspect" && args[1] === "{{json .State}}") console.log(JSON.stringify({ Status: "exited", OOMKilled: false, ExitCode: process.env.FAIL_CHECK && !load().at(-1).includes("install") ? 1 : 0 }));
 else if (verb === "inspect") {
@@ -693,7 +709,14 @@ function historyFixture(t) {
     execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
   put(join(bin, "claude"), "");
   put(join(bin, "docker"), fakeDocker, 0o755);
-  put(join(bin, "pnpm"), "#!/bin/sh\necho '{}'\n", 0o755);
+  put(join(repo, "pnpm-lock.yaml"), readFileSync("pnpm-lock.yaml"));
+  put(
+    join(repo, "node_modules/.bin/turbo"),
+    `#!/bin/sh
+if [ "$1" = --version ]; then echo "${planningTurboLock(repo).version}"; else echo '{}'; fi
+`,
+    0o755,
+  );
   put(join(bin, "gh"), "#!/bin/sh\n", 0o755);
   put(join(repo, ".gitignore"), "/.local/\n");
   put(
@@ -811,7 +834,7 @@ await test(
       assert.equal(record.baseSha, report.baseSha);
       assert.equal(record.mode, "docker");
       assert.equal(record.stage, "fast");
-      assert.equal(record.image, "sha256:fake");
+      assert.equal(record.image, "sha256:" + "a".repeat(64));
       assert.equal(record.budget.memoryMaxBytes, report.budget.memoryMaxBytes);
       assert.equal(record.waitedMs, report.queue.waitedMs);
       assert.equal(record.durationMs, report.durationMs);
@@ -956,5 +979,223 @@ await test(
       assert.equal(blocked.status, env.FAIL_CHECK ? 1 : 0);
       assert.deepEqual({ ...blocked, warnings: 0 }, writable);
     }
+  },
+);
+
+await test(
+  "planning rejects a different Turbo binary or lock before Docker preparation",
+  historyTest,
+  async (t) => {
+    const f = historyFixture(t);
+    const file = join(f.repo, "node_modules/.bin/turbo");
+    const original = readFileSync(file, "utf8");
+    writeFileSync(file, "#!/bin/sh\necho 0.0.0\n");
+    f.git(f.repo, "commit", "-qam", "wrong binary");
+    const wrong = await f.run(f.repo);
+    assert.match(wrong.stderr, /Turbo version mismatch/u);
+    writeFileSync(file, original);
+    const lock = join(f.repo, "pnpm-lock.yaml");
+    writeFileSync(lock, "importers:\n  .: {}\n");
+    f.git(f.repo, "commit", "-qam", "wrong lock");
+    const drift = await f.run(f.repo);
+    assert.match(drift.stderr, /Expected one root turbo/u);
+    assert.equal(existsSync(join(f.home, ".local/bin/docker.json")), false);
+  },
+);
+
+await test(
+  "clean planning follows an upgraded lock and rejects invalid platform pins before execution",
+  historyTest,
+  async (t) => {
+    const f = historyFixture(t);
+    const name = process.arch === "arm64" ? "linux-arm64" : "linux-64";
+    const version = "9.8.7";
+    const archive = join(f.home, "turbo.tgz");
+    const bin = join(f.home, "package/bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(
+      join(bin, "turbo"),
+      `#!/bin/sh
+if [ "$1" = --version ]; then echo ${version}; else echo '{}'; fi
+`,
+      { mode: 0o755 },
+    );
+    execFileSync("tar", ["-czf", archive, "-C", f.home, "package"]);
+    const digest = createHash("sha512")
+      .update(readFileSync(archive))
+      .digest("base64");
+    const url = `https://registry.npmjs.org/@turbo/${name}/-/${name}-${version}.tgz`;
+    writeFileSync(
+      join(f.home, ".local/bin/curl"),
+      `#!/bin/sh
+for arg do
+  if [ "$arg" = "${url}" ]; then cat "$HOME/turbo.tgz"; exit; fi
+done
+exit 1
+`,
+      { mode: 0o755 },
+    );
+    rmSync(join(f.repo, "node_modules"), { recursive: true });
+    const root = `importers:
+  .:
+    devDependencies:
+      turbo:
+        specifier: ^${version}
+        version: ${version}
+`;
+    const entry = `  '@turbo/${name}@${version}':
+    resolution: {integrity: sha512-${digest}}
+`;
+    const preview = async (packages, importers = root) => {
+      writeFileSync(
+        join(f.repo, "pnpm-lock.yaml"),
+        importers + "packages:\n" + packages + "snapshots:\n" + entry,
+      );
+      return f.run(f.repo, ["--skip-dirty-check", "--dry-run", "--no-queue"]);
+    };
+    const upgraded = await preview(entry);
+    assert.equal(upgraded.status, 0, upgraded.stderr);
+    assert.equal(existsSync(join(f.repo, "node_modules")), false);
+    for (const invalid of [
+      "",
+      entry + entry,
+      entry.replace(version, "9.8.6"),
+      entry.replace(digest, ""),
+    ]) {
+      const result = await preview(invalid);
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /Expected one SHA-512 integrity/u);
+    }
+    assert.match(
+      (await preview(entry, root + root)).stderr,
+      /Expected one root turbo/u,
+    );
+    writeFileSync(archive, "corrupt");
+    assert.match((await preview(entry)).stderr, /archive integrity mismatch/u);
+  },
+);
+
+await test(
+  "Docker blocks wrong platform, cached image digest and locked base before execution",
+  historyTest,
+  async (t) => {
+    const f = historyFixture(t);
+    const platform = await f.run(f.repo, [], {
+      env: { BAD_PLATFORM: "other" },
+    });
+    assert.match(platform.stderr, /platform mismatch/u);
+    const state = join(f.home, ".local/bin/docker.json");
+    assert.equal(existsSync(state), false);
+    rmSync(join(f.home, ".local/bin/key"));
+    assert.equal((await f.run(f.repo)).status, 0);
+    rmSync(state);
+    const digest = await f.run(f.repo, ["--no-resume"], {
+      env: { BAD_ID: "yes" },
+    });
+    assert.match(digest.stderr, /digest mismatch/u);
+    const lock = join(f.repo, "docker/local-ci/image.json");
+    const image = JSON.parse(readFileSync(lock));
+    image.baseDigest = "sha256:" + "0".repeat(64);
+    writeFileSync(lock, JSON.stringify(image));
+    f.git(f.repo, "commit", "-qam", "wrong base");
+    const base = await f.run(f.repo, ["--no-resume"]);
+    assert.match(base.stderr, /base digest does not match/u);
+    assert.equal(existsSync(state), false);
+  },
+);
+
+await test(
+  "clean Linux planning matches the installed workspace across a shallow merge and ordinary changes",
+  { skip: process.env.BB_CI_TEST_CLEAN_RUNNER !== "1" },
+  async (t) => {
+    const home = mkdtempSync(join(tmpdir(), "bb-clean-plan-"));
+    t.after(() => rmSync(home, { recursive: true, force: true }));
+    const installed = join(home, "installed");
+    const clean = join(home, "clean");
+    const git = (cwd, ...args) =>
+      execFileSync("git", args, {
+        cwd,
+        encoding: "utf8",
+        stdio: "pipe",
+      }).trim();
+    git(home, "clone", "--shared", "--quiet", process.cwd(), installed);
+    git(installed, "config", "user.name", "CI");
+    git(installed, "config", "user.email", "ci@example.test");
+    git(installed, "config", "commit.gpgsign", "false");
+    symlinkSync(
+      join(process.cwd(), "node_modules"),
+      join(installed, "node_modules"),
+      "dir",
+    );
+    const cases = [];
+    for (const [label, path] of [
+      ["docs", "docs/ROADMAP.md"],
+      ["unit", "apps/app/src/bundle-budget.test.ts"],
+      ["app", "apps/app/src/components/promptbox/NewThreadPromptBox.tsx"],
+      ["CI", "scripts/plan-ci.mjs"],
+      ["merge", "README.md"],
+    ]) {
+      const base = git(installed, "rev-parse", "HEAD");
+      appendFileSync(join(installed, path), "\n");
+      git(installed, "commit", "-qam", label);
+      if (label === "merge") {
+        const side = git(installed, "rev-parse", "HEAD");
+        git(installed, "reset", "--hard", base);
+        git(installed, "merge", "--no-autostash", "--no-ff", "-m", label, side);
+      }
+      cases.push({ label, base, head: git(installed, "rev-parse", "HEAD") });
+    }
+    git(home, "clone", "--quiet", "--depth=1", "file://" + installed, clean);
+    assert.equal(git(clean, "rev-parse", "--is-shallow-repository"), "true");
+    const preview = (cwd, base) => {
+      const env = {
+        ...process.env,
+        HOME: home,
+        XDG_STATE_HOME: home,
+        BB_CI_CACHE_DIR: join(home, "cache"),
+        BB_CI_RECEIPT_DIR: join(home, "receipts"),
+      };
+      const raw = execFileSync(
+        process.execPath,
+        [
+          join(import.meta.dirname, "local-ci.mjs"),
+          "--base",
+          base,
+          "--stage",
+          "fast",
+          "--docker",
+          "--dry-run",
+          "--json",
+          "--no-queue",
+        ],
+        { cwd, env, encoding: "utf8" },
+      );
+      const {
+        headSha,
+        baseSha,
+        steps,
+        planReason,
+        selectionNotes,
+        unverified,
+        unverifiedPlatforms,
+      } = JSON.parse(raw);
+      assert.equal(baseSha, base);
+      return {
+        headSha,
+        baseSha,
+        steps,
+        planReason,
+        selectionNotes,
+        unverified,
+        unverifiedPlatforms,
+      };
+    };
+    for (const { label, head, base } of cases.reverse())
+      await t.test(label, () => {
+        for (const cwd of [installed, clean])
+          git(cwd, "checkout", "--detach", "-q", head);
+        assert.deepEqual(preview(clean, base), preview(installed, base));
+        assert.equal(existsSync(join(clean, "node_modules")), false);
+      });
   },
 );

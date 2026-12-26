@@ -1262,36 +1262,18 @@ it.skipIf(process.platform !== "linux")(
   "local-ci preview uses XDG_STATE_HOME ci-schedule state to widen and recover fast leaf selection",
   () => {
     const f = fixture();
+    f.put("pnpm-lock.yaml", readFileSync(join(root, "pnpm-lock.yaml")));
+    f.git("commit", "-am", "use the installed workspace lock");
+    const base = f.git("rev-parse", "HEAD");
     const scratch = tempDir("ci-local-preview-");
     const xdgHome = join(scratch, "xdg");
     const stateDir = join(xdgHome, "bb-ci", "linux");
-    const binDir = join(scratch, "bin");
     const queueDir = join(scratch, "queue");
-    const affectedFile = join(scratch, "affected.json");
-    mkdirSync(binDir, { recursive: true });
     f.put("apps/app/src/index.ts", "export const value = 2;\n");
     f.put("scripts/ci-path-mappings.json", "{}");
     f.git("add", ".");
     f.git("commit", "-m", "edit app source");
-    const affected = execFileSync(
-      process.execPath,
-      [
-        join(root, "node_modules/turbo/bin/turbo"),
-        "query",
-        "affected",
-        "--base",
-        f.base,
-        "--head",
-        "HEAD",
-      ],
-      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
-    );
-    writeFileSync(affectedFile, affected);
-    writeFileSync(
-      join(binDir, "pnpm"),
-      `#!/bin/sh\ncat ${JSON.stringify(affectedFile)}\n`,
-      { mode: 0o755 },
-    );
+    symlinkSync(join(root, "node_modules"), join(f.cwd, "node_modules"), "dir");
     const preview = () =>
       JSON.parse(
         execFileSync(
@@ -1305,7 +1287,7 @@ it.skipIf(process.platform !== "linux")(
             "--queue-dir",
             queueDir,
             "--base",
-            f.base,
+            base,
           ],
           {
             cwd: f.cwd,
@@ -1314,7 +1296,6 @@ it.skipIf(process.platform !== "linux")(
             env: {
               ...process.env,
               XDG_STATE_HOME: xdgHome,
-              PATH: `${binDir}:${process.env.PATH}`,
             },
           },
         ),
@@ -1340,7 +1321,7 @@ it.skipIf(process.platform !== "linux")(
       step.id.startsWith("test:"),
     );
     expect(healthyStep?.command).toContain("resolve-vitest-tests.mjs");
-    expect(healthyStep?.command).toContain(`--base ${f.base}`);
+    expect(healthyStep?.command).toContain(`--base ${base}`);
     expect(healthy.selectionNotes.join("\n")).toMatch(
       /deferred until installed environment/u,
     );
