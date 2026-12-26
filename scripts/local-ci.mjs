@@ -66,7 +66,7 @@ export function parseCliArgs(argv) {
     options: {
       base: { type: "string", default: "origin/main" },
       stage: { type: "string" },
-      "retry-failed": { type: "boolean", default: false },
+      purpose: { type: "string", default: "daily" },
       full: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
       json: { type: "boolean", default: false },
@@ -74,7 +74,6 @@ export function parseCliArgs(argv) {
       "post-pr": { type: "string" },
       repo: { type: "string", default: "invclaw/aina" },
       "skip-dirty-check": { type: "boolean", default: false },
-      "continue-on-error": { type: "boolean", default: false },
       docker: { type: "boolean", default: false },
       native: { type: "boolean", default: false },
       "native-diagnostics": { type: "boolean", default: false },
@@ -91,6 +90,11 @@ export function parseCliArgs(argv) {
     allowPositionals: false,
   });
   const stage = resolveCiStage(values);
+  if (
+    values.purpose !== "daily" &&
+    !(values.purpose === "nightly" && stage === "full")
+  )
+    throw new Error("Expected daily or full nightly verification");
   let postPr = null;
   if (values["post-pr"] !== undefined) {
     if (!/^[1-9]\d*$/u.test(values["post-pr"])) {
@@ -120,14 +124,13 @@ export function parseCliArgs(argv) {
     base: values.base,
     full: stage === "full",
     stage,
-    retryFailed: values["retry-failed"],
+    purpose: values.purpose,
     dryRun: values["dry-run"],
     json: values.json,
     reportFile: values["report-file"],
     postPr,
     repo: values.repo,
     skipDirtyCheck: values["skip-dirty-check"],
-    continueOnError: values["continue-on-error"],
     executionMode:
       values.native || values["native-diagnostics"]
         ? "native"
@@ -582,6 +585,32 @@ function isMainlineCommit(repoRoot, sha) {
       { cwd: repoRoot, stdio: "ignore" },
     ).status === 0
   );
+}
+
+function commandCause(check, result, output) {
+  if (result.scopeRefused) return "isolation-failed";
+  if (
+    result.oomKilled ||
+    result.exitCode === 137 ||
+    /FATAL ERROR: .*heap out of memory/iu.test(output)
+  )
+    return "oom";
+  if (result.signal || [130, 143].includes(result.exitCode)) return "cancelled";
+  if ([125, 126, 127].includes(result.exitCode)) return "untrusted";
+  if (check.id === "dependencies-audit") {
+    return /^check-dependencies-audit error: .*\b(?:ECONNRESET|EAI_AGAIN|ETIMEDOUT)\b/mu.test(
+      output,
+    )
+      ? "transient"
+      : "unknown";
+  }
+  if (
+    /^(?:.*\bAssertionError\b|Version mismatch: bb-app=|.*error TS\d+:|The plugin SDK surface changed without a version bump:|.*ERR_PNPM_OUTDATED_LOCKFILE\b)/mu.test(
+      output,
+    )
+  )
+    return "deterministic";
+  return "unknown";
 }
 
 function publicResult(entry) {
@@ -1225,6 +1254,7 @@ async function runLocalCi(opts, run) {
               : null;
             return {
               status: "failed",
+              oomKilled: result.oomKilled,
               exitCode: result.exitCode,
               durationMs: Date.now() - startedAt,
               logPath,
@@ -1345,30 +1375,36 @@ async function runLocalCi(opts, run) {
       imageId,
       receipts: receiptStore,
       reuse: opts.resume,
-      retryFailed: opts.retryFailed,
+      purpose: opts.purpose,
       execute: async (check, retry) => {
         let result;
         try {
           result = await executeCheck(check, retry);
         } catch (error) {
-          if (run.phase === "bootstrap" && !run.firstFailure)
+          if (run.phase === "bootstrap" && !run.firstFailure) {
             bootstrapError = error;
-          run.firstFailure ??= describeFailure(run, error);
+            run.firstFailure = describeFailure(run, error);
+          }
           throw error;
         }
         const output = readFileSync(result.logPath, "utf8");
         return {
           ...result,
+          ...(result.status === "failed"
+            ? { failure: { kind: commandCause(check, result, output) } }
+            : {}),
           cacheSummary:
             output.match(/Cached:\s+\d+ cached,\s+\d+ total/gu) ?? [],
         };
       },
       onProgress: (entry) => {
-        if (entry.status === "failed")
-          run.firstFailure ??= describeFailure(run);
+        if (entry.status === "failed" && !run.firstFailure) {
+          run.firstFailure = describeFailure(run);
+          run.firstFailure.failure.kind =
+            (entry.firstAttempt ?? entry).failure?.kind ?? run.kind;
+        }
         progress(entry);
       },
-      continueOnError: opts.continueOnError,
     });
     if (bootstrapError) throw bootstrapError;
     const skippedResults = selected.skipped.map((check) => ({
@@ -1483,6 +1519,7 @@ async function runLocalCi(opts, run) {
       const firstFail = allResults.find((entry) => entry.status === "failed");
       const cause = firstFail.firstAttempt ?? firstFail;
       Object.assign(report, run.firstFailure);
+      report.failure.interrupted = execution.interrupted;
       report.error += ` ${firstFail.id} (exit ${cause.exitCode ?? "unknown"}).`;
       if (firstFail.firstAttempt) report.failure.retries = 1;
       report.baseRef = baseSha;

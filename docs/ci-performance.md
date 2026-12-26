@@ -151,9 +151,27 @@ arriving during a pass. An unchanged green revision skips incremental execution.
 Absent or divergent history requires a full baseline. The first tick after
 02:00 Asia/Shanghai catches up a missed nightly, including after initial setup.
 Sunday slots set TURBO_FORCE=true. Manual full runs leave the nightly slot due.
-A lock prevents concurrent batches. The scheduler uses idle I/O, lower host priority and the shared Local CI queue. A failed reservation leaves the batch pending. Local CI retries a failed check once and records the first
-failure. Incomplete results cannot advance green. To rebuild coverage after
+A lock prevents concurrent batches. The scheduler uses idle I/O, lower host
+priority and the shared Local CI queue. A failed reservation leaves the batch
+pending. Incomplete results cannot advance green. To rebuild coverage after
 state loss, run incremental again.
+
+Local CI defaults to daily behavior, including manual full checks. After a
+failure, remaining checks are unverified. Scheduled full checks use
+`--purpose nightly` to continue independent work, including native checks
+whose prerequisites passed. Cancellation, memory exhaustion, isolation
+failure and an untrusted environment stop either run. A confirmed temporary
+registry failure allows one retry of the read-only dependency audit. The
+report retains the first attempt and both durations. Other command errors
+without a recognized cause stay unknown.
+
+Before dispatch, the scheduler compares the pinned preview, image, runtime,
+parameters, base and candidate against failed batch records for the current
+Shanghai slot. After a deterministic nightly failure or an exhausted retry,
+a matching poll reports the original failure and gaps in `poll.json`
+and exits unsuccessfully. Missing identity permits fresh verification.
+Manual runs are separate. A new slot, changed inputs or a new candidate
+triggers a fresh decision.
 
 Only a matching Linux SHA and completed scope count locally. A successful
 nightly also covers incremental through that SHA. Aina has no hosted nightly platform coverage.

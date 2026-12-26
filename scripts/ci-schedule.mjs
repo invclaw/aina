@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -50,7 +52,82 @@ function coveredNight(record, day) {
   );
 }
 
-export function batch({ state, git, head, verify, night = null }) {
+export function scheduleArgs({ base, stage, night }) {
+  return [
+    "--purpose",
+    night && !night.manual ? "nightly" : "daily",
+    "--base",
+    base,
+    "--stage",
+    stage,
+  ];
+}
+
+function failureKey(job, inputs) {
+  if (
+    job.night?.manual ||
+    !inputs?.plan ||
+    !inputs.image ||
+    !inputs.parameters ||
+    !inputs.external
+  )
+    return null;
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        job.sha,
+        job.base,
+        job.platform,
+        job.stage,
+        job.night ?? nightlySlot(new Date(job.started)),
+        scheduleArgs(job),
+        inputs,
+      ]),
+    )
+    .digest("hex");
+}
+
+function previousFailure(state, job) {
+  if (!job.failureKey) return null;
+  for (const name of readdirSync(state)) {
+    if (
+      !/^\d+-[a-f0-9]{40}\.json$/u.test(name) ||
+      !name.endsWith("-" + job.sha + ".json")
+    )
+      continue;
+    const prior = load(join(state, name));
+    if (
+      prior?.status === "failed" &&
+      prior.schemaVersion === job.schemaVersion &&
+      prior.sha === job.sha &&
+      prior.base === job.base &&
+      prior.platform === job.platform &&
+      prior.stage === job.stage &&
+      prior.record === join(state, name) &&
+      Number.isSafeInteger(prior.finished) &&
+      prior.finished >= prior.started &&
+      prior.night?.day === job.night?.day &&
+      prior.failureKey === job.failureKey &&
+      ((job.night &&
+        (prior.failure?.kind === "deterministic" ||
+          prior.failure?.deterministic)) ||
+        prior.failure?.retryExhausted ||
+        (prior.failure?.kind === "transient" && prior.failure.retries === 1))
+    )
+      return prior;
+  }
+  return null;
+}
+
+export function batch({
+  state,
+  git,
+  head,
+  verify,
+  inputs,
+  prepare = (job, dispatch) => dispatch(inputs, verify),
+  night = null,
+}) {
   mkdirSync(state, { recursive: true });
   const green = join(state, "green.json");
   const nightly = join(state, "nightly.json");
@@ -58,7 +135,8 @@ export function batch({ state, git, head, verify, night = null }) {
     const sha = head();
     const prior = load(green);
     const last = completed(prior) ? prior.sha : null;
-    save(join(state, "poll.json"), { at: Date.now(), sha, last });
+    const poll = { at: Date.now(), sha, last };
+    save(join(state, "poll.json"), poll);
     let base = sha;
     let stage = "full";
     if (/^[a-f0-9]{40}$/u.test(last)) {
@@ -93,10 +171,30 @@ export function batch({ state, git, head, verify, night = null }) {
         ...(base === sha ? ["-1", sha] : [base + ".." + sha]),
       ),
     };
-    save(record, { ...job, status: "running" });
-    console.log(job);
     try {
-      verify(job);
+      let executed = false;
+      const previous = prepare(job, (current, execute) => {
+        job.failureKey = failureKey(job, current);
+        const failed = previousFailure(state, job);
+        if (failed) return failed;
+        save(record, { ...job, status: "running" });
+        console.log(job);
+        execute(job);
+        executed = true;
+        return null;
+      });
+      if (previous) {
+        const summary = {
+          ...poll,
+          failedRecord: previous.record,
+          failure: previous.failure,
+          error: previous.error,
+        };
+        save(join(state, "poll.json"), summary);
+        console.error(summary);
+        return previous;
+      }
+      if (!executed) throw new Error("Batch verification did not run");
     } catch (error) {
       save(record, {
         ...job,
@@ -183,9 +281,18 @@ function commandFailure(job, mode, step, path, report, cause) {
     report.stage === job.stage &&
     report.environment?.mode === mode &&
     typeof report.error === "string" &&
+    (!report.results || Array.isArray(report.results)) &&
+    (!report.coverage || Array.isArray(report.coverage.unverified)) &&
     report.error &&
     typeof report.failure?.phase === "string" &&
     typeof report.failure.kind === "string";
+  if (
+    matches &&
+    step === "execute" &&
+    mode === "docker" &&
+    report.environment.image?.id !== job.imageId
+  )
+    job.failureKey = null;
   const status = cause?.signal ?? cause?.status ?? "invalid output";
   const message = matches
     ? report.error
@@ -195,6 +302,21 @@ function commandFailure(job, mode, step, path, report, cause) {
     step,
     phase: matches ? report.failure.phase : step,
     kind: matches ? report.failure.kind : "command-failed",
+    ...(matches
+      ? {
+          retries: report.failure.retries,
+          interrupted: report.failure.interrupted,
+          deterministic: report.results?.some(
+            (r) => r.failure?.kind === "deterministic",
+          ),
+          retryExhausted: report.results?.some(
+            (r) =>
+              r.status === "failed" &&
+              r.firstAttempt?.failure?.kind === "transient",
+          ),
+          unverified: report.coverage?.unverified?.map((gap) => gap.id),
+        }
+      : {}),
   };
   const diagnostic = matches ? path : path + ".diagnostic.json";
   if (!matches) save(diagnostic, { ...failure, error: message });
@@ -270,7 +392,7 @@ export function validateReport(plan, report, job, native) {
   }
 }
 
-function verify(job) {
+function prepare(job, dispatch) {
   const cwd = mkdtempSync(join(tmpdir(), "bb-ci-checkout-"));
   const env = {
     ...process.env,
@@ -282,16 +404,9 @@ function verify(job) {
   try {
     run("git", ["clone", "--shared", "--no-checkout", process.cwd(), "."]);
     run("git", ["checkout", "--detach", job.sha]);
-    const args = [
-      "scripts/local-ci.mjs",
-      "--retry-failed",
-      "--base",
-      job.base,
-      "--stage",
-      job.stage,
-    ];
+    const args = ["scripts/local-ci.mjs", ...scheduleArgs(job)];
     run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"]);
-    function execute(mode, options) {
+    function previewMode(mode, options) {
       const prefix = job.record + (mode === "docker" ? "" : ".native");
       const preview = prefix + ".preview.json";
       const execution = prefix + ".report.json";
@@ -326,42 +441,108 @@ function verify(job) {
           error,
         );
       }
-      save(prefix + ".plan.json", plan);
-      try {
-        run(process.execPath, [
-          ...args,
-          ...options,
-          "--continue-on-error",
-          "--report-file",
-          execution,
-        ]);
-      } catch (error) {
-        throw commandFailure(
-          job,
-          mode,
-          "execute",
-          execution,
-          load(execution),
-          error,
-        );
+      function execute() {
+        save(prefix + ".plan.json", plan);
+        try {
+          run(process.execPath, [
+            ...args,
+            ...options,
+            "--report-file",
+            execution,
+          ]);
+        } catch (error) {
+          throw commandFailure(
+            job,
+            mode,
+            "execute",
+            execution,
+            load(execution),
+            error,
+          );
+        }
+        const report = load(execution);
+        if (!report || report.ok !== true)
+          throw commandFailure(job, mode, "execute", execution, report);
+        return { plan, report };
       }
-      const report = load(execution);
-      if (!report || report.ok !== true)
-        throw commandFailure(job, mode, "execute", execution, report);
-      return { plan, report };
+      return { plan, execute };
     }
-    const { plan, report } = execute("docker", ["--docker"]);
-    const ids = nativeChecks(plan);
-    const native = ids.length
-      ? execute("native", ["--native-diagnostics", "--only", ids.join(",")])
-      : null;
-    try {
-      validateReport(plan, report, job, native);
-    } catch (error) {
-      throw Object.assign(error, {
-        failure: { step: "validate", kind: "incomplete-coverage" },
-      });
-    }
+    const docker = previewMode("docker", ["--docker"]);
+    const plan = docker.plan;
+    job.imageId = plan.image?.id;
+    const inputs =
+      plan.dirty === false &&
+      plan.headSha === job.sha &&
+      plan.baseSha === job.base &&
+      plan.stage === job.stage &&
+      plan.treeSha &&
+      plan.steps.length &&
+      typeof plan.forced === "boolean" &&
+      typeof plan.depsChanged === "boolean" &&
+      plan.executionMode === "docker" &&
+      plan.budget
+        ? {
+            plan: [plan.treeSha, plan.steps, plan.unverified],
+            image: job.imageId,
+            parameters: [plan.budget, plan.forced, plan.queue?.profile],
+            external: [
+              process.platform,
+              process.arch,
+              process.version,
+              plan.depsChanged,
+            ],
+          }
+        : null;
+    return dispatch(inputs, () => {
+      let report;
+      let firstError;
+      try {
+        ({ report } = docker.execute());
+      } catch (error) {
+        if (
+          !job.night ||
+          job.night.manual ||
+          error.failure?.interrupted !== false
+        )
+          throw error;
+        firstError = error;
+        report = load(job.record + ".report.json");
+      }
+      let native;
+      try {
+        const ids = nativeChecks(plan).filter(
+          (id) =>
+            !firstError ||
+            id === "fork-maintenance" ||
+            report?.coverage?.passed?.includes(id),
+        );
+        if (ids.length)
+          native = previewMode("native", [
+            "--native-diagnostics",
+            "--only",
+            ids.join(","),
+          ]).execute();
+      } catch (error) {
+        throw firstError ?? error;
+      }
+      if (firstError) {
+        const passed = native?.report?.coverage?.passed ?? [];
+        firstError.failure.unverified = firstError.failure.unverified?.filter(
+          (id) =>
+            !passed.includes(
+              id === "appimage-lifecycle" ? "package-smoke" : id,
+            ),
+        );
+        throw firstError;
+      }
+      try {
+        validateReport(plan, report, job, native);
+      } catch (error) {
+        throw Object.assign(error, {
+          failure: { step: "validate", kind: "incomplete-coverage" },
+        });
+      }
+    });
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -402,11 +583,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!["tick", "incremental", "full"].includes(mode))
     throw new Error("Expected tick, incremental or full");
   const slot = nightlySlot(new Date());
-  batch({
+  const prior = batch({
     state,
     git,
     head,
-    verify,
+    prepare,
     night:
       mode === "incremental"
         ? null
@@ -414,4 +595,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
           ? { ...slot, manual: true, day: "manual-" + Date.now() }
           : slot,
   });
+  if (prior) process.exitCode = 1;
 }

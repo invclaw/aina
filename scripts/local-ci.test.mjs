@@ -583,3 +583,80 @@ await test("Docker documentation checks fit the light profile without dropping S
     "package",
   );
 });
+
+for (const stage of ["fast", "incremental", "full", "nightly"]) {
+  await test(`${stage} handles failures by cause and prerequisite`, async () => {
+    const { executeChecks } = await import("./lib/ci-execute.mjs");
+    const { scheduleArgs } = await import("./ci-schedule.mjs");
+    const nightly = stage === "nightly";
+    const args =
+      nightly || stage === "incremental"
+        ? scheduleArgs({
+            stage: nightly ? "full" : stage,
+            base: "base",
+            night: nightly ? {} : null,
+          })
+        : ["--stage", stage];
+    const { purpose } = parseCliArgs(["--docker", ...args]);
+    const checks = [
+      { id: "first", group: "tests" },
+      { id: "independent" },
+      { id: "consumer", prereqs: ["first"] },
+      { id: "downstream", prereqs: ["consumer"] },
+      { id: "all-tests", prereqs: ["tests"] },
+    ];
+    for (const kind of [
+      "deterministic",
+      "unknown",
+      "transient",
+      "cancelled",
+      "oom",
+      "isolation-failed",
+      "untrusted",
+      "recover",
+      "unsafe",
+    ]) {
+      const calls = [];
+      const retryable = ["recover", "transient"].includes(kind);
+      const result = await executeChecks({
+        checks,
+        ctx: {},
+        purpose,
+        execute: async ({ id }, retry) => {
+          calls.push(id);
+          if (id !== "first" || (retry && kind === "recover"))
+            return { status: "passed", durationMs: 5 };
+          return {
+            status: "failed",
+            exitCode: 1,
+            durationMs: retry ? 7 : 3,
+            retrySafe: kind !== "unsafe",
+            failure: {
+              kind: retryable || kind === "unsafe" ? "transient" : kind,
+            },
+          };
+        },
+      });
+      const expected = ["first"];
+      if (retryable) expected.push("first");
+      if (kind === "recover")
+        expected.push(...checks.slice(1).map((c) => c.id));
+      else if (
+        nightly &&
+        ["deterministic", "unknown", "transient", "unsafe"].includes(kind)
+      )
+        expected.push("independent");
+      assert.deepEqual(calls, expected, kind);
+      assert.equal(result.failed, kind !== "recover");
+      for (const entry of result.results)
+        if (!calls.includes(entry.id)) assert.equal(entry.status, "unverified");
+      if (retryable) {
+        const entry = result.results[0];
+        assert.equal(entry.firstAttempt.failure.kind, "transient");
+        assert.equal(entry.firstAttempt.durationMs, 3);
+        assert.equal(entry.attemptDurationMs, kind === "recover" ? 5 : 7);
+        assert.equal(entry.durationMs, 3 + entry.attemptDurationMs);
+      }
+    }
+  });
+}
