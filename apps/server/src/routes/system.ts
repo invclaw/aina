@@ -824,7 +824,7 @@ function assertCliCommandChangeAllowed(context: RequestAccessReader): void {
     throw new ApiError(
       403,
       "forbidden",
-      "Machine credentials cannot change the bb command on the bb server's computer",
+      "Machine credentials cannot change the bb command on the aina server's computer",
     );
   }
 }
@@ -834,7 +834,7 @@ function assertAppUpdateAllowed(context: RequestAccessReader): void {
     throw new ApiError(
       403,
       "forbidden",
-      "Machine credentials cannot update the bb server",
+      "Machine credentials cannot update the aina server",
     );
   }
 }

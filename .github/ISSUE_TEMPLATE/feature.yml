@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        See [docs/filing-issues.md](https://github.com/invclaw/bb/blob/main/docs/filing-issues.md) and [CONTRIBUTING.md](https://github.com/invclaw/bb/blob/main/CONTRIBUTING.md). Discuss scope here and link this issue in your PR. Prototype links from a fork are welcome.
+        See [docs/filing-issues.md](https://github.com/invclaw/aina/blob/main/docs/filing-issues.md) and [CONTRIBUTING.md](https://github.com/invclaw/aina/blob/main/CONTRIBUTING.md). Discuss scope here and link this issue in your PR. Prototype links from a fork are welcome.
   - type: textarea
     id: workflow
     attributes:

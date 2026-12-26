@@ -221,7 +221,7 @@ export function ExistingData() {
               {
                 id: "existing-server-data",
                 severity: "warning",
-                title: "desk already has bb server data",
+                title: "desk already has aina server data",
                 detail: null,
               },
               RUNNING_TURNS,
@@ -241,7 +241,7 @@ export function ExistingData() {
               {
                 id: "existing-server-data",
                 severity: "warning",
-                title: "desk already has bb server data",
+                title: "desk already has aina server data",
                 detail: null,
               },
             ],

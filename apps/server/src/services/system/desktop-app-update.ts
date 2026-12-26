@@ -76,7 +76,7 @@ export function createDesktopAppUpdateService(args: {
           finishedAt: new Date().toISOString(),
           message: updated
             ? null
-            : `bb started ${args.currentVersion} instead of ${state.pending.to.version}.`,
+            : `aina started ${args.currentVersion} instead of ${state.pending.to.version}.`,
           outcome: updated ? ("updated" as const) : ("failed" as const),
           phase: updated ? null : ("startup" as const),
         },
@@ -272,7 +272,7 @@ export function createDesktopAppUpdateService(args: {
           throw new ApiError(
             409,
             "app_update_unavailable",
-            "bb is already up to date.",
+            "aina is already up to date.",
           );
         if (runningThreads.kind === "wait") {
           if (runningThreads.shouldDefer(status.runningThreadCount)) {

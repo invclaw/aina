@@ -14,11 +14,11 @@ host is a machine, including existing machines enrolled with the built-in
 `manual` provider (Manual machine setup). Add machines under Settings → Machines
 or from the composer machine picker.
 
-One machine runs the bb server. It stores threads, the database, and settings,
+One machine runs the aina server. It stores threads, the database, and settings,
 and every other machine and app connects to it. Settings → Machines badges it
 `server` once there are several persistent machines, and `bb machine list` shows
 `server` in its Role column. Keep the server machine on: while it is asleep or
-off, nothing can reach bb and running threads may stop. The server machine
+off, nothing can reach aina and running threads may stop. The server machine
 cannot be removed.
 
 The server listens on loopback by default. Remote execution machines need
@@ -67,11 +67,11 @@ Each machine reports what it is when its daemon connects: `kind` is `laptop`,
 container), `os` names the operating system and Linux distribution
 (`family`, os-release `id` and `idLike`, `name`, `version`), and `model` is
 the hardware model, such as `MacBook Air`. They stay set while the machine is
-offline, and are null for a machine that has not connected since bb learned to
+offline, and are null for a machine that has not connected since aina learned to
 read them.
 
 `bb machine set --kind` overrides the detected type: `kind` is the type in effect,
-`detectedKind` what bb detected, and `kindOverride` your choice (null follows
+`detectedKind` what aina detected, and `kindOverride` your choice (null follows
 detection). The sidebar warns while a machine is offline unless
 `warnWhenOffline` is false: by default it is off for laptops, which are often
 closed, and on for every other type. `--warn-when-offline on|off` sets
@@ -129,7 +129,7 @@ the five-attempt budget and retries now. `bb machine remove` and
 answer `progress: "complete"` once the machine is gone and `"in-progress"` while
 teardown is still running; both exit 0. When the provider teardown or
 environment cleanup fails they fail with `machine_teardown_failed` (HTTP 502)
-and exit non-zero; the machine stays removing and bb keeps retrying the
+and exit non-zero; the machine stays removing and aina keeps retrying the
 teardown on that schedule. `bb machine remove --force` / `hosts.delete({ hostId, force: true })`
 finishes removing a persistent machine that is disconnected and whose
 environment cleanup failed, for example because the computer no longer exists:
@@ -171,7 +171,7 @@ SDK: `experimental_server.sweepFailures()` and
 
 Updates commands
 
-One consolidated view of bb and provider CLI updates across machines — the
+One consolidated view of aina and provider CLI updates across machines — the
 CLI counterpart of Settings → Updates.
 
   bb updates [status]                     Show bb-app and provider CLI update status for
@@ -204,7 +204,7 @@ Releases for the same architecture and update the complete runtime. Keep using
 the original launcher after updating. Run `bb updates app status --json` to see
 the active version.
 
-The sidebar update button counts provider CLI updates alongside bb and plugin
+The sidebar update button counts provider CLI updates alongside aina and plugin
 updates. To leave them out, for example when an organization manages agent
 CLIs, turn off "Show provider CLI updates in the sidebar" on Settings → Updates
 or run `bb settings ui set sidebar.updates.providerCli false`. Settings →
@@ -215,8 +215,8 @@ once when no thread is running.
 Otherwise the server schedules the update and the command returns, so an agent
 can run it from its own thread; the server starts the update after every thread
 has stayed finished for a few seconds, and waits again if one starts during the
-download. The schedule lasts until bb restarts. `bb updates app auto on` (the
-"Restart and update bb automatically" switch on Settings → Updates) makes bb
+download. The schedule lasts until aina restarts. `bb updates app auto on` (the
+"Restart and update aina automatically" switch on Settings → Updates) makes aina
 check for an update right away, 30 seconds after it starts, and every hour,
 and schedule what it finds, so it restarts into the update once no thread has
 run for 15 minutes (a requested update waits only a few seconds, and
@@ -226,12 +226,12 @@ version whose last update attempt failed, or one you skipped with `cancel`,
 until a newer one appears; you can still update to it by hand. Without
 `--when-idle` or `--yes`,
 apply asks before interrupting running threads and fails without a terminal.
-Updating restarts bb, which interrupts running threads; with the
+Updating restarts aina, which interrupts running threads; with the
 `resumeThreadsAfterRestart` general setting on they resume after the update, and
 the prompt and the `threads_running` error say so.
 
-Once bb decides to restart into an update, new sends
-wait in the thread's queue (`sending after bb restarts to update` in
+Once aina decides to restart into an update, new sends
+wait in the thread's queue (`sending after aina restarts to update` in
 `bb thread queue`) and go out after the restart, behind any resume; if the
 update is deferred, cancelled, or fails they go out at once.
 
@@ -243,7 +243,7 @@ are viewing from unless that desktop hosts this server.
 without `--json`, when an install fails or a connected machine's provider
 status cannot be read; `bb machine provider-cli install` exits non-zero when
 its install fails. `bb updates app apply` updates
-bb itself when it was started from `npx bb-app` (or a global `bb-app`) without
+aina itself when it was started from `npx bb-app` (or a global `bb-app`) without
 `--no-in-app-updates`: it installs the new version next to the running one and
 restarts into it. It does not roll back if the new version fails to start.
 Desktop users update through the desktop app's relaunch, and `bb-server` cannot
@@ -288,7 +288,7 @@ When `--new-machine` or a composed provider needs a project checkout, core
 clones the project's Git remote and registers a source on the new machine
 before creating the environment. Existing sources are reused, and a completed
 checkout whose remote matches is registered instead of cloned again; a
-conflicting target is refused. bb owns a checkout it cloned (here or with
+conflicting target is refused. aina owns a checkout it cloned (here or with
 `project source add --clone`), so environments in it run `.bb-env-setup.sh`
 and `.bb-env-teardown.sh`. The project needs a Git remote and the machine needs
 Git access to it. Choosing Personal folder does not clone a project.
@@ -314,13 +314,13 @@ lists each route with its status and address, and offers the others from
 `bb server access list|add <id> [url]|remove <id>|order <id...>` (`--json` for
 `{serverId, routes, serverAccess}`). Routes:
 
-- `local-network` (Local network, not added by default): bb also listens on
+- `local-network` (Local network, not added by default): aina also listens on
   this computer's private LAN addresses (`http://192.168.x.y:<port>`); no
   restart. It opens only while sign-in is required
   (`bb access require-sign-in on`); until then its status says so. Devices on
   the network still sign in, but the traffic is plain HTTP, so add it only for
   a trusted network; remove it from its ⋯ menu or with
-  `bb server access remove local-network`. Starting bb with
+  `bb server access remove local-network`. Starting aina with
   `--server-bind-host 0.0.0.0` already listens everywhere.
 - Plugin providers, such as `connect` (bb connect, `<handle>.getbb.app`) and
   `tailscale` (the Tailscale plugin's Serve address,
@@ -369,10 +369,10 @@ Remote access through getbb.app comes from the bundled bb account and Connect
 plugins: `bb account login|status|logout` signs this server in (bb-account
 skill), and `bb connect status|on|off|expose|unexpose|unexpose-all|shares`
 serves it at `<handle>.getbb.app` and shares HTTP ports from any enrolled host
-(share-server-links skill). `bb connect servers` lists every bb on the account.
+(share-server-links skill). `bb connect servers` lists every aina on the account.
 `bb connect machine-code` mints a one-time, 10-minute code that pairs the bb
 mobile app (also shown under Settings → Mobile → Add mobile device); `--json`
-prints `{code, serverUrl, apex, expiresAt}`. Without an installed bb, pair a
+prints `{code, serverUrl, apex, expiresAt}`. Without an installed aina, pair a
 dashboard code with `npx -p bb-app@latest bb connect --code <code>`.
 
 ## Sign in other devices
@@ -383,7 +383,7 @@ Experiments; on for early adopters), which adds Settings → Devices; it is
 enforced only while that experiment and Require sign-in are both on. Turning
 the experiment off, or on again, also turns Require sign-in off. With either off (the default), a request without a credential is let in as it always was, and a
 stale or foreign credential is ignored. With it on, every request needs a
-credential and bb trusts no request for its address, so a reverse proxy or TCP
+credential and aina trusts no request for its address, so a reverse proxy or TCP
 forwarder on the server machine cannot hand strangers access. On the server
 machine the CLI, agents and scripts present the local token from
 `<data dir>/local-access-token` (mode 0600), which the CLI reads for a loopback
@@ -459,7 +459,7 @@ checkouts stay on the machines that own them.
 
 `--check` exits nonzero while a blocker remains. With bb connect, machines and
 apps keep the same URL. A direct-address server needs `--address`: the URL every
-machine and app will use to reach the new server. Existing bb server data on the
+machine and app will use to reach the new server. Existing aina server data on the
 target is archived to `<dir>.before-move-<date>` only with
 `--archive-existing-data`; it is never merged. SIGINT stops following while the
 move continues. Failure or cancellation before the switch leaves the server
@@ -468,7 +468,7 @@ where it was. The SDK equivalents are `sdk.experimental_server.checkMove`,
 
 `bb server move` exits 0 once moved and 1 when the move fails or is cancelled.
 When the target never confirms that it took over, the move waits in
-`recovery_required`: the old server stays up and read-only, and bb finishes the
+`recovery_required`: the old server stays up and read-only, and aina finishes the
 move on its own once the target answers. `bb server move` and
 `bb server move status` exit 2 in that state and name the exits:
 `bb server move cancel` abandons the move and keeps the server here (it asks
@@ -478,14 +478,14 @@ skips the question), and `bb server unlock` recovers an old copy that stopped.
 `bb server export` writes a gzip archive to a 0600 file. The archive is not
 encrypted and holds the server's credentials and plugin secrets, so keep it
 private. `bb server import` works offline: it refuses a data directory that has
-`bb.db` or a running bb and an export made by a newer bb or with the
+`bb.db` or a running aina and an export made by a newer aina or with the
 `serverMove` experiment off. Rerunning an interrupted import rolls it back
 first (`--json` reports `rolledBackInterruptedImport: true`). An imported
 server starts with bb connect and bb account off so it can't take the original
 server's tunnel or account; stop the original server, then run
 `bb server allow-connect` to turn them on at the next start.
 
-After a move, bb on the old computer refuses to start the old server and runs as
+After a move, aina on the old computer refuses to start the old server and runs as
 a regular machine. `bb server delete-old-copy` deletes the server files left
 behind and keeps that lock. The desktop app installs the persistent machine
 service itself; after a move from `bb-app`, or to retry, run
@@ -499,7 +499,7 @@ act on `BB_DATA_DIR` or `~/.bb` unless `--data-dir <dir>` is passed.
 ## Local daemon lifecycle
 
 Reconnect a disconnected machine whose server access or host key was revoked
-or became stale, without changing its BB host ID:
+or became stale, without changing its aina host ID:
 
   bb machine reconnect <id-or-name>       Print a short-lived reconnect command and wait for reconnection
                                           (refused for a connected machine)
@@ -516,7 +516,7 @@ machine. The server's own machine cannot be reconnected this way.
 removes an owned local installation; optional `--server-url <url>` and
 `--data-dir <path>` (or `BB_DATA_DIR`) assert the expected installation, and a
 mismatch refuses the operation. Stop and uninstall succeed when no matching
-installation exists; start requires one. They refuse the default BB data
+installation exists; start requires one. They refuse the default aina data
 directory. `install-machine.sh --adopt --data-dir <path>` installs the service
 for a directory that is already enrolled. These are local primitives:
 `bb machine remove` asks the server to remove the provider resource, and
@@ -534,7 +534,7 @@ The installer accepts `--bootstrap-env <NAME>` and installs a private CLI at `~/
 
 `bb machine create --provider manual` waits for a private enrollment command,
 prints it once with its expiry, and follows the host until the daemon connects.
-Run that command on the target machine; it installs bb if needed. The CLI
+Run that command on the target machine; it installs aina if needed. The CLI
 prints a command for macOS and Linux and a PowerShell command for Windows.
 Treat it as a credential. It cannot be renewed and does not survive a server
 restart: after it expires, remove the machine and create it again (the app

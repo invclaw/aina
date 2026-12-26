@@ -7,13 +7,13 @@
       "[jsx-text] Get the latest app",
       "[jsx-text] On the server machine run",
       "[jsx-text] Pairing code",
-      "[jsx-text] Reconnecting to bb…",
+      "[jsx-text] Reconnecting to aina…",
       "[jsx-text] Sign in",
       "[jsx-text] Sign in again from the app",
-      "[jsx-text] Sign in to this bb",
+      "[jsx-text] Sign in to this aina",
       "[jsx-text] Signing in…",
       "[jsx-text] This browser signed in over HTTPS, so it can't use that sign-in on this plain HTTP address. Open the HTTPS address, or sign in again here.",
-      "[jsx-text] This phone isn't signed in to this bb anymore. Open the app's Settings → Servers and choose Sign in again.",
+      "[jsx-text] This phone isn't signed in to this aina anymore. Open the app's Settings → Servers and choose Sign in again.",
       "[jsx-text] and it signs in for you, or enter a code below."
     ],
     "apps/app/src/components/app-update/AppUpdateHost.tsx": [
@@ -24,20 +24,20 @@
       "[jsx-text] Close",
       "[jsx-text] Dismiss",
       "[jsx-text] Dismiss",
-      "[jsx-text] Updating bb to",
-      "[jsx-text] bb hasn't come back yet. A source rebuild can take a few minutes; if it doesn't return, check the terminal running bb.",
-      "[jsx-text] bb is restarting into the new version. This page reconnects on its own when it is back.",
-      "[jsx-text] bb kept running the version it had before."
+      "[jsx-text] Updating aina to",
+      "[jsx-text] aina hasn't come back yet. A source rebuild can take a few minutes; if it doesn't return, check the terminal running aina.",
+      "[jsx-text] aina is restarting into the new version. This page reconnects on its own when it is back.",
+      "[jsx-text] aina kept running the version it had before."
     ],
     "apps/app/src/components/app-update/useStartAppUpdate.tsx": [
       "[jsx-attr:confirmLabel] Update and restart",
-      "[jsx-attr:title] Update bb now?"
+      "[jsx-attr:title] Update aina now?"
     ],
     "apps/app/src/components/AppErrorBoundary.tsx": [
       "[jsx-text] A reload is safe. Your threads live on the server and an unsent draft is kept locally. If this repeats, open the browser console and send us the message below.",
       "[jsx-text] Error details",
-      "[jsx-text] Reload bb",
-      "[jsx-text] bb hit an error and stopped"
+      "[jsx-text] Reload aina",
+      "[jsx-text] aina hit an error and stopped"
     ],
     "apps/app/src/components/ApplicationUrlDialogView.tsx": [
       "[jsx-text] Always allow",
@@ -46,7 +46,7 @@
       "[jsx-text] Open this",
       "[jsx-text] This will open an application on this device.",
       "[jsx-text] link?",
-      "[jsx-text] links for this BB site on this device"
+      "[jsx-text] links for this aina site on this device"
     ],
     "apps/app/src/components/code/BbSourceCode.tsx": [
       "[jsx-text] Load full file",
@@ -130,8 +130,8 @@
     ],
     "apps/app/src/components/machines/MoveServerDialog.tsx": [
       "[jsx-text] . Every machine and app switches over when it's done, and the current server machine keeps running as a regular machine.",
-      "[jsx-text] . bb renames it to a backup folder next to it and never merges it.",
-      "[jsx-text] Archive the existing bb data at",
+      "[jsx-text] . aina renames it to a backup folder next to it and never merges it.",
+      "[jsx-text] Archive the existing aina data at",
       "[jsx-text] Cancel",
       "[jsx-text] Check address",
       "[jsx-text] Check again",
@@ -244,7 +244,7 @@
       "[jsx-text] Loading…"
     ],
     "apps/app/src/components/plugin/ExperimentalFileLinkMenu.tsx": [
-      "[jsx-text] BB preview",
+      "[jsx-text] aina preview",
       "[jsx-text] Copy file name",
       "[jsx-text] Copy file path",
       "[jsx-text] Open externally",
@@ -254,8 +254,8 @@
     ],
     "apps/app/src/components/plugin/management/AddPluginDialog.tsx": [
       "[jsx-attr:placeholder] https://github.com/owner/bb-plugin-name",
-      "[jsx-text] , a third-party marketplace that BB does not review.",
-      "[jsx-text] . BB does not review its plugins.",
+      "[jsx-text] , a third-party marketplace that aina does not review.",
+      "[jsx-text] . aina does not review its plugins.",
       "[jsx-text] GitHub repository URL · npm:package[@version] · ./local/path",
       "[jsx-text] Listed by",
       "[jsx-text] author"
@@ -312,9 +312,9 @@
       "[jsx-text] Review",
       "[jsx-text] Update",
       "[jsx-text] and its data.",
-      "[jsx-text] bb couldn&rsquo;t activate",
+      "[jsx-text] aina couldn&rsquo;t activate",
       "[jsx-text] remains installed. Keep using it and check again when a compatible plugin version is available.",
-      "[jsx-text] {} isn’t compatible with this bb.",
+      "[jsx-text] {} isn’t compatible with this aina.",
       "[jsx-text] {} {} remains installed.",
       "[toast] Plugin update failed"
     ],
@@ -325,8 +325,8 @@
       "[jsx-text] Close",
       "[jsx-text] Close",
       "[jsx-text] Close",
-      "[jsx-text] Compatible with your bb and plugin SDK",
-      "[jsx-text] Compatible with your bb and plugin SDK",
+      "[jsx-text] Compatible with your aina and plugin SDK",
+      "[jsx-text] Compatible with your aina and plugin SDK",
       "[jsx-text] Failed on {}.",
       "[jsx-text] Keep using",
       "[jsx-text] Not now",
@@ -343,11 +343,11 @@
       "[jsx-text] Update to",
       "[jsx-text] and check again when a compatible plugin version is available.",
       "[jsx-text] and its data.",
-      "[jsx-text] bb couldn&rsquo;t activate",
+      "[jsx-text] aina couldn&rsquo;t activate",
       "[jsx-text] follows, so updating changes it to",
       "[jsx-text] is outside the version range",
       "[jsx-text] is up to date",
-      "[jsx-text] isn&rsquo;t compatible with this bb",
+      "[jsx-text] isn&rsquo;t compatible with this aina",
       "[jsx-text] may include breaking changes. Check its release notes before updating.",
       "[jsx-text] that",
       "[jsx-text] to",
@@ -356,7 +356,7 @@
       "[toast] Plugin update failed"
     ],
     "apps/app/src/components/plugin/management/usePluginRemoval.tsx": [
-      "[jsx-attr:title] Remove plugin from bb?",
+      "[jsx-attr:title] Remove plugin from aina?",
       "[jsx-attr:title] Uninstall plugin?"
     ],
     "apps/app/src/components/plugin/PluginBranchPicker.tsx": [
@@ -484,7 +484,7 @@
       "[jsx-text] From",
       "[jsx-text] Messages above send together",
       "[jsx-text] Queue",
-      "[jsx-text] from bb",
+      "[jsx-text] from aina",
       "[label] Deleting…",
       "[label] Editing…",
       "[label] Send now",
@@ -803,7 +803,7 @@
     "apps/app/src/components/settings/ProvidersSettingsSection.tsx": [
       "[jsx-attr:aria-label] Hide {}",
       "[jsx-attr:aria-label] Show {}",
-      "[jsx-attr:description] Choose which agents you use in BB. Drag to reorder them in provider pickers. Hidden providers stay listed here so you can restore them.",
+      "[jsx-attr:description] Choose which agents you use in aina. Drag to reorder them in provider pickers. Hidden providers stay listed here so you can restore them.",
       "[jsx-attr:title] Providers",
       "[jsx-text] Hidden"
     ],
@@ -818,12 +818,12 @@
       "[hardcoded locale branch] locale === en",
       "[jsx-attr:aria-label] Bulk plugin update actions",
       "[jsx-attr:aria-label] Bulk update actions",
-      "[jsx-attr:aria-label] Changelog for bb {}",
+      "[jsx-attr:aria-label] Changelog for aina {}",
       "[jsx-attr:label] Open the bb app in TestFlight",
       "[jsx-attr:label] Update all {} CLI tool{}",
       "[jsx-attr:label] Update all {} machines now",
       "[jsx-attr:label] Update all {} plugin{}",
-      "[jsx-attr:mobileTitle] Update bb",
+      "[jsx-attr:mobileTitle] Update aina",
       "[jsx-text] Blocked",
       "[jsx-text] Changelog",
       "[jsx-text] Couldn't check for updates",
@@ -836,7 +836,7 @@
       "[jsx-text] Update didn't finish",
       "[jsx-text] Update this app to reconnect",
       "[jsx-text] Updating",
-      "[jsx-text] Updating bb",
+      "[jsx-text] Updating aina",
       "[jsx-text] Updating {} of {}",
       "[jsx-text] manual",
       "[jsx-text] {} failed",
@@ -859,7 +859,7 @@
       "[toast] {} crashed"
     ],
     "apps/app/src/components/sidebar/SidebarNavigationHeader.tsx": [
-      "[toast-description] {} ({}) stopped working, so bb drew the {} header instead.",
+      "[toast-description] {} ({}) stopped working, so aina drew the {} header instead.",
       "[toast-description] {} ({}) stopped working.",
       "[toast] Sidebar header plugin crashed"
     ],
@@ -868,27 +868,27 @@
       "[jsx-text] Navigation couldn't load.",
       "[jsx-text] No navigation plugin is enabled.",
       "[jsx-text] Retry",
-      "[toast-description] {} ({}) stopped working, so bb drew {} instead.",
+      "[toast-description] {} ({}) stopped working, so aina drew {} instead.",
       "[toast-description] {} ({}) stopped working.",
       "[toast] Sidebar navigation plugin crashed"
     ],
     "apps/app/src/components/sidebar/SidebarUpdatesBadge.tsx": [
       "[jsx-attr:aria-label] Updates",
       "[jsx-attr:aria-label] bb app update",
-      "[jsx-attr:aria-label] bb update",
+      "[jsx-attr:aria-label] aina update",
       "[jsx-attr:mobileTitle] Updates",
       "[jsx-text] Details",
       "[jsx-text] Failed · try again",
       "[jsx-text] Get the latest app",
       "[jsx-text] Installs itself when you're idle",
-      "[jsx-text] Installs when bb restarts",
-      "[jsx-text] Restart bb now",
-      "[jsx-text] Restart into bb {} now",
+      "[jsx-text] Installs when aina restarts",
+      "[jsx-text] Restart aina now",
+      "[jsx-text] Restart into aina {} now",
       "[jsx-text] Restarting into the update…",
       "[jsx-text] Skip",
       "[jsx-text] Update the bb app",
       "[jsx-text] Updating",
-      "[jsx-text] bb update",
+      "[jsx-text] aina update",
       "[jsx-text] from"
     ],
     "apps/app/src/components/sidebar/SidebarVisibilityControls.tsx": [
@@ -1200,7 +1200,7 @@
       "[toast] Plugin cache is already clean"
     ],
     "apps/app/src/hooks/usePluginSafeModeCommands.ts": [
-      "[toast-description] Only plugins included with bb are running.",
+      "[toast-description] Only plugins included with aina are running.",
       "[toast-description] Your enabled plugins are running again.",
       "[toast] Failed to turn off plugin safe mode",
       "[toast] Failed to turn on plugin safe mode",

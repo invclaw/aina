@@ -15,7 +15,7 @@ const zhTwOnboardingMessages: OnboardingMessages = {
 
   "button.back": "上一步",
   "button.continue": "繼續",
-  "button.startUsingBb": "開始使用 bb",
+  "button.startUsingBb": "開始使用 aina",
 
   "step.agent.title": "連接程式設計 Agent",
   "step.agent.description": "Agent 執行於你的電腦上，請至少安裝並登入一個。",
@@ -42,7 +42,7 @@ const zhTwOnboardingMessages: OnboardingMessages = {
   "agent.checkFailed": "無法載入 Agent",
   "agent.thisComputer": "這台電腦",
   "agent.listHostUnavailable":
-    "無法連線至 {machine}。請確認 bb 正在該電腦上執行後重試。",
+    "無法連線至 {machine}。請確認 aina 正在該電腦上執行後重試。",
   "agent.listFailed": "無法載入 Agent 清單",
   "agent.installFailed": "安裝失敗，請檢查網路連線後重試。",
   "agent.showDetails": "檢視詳情",
@@ -66,14 +66,14 @@ const zhTwOnboardingMessages: OnboardingMessages = {
   "agent.signInSuffix": " 完成登入。",
   "agent.sendCodeFailed": "傳送授權碼失敗，請重試。",
   "agent.acpHint":
-    "找不到常用的 Agent？安裝其他支援 ACP 的 Agent 後，bb 會自動辨識。",
+    "找不到常用的 Agent？安裝其他支援 ACP 的 Agent 後，aina 會自動辨識。",
 
   "step.projects.title": "新增你的專案",
   "step.projects.description": "選擇最近 30 天內使用過的本機 Git 儲存庫。",
   "projects.importOne": "匯入 1 個專案",
   "projects.importMany": "匯入 {count} 個專案",
   "projects.scanning": "正在掃描最近使用過的 Git 儲存庫…",
-  "projects.scanError": "bb 無法掃描這台電腦上的 Git 儲存庫。",
+  "projects.scanError": "aina 無法掃描這台電腦上的 Git 儲存庫。",
   "projects.empty": "找不到最近 30 天內使用過的本機 Git 儲存庫。",
   "projects.tryAgain": "重試",
   "projects.scanAgain": "重新掃描",
@@ -86,29 +86,29 @@ const zhTwOnboardingMessages: OnboardingMessages = {
   "projects.truncated": "掃描逾時，部分儲存庫可能未顯示。",
   "projects.addUnlistedFolder": "手動新增未列出的資料夾",
 
-  "step.plugins.title": "打造你的專屬 bb",
+  "step.plugins.title": "打造你的專屬 aina",
   "step.plugins.description":
-    "透過外掛自由擴充 bb 的各項能力。可以先開啟幾個常用外掛，隨時都能更改。",
-  "plugins.officialAuthor": "BB 官方",
+    "透過外掛自由擴充 aina 的各項能力。可以先開啟幾個常用外掛，隨時都能更改。",
+  "plugins.officialAuthor": "aina 官方",
   "plugins.notAvailable": "目前伺服器無法使用。",
   "plugins.enableAria": "啟用 {name}",
   "plugins.turnOn": "開啟 {name}",
   "plugins.turnOff": "關閉 {name}",
   "plugins.updateFailed": "更新 {name} 失敗。",
 
-  "step.devices.title": "跨裝置隨時使用 bb",
+  "step.devices.title": "跨裝置隨時使用 aina",
   "step.devices.description":
     "在電腦前發起任務，隨時隨地查看進度與接力。這些選項稍後可在「設定」中隨時更改。",
-  "devices.whereYouUseBb": "存取 bb 的方式",
+  "devices.whereYouUseBb": "存取 aina 的方式",
   "devices.whereAgentsRun": "執行 Agent 的電腦",
   "devices.addAnotherMachine": "新增另一台電腦",
   "devices.addMachineButton": "新增電腦",
   "devices.closeAddMachineAria": "關閉新增電腦面板",
   "devices.closeTooltip": "關閉",
   "devices.thisComputerDesc":
-    "目前電腦是你的 bb 伺服器。你可以新增其他筆電或雲端主機連線過來執行 Agent，隨時可在「設定 > 電腦」中管理。",
+    "目前電腦是你的 aina 伺服器。你可以新增其他筆電或雲端主機連線過來執行 Agent，隨時可在「設定 > 電腦」中管理。",
   "devices.namedComputerDesc":
-    "目前電腦（{hostName}）是你的 bb 伺服器。你可以新增其他筆電或雲端主機連線過來執行 Agent，隨時可在「設定 > 電腦」中管理。",
+    "目前電腦（{hostName}）是你的 aina 伺服器。你可以新增其他筆電或雲端主機連線過來執行 Agent，隨時可在「設定 > 電腦」中管理。",
 };
 
 export default zhTwOnboardingMessages;

@@ -47,7 +47,7 @@ export function registerMarketplaceCommands(
 ): void {
   const marketplace = program
     .command("marketplace")
-    .description("Manage the plugin marketplaces bb reads catalogs from");
+    .description("Manage the plugin marketplaces aina reads catalogs from");
 
   marketplace
     .command("add <source>")
@@ -88,7 +88,7 @@ export function registerMarketplaceCommands(
 
   marketplace
     .command("list")
-    .description("List the marketplaces bb reads catalogs from")
+    .description("List the marketplaces aina reads catalogs from")
     .option("--json", "Output JSON")
     .action(
       action(async (opts: JsonOutputOptions) => {
@@ -171,8 +171,8 @@ export function registerMarketplaceCommands(
       .command(`${enabled ? "enable" : "disable"} <name>`)
       .description(
         enabled
-          ? "Turn a disabled marketplace back on: its plugins return to search and installs, and bb refreshes its catalog"
-          : "Turn a marketplace off without forgetting it: bb stops refreshing its catalog and hides its plugins from search and installs. Installed plugins keep running. bb-official cannot be disabled",
+          ? "Turn a disabled marketplace back on: its plugins return to search and installs, and aina refreshes its catalog"
+          : "Turn a marketplace off without forgetting it: aina stops refreshing its catalog and hides its plugins from search and installs. Installed plugins keep running. bb-official cannot be disabled",
       )
       .option("--json", "Output JSON")
       .action(

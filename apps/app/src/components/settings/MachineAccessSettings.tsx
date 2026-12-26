@@ -46,9 +46,9 @@ const machineAccessI18n = createAppI18n(
       saveFailed: "Couldn't save the address.",
       sectionTitle: "How devices reach this server",
       sectionDesc:
-        "Other machines and your phone connect to bb over these routes.",
+        "Other machines and your phone connect to aina over these routes.",
       emptyRoutes:
-        "Only this computer can reach bb right now. Add a route so other machines and your phone can connect.",
+        "Only this computer can reach aina right now. Add a route so other machines and your phone can connect.",
       newManualAria: "New manual address",
       manual: "Manual",
       cancel: "Cancel",
@@ -71,7 +71,7 @@ const machineAccessI18n = createAppI18n(
         "This server already listens on every network, so devices here can reach it now.",
       connectPhoneTitle: "Connect your phone",
       connectPhoneDesc:
-        "Your phone reaches bb over the same routes as your machines.",
+        "Your phone reaches aina over the same routes as your machines.",
       changeRoutes: "Change routes",
       noRouteReadyPrefix: "No route is ready yet. Set one up in",
       settingsMachinesLink: "Settings → Machines",

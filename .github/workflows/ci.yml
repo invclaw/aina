@@ -133,6 +133,9 @@ jobs:
       - name: Check i18n guardrails
         run: node scripts/ci-check-runner.mjs --check i18n-guardrails --force
 
+      - name: Check product name
+        run: node scripts/ci-check-runner.mjs --check product-name --force
+
       - name: Check tests observe processes by handle
         run: node scripts/ci-check-runner.mjs --check test-process-identity --force
 

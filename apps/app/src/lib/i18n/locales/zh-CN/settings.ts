@@ -16,7 +16,7 @@ const zhCnSettingsMessages: SettingsMessages = {
 
   "pageDesc.aiServices":
     "为会话标题、提交说明与语音输入选择处理服务。“自动”优先使用 bb cloud，其次尝试其他可用服务；手动指定的服务将始终保持生效。",
-  "pageDesc.devices": "让其他浏览器、手机与电脑登录到此 bb 服务端。",
+  "pageDesc.devices": "让其他浏览器、手机与电脑登录到此 aina 服务端。",
 
   "nav.general": "通用",
   "nav.providers": "Agent 服务商",
@@ -39,7 +39,7 @@ const zhCnSettingsMessages: SettingsMessages = {
 
   "language.sectionTitle": "语言",
   "language.label": "显示语言",
-  "language.description": "选择 bb 界面所使用的显示语言。",
+  "language.description": "选择 aina 界面所使用的显示语言。",
   "language.system": "跟随系统（{language}）",
   "language.systemDescription": "自动匹配浏览器或操作系统的语言设置。",
 
@@ -55,7 +55,7 @@ const zhCnSettingsMessages: SettingsMessages = {
     "按 Enter 立即引导当前正在运行的轮次；按 Command+Enter（Windows / Linux 为 Ctrl+Enter）将消息加入排队。",
   "threads.askBeforeQuitting": "退出前询问确认",
   "threads.askBeforeQuittingDescription":
-    "当退出桌面应用会导致本机 bb 服务端上正在工作的 Agent 停止时先询问确认（仅在当前窗口使用本机服务端时显示）。",
+    "当退出桌面应用会导致本机 aina 服务端上正在工作的 Agent 停止时先询问确认（仅在当前窗口使用本机服务端时显示）。",
   "threads.archiveConfirmation": "会话归档确认",
   "threads.archiveConfirmationDescription":
     "归档包含未归档子会话的父会话前弹出确认提示。",
@@ -71,7 +71,7 @@ const zhCnSettingsMessages: SettingsMessages = {
 
   "links.sectionTitle": "链接",
   "links.openInAppBrowser": "在内置浏览器中打开链接",
-  "links.openInAppBrowserDescription": "在 bb 应用内部直接打开网页链接。",
+  "links.openInAppBrowserDescription": "在 aina 应用内部直接打开网页链接。",
   "links.rewriteLocalhost": "重写 localhost 本地链接",
 
   "terminals.sectionTitle": "终端",
@@ -83,7 +83,7 @@ const zhCnSettingsMessages: SettingsMessages = {
   "git.branchPrefixLabel": "新建分支前缀",
   "git.branchPrefixPlaceholder": "无前缀",
   "git.branchPrefixDescription":
-    "bb 会为工作树自动创建的每个分支加上该前缀，例如 {example}。留空则不添加前缀。",
+    "aina 会为工作树自动创建的每个分支加上该前缀，例如 {example}。留空则不添加前缀。",
   "git.branchPrefixInvalid": "该前缀无法构成合法的 Git 分支名称。",
 
   "privacy.sectionTitle": "隐私与诊断",
@@ -92,7 +92,7 @@ const zhCnSettingsMessages: SettingsMessages = {
     "在所有模型选择器中隐藏 config.json 配置的自定义模型，避免在屏幕共享时泄露。",
   "privacy.telemetry": "分享匿名使用数据",
   "privacy.telemetryDescription":
-    "发送应用启动、引导进度和功能使用等匿名统计数据以帮助改进 bb。关闭后对该服务端立即生效。",
+    "发送应用启动、引导进度和功能使用等匿名统计数据以帮助改进 aina。关闭后对该服务端立即生效。",
   "privacy.diagnostics": "显示诊断事件",
   "privacy.diagnosticsDescription":
     "展示服务商环境解析过程及未处理事件，便于排查问题。",
@@ -103,15 +103,15 @@ const zhCnSettingsMessages: SettingsMessages = {
   "defaultApps.fileDefault": "文件默认打开方式",
   "defaultApps.fileEmpty": "当前没有可打开文件的本地应用。",
   "defaultApps.unavailable": "不可用",
-  "defaultApps.connectFailed": "无法连接此设备上的 bb 本地助手",
+  "defaultApps.connectFailed": "无法连接此设备上的 aina 本地助手",
   "defaultApps.localEditorLabel": "本地编辑器集成",
   "defaultApps.setupGuideLink": "配置指南",
   "defaultApps.deniedDesc":
-    "浏览器拦截了对本机 bb 的访问。请在浏览器设置中允许此站点的本地网络访问权限，然后重新加载 bb。",
+    "浏览器拦截了对本机 aina 的访问。请在浏览器设置中允许此站点的本地网络访问权限，然后重新加载 aina。",
   "defaultApps.availableDesc":
-    "bb 无法连接到本地编辑器助手。请确认本机已运行 bb 桌面端或 CLI 后重试；若已在运行，可能需要配置远程浏览器来源。",
+    "aina 无法连接到本地编辑器助手。请确认本机已运行 bb 桌面端或 CLI 后重试；若已在运行，可能需要配置远程浏览器来源。",
   "defaultApps.promptDesc":
-    "将当前浏览器连接到本机上的 bb 以自动发现已安装的编辑器。仅在你点击“启用”后才会连接本地助手，浏览器可能会请求本地网络权限。",
+    "将当前浏览器连接到本机上的 aina 以自动发现已安装的编辑器。仅在你点击“启用”后才会连接本地助手，浏览器可能会请求本地网络权限。",
   "defaultApps.enable": "启用",
   "defaultApps.enabling": "正在启用…",
   "defaultApps.retry": "重试",
@@ -125,11 +125,11 @@ const zhCnSettingsMessages: SettingsMessages = {
   "appearance.themeDark": "深色",
   "appearance.paletteLabel": "配色方案",
   "appearance.paletteDescription":
-    "配色方案会改变 bb 的整体界面及差异对比、文件预览中的语法高亮配色。你可以选择内置配色，或通过提示词自定义生成。",
+    "配色方案会改变 aina 的整体界面及差异对比、文件预览中的语法高亮配色。你可以选择内置配色，或通过提示词自定义生成。",
   "appearance.createPalette": "新建配色",
   "appearance.faviconLabel": "网页图标颜色",
   "appearance.faviconDescription":
-    "为浏览器标签页图标着色，便于区分不同的 bb 实例。",
+    "为浏览器标签页图标着色，便于区分不同的 aina 实例。",
   "appearance.color.default": "默认",
   "appearance.color.red": "红色",
   "appearance.color.orange": "橙色",
@@ -165,16 +165,16 @@ const zhCnSettingsMessages: SettingsMessages = {
     "在侧边栏多选会话后选择“回复 N 个会话”，即可在同一个输入框向它们统一发送后续消息；运行中的会话会遵循你的默认回车行为排队或即时引导。",
   "experiments.bbHarness.label": "bb harness 内置智能体",
   "experiments.bbHarness.description":
-    "直接运行在 bb 服务端内部并通过工具调度各台机器的智能体，无需指定项目或机器即可发起会话。开启后会在模型选择器中提供 bb harness（可在“设置 → 插件 → bb harness”登录模型服务商）；关闭期间已有会话仅可查阅、不可继续对话。",
+    "直接运行在 aina 服务端内部并通过工具调度各台机器的智能体，无需指定项目或机器即可发起会话。开启后会在模型选择器中提供 bb harness（可在“设置 → 插件 → bb harness”登录模型服务商）；关闭期间已有会话仅可查阅、不可继续对话。",
   "experiments.mcpGateway.label": "MCP 连接网关",
   "experiments.mcpGateway.description":
-    "只需将 MCP 服务连接到 bb 一次，所有智能体即可调用其工具。可通过 bb mcp-gateway 管理连接；API Key 等请求头将加密存储在该服务端，保存后不再明文显示。",
+    "只需将 MCP 服务连接到 aina 一次，所有智能体即可调用其工具。可通过 bb mcp-gateway 管理连接；API Key 等请求头将加密存储在该服务端，保存后不再明文显示。",
   "experiments.sidebarPagination.label": "侧边栏分页加载",
   "experiments.sidebarPagination.description":
     "在桌面端与移动端使用默认排序和分组时，分页按需加载自定义会话列表（置顶会话始终完整显示）。",
   "experiments.serverMove.label": "服务端迁移",
   "experiments.serverMove.description":
-    "支持在“设置 → 机器”中将 bb 服务端迁移到另一台机器，并通过 bb server 导出或导入服务端数据。",
+    "支持在“设置 → 机器”中将 aina 服务端迁移到另一台机器，并通过 bb server 导出或导入服务端数据。",
 
   "community.helpTitle": "帮助",
   "community.setupGuideLabel": "新手引导",
@@ -187,7 +187,7 @@ const zhCnSettingsMessages: SettingsMessages = {
   "community.discordDescription":
     "加入官方 Discord 获取帮助、反馈体验与更新动态。",
   "community.joinDiscord": "加入 Discord",
-  "community.githubDescription": "查看 bb 项目的源代码、Issue 与发布版本。",
+  "community.githubDescription": "查看 aina 项目的源代码、Issue 与发布版本。",
   "community.viewOnGithub": "前往 GitHub",
 };
 

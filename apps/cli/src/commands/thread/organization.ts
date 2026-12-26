@@ -134,7 +134,7 @@ function printQueueTable(rows: ThreadQueuedMessagesResult): void {
     truncateCell(
       row.payload.kind === "retry" &&
         row.payload.reason === RESTART_RESUME_RETRY_REASON
-        ? `Resume after ${RESTART_RESUME_RETRY_REASON}`
+        ? "Resume after aina restarted"
         : queuedMessagePreview(row.content),
       MAX_QUEUE_TEXT_WIDTH,
     ),

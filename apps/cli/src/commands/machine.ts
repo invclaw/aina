@@ -584,11 +584,11 @@ export function registerMachineCommands(
   machine
     .command("set <id-or-name>")
     .description(
-      "Set a machine's type, or whether bb warns while it is offline",
+      "Set a machine's type, or whether aina warns while it is offline",
     )
     .option(
       "--kind <kind>",
-      "laptop, desktop, server or cloud; detected goes back to the type bb detected",
+      "laptop, desktop, server or cloud; detected goes back to the type aina detected",
       parseMachineKindOption,
     )
     .option(

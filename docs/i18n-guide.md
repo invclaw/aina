@@ -211,3 +211,14 @@ Use `node scripts/check-i18n.mjs --list` for locations. After translating old co
 node scripts/check-i18n.mjs --write
 pnpm run check:i18n
 ```
+
+## 5. Product name
+
+Copy people read says **aina**, in every language. Names that code, plugins,
+data or upstream services depend on stay bb: the `bb` command, `bb-app`,
+`~/.bb`, `BB_*`, `@bb/*`, `@get-bb/*`, plugin manifest and API names, bb
+connect, bb account, bb cloud, the bb desktop and mobile apps, and BB Community.
+
+`node scripts/check-product-name.mjs` checks this in CI. Add `--write` to rewrite
+offending copy, then review the diff for commands or identifiers. Official
+plugins under `plugins/` are outside the check, so their pages still say bb.

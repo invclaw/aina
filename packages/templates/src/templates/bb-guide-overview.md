@@ -5,7 +5,7 @@ summary: System overview and chapter index for the bb CLI guide.
 intent: Orient agents to bb core concepts and help them find the right guide chapter.
 editingNotes: Keep this concise. Concepts only — command details belong in chapter files.
 ---
-bb is an agent orchestration tool for managing multiple agents.
+aina is an agent orchestration tool for managing multiple agents.
 
 Core concepts:
 
@@ -26,7 +26,7 @@ Context variables set automatically inside a thread environment:
 - BB_THREAD_TOKEN — proves the `bb` CLI's requests come from this thread's agent; valid until the thread is archived or deleted. Keep it out of anything you share.
 - BB_CLI — absolute path to the daemon-managed `bb` executable (prefer this if bare `bb` is wrong; official entrypoints also re-exec to it)
 
-In a terminal outside bb, npm and Linux release installs also provide `aina`,
+In a terminal outside aina, npm and Linux release installs also provide `aina`,
 which runs the same CLI as `bb`. Inside a thread use `bb`.
 
 Outside a thread the CLI targets http://127.0.0.1:38886; set BB_SERVER_URL (and
@@ -34,10 +34,10 @@ BB_HOST_DAEMON_PORT) only for a deliberate non-default target.
 
 Run `bb status` to see your current context (resolved project and thread IDs,
 running server version/commit, and data directory).
-It exits non-zero when the bb server does not answer (`server_unreachable`) or
+It exits non-zero when the aina server does not answer (`server_unreachable`) or
 does not know the context project or thread (`context_not_found`), after
 printing the context it could resolve locally. It also warns when an
-enabled plugin is not running (incompatible after a bb upgrade, failed to load,
+enabled plugin is not running (incompatible after an aina upgrade, failed to load,
 or missing); run `bb plugin list` for the detail.
 
 All commands support --json for machine-readable output. With --json a failure
@@ -46,14 +46,14 @@ lists the output shape of each command.
 
 Pass long or multi-line text from a file, not inline: `bb thread tell <id>
 --message-file <path>` and `bb thread spawn --prompt-file <path>` (use `-` for
-stdin). Inside double quotes the shell runs `backticks` and `$(...)` before bb
+stdin). Inside double quotes the shell runs `backticks` and `$(...)` before aina
 sees the message.
 
 Transcribe audio files, such as attached voice memos, with `bb voice transcribe
 <path>`. It uses the voice service chosen with `bb settings ai-services`;
 `bb guide customization` lists its size limits.
 
-When a command fails, read the whole error: bb prints the nearest command or
+When a command fails, read the whole error: aina prints the nearest command or
 option, the flag to add with the current project, thread, or machine ID filled
 in, and the usage line. `bb guide commands <group>` lists every command in a
 group with its options on one page. Failures are logged without argument values
@@ -76,7 +76,7 @@ cache becomes live again. Without either marker, a reload is
 can hide an abnormal exit. Signed-out tabs keep up to five starts for
 the next authenticated start. If reporting fails, check the browser console.
 
-To make a repo work with bb worktrees, run `bb guide environments` for the
+To make a repo work with aina worktrees, run `bb guide environments` for the
 repo-level `.bb-env-setup.sh` and `.bb-env-teardown.sh` hooks. Run `bb guide
 agent-configuration` for the data-dir and folder files that customize agent
 behavior.

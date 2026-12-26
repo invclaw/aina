@@ -7,11 +7,11 @@ editingNotes: Keep flags accurate against the CLI implementation (apps/cli/src/c
 ---
 Plugin commands
 
-A bb plugin is a TypeScript package that extends bb with server code, an
+An aina plugin is a TypeScript package that extends aina with server code, an
 optional entry that runs on enrolled hosts, UI, agent skills and tools, and
 `bb` CLI subcommands. Plugins are full-trust code.
 
-Builtin plugins (`builtin:<name>`) ship with bb and install automatically.
+Builtin plugins (`builtin:<name>`) ship with aina and install automatically.
 Official store plugins ship with the app and install on request; third-party
 plugins come from marketplaces, Git, npm, or a local path. Plugin state lives
 under `<bb-data-dir>/plugins/<id>/` (SQLite database, secrets, logs).
@@ -166,11 +166,11 @@ Each bundled plugin documents its commands and behavior in its own skill.
   `bb instructions get`, `bb instructions set <text...>`, and
   `bb instructions clear`.
 - Account Pooler (builtin, off by default): pools Claude and Codex accounts
-  behind the bb server with quota-aware failover. Run
+  behind the aina server with quota-aware failover. Run
   `bb plugin enable account-pool`, then `bb pool account add`,
   `bb pool status`, and `bb pool routing`; see the `account-pool` skill.
 - Keep Awake (builtin): prevents idle sleep on selected macOS and Windows
-  hosts while bb runs; closing the lid still sleeps.
+  hosts while aina runs; closing the lid still sleeps.
   `bb keep-awake status|enable|disable [--json]`, `bb keep-awake hosts all`,
   or `bb keep-awake hosts <host-id>...`.
 - GitHub Star (builtin): asks once for a GitHub star after more than five
@@ -202,7 +202,7 @@ Each bundled plugin documents its commands and behavior in its own skill.
   fenced `inline-vis` code block or a `::inline-vis{file="demo.html"}`
   folder or thread-storage file; see the `inline-vis` skill.
 - MCP server (builtin, disabled by default): `bb plugin enable bb--mcp` lets
-  ChatGPT, Claude, or another MCP client control this bb; an approved app can
+  ChatGPT, Claude, or another MCP client control this aina; an approved app can
   run any `bb` command. `bb mcp status|clients|revoke`; see the `mcp` skill.
 - Storage & retention (builtin, disabled by default): enable with
   `bb plugin enable bb--storage-retention`. Owns thread retention policies
@@ -228,7 +228,7 @@ Each bundled plugin documents its commands and behavior in its own skill.
   reusable Modal cloud machines. `bb modal account inspect`,
   `bb machine create --provider modal-sandbox`, and `bb modal image|sandbox`;
   see the `modal-sandboxes` skill.
-- Tailscale (official, `bb plugin install tailscale`): reach this bb at
+- Tailscale (official, `bb plugin install tailscale`): reach this aina at
   `https://<machine>.<tailnet>.ts.net` through Tailscale Serve, set up in one
   click, and offer that address as the `tailscale` machine access provider.
   `bb tailscale status|setup|teardown [--json]`; see the `tailscale` skill.
@@ -261,7 +261,7 @@ engine ranges stay in each plugin's manifest.
 --subdirectory works without a collection manifest; --plugin resolves a name
 from .bb/plugins.json. When a repository with a collection manifest is not a
 plugin itself and neither flag is given, the install fails and lists the
-entry names. bb records the subdirectory, so outdated, update, and remove
+entry names. aina records the subdirectory, so outdated, update, and remove
 work per plugin.
 
 Marketplaces
@@ -271,12 +271,12 @@ and never uses the network; install its entries by bare name or qualified name
 (`bb plugin install docs` or `bb plugin install docs@bb-official`). An app
 update also updates the bundled copy.
 
-`bb-community` lists public plugins that live outside the app bundle; BB does
-not review them. bb reads it from
+`bb-community` lists public plugins that live outside the app bundle; aina does
+not review them. aina reads it from
 https://getbb.app/marketplace/v2/marketplace.json at startup and every two
 hours. Set BB_MARKETPLACE_URL (read at startup) to override the URL. An invalid
 manifest keeps the last valid catalog. `bb plugin search` shows install counts
-that bb measures through anonymous telemetry, so they undercount; third-party
+that aina measures through anonymous telemetry, so they undercount; third-party
 marketplaces have none. Builtins show "Built in", and a plugin under 25
 installs that was published in the last 30 days shows "New".
 `bb plugin search --json` returns the raw `installs`, `installedByDefault`,
@@ -292,9 +292,9 @@ Anyone can host a third-party marketplace:
   bb marketplace add path:/work/acme-marketplace
 
 --subdirectory follows the same path rules as `bb plugin install
---subdirectory`; bb reads marketplace.json and relative icons from that
+--subdirectory`; aina reads marketplace.json and relative icons from that
 directory on every refresh. `source.git.subdir` in a catalog entry stays
-relative to the repository root. bb downloads an https icon once per URL, so
+relative to the repository root. aina downloads an https icon once per URL, so
 publish a changed icon under a new URL.
 
 The manifest `name` is the marketplace identity; duplicates and the reserved
@@ -312,7 +312,7 @@ plugin installed from any of those same-source listings counts as installed
 for all of them, and the store shows one listing with a picker for which
 marketplace to install from. Other source forms bypass
 catalog resolution. Before installing from bb-community or a third-party
-marketplace, bb shows the marketplace, the entry's author, and the true source,
+marketplace, aina shows the marketplace, the entry's author, and the true source,
 including the exact release tag and commit a range lands on. `--yes` skips the prompt, not the
 resolution, and the install is refused if the listing or resolved commit
 changes after confirmation. Settings → Marketplaces manages the same
@@ -320,7 +320,7 @@ list. To publish a marketplace, see the bb-plugin-authoring skill.
 
 Updates and pinning
 
-bb checks tracking sources every six hours. With the `pluginUpdates`
+aina checks tracking sources every six hours. With the `pluginUpdates`
 experiment on (`bb settings experiment pluginUpdates true`, on for early
 adopters), Settings → Updates checks again when it opens, lists each compatible
 update with an Update button and Update all, shows candidates blocked by
@@ -336,7 +336,7 @@ plugins are pinned. npm ranges, dist-tags, and omitted specs, omitted Git refs
 updates. Change a pinned git:/npm: source with `bb plugin remove` (which
 deletes settings, secrets, stored files, and schedules) and a fresh install. Edit a local
 path plugin in place and `bb plugin reload <id>`, or move it with
-`bb plugin install path:<new dir>`; both keep its configuration. Before bb
+`bb plugin install path:<new dir>`; both keep its configuration. Before aina
 deletes a thread's storage folder or removes a bb-managed folder (such as
 a worktree), it copies any path plugin installed from inside it to
 <dataDir>/plugins/<id>/preserved-source and moves the plugin there, keeping
@@ -347,7 +347,7 @@ it in the install toast and on Plugin details.
 Managed git:/npm: installs refuse engines.bb and engines.bbPluginSdk
 mismatches, manifest and artifact identity mismatches, and ids reserved by
 bundled plugins. Git and path installs build the plugin on install (git
-sources need `git`; bb ships its own npm), and a build failure fails the
+sources need `git`; aina ships its own npm), and a build failure fails the
 install. npm packages must ship their prebuilt app and host bundles.
 
 Git semver ranges
@@ -358,18 +358,18 @@ A git source can track releases over the repository's tags:
   bb plugin install git:github.com/acme/repo@semver:^1.2.0
   bb plugin install git:github.com/acme/repo@^1.2.0 --tag-prefix notes/
 
-bb keeps tags named [<tag-prefix>]vX.Y.Z and installs the highest one the
+aina keeps tags named [<tag-prefix>]vX.Y.Z and installs the highest one the
 range allows. Prereleases are excluded unless the range names one. Without
 --tag-prefix tags are repository-wide (v1.2.3); with it they version one
 plugin (notes/v1.2.3).
 
-bb records the selected tag and its commit. If that tag later points at
-another commit, bb refuses it and names both commits; remove and reinstall
+aina records the selected tag and its commit. If that tag later points at
+another commit, aina refuses it and names both commits; remove and reinstall
 the plugin to accept the new commit.
 
 Releases outside the saved range
 
-bb saves a plugin's range at install and updates only within it; on 0.x a
+aina saves a plugin's range at install and updates only within it; on 0.x a
 caret range admits patches only (`^0.2.0` stops before 0.3.0). Each update
 check also reports one newer release outside that range, for git semver and
 npm range sources. A plugin installed from a marketplace is offered only a
@@ -383,8 +383,8 @@ and the command to take it:
 
   bb plugin update theme-toggle --range '^0.3.0'
 
-bb never applies these on its own: `bb plugin update --all` and Update all
-skip them. With --range bb confirms the release it checked and refuses one
+aina never applies these on its own: `bb plugin update --all` and Update all
+skip them. With --range aina confirms the release it checked and refuses one
 that changed since, a range with nothing newer, or a downgrade. It keeps the
 engines checks and the same snapshot and rollback as any update; a failed
 activation restores the previous release and range. Plugin details and the

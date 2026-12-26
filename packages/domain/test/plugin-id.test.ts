@@ -22,7 +22,7 @@ describe("derivePluginId", () => {
         folder.toUpperCase(),
       ]) {
         expect(() => derivePluginId(packageName)).toThrowError(
-          `gives plugin id "${folder}", which bb reserves for its own folders under plugins/`,
+          `gives plugin id "${folder}", which aina reserves for its own folders under plugins/`,
         );
       }
     },

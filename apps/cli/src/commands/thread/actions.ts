@@ -850,7 +850,7 @@ export function describeQueueWait(row: {
     case "interaction":
       return "waiting for a pending interaction";
     case "app-update":
-      return "sending after bb restarts to update";
+      return "sending after aina restarts to update";
     case "plugin":
       return `${waitingOn.pluginId}: ${waitingOn.reason}`;
     case "superseded":

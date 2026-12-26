@@ -543,7 +543,7 @@ export async function runServer(serverConfig: ServerConfig): Promise<void> {
     serverConfig,
   });
   if (!(server instanceof HttpServer)) {
-    throw new Error("The bb server listener must be an HTTP/1.1 server");
+    throw new Error("The aina server listener must be an HTTP/1.1 server");
   }
   injectWebSocket(server);
   const localNetwork = new LocalNetworkAccess({

@@ -18,7 +18,7 @@ function publisherLabels(
 describe("marketplace publisher labels", () => {
   it("refuses a reserved label to a marketplace that is not BB's", () => {
     const labels = publisherLabels([
-      { marketplaceName: "acme", displayName: "BB Official" },
+      { marketplaceName: "acme", displayName: "aina Official" },
     ]);
 
     expect(
@@ -27,6 +27,12 @@ describe("marketplace publisher labels", () => {
         provenance: "catalog",
         catalogMarketplaceName: "acme",
         labels,
+      }),
+    ).toBe("acme");
+    expect(
+      marketplacePublisherLabel({
+        marketplaceName: "acme",
+        displayName: "BB Official",
       }),
     ).toBe("acme");
     expect(
@@ -43,7 +49,7 @@ describe("marketplace publisher labels", () => {
     ).toBe("BB Community");
   });
 
-  it("keeps a store-installed bundled plugin on BB Official", () => {
+  it("keeps a store-installed bundled plugin on aina Official", () => {
     const labels = publisherLabels([
       { marketplaceName: "bb-community", displayName: "BB Community" },
     ]);
@@ -55,10 +61,10 @@ describe("marketplace publisher labels", () => {
         catalogMarketplaceName: "bb-community",
         labels,
       }),
-    ).toBe("BB Official");
+    ).toBe("aina Official");
   });
 
-  it("badges bundled plugins BB Official and user installs not at all", () => {
+  it("badges bundled plugins aina Official and user installs not at all", () => {
     const labels = publisherLabels([]);
 
     expect(
@@ -68,7 +74,7 @@ describe("marketplace publisher labels", () => {
         catalogMarketplaceName: null,
         labels,
       }),
-    ).toBe("BB Official");
+    ).toBe("aina Official");
     expect(
       pluginPublisherLabel({
         sourceKind: "git",

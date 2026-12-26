@@ -21,7 +21,7 @@ Lifecycle:
   cancel-plan and clear-goal wait for the provider to confirm.
   `thread compact` enqueues the same structured /compact turn used by the
   composer. Follow the thread timeline for the eventual compaction result.
-  `thread clear` keeps the BB thread, environment, durable event history, and
+  `thread clear` keeps the aina thread, environment, durable event history, and
   sticky execution settings. Its active timeline starts at one visible
   `Context cleared` boundary, and its next prompt starts a fresh provider
   conversation in the same thread. With
@@ -77,16 +77,16 @@ Background tasks:
   Continue) reads the same field.
 
   With the `resumeThreadsAfterRestart` general setting, a
-  turn cut off because a machine's daemon came back as a new process (bb quit,
+  turn cut off because a machine's daemon came back as a new process (aina quit,
   crashed, updated, or the machine restarted) gets a retry with reason "bb
   restarted", sent a few seconds later. So does an idle thread whose
   background work, such as a background command it was waiting on, the
-  restart stopped. Its queue row reads "Resume after bb restarted". The retry
+  restart stopped. Its queue row reads "Resume after aina restarted". The retry
   tells the agent what the restart cut: the
   command it was running and the background work it stopped, and that the
   restart, not the user, interrupted them. Turns stopped by the user, threads waiting on a question or
   approval, and archived threads are left in error. After three of these in a
-  row, bb stops retrying the turn. The parent of a child that resumes hears
+  row, aina stops retrying the turn. The parent of a child that resumes hears
   about it when the child finishes, not when it was cut off. The experiment
   also puts every queued retry, including `bb thread retry` and provider-retry
   ones, at the front of the thread's queue: the thread's other queued rows wait
@@ -109,7 +109,7 @@ Background tasks:
   place. Use `thread stop` to end a run now.
 
   `thread stop` preserves the thread history, metadata, environment, and future
-  resume behavior. It stops active work and releases an idle agent runtime (bb
+  resume behavior. It stops active work and releases an idle agent runtime (aina
   also releases a runtime on its own after 30 idle minutes).
   The command succeeds when no runtime is loaded. Archive a finished hidden
   worker first, then stop it to release memory promptly. A stop that only
@@ -135,10 +135,10 @@ Background tasks:
 
   A thread file is JSONL under zstd: a header line naming the thread, title,
   project and provider, then the thread's rows, every event in sequence order,
-  and its attachments. `zstdcat <file> | jq` and `rg -z` read it without bb.
+  and its attachments. `zstdcat <file> | jq` and `rg -z` read it without aina.
   Import only recreates a deleted thread, never touches one that still exists,
   and only accepts a file whose project is on this server. A deleted thread
-  can be exported until bb starts removing its rows, and imported again once
+  can be exported until aina starts removing its rows, and imported again once
   they are gone; a recreated archived thread counts as archived from the
   moment it came back. Its links to a parent, source or lifecycle owner that
   is deleted or not on this server are dropped. To move old archived threads out of the database

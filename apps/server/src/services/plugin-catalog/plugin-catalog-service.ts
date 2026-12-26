@@ -1151,7 +1151,7 @@ export function createPluginCatalogService(deps: {
           const name = materialized.catalog.name;
           if (isReservedMarketplace(name)) {
             throw new Error(
-              `marketplace name "${name}" is reserved for a marketplace that ships with bb`,
+              `marketplace name "${name}" is reserved for a marketplace that ships with aina`,
             );
           }
           if (getPluginMarketplace(deps.db, name) !== undefined) {
@@ -1238,7 +1238,7 @@ export function createPluginCatalogService(deps: {
         const row = requireRow(name);
         if (!enabled && name === BUNDLED_MARKETPLACE_NAME) {
           throw new Error(
-            `marketplace "${name}" ships with bb and cannot be disabled`,
+            `marketplace "${name}" ships with aina and cannot be disabled`,
           );
         }
         if (row.enabled === enabled) return false;
@@ -1439,7 +1439,7 @@ export function createPluginCatalogService(deps: {
         if (bundled !== undefined) {
           if (input.confirmedSource !== undefined) {
             throw new Error(
-              "install refused: confirmedSource does not apply to plugins bundled with bb",
+              "install refused: confirmedSource does not apply to plugins bundled with aina",
             );
           }
           const { problem } = await requireBundledManifest(bundled);

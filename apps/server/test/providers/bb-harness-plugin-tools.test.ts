@@ -1131,7 +1131,7 @@ describe("bb harness: tools that other plugins register", () => {
       const told = lastAnswer(harness, thread.id);
       expect(told).toContain("Your earlier AskUserQuestion tool call failed:");
       expect(told).toContain(
-        "(it was reloaded, updated or disabled, or bb restarted)",
+        "(it was reloaded, updated or disabled, or aina restarted)",
       );
       expect(
         requestOf(

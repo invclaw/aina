@@ -33,7 +33,7 @@ Windows has two host paths. Inside WSL2 the Linux stack runs unchanged:
 The native Windows host is alpha. It runs from the Windows desktop installer or
 `npx bb-app` in PowerShell or CMD:
 
-- Git for Windows is required; bb uses its Git and its bash for environment
+- Git for Windows is required; aina uses its Git and its bash for environment
   setup and teardown scripts
 - project paths are drive-letter paths such as `C:\Users\me\repo`; UNC paths
   are refused
@@ -44,7 +44,7 @@ The native Windows host is alpha. It runs from the Windows desktop installer or
 
 ## Mobile app
 
-[`apps/mobile`](../apps/mobile) is the iOS and Android client for a bb server.
+[`apps/mobile`](../apps/mobile) is the iOS and Android client for an aina server.
 It runs no agents, host daemon, or plugins itself: it loads the server's web
 app and adds native screens for pairing, saved servers, device settings, and
 push registration. Install it from Settings → Mobile (iOS TestFlight or the
@@ -90,7 +90,7 @@ Android APK; see [configuration.md](configuration.md)).
   `pnpm bb:dev`, and `pnpm reset` are thin wrappers around local packages and
   scripts.
 - Those wrappers set `NODE_ENV` explicitly so ambient shell state does not
-  change which bb instance they target.
+  change which aina instance they target.
 - Explicit `BB_*` values override the `NODE_ENV`-selected defaults.
 - Process-to-process handoff, such as daemon-injected CLI environment, must use
   explicit `BB_*` values for the exact target instance instead of relying on
@@ -158,7 +158,7 @@ We are explicitly not adopting:
 ### Native npm dependencies
 
 The npm package keeps native add-ons as runtime dependencies instead of bundling
-one platform-specific `.node` binary into bb's JavaScript artifacts. This lets
+one platform-specific `.node` binary into aina's JavaScript artifacts. This lets
 npm install the correct native artifacts on the target machine for packages such
 as `better-sqlite3` and `@parcel/watcher`.
 
@@ -179,7 +179,7 @@ rebuild the native dependency, for example `npm rebuild better-sqlite3`.
 - The supported setup hook is POSIX `.bb-env-setup.sh`.
 - The supported teardown hook is POSIX `.bb-env-teardown.sh`.
 - The same shell-based hook contract is used across macOS, Linux, and WSL2.
-- On native Windows bb runs the same scripts with the bash that Git for Windows
+- On native Windows aina runs the same scripts with the bash that Git for Windows
   installs, found through `git var GIT_SHELL_PATH`, with that directory first on
   `PATH` so the script's standard tools resolve. Without Git for Windows the
   hook fails with a message naming it.

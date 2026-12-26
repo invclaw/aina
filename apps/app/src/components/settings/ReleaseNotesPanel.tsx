@@ -38,11 +38,11 @@ const releaseNotesI18n = createAppI18n(
       oneCommitOnMain: "1 new commit on main",
       manyCommitsOnMain: "{count} new commits on main",
       andMore: "and {count} more",
-      changelogAria: "bb {version} changelog",
-      whatsNewInVersion: "What's new in bb {version}",
+      changelogAria: "aina {version} changelog",
+      whatsNewInVersion: "What's new in aina {version}",
       loadingChangelog: "Loading the changelog…",
       couldntLoadChangelog: "Couldn't load the changelog.",
-      noChangelogInApp: "bb {version} has no changelog in the app.",
+      noChangelogInApp: "aina {version} has no changelog in the app.",
       includesChangesSince: "This build includes changes since {version}",
       fullChangelog: "Full changelog",
       compareOnGitHub: "Compare on GitHub",
@@ -284,7 +284,7 @@ export function ReleaseNotesPanel({
             {releaseMeta.headline}
           </h3>
           <p className="text-2xs">
-            bb {notesVersion} · {releaseMeta.date}
+            aina {notesVersion} · {releaseMeta.date}
           </p>
         </div>
       )}

@@ -30,7 +30,7 @@ Messaging:
   steer-if-supported instead: the message joins the active turn without
   interrupting the agent's running work. Agents that cannot take a message
   mid-prompt (some ACP agents) get it once their current prompt ends; pass
-  --mode steer when the agent must stop and read it now. bb's own notices,
+  --mode steer when the agent must stop and read it now. aina's own notices,
   such as a child thread finishing, are delivered the same way. Use --mode
   queue for non-urgent follow-ups that can wait until the agent is free;
   --mode auto steers a live turn and starts a new one on an idle thread. Input sent while a turn is starting stays in the queue with
@@ -74,7 +74,7 @@ Ownership:
   --clear-section is also supplied. Children released by environment archiving
   also inherit their former parent's section.
 
-  Model and reasoning updates stay within the thread's current provider. BB
+  Model and reasoning updates stay within the thread's current provider. aina
   validates them against that provider's current model catalog, applies them on
   the next turn, and keeps using them on later turns until changed.
 
@@ -86,7 +86,7 @@ Ownership:
   messages, and the agent's latest replies, written in the task's language. It
   replaces the current title, including one set by hand, unless that title
   still fits. The title is kept when no service is available or generation
-  fails, and the error says why. bb never regenerates on its own.
+  fails, and the error says why. aina never regenerates on its own.
   SDK: `threads.experimental_regenerateTitle({ threadId })`.
 
   bb thread read [id]                      Mark read
@@ -213,8 +213,8 @@ Application links in messages:
   to open it on their viewing device; sending or rendering a message never
   launches an application. Bare custom-scheme text is not auto-linked.
 
-  BB asks before launching unless the user
-  chose Always allow for that scheme on this BB site and device. Settings →
+  aina asks before launching unless the user
+  chose Always allow for that scheme on this aina site and device. Settings →
   General → Links → App links can revoke saved choices. Executable
   web schemes and reserved editor-action
   schemes remain blocked. Existing editor file links keep their file-opening

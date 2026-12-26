@@ -50,7 +50,7 @@ export function ExperimentalFileLinkMenu({
                 navigation.openFilePreview({ ...intent, viewer: "builtin" })
               }
             >
-              BB preview
+              aina preview
             </ContextMenuItem>
             {matchingOpeners.map((opener) => (
               <ContextMenuItem

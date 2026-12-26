@@ -6,7 +6,7 @@ export const BUNDLED_CURATED_MARKETPLACE: MarketplaceManifest = {
   name: CURATED_PLUGIN_MARKETPLACE_NAME,
   displayName: "BB Community",
   description:
-    "Public plugins listed in the BB registry. BB does not review them.",
+    "Public plugins listed in the BB registry. aina does not review them.",
   plugins: [
     {
       id: "thread-hover-cards",

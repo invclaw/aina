@@ -81,7 +81,7 @@ Spawning:
     --experimental-plugin-context <json>  Namespace-to-JSON creation context, independent of origin
 
   Execution defaults resolve from explicit flags, live parent execution, and
-  remembered project defaults. With no remembered model, bb uses the explicitly
+  remembered project defaults. With no remembered model, aina uses the explicitly
   requested provider or Codex and resolves its provider-reported default model
   on the target machine (or the first catalog model when none is marked). The product reasoning and permission defaults are
   medium and auto.
@@ -107,7 +107,7 @@ Spawning:
   reports every finished, failed, or interrupted turn and every blocker; a
   turn that only compacted the child's context (such as /compact) is not
   reported. A child that fails before a turn starts is reported as failed,
-  including when bb stops it because its provider did not start the turn
+  including when aina stops it because its provider did not start the turn
   within 5 minutes. A completed turn is reported with the child's final
   output, cut after 12,000 characters with a note of how many were left out;
   `bb thread output <id>` prints all of it. stuck
@@ -121,10 +121,10 @@ Spawning:
   folder. It cannot be combined with an existing environment ID because that
   environment already selects its machine. Without the flag, local/server
   machine resolution is unchanged.
-  Omit --base-branch for bb's default. Default and named branches use the
+  Omit --base-branch for aina's default. Default and named branches use the
   remote when local is equal or behind, preserving local commits when ahead
   or diverged. Explicit refs are honored exactly. Remote refs such as
-  origin/<branch> are fetched before creation. When bb picked the remote and
+  origin/<branch> are fetched before creation. When aina picked the remote and
   the fetch fails (for example offline or unauthenticated), the worktree
   starts from the last fetched copy and provisioning reports it; an explicit
   origin/<branch> fails instead. refs/remotes/origin/<branch> uses the last
@@ -135,17 +135,17 @@ Spawning:
   project's source when the primary host has none. A child of a live thread
   in the same project gets a worktree on its parent's machine; a child of an
   unmanaged non-Git folder reuses its parent's environment.
-  A provider that runs in the bb server (bb harness) has no environment: its
+  A provider that runs in the aina server (bb harness) has no environment: its
   thread is filed under --project and nothing is provisioned for it. For such
   a provider the flags above are a hint and are not acted on. What --machine,
   --environment, --new-environment (with --base-branch) or
   --environment-provider names is told to the agent once, with the first
   message, as one sentence naming the project, the machine, the checkout,
-  worktree or environment, and the git remote when bb knows it. The sentence
+  worktree or environment, and the git remote when aina knows it. The sentence
   is for the agent and is not shown in the thread. No worktree is made,
   nothing is cloned or reserved, and the thread still has no environment: the
   agent starts there unless the message says otherwise. With none of those
-  flags the agent chooses. A machine or environment bb does not know is
+  flags the agent chooses. A machine or environment aina does not know is
   refused. `threads.spawn` in the SDK reads `environment` the same way, and
   so do the project and environment pickers of the app's New thread composer:
   there the no-project option reads "Agent chooses" for such a provider and

@@ -429,7 +429,7 @@ export async function runPublishCheck(
   if (id !== null && id.startsWith("bb--")) {
     findings.error(
       "id-reserved",
-      `The id "${id}" starts with "bb--", which is reserved for plugins bundled with BB. Rename the package.`,
+      `The id "${id}" starts with "bb--", which is reserved for plugins bundled with aina. Rename the package.`,
     );
   }
 
@@ -457,7 +457,7 @@ export async function runPublishCheck(
     } else {
       findings.warning(
         "offline",
-        `Could not read the live catalog (${MARKETPLACE_CATALOG_URL}), so the id and categories were checked against this bb's built-in list only.`,
+        `Could not read the live catalog (${MARKETPLACE_CATALOG_URL}), so the id and categories were checked against this aina's built-in list only.`,
       );
     }
     const parsedReserved =
@@ -470,12 +470,12 @@ export async function runPublishCheck(
     if (id.startsWith(reserved.reservedPrefix) && !id.startsWith("bb--")) {
       findings.error(
         "id-reserved",
-        `The id "${id}" starts with "${reserved.reservedPrefix}", which is reserved for plugins bundled with BB.`,
+        `The id "${id}" starts with "${reserved.reservedPrefix}", which is reserved for plugins bundled with aina.`,
       );
     } else if (reserved.bundledPluginIds.includes(id)) {
       findings.error(
         "id-reserved",
-        `The id "${id}" belongs to a plugin bundled with BB. Rename the package so the plugin gets a different id.`,
+        `The id "${id}" belongs to a plugin bundled with aina. Rename the package so the plugin gets a different id.`,
       );
     }
   }
@@ -497,7 +497,7 @@ export async function runPublishCheck(
   ) {
     findings.info(
       "unknown-category",
-      `"${manifest.bbMarketplace.category}" is a category in this bb but not in the public marketplace.`,
+      `"${manifest.bbMarketplace.category}" is a category in this aina but not in the public marketplace.`,
     );
   }
 
@@ -527,14 +527,14 @@ export async function runPublishCheck(
   if (iconValue === null) {
     findings.error(
       "invalid-icon",
-      'The listing needs "bb.branding.icon": a BB icon name such as "Zap", or a relative .svg file such as "./icon.svg".',
+      'The listing needs "bb.branding.icon": an aina icon name such as "Zap", or a relative .svg file such as "./icon.svg".',
     );
   } else {
     const icon = classifyListingIcon(iconValue);
     if (icon === null) {
       findings.error(
         "invalid-icon",
-        `"bb.branding.icon" is "${iconValue}". Use a BB icon name such as "Zap", or a relative .svg, .png, or .webp path that starts with "./".`,
+        `"bb.branding.icon" is "${iconValue}". Use an aina icon name such as "Zap", or a relative .svg, .png, or .webp path that starts with "./".`,
       );
     } else if (icon.kind === "file") {
       const file = await readPluginFile(directory, icon.path);
@@ -849,7 +849,7 @@ async function checkGitHubSource(
         : null;
     const newestBare = bare[0] ?? null;
     const bareHint = (release: ReleaseTag) =>
-      `${release.tag} has no "v". bb installs only tags named ${tagPrefix}vX.Y.Z, so the crawler ignores it. Tag ${tagPrefix}v${release.version} instead.`;
+      `${release.tag} has no "v". aina installs only tags named ${tagPrefix}vX.Y.Z, so the crawler ignores it. Tag ${tagPrefix}v${release.version} instead.`;
     if (latest === null) {
       const ignored = bareAtHead ?? newestBare;
       findings.warning(
@@ -1172,7 +1172,7 @@ function checkCatalogClaim(
     if (heldSource.success && "bundled" in heldSource.data) {
       findings.error(
         "id-reserved",
-        `The id "${id}" belongs to a plugin bundled with BB. Rename the package.`,
+        `The id "${id}" belongs to a plugin bundled with aina. Rename the package.`,
       );
     } else if (sameSource || sameOwner) {
       findings.info(

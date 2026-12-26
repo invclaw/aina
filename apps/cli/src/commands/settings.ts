@@ -54,19 +54,19 @@ function describeCliCommandStatus(status: SystemCliCommandStatus): string {
   }
   if (status.installedPath !== null) {
     return status.onPath
-      ? `The bb CLI is installed at ${status.installedPath} for use outside bb.`
+      ? `The bb CLI is installed at ${status.installedPath} for use outside aina.`
       : `The bb CLI is installed at ${status.installedPath}, but its folder is not on your PATH. Add the folder to your PATH to use bb outside bb.`;
   }
   if (status.shadowedBy === null) {
-    return "The bb CLI is not installed for use outside bb. Run bb settings cli-command install to add it.";
+    return "The bb CLI is not installed for use outside aina. Run bb settings cli-command install to add it.";
   }
   if (status.shadowedBy.source === "npm") {
     return `bb is already on your PATH at ${status.shadowedBy.path}, installed by npm.`;
   }
   if (status.shadowedBy.source === "machine") {
-    return `The bb machine on this computer added a bb at ${status.shadowedBy.path} that can run an older bb. Run bb settings cli-command install to replace it with this one.`;
+    return `The aina machine on this computer added a bb at ${status.shadowedBy.path} that can run an older aina. Run bb settings cli-command install to replace it with this one.`;
   }
-  return `The bb CLI is not installed for use outside bb. Another bb at ${status.shadowedBy.path} comes first on your PATH.`;
+  return `The bb CLI is not installed for use outside aina. Another bb at ${status.shadowedBy.path} comes first on your PATH.`;
 }
 
 function requireAiTask(input: string): AiTask {
@@ -397,7 +397,7 @@ export function registerSettingsCommands(
 ): void {
   const settings = program
     .command("settings")
-    .description("Inspect and update BB settings");
+    .description("Inspect and update aina settings");
 
   settings
     .command("show")
@@ -855,7 +855,7 @@ export function registerSettingsCommands(
 
   settings
     .command("version")
-    .description("Check the running and latest BB versions")
+    .description("Check the running and latest aina versions")
     .option("--force", "Bypass the latest-version cache")
     .option("--json", "Print machine-readable JSON output")
     .action(
@@ -870,11 +870,11 @@ export function registerSettingsCommands(
   const cliCommand = settings
     .command("cli-command")
     .description(
-      "Install the bb CLI for use outside bb, on the computer that runs the bb server",
+      "Install the bb CLI for use outside aina, on the computer that runs the aina server",
     );
   cliCommand
     .command("show", { isDefault: true })
-    .description("Show whether the bb CLI is installed for use outside bb")
+    .description("Show whether the bb CLI is installed for use outside aina")
     .option("--json", "Print machine-readable JSON output")
     .action(
       action(async (opts: JsonOptions) => {
@@ -917,7 +917,7 @@ export function registerSettingsCommands(
 
   settings
     .command("reload")
-    .description("Reload BB's managed configuration")
+    .description("Reload aina's managed configuration")
     .option("--json", "Print machine-readable JSON output")
     .action(
       action(async (opts: JsonOptions) => {

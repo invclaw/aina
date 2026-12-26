@@ -42,7 +42,7 @@ const marketplacesI18n = createAppI18n(
       refreshFailedToast: "Refreshing the marketplace failed",
       unknownError: "Unknown error",
       lastCatalogKeptDesc:
-        "{error}. The last catalog bb validated is still in use.",
+        "{error}. The last catalog aina validated is still in use.",
       enableFailedToast: "Enabling the marketplace failed",
       disableFailedToast: "Disabling the marketplace failed",
       removedToast: "Marketplace removed",
@@ -51,14 +51,14 @@ const marketplacesI18n = createAppI18n(
       aboutAria: "About plugin marketplaces",
       howWorkTitle: "How marketplaces work",
       howWorkBody:
-        "bb reads plugin catalogs from these marketplaces. Adding one validates and caches its catalog; it never installs, updates, or runs plugin code.",
+        "aina reads plugin catalogs from these marketplaces. Adding one validates and caches its catalog; it never installs, updates, or runs plugin code.",
       sourceAria: "Marketplace source",
       subdirectoryAria: "Marketplace subdirectory",
       adding: "Adding…",
       add: "Add",
       sourceHintPrefix: "An https manifest URL,",
       sourceHintOr: ", or",
-      sourceHintSuffix: "on the bb server’s machine.",
+      sourceHintSuffix: "on the aina server’s machine.",
       gitSubdirHint:
         " Set a subdirectory when the repository keeps marketplace.json outside its root.",
       officialBadge: "Official",

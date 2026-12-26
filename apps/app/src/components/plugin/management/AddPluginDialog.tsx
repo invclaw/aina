@@ -223,8 +223,8 @@ function MarketplaceSourceDisclosure({
         Listed by{" "}
         <span className="text-foreground">{plan.marketplaceDisplayName}</span>
         {plan.official
-          ? ". BB does not review its plugins."
-          : ", a third-party marketplace that BB does not review."}
+          ? ". aina does not review its plugins."
+          : ", a third-party marketplace that aina does not review."}
       </p>
       <dl className="space-y-0.5">
         <div className="flex gap-2">
