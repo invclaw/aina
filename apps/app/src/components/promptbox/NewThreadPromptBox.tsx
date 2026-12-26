@@ -336,7 +336,7 @@ const DefaultNewThreadComposer = memo(function DefaultNewThreadComposer({
             >
               <ProjectSelector
                 {...project}
-                className="max-md:pointer-coarse:min-h-11"
+                className="px-2 max-md:pointer-coarse:min-h-11"
               />
             </PromptStackCard>
           ) : null}
