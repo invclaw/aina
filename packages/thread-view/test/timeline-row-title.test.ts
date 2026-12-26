@@ -15,6 +15,7 @@ import {
   EN_TIMELINE_TEXT,
   buildTimelineActivityIntentTitles,
   buildTimelineRowTitle,
+  formatTimelineProvisioningDetail,
   type BuildTimelineRowTitleOptions,
   type TimelineTextKey,
   type TimelineTextTranslate,
@@ -1125,5 +1126,369 @@ describe("localized timeline titles", () => {
 
     expect(title.segments[0]?.text).toBe("工作了");
     expect(title.plain).toBe("工作了 （4秒）");
+  });
+
+  it("uses the supplied translator for thread provisioning titles across statuses", () => {
+    const translate = translator({
+      "provisioning.pending": "正在准备会话环境",
+      "provisioning.completed": "已准备会话环境",
+      "provisioning.error": "准备会话环境失败",
+      "provisioning.interrupted": "准备会话环境已中断",
+      "status.error": "错误",
+      "status.decoration.statusOnly": "（{status}）",
+    });
+
+    const provisioningRow = (status: TimelineRowStatus): TimelineSystemRow => ({
+      ...baseRow(`prov-${status}`),
+      kind: "system",
+      systemKind: "operation",
+      operationKind: "thread-provisioning",
+      title: "Provisioned thread",
+      detail: null,
+      status,
+      completedAt: status === "pending" ? null : 2_000,
+    });
+
+    expect(
+      buildTimelineRowTitle(provisioningRow("pending"), {
+        ...DEFAULT_OPTIONS,
+        translate,
+      }).plain,
+    ).toBe("正在准备会话环境");
+    expect(
+      buildTimelineRowTitle(provisioningRow("completed"), {
+        ...DEFAULT_OPTIONS,
+        translate,
+      }).plain,
+    ).toBe("已准备会话环境");
+    expect(
+      buildTimelineRowTitle(provisioningRow("error"), {
+        ...DEFAULT_OPTIONS,
+        translate,
+      }).plain,
+    ).toBe("准备会话环境失败 （错误）");
+    expect(
+      buildTimelineRowTitle(provisioningRow("interrupted"), {
+        ...DEFAULT_OPTIONS,
+        translate,
+      }).plain,
+    ).toBe("准备会话环境已中断");
+  });
+
+  it("translates known provisioning transcript lines and preserves raw output", () => {
+    const translate = translator({
+      "duration.millisecond": "{count}毫秒",
+      "duration.minute": "{count}分钟",
+      "duration.second": "{count}秒",
+      "provisioning.completed": "已准备会话环境",
+      "provisioning.provider.projectCheckout": "项目检出目录",
+      "provisioning.step.createdWorktree": "已创建工作树",
+      "provisioning.step.fetchedBranch": "已拉取 {branch}",
+      "provisioning.step.preparingProvider": "正在准备{name}…",
+      "provisioning.step.runningScript": "正在运行 {script}",
+      "provisioning.step.scriptFinished": "{script} 已完成",
+      "provisioning.step.usingBranch": "使用分支：{branch}",
+      "provisioning.step.usingFolder": "使用文件夹：{path}",
+      "provisioning.withDuration": "{text}（{duration}）",
+    });
+
+    const raw = [
+      "Preparing Project checkout...",
+      "Using folder: /home/mason/code/roka",
+      "Using branch: main (013285d)",
+      "Fetched main (1m 5s)",
+      "frontend: Created worktree (450ms)",
+      "Running .bb-env-setup.sh",
+      ".bb-env-setup.sh finished (2s)",
+      "npm ERR! raw hook output",
+      "Provisioned thread (8.7s)",
+    ].join("\n");
+
+    expect(formatTimelineProvisioningDetail(raw, translate)).toBe(
+      [
+        "正在准备项目检出目录…",
+        "使用文件夹：/home/mason/code/roka",
+        "使用分支：main (013285d)",
+        "已拉取 main（1分钟 5秒）",
+        "frontend: 已创建工作树（450毫秒）",
+        "正在运行 .bb-env-setup.sh",
+        ".bb-env-setup.sh 已完成（2秒）",
+        "npm ERR! raw hook output",
+        "已准备会话环境（8.7秒）",
+      ].join("\n"),
+    );
+
+    expect(formatTimelineProvisioningDetail(raw)).toBe(
+      [
+        "Preparing Project checkout…",
+        "Using folder: /home/mason/code/roka",
+        "Using branch: main (013285d)",
+        "Fetched main (1m 5s)",
+        "frontend: Created worktree (450ms)",
+        "Running .bb-env-setup.sh",
+        ".bb-env-setup.sh finished (2s)",
+        "npm ERR! raw hook output",
+        "Provisioned thread (8.7s)",
+      ].join("\n"),
+    );
+  });
+
+  it("translates presented work row labels, badges, form labels, and preserves custom third-party labels", () => {
+    const translate = translator({
+      "execution.tool.completed": "已调用工具",
+      "presentation.badge.outsideSandbox": "沙箱外执行",
+      "presentation.readFile": "已读取文件",
+      "presentation.runningTool": "正在调用工具",
+      "presentation.tpl.provided": "已提供 {names}",
+      "presentation.tpl.ranTool": "已运行 {tool}",
+      "presentation.tpl.waitingForSignIn": "等待登录 {name}",
+      "decoration.parenthesized": "（{text}）",
+    });
+
+    const readTitle = buildTimelineRowTitle(
+      {
+        ...baseRow("read-1"),
+        kind: "work",
+        workKind: "file-read",
+        callId: "c1",
+        status: "completed",
+        path: "src/index.ts",
+        cmd: null,
+        completedAt: null,
+        presentation: {
+          label: { pending: "Reading file", completed: "Read file" },
+          icon: { glyph: "FileText" },
+        },
+      },
+      { ...DEFAULT_OPTIONS, translate },
+    );
+    expect(readTitle.plain).toBe("已读取文件 src/index.ts");
+
+    const toolTitle = buildTimelineRowTitle(
+      {
+        ...baseRow("tool-1"),
+        kind: "work",
+        workKind: "tool",
+        callId: "c2",
+        status: "completed",
+        toolName: "update_steps",
+        toolArgs: {},
+        output: "",
+        approvalStatus: null,
+        completedAt: null,
+        presentation: {
+          label: { pending: "Running tool", completed: "Ran tool" },
+          icon: { glyph: "Toolbox" },
+          title: "update_steps",
+          badge: {
+            glyph: "SquareUnlock02",
+            label: "Outside of sandbox",
+            hint: "Outside of sandbox",
+            tone: "destructive",
+          },
+        },
+      },
+      { ...DEFAULT_OPTIONS, translate },
+    );
+    expect(toolTitle.plain).toBe("已调用工具 update_steps （沙箱外执行）");
+    expect(toolTitle.decorations[0]).toMatchObject({
+      kind: "badge",
+      label: "沙箱外执行",
+      hint: "沙箱外执行",
+    });
+
+    const dynamicToolTitle = buildTimelineRowTitle(
+      {
+        ...baseRow("tool-2"),
+        kind: "work",
+        workKind: "tool",
+        callId: "c3",
+        status: "completed",
+        toolName: "custom_tool",
+        toolArgs: {},
+        output: "",
+        approvalStatus: null,
+        completedAt: null,
+        presentation: {
+          label: {
+            pending: "Running custom_tool",
+            completed: "Ran custom_tool",
+          },
+          icon: { glyph: "Toolbox" },
+        },
+      },
+      { ...DEFAULT_OPTIONS, translate },
+    );
+    expect(dynamicToolTitle.plain).toBe("已运行 custom_tool");
+
+    const thirdPartyTitle = buildTimelineRowTitle(
+      {
+        ...baseRow("ext-1"),
+        kind: "work",
+        workKind: "extension",
+        callId: "c4",
+        extensionKind: "echo/receipt",
+        payload: {},
+        status: "completed",
+        completedAt: null,
+        presentation: {
+          label: { pending: "Writing receipt", completed: "Wrote receipt" },
+          icon: { glyph: "Puzzle" },
+        },
+      },
+      { ...DEFAULT_OPTIONS, translate },
+    );
+    expect(thirdPartyTitle.plain).toBe("Wrote receipt");
+
+    const formPending = buildTimelineRowTitle(
+      {
+        ...baseRow("form-1"),
+        kind: "work",
+        workKind: "form",
+        interactionId: "int-1",
+        status: "pending",
+        lifecycle: "pending",
+        pluginId: "mcp-gateway",
+        rendererId: "sign-in",
+        title: "GitHub sign-in",
+        statusReason: null,
+        payload: {},
+        presentation: {
+          label: {
+            pending: "Waiting for a sign-in to GitHub",
+            completed: "Signed in to GitHub",
+          },
+          icon: { glyph: "Lock" },
+        },
+      },
+      { ...DEFAULT_OPTIONS, translate },
+    );
+    expect(formPending.plain).toBe("等待登录 GitHub");
+
+    const formSubmitted = buildTimelineRowTitle(
+      {
+        ...baseRow("form-2"),
+        kind: "work",
+        workKind: "form",
+        interactionId: "int-2",
+        status: "completed",
+        lifecycle: "submitted",
+        pluginId: "secrets",
+        rendererId: "secret-request",
+        title: "API_KEY",
+        statusReason: null,
+        payload: {},
+        presentation: {
+          label: {
+            pending: "Requesting API_KEY",
+            completed: "Requested API_KEY",
+          },
+          title: "Provided API_KEY",
+          icon: { glyph: "Lock" },
+        },
+      },
+      { ...DEFAULT_OPTIONS, translate },
+    );
+    expect(formSubmitted.plain).toBe("已提供 API_KEY");
+  });
+
+  it("translates system operation, error, reconnect, and warning titles", () => {
+    const translate = translator({
+      "system.compaction.pending": "正在压缩上下文",
+      "system.compaction.completed": "已压缩上下文",
+      "system.contextClear.completed": "已清空上下文",
+      "system.interrupted.manual": "已手动停止",
+      "system.error.rateLimit": "已达到提供方速率限制",
+      "system.reconnect.progress": "正在重新连接… {attempt}/{total}",
+      "system.warning.modelFallback": "模型回退：{from} → {to}",
+      "status.error": "错误",
+      "status.decoration.statusOnly": "（{status}）",
+    });
+
+    const compactionPending: TimelineSystemRow = {
+      ...baseRow("sys-1"),
+      kind: "system",
+      systemKind: "operation",
+      operationKind: "compaction",
+      title: "Compacting context",
+      detail: null,
+      status: "pending",
+      completedAt: null,
+    };
+    expect(
+      buildTimelineRowTitle(compactionPending, {
+        ...DEFAULT_OPTIONS,
+        translate,
+      }).plain,
+    ).toBe("正在压缩上下文…");
+
+    const contextCleared: TimelineSystemRow = {
+      ...baseRow("sys-2"),
+      kind: "system",
+      systemKind: "operation",
+      operationKind: "context-clear",
+      title: "Context cleared",
+      detail: null,
+      status: "completed",
+      completedAt: 2_000,
+    };
+    expect(
+      buildTimelineRowTitle(contextCleared, { ...DEFAULT_OPTIONS, translate })
+        .plain,
+    ).toBe("已清空上下文");
+
+    const interrupted: TimelineSystemRow = {
+      ...baseRow("sys-3"),
+      kind: "system",
+      systemKind: "operation",
+      operationKind: "thread-interrupted",
+      title: "Stopped manually",
+      detail: null,
+      status: "interrupted",
+      completedAt: 2_000,
+    };
+    expect(
+      buildTimelineRowTitle(interrupted, { ...DEFAULT_OPTIONS, translate })
+        .plain,
+    ).toBe("已手动停止");
+
+    const rateLimitError: TimelineSystemRow = {
+      ...baseRow("sys-4"),
+      kind: "system",
+      systemKind: "error",
+      title: "Provider rate limit reached",
+      detail: null,
+      status: "error",
+    };
+    expect(
+      buildTimelineRowTitle(rateLimitError, { ...DEFAULT_OPTIONS, translate })
+        .plain,
+    ).toBe("已达到提供方速率限制 （错误）");
+
+    const reconnect: TimelineSystemRow = {
+      ...baseRow("sys-5"),
+      kind: "system",
+      systemKind: "reconnect",
+      title: "Reconnecting... 2/5",
+      detail: null,
+      status: null,
+    };
+    expect(
+      buildTimelineRowTitle(reconnect, { ...DEFAULT_OPTIONS, translate }).plain,
+    ).toBe("正在重新连接… 2/5");
+
+    const fallback: TimelineSystemRow = {
+      ...baseRow("sys-6"),
+      kind: "system",
+      systemKind: "operation",
+      operationKind: "warning",
+      title: "Model fallback: gpt-5 → gpt-4",
+      detail: null,
+      status: "completed",
+      completedAt: 2_000,
+    };
+    expect(
+      buildTimelineRowTitle(fallback, { ...DEFAULT_OPTIONS, translate }).plain,
+    ).toBe("模型回退：gpt-5 → gpt-4");
   });
 });

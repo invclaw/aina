@@ -42,6 +42,12 @@ import {
 } from "./timeline-path-display.js";
 import { extractThinkingStatusLine } from "./thinking-status-line.js";
 import {
+  translateTimelinePresentationBadgeText,
+  translateTimelinePresentationLabel,
+} from "./presentation-text.js";
+import { provisioningTitleForStatus } from "./provisioning-helpers.js";
+import { translateTimelineSystemTitle } from "./system-title-text.js";
+import {
   buildTimelineWorkSummaryLabelParts,
   currentRollUpChild,
   type ThreadTimelineViewRow,
@@ -245,9 +251,12 @@ function completedTurnDurationDecoration(
   };
 }
 
-function badgeDecorations(row: {
-  presentation?: TimelineRowPresentation;
-}): TimelineTitleDecoration[] {
+function badgeDecorations(
+  row: {
+    presentation?: TimelineRowPresentation;
+  },
+  text: TimelineTextTranslate,
+): TimelineTitleDecoration[] {
   const badge = row.presentation?.badge;
   if (badge === undefined) {
     return [];
@@ -256,8 +265,8 @@ function badgeDecorations(row: {
     {
       kind: "badge",
       glyph: badge.glyph,
-      label: badge.label,
-      hint: badge.hint,
+      label: translateTimelinePresentationBadgeText(badge.label, text),
+      hint: translateTimelinePresentationBadgeText(badge.hint, text),
       tone: badge.tone,
     },
   ];
@@ -407,10 +416,14 @@ function displayStatus({
 function presentationLabel(
   presentation: TimelineRowPresentation,
   status: TimelineRowStatus,
+  text: TimelineTextTranslate,
 ): string {
-  return status === "pending"
-    ? presentation.label.pending
-    : presentation.label.completed;
+  return translateTimelinePresentationLabel(
+    status === "pending"
+      ? presentation.label.pending
+      : presentation.label.completed,
+    text,
+  );
 }
 
 interface PresentedTitleArgs {
@@ -418,6 +431,7 @@ interface PresentedTitleArgs {
   status: TimelineRowStatus;
   startedAt: number;
   completedAt: number | null;
+  translate: TimelineTextTranslate;
   content?: string | null;
   plainContent?: string;
   em?: boolean;
@@ -428,13 +442,14 @@ function presentedTitle({
   status,
   startedAt,
   completedAt,
+  translate: text,
   content,
   plainContent,
   em = true,
 }: PresentedTitleArgs): TimelineTitleParts {
   const resolvedContent = content === undefined ? presentation.title : content;
   const segments: TimelineTitleSegment[] = [
-    segment(presentationLabel(presentation, status), {
+    segment(presentationLabel(presentation, status, text), {
       shimmer: status === "pending",
       truncate: resolvedContent ? false : true,
     }),
@@ -449,7 +464,7 @@ function presentedTitle({
     );
   }
   const decorations: TimelineTitleDecoration[] = [
-    ...badgeDecorations({ presentation }),
+    ...badgeDecorations({ presentation }, text),
     ...outcomeDecorations(status, startedAt, completedAt),
   ];
   return makeTitle({ segments, decorations });
@@ -471,13 +486,14 @@ function describedCommandTitle(
   row: TimelineCommandWorkRow,
   description: string,
   status: TimelineRowStatus,
+  text: TimelineTextTranslate,
 ): TimelineTitleParts {
   return makeTitle({
     segments: [
       segment(description, { shimmer: status === "pending", truncate: true }),
     ],
     decorations: [
-      ...badgeDecorations(row),
+      ...badgeDecorations(row, text),
       ...outcomeDecorations(status, row.startedAt, row.completedAt),
     ],
   });
@@ -500,7 +516,7 @@ function mapExecutionTitle(
   }
   if (status !== "waiting" && status !== "denied") {
     if (isCommand && row.description !== null) {
-      return describedCommandTitle(row, row.description, status);
+      return describedCommandTitle(row, row.description, status, text);
     }
     if (!isCommand && row.presentation) {
       return presentedTitle({
@@ -508,13 +524,14 @@ function mapExecutionTitle(
         status,
         startedAt: row.startedAt,
         completedAt: row.completedAt,
+        translate: text,
       });
     }
   }
   const content = isCommand
     ? row.command
     : formatToolCallCommand(row.toolName, row.toolArgs);
-  const badges = badgeDecorations(row);
+  const badges = badgeDecorations(row, text);
   switch (status) {
     case "waiting":
       return makeTitle({
@@ -657,7 +674,7 @@ function mapSingleExplorationIntentTitle(
     translate: text,
   });
 
-  const badges = badgeDecorations(row);
+  const badges = badgeDecorations(row, text);
   if (status === "denied") {
     const verbContent = detail.prefix
       ? `${detail.prefix} ${detail.content}`
@@ -811,6 +828,7 @@ function mapWebSearchTitle(
       status: row.status,
       startedAt: row.startedAt,
       completedAt: row.completedAt,
+      translate: text,
       content: row.queries.join(", "),
       em: false,
     });
@@ -862,6 +880,7 @@ function mapWebFetchTitle(
       status: row.status,
       startedAt: row.startedAt,
       completedAt: row.completedAt,
+      translate: text,
       content: row.url,
       em: false,
     });
@@ -915,6 +934,7 @@ function mapImageViewTitle(
     status: row.status,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
+    translate: text,
     content: fileNameFromPath(row.path),
     plainContent: row.path,
   });
@@ -930,6 +950,7 @@ function mapImageGenerationTitle(
       status: row.status,
       startedAt: row.startedAt,
       completedAt: row.completedAt,
+      translate: text,
     });
   }
   const label = (() => {
@@ -1009,6 +1030,7 @@ function mapToolWithCallsTitle(
       status: row.status,
       startedAt: row.startedAt,
       completedAt: row.completedAt,
+      translate: text,
       content: row.presentation.title ?? "",
     });
   }
@@ -1034,7 +1056,7 @@ function mapBackgroundScriptCallTitle(
       row.presentation === undefined
         ? (row.description ?? row.toolName)
         : (row.presentation.title ??
-          presentationLabel(row.presentation, "pending"));
+          presentationLabel(row.presentation, "pending", text));
     return makeTitle({
       segments: [
         segment(text("background.running"), { shimmer: true }),
@@ -1049,6 +1071,7 @@ function mapBackgroundScriptCallTitle(
       status: script.status,
       startedAt: row.startedAt,
       completedAt: script.completedAt,
+      translate: text,
     });
   }
   const verb = toolWithCallsVerbForStatus(script.status, text);
@@ -1082,6 +1105,7 @@ function mapDelegationTitle(
       status: row.status,
       startedAt: row.startedAt,
       completedAt: row.completedAt,
+      translate: text,
       content: row.presentation.title ?? description,
     });
   }
@@ -1468,24 +1492,40 @@ function mapQuestionTitle(
   }
 }
 
-function mapFormTitle(row: TimelineFormViewWorkRow): TimelineTitleParts {
+function mapFormTitle(
+  row: TimelineFormViewWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitleParts {
   const { presentation } = row;
   switch (row.lifecycle) {
     case "pending":
       return makeTitle({
-        segments: [segment(presentation.label.pending, { shimmer: true })],
+        segments: [
+          segment(presentationLabel(presentation, "pending", text), {
+            shimmer: true,
+          }),
+        ],
       });
     case "submitted":
       return makeTitle({
         segments: [
-          segment(presentation.title ?? presentation.label.completed, {
-            truncate: true,
-          }),
+          segment(
+            presentation.title !== undefined
+              ? translateTimelinePresentationLabel(presentation.title, text)
+              : presentationLabel(presentation, "completed", text),
+            {
+              truncate: true,
+            },
+          ),
         ],
       });
     case "cancelled":
       return makeTitle({
-        segments: [segment(presentation.label.completed, { truncate: true })],
+        segments: [
+          segment(presentationLabel(presentation, "completed", text), {
+            truncate: true,
+          }),
+        ],
         decorations: [statusDecoration("interrupted", null)],
       });
     default:
@@ -1503,6 +1543,7 @@ function mapFileReadTitle(
       status: row.status,
       startedAt: row.startedAt,
       completedAt: row.completedAt,
+      translate: text,
       content: formatTimelinePath({ path: row.path, mode: "compact" }),
       plainContent: row.path,
     });
@@ -1568,6 +1609,7 @@ function mapSearchTitle(
       status: row.status,
       startedAt: row.startedAt,
       completedAt: row.completedAt,
+      translate: text,
       content: searchContent(row, text),
       em: false,
     });
@@ -1606,6 +1648,7 @@ function mapPlanStepsTitle(
       status: row.status,
       startedAt: row.startedAt,
       completedAt: row.completedAt,
+      translate: text,
       content: row.presentation.title ?? content,
       em: false,
     });
@@ -1638,12 +1681,16 @@ function mapPlanStepsTitle(
   });
 }
 
-function mapExtensionTitle(row: TimelineExtensionWorkRow): TimelineTitleParts {
+function mapExtensionTitle(
+  row: TimelineExtensionWorkRow,
+  text: TimelineTextTranslate,
+): TimelineTitleParts {
   return presentedTitle({
     presentation: row.presentation,
     status: row.status,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
+    translate: text,
     em: false,
   });
 }
@@ -1665,7 +1712,7 @@ function mapWorkTitle(
       case "plan-steps":
         return mapPlanStepsTitle(row, text);
       case "extension":
-        return mapExtensionTitle(row);
+        return mapExtensionTitle(row, text);
       case "file-change":
         return mapFileChangeTitle(row, text);
       case "web-search":
@@ -1685,7 +1732,7 @@ function mapWorkTitle(
       case "question":
         return mapQuestionTitle(row, text);
       case "form":
-        return mapFormTitle(row);
+        return mapFormTitle(row, text);
       default:
         return assertNever(row);
     }
@@ -1945,11 +1992,17 @@ function mapSystemTitle(
       tone: "default",
     });
   }
+  const isProvisioning =
+    row.systemKind === "operation" &&
+    row.operationKind === "thread-provisioning";
+  const translatedRowTitle = translateTimelineSystemTitle(row.title, text);
   const titleText = isReasoning
     ? text("reasoning.thought")
-    : isCompaction && row.status === "pending"
-      ? `${row.title}…`
-      : row.title;
+    : isProvisioning
+      ? provisioningTitleForStatus(row.status, text)
+      : isCompaction && row.status === "pending"
+        ? `${translatedRowTitle}…`
+        : translatedRowTitle;
   const shimmer = row.status === "pending";
   const isWarning =
     row.systemKind === "operation" &&
@@ -2027,7 +2080,7 @@ export function buildTimelineActivityIntentTitles(
 
   let lastEmittedKey: string | null = null;
   const titles: TimelineActivityIntentTitle[] = [];
-  const badges = badgeDecorations(row);
+  const badges = badgeDecorations(row, text);
   const failureStatus =
     row.status === "error"
       ? "error"

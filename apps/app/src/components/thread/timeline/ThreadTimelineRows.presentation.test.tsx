@@ -19,7 +19,10 @@ import type { PluginTimelineRendererProps } from "@get-bb/plugin-sdk";
 import {
   ECHO_RECEIPT_PRESENTATION,
   commandRow,
+  conversationRow,
   fileChangeRow,
+  fileReadRow,
+  systemRow,
   turnRow,
   extensionRow,
   toolRow,
@@ -107,6 +110,163 @@ describe("presentation-driven timeline rows", () => {
       expect(screen.getByText("執行了 1 條命令，已編輯 1 個檔案")).toBeTruthy();
       expect(screen.getByText("執行了")).toBeTruthy();
       expect(screen.getByText("已編輯")).toBeTruthy();
+    } finally {
+      act(() => {
+        setPreferredLocale(original);
+      });
+    }
+  });
+
+  it("updates provisioning title, detail transcript and unread divider when the language changes", async () => {
+    const original = getLocalePreference();
+    const provisioning = systemRow({
+      id: "prov-1",
+      operationKind: "thread-provisioning",
+      title: "Provisioned thread",
+      detail: [
+        "Preparing Project checkout…",
+        "Using folder: /home/mason/code/roka",
+        "Using branch: main (013285d)",
+      ].join("\n"),
+      startedAt: 1_000,
+      createdAt: 1_000,
+    });
+    const reply = conversationRow({
+      id: "reply-1",
+      role: "assistant",
+      text: "Hello",
+      startedAt: 5_000,
+      createdAt: 5_000,
+    });
+    try {
+      setPreferredLocale("en");
+      renderRows(
+        <ThreadTimelineRows
+          threadId="thr_main"
+          threadRuntimeDisplayStatus="idle"
+          initialExpanded={new Set([provisioning.id])}
+          unreadDividerPlacement={{
+            cutoffAt: 3_000,
+          }}
+          timelineRows={[provisioning, reply]}
+        />,
+      );
+      expect(screen.getByText("Provisioned thread")).toBeTruthy();
+      expect(screen.getByText(/Preparing Project checkout…/u)).toBeTruthy();
+      expect(
+        screen.getByText(/Using folder: \/home\/mason\/code\/roka/u),
+      ).toBeTruthy();
+      expect(screen.getByText(/Using branch: main \(013285d\)/u)).toBeTruthy();
+      expect(
+        screen.getByTestId("thread-unread-divider").getAttribute("aria-label"),
+      ).toBe("New messages");
+      expect(screen.getByTestId("thread-unread-divider").textContent).toBe(
+        "New",
+      );
+
+      act(() => {
+        setPreferredLocale("zh-CN");
+      });
+      await settleLazyModules(loadCoreLocaleBundle("zh-CN"));
+      expect(screen.getByText("已准备会话环境")).toBeTruthy();
+      expect(screen.getByText(/正在准备项目检出目录…/u)).toBeTruthy();
+      expect(
+        screen.getByText(/使用文件夹：\/home\/mason\/code\/roka/u),
+      ).toBeTruthy();
+      expect(screen.getByText(/使用分支：main \(013285d\)/u)).toBeTruthy();
+      expect(
+        screen.getByTestId("thread-unread-divider").getAttribute("aria-label"),
+      ).toBe("新消息");
+      expect(screen.getByTestId("thread-unread-divider").textContent).toBe(
+        "新消息",
+      );
+
+      act(() => {
+        setPreferredLocale("zh-TW");
+      });
+      await settleLazyModules(loadCoreLocaleBundle("zh-TW"));
+      expect(screen.getByText("已準備會話環境")).toBeTruthy();
+      expect(screen.getByText(/正在準備專案檢出目錄…/u)).toBeTruthy();
+      expect(
+        screen.getByText(/使用資料夾：\/home\/mason\/code\/roka/u),
+      ).toBeTruthy();
+      expect(screen.getByText(/使用分支：main \(013285d\)/u)).toBeTruthy();
+      expect(
+        screen.getByTestId("thread-unread-divider").getAttribute("aria-label"),
+      ).toBe("新訊息");
+      expect(screen.getByTestId("thread-unread-divider").textContent).toBe(
+        "新訊息",
+      );
+    } finally {
+      act(() => {
+        setPreferredLocale(original);
+      });
+    }
+  });
+
+  it("updates presented work labels and system operation titles in place when the language changes", async () => {
+    const original = getLocalePreference();
+    const read = fileReadRow({
+      id: "read-1",
+      path: "read_file",
+      presentation: {
+        label: { pending: "Reading file", completed: "Read file" },
+        icon: { glyph: "FileText" },
+      },
+    });
+    const tool = toolRow({
+      id: "tool-1",
+      toolName: "update_steps",
+      presentation: {
+        label: { pending: "Running tool", completed: "Ran tool" },
+        icon: { glyph: "Toolbox" },
+        title: "update_steps",
+      },
+    });
+    const compacted = systemRow({
+      id: "sys-compact",
+      operationKind: "compaction",
+      title: "Context compacted",
+      detail: null,
+    });
+    const stopped = systemRow({
+      id: "sys-stop",
+      operationKind: "thread-interrupted",
+      title: "Stopped manually",
+      detail: null,
+      status: "interrupted",
+    });
+    try {
+      setPreferredLocale("en");
+      renderRows(
+        <ThreadTimelineRows
+          threadId="thr_main"
+          threadRuntimeDisplayStatus="idle"
+          timelineRows={[read, tool, compacted, stopped]}
+        />,
+      );
+      expect(screen.getByText("Read file")).toBeTruthy();
+      expect(screen.getByText("Ran tool")).toBeTruthy();
+      expect(screen.getByText("Context compacted")).toBeTruthy();
+      expect(screen.getByText("Stopped manually")).toBeTruthy();
+
+      act(() => {
+        setPreferredLocale("zh-CN");
+      });
+      await settleLazyModules(loadCoreLocaleBundle("zh-CN"));
+      expect(screen.getByText("已读取文件")).toBeTruthy();
+      expect(screen.getByText("已调用工具")).toBeTruthy();
+      expect(screen.getByText("已压缩上下文")).toBeTruthy();
+      expect(screen.getByText("已手动停止")).toBeTruthy();
+
+      act(() => {
+        setPreferredLocale("zh-TW");
+      });
+      await settleLazyModules(loadCoreLocaleBundle("zh-TW"));
+      expect(screen.getByText("已讀取檔案")).toBeTruthy();
+      expect(screen.getByText("已呼叫工具")).toBeTruthy();
+      expect(screen.getByText("已壓縮上下文")).toBeTruthy();
+      expect(screen.getByText("已手動停止")).toBeTruthy();
     } finally {
       act(() => {
         setPreferredLocale(original);

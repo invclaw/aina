@@ -46,6 +46,7 @@ import {
   durationToCompactString,
   getMessageStartedAt,
 } from "./format-helpers.js";
+import { provisioningTitleForStatus } from "./provisioning-helpers.js";
 import { getEventProjectionMessageScopeTurnId } from "./message-scope.js";
 import {
   buildEventProjection,
@@ -530,13 +531,7 @@ function provisioningTerminalDetailLine(
     return null;
   }
 
-  const label =
-    message.status === "completed"
-      ? "Provisioned thread"
-      : message.status === "error"
-        ? "Provisioning thread failed"
-        : "Provisioning thread interrupted";
-  return `${label} (${durationToCompactString(elapsedMs)})`;
+  return `${provisioningTitleForStatus(message.status)} (${durationToCompactString(elapsedMs)})`;
 }
 
 function buildTimelineOperationDetail(
