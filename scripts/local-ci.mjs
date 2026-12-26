@@ -26,6 +26,11 @@ import {
   touchesForkMaintenance,
 } from "./lib/ci-checks.mjs";
 import { openRunHistory } from "./lib/ci-history.mjs";
+import {
+  localCandidate,
+  judgeLocal,
+  unverifiedShadow,
+} from "./lib/ci-shadow.mjs";
 import { executeChecks } from "./lib/ci-execute.mjs";
 import { CiSelectionError, checkMappings } from "./lib/ci-paths.mjs";
 import {
@@ -291,6 +296,19 @@ export function formatMarkdownReport(report) {
   if ((report.gaps ?? []).length > 0) {
     lines.push("", "### Gaps");
     for (const gap of report.gaps) lines.push(`- ${gap}`);
+  }
+  if (report.shadow) {
+    const { verdict, reason, checks, platformGaps, warnings } = report.shadow;
+    lines.push(
+      "",
+      "### Shadow coverage (advisory)",
+      "",
+      `- Verdict: ${verdict} (${reason})`,
+      `- Platform gaps: ${platformGaps?.join(", ") || (platformGaps ? "none" : "unknown")}`,
+      `- Operational warnings: ${warnings?.map((item) => item.reason).join(", ") || (warnings ? "none" : "unknown")}`,
+    );
+    for (const item of checks ?? [])
+      lines.push(`- ${item.id}: ${item.state} — ${item.reason}`);
   }
   lines.push("", "> AGENT GENERATED");
   return `${lines.join("\n")}\n`;
@@ -677,11 +695,22 @@ function writeFailureReport(path, run, error) {
     ...(run.firstFailure ?? describeFailure(run, error)),
     results: [],
   };
+  report.shadow = unverifiedShadow(
+    run.candidate ?? {
+      event: "local",
+      ...run.revisions,
+      commitSha: run.revisions.headSha ?? null,
+      required: null,
+      targets: null,
+    },
+    report.failure.kind,
+  );
   try {
     const markdown = [
       "## Local Equivalent CI (FAIL)",
       "",
       report.error,
+      "Shadow coverage: unverified",
       "",
       ...Object.entries({
         ...run.revisions,
@@ -935,6 +964,7 @@ async function runLocalCi(opts, run) {
     budget: provisional,
     imageId,
   };
+  run.candidate = localCandidate(ctx, opts, selected, unverifiedPlatforms);
   const profile = queueProfile(selected.checks, executionMode, plan);
   const exclusive = executionMode === "native";
   run.profile = profile;
@@ -1402,7 +1432,9 @@ async function runLocalCi(opts, run) {
     mkdirSync(join(logDir, "query-functions"), { recursive: true });
     const startedAt = Date.now();
     run.start("execution", "execution-failed");
+    run.candidate = localCandidate(ctx, opts, selected, unverifiedPlatforms);
     const execution = await executeChecks({
+      candidate: run.candidate,
       checks: selected.checks,
       ctx,
       imageId,
@@ -1568,6 +1600,15 @@ async function runLocalCi(opts, run) {
     }
     if (failed) cleanupAfterFailure();
     else cleanup();
+    const current = spawnSync("git", ["rev-parse", "HEAD", "HEAD^{tree}"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    });
+    report.shadow =
+      current.status === 0 &&
+      current.stdout.trim() === [headSha, treeSha].join("\n")
+        ? judgeLocal(run.candidate, execution)
+        : unverifiedShadow(run.candidate, "checkout changed or unavailable");
     run.report = report;
     run.start("publish", "setup-failed");
     const markdown = formatMarkdownReport(report);

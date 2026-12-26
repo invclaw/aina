@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { localCandidate, judgeLocal } from "./lib/ci-shadow.mjs";
+import { parseCliArgs } from "./local-ci.mjs";
 import {
   mkdirSync,
   mkdtempSync,
@@ -398,4 +400,84 @@ await test("non-resumable checks are never read from or written to receipts", as
   } finally {
     ws.cleanup();
   }
+});
+
+await test("shadow reuse requires a formal, current receipt, and cold or invalid inputs execute again", async (t) => {
+  const ws = workspace();
+  t.after(ws.cleanup);
+  const original = process.env.TURBO_FORCE;
+  t.after(() => {
+    if (original === undefined) delete process.env.TURBO_FORCE;
+    else process.env.TURBO_FORCE = original;
+  });
+  delete process.env.TURBO_FORCE;
+  const { store, target } = writePassingReceipt(ws.root);
+  const context = ctx(ws.root);
+  let calls = 0;
+  async function run({
+    args = [],
+    imageId = "sha256:image",
+    task = target,
+  } = {}) {
+    const opts = parseCliArgs(args);
+    const candidate = localCandidate(
+      context,
+      opts,
+      { checks: [task], unverified: [], skipped: [] },
+      [],
+    );
+    const execution = await executeChecks({
+      candidate,
+      checks: [task],
+      ctx: context,
+      receipts: store,
+      imageId,
+      reuse: opts.resume,
+      execute: async () => {
+        calls++;
+        writeFileSync(join(ws.root, "out/result.txt"), "verified\n");
+        return { status: "passed" };
+      },
+    });
+    return judgeLocal(candidate, execution).checks[0].state;
+  }
+  assert.equal(await run(), "unverified");
+  assert.equal(calls, 0);
+  assert.equal(
+    await run({ args: ["--no-resume", "--no-queue"] }),
+    "unverified",
+  );
+  assert.equal(await run(), "unverified");
+  assert.equal(await run({ args: ["--no-resume"] }), "executed-pass");
+  assert.equal(await run(), "trusted-reuse");
+  const saved = store.read(target.id);
+  store.write({ ...saved, shadowPolicy: "old" });
+  assert.equal(await run(), "unverified");
+  store.write(saved);
+  process.env.TURBO_FORCE = "true";
+  assert.equal(await run(), "executed-pass");
+  delete process.env.TURBO_FORCE;
+  for (const invalidate of [
+    () => {
+      context.treeSha = "d".repeat(40);
+    },
+    () => {
+      context.baseSha = "e".repeat(40);
+    },
+    () => writeFileSync(store.pathFor(target.id), "{"),
+    () => rmSync(join(ws.root, "out/result.txt")),
+    () => writeFileSync(join(ws.root, "out/result.txt"), "tampered"),
+  ]) {
+    invalidate();
+    assert.equal(await run(), "executed-pass");
+  }
+  assert.equal(await run({ imageId: "new" }), "executed-pass");
+  const task = check({
+    commands: [{ command: "node", args: ["stage.mjs", "--new"] }],
+    outputs: [],
+  });
+  assert.equal(await run({ task, imageId: "new" }), "executed-pass");
+  const receipt = store.read(target.id);
+  store.write({ ...receipt, createdAt: Date.now() - receipt.ttlMs - 1 });
+  assert.equal(await run({ task, imageId: "new" }), "executed-pass");
 });

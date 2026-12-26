@@ -1,5 +1,5 @@
 {
-  "maintenance": ["scripts/lib/ci-history.mjs"],
+  "maintenance": ["scripts/lib/ci-history.mjs", "scripts/lib/ci-shadow.mjs"],
   "docs": [
     "LICENSE",
     "SECURITY.md",

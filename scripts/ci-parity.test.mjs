@@ -1,4 +1,10 @@
 import assert from "node:assert/strict";
+import { executeChecks } from "./lib/ci-execute.mjs";
+import {
+  localCandidate,
+  judgeLocal,
+  unverifiedShadow,
+} from "./lib/ci-shadow.mjs";
 import test from "node:test";
 import {
   mkdirSync,
@@ -227,4 +233,164 @@ await test("a missing workflow file fails parity instead of silently skipping a 
   } finally {
     f.cleanup();
   }
+});
+
+const context = {
+  headSha: "a".repeat(40),
+  treeSha: "b".repeat(40),
+  baseSha: "c".repeat(40),
+  executionMode: "docker",
+  dirty: false,
+};
+const options = { queueEnabled: true, stage: "fast", purpose: "daily" };
+function plan({
+  opts = {},
+  checks = [definition],
+  skipped = [],
+  unverified = [],
+  platforms = [],
+} = {}) {
+  return localCandidate(
+    context,
+    { ...options, ...opts },
+    { checks, skipped, unverified },
+    platforms,
+  );
+}
+const runPlan = (
+  candidate,
+  checks = [definition],
+  execute = async () => ({ status: "passed" }),
+) => executeChecks({ checks, ctx: context, candidate, execute });
+
+await test("only the live candidate can claim coverage, including across concurrent submissions", async () => {
+  const candidate = plan();
+  const gate = Promise.withResolvers();
+  const pending = runPlan(candidate, [definition], () => gate.promise);
+  const success = await runPlan(candidate);
+  assert.equal(judgeLocal(candidate, success).verdict, "passed");
+  assert.equal(judgeLocal(candidate, pending).verdict, "unverified");
+  gate.resolve({ status: "failed", exitCode: 1 });
+  assert.equal(judgeLocal(candidate, await pending).verdict, "failed");
+  for (const change of [
+    { baseSha: "f".repeat(40) },
+    { treeSha: "f".repeat(40) },
+    { headSha: "f".repeat(40) },
+    { commitSha: "f".repeat(40) },
+    { policyVersion: "later" },
+    { targets: ["win32"] },
+    {
+      event: "merge_group",
+      commitSha: "d".repeat(40),
+      treeSha: "e".repeat(40),
+    },
+    { required: ["beta"] },
+  ])
+    assert.equal(
+      judgeLocal({ ...candidate, ...change }, success).verdict,
+      "unverified",
+    );
+  for (const source of ["comment", "local", "workflow_dispatch"])
+    assert.equal(
+      judgeLocal(candidate, { ...structuredClone(success), source, candidate })
+        .verdict,
+      "unverified",
+    );
+  const old = unverifiedShadow({ headSha: context.headSha }, "missing plan");
+  assert.equal(old.checks, null);
+  assert.equal(old.platformGaps, null);
+});
+
+await test("missing tasks, upstream failures, diagnostic selections and unexplained skips block shadow coverage", async () => {
+  for (const opts of [
+    { only: ["alpha"] },
+    { queueEnabled: false },
+    { skipDirtyCheck: true },
+  ]) {
+    const candidate = plan({ opts });
+    assert.equal(
+      judgeLocal(candidate, await runPlan(candidate)).verdict,
+      "unverified",
+    );
+  }
+  const native = localCandidate(
+    { ...context, executionMode: "native" },
+    options,
+    { checks: [definition], skipped: [], unverified: [] },
+    [],
+  );
+  assert.equal(judgeLocal(native, await runPlan(native)).verdict, "unverified");
+  const candidate = plan();
+  assert.equal(
+    judgeLocal(candidate, await runPlan(candidate, [])).verdict,
+    "unverified",
+  );
+  const empty = plan({ checks: [] });
+  assert.equal(
+    judgeLocal(empty, await runPlan(empty, [])).verdict,
+    "unverified",
+  );
+  for (const status of ["skipped", "cancelled", "neutral"]) {
+    const run = await runPlan(candidate, [definition], async () => ({
+      status,
+    }));
+    assert.equal(judgeLocal(candidate, run).verdict, "unverified");
+  }
+  const checks = [
+    definition,
+    { ...definition, id: "beta", prereqs: ["alpha"] },
+  ];
+  const both = plan({ checks });
+  const failed = await runPlan(both, checks, async () => ({
+    status: "failed",
+    exitCode: 1,
+  }));
+  assert.deepEqual(
+    judgeLocal(both, failed).checks.map((item) => item.state),
+    ["failed", "unverified"],
+  );
+});
+
+await test("policy exclusions and operational warnings cannot conceal native gaps", async () => {
+  const skipped = [{ id: "other", reason: "no relevant inputs" }];
+  const unverified = [{ id: "actions-cache-usage", reason: "API unavailable" }];
+  const candidate = plan({ skipped, unverified });
+  const summary = judgeLocal(candidate, await runPlan(candidate));
+  assert.equal(summary.verdict, "passed");
+  assert.equal(summary.warnings[0].reason, "API unavailable");
+  assert.deepEqual(
+    summary.checks.map((item) => item.state),
+    ["executed-pass", "unverified", "not-required-by-policy"],
+  );
+  const gaps = plan({
+    skipped,
+    unverified: [
+      ...unverified,
+      { id: "fork-maintenance", reason: "native only" },
+    ],
+    platforms: ["Windows unavailable"],
+  });
+  const incomplete = judgeLocal(gaps, await runPlan(gaps));
+  assert.equal(incomplete.verdict, "unverified");
+  assert.deepEqual(incomplete.platformGaps, [
+    "Windows unavailable",
+    "native only",
+  ]);
+  const windows = plan({ platforms: ["Windows unavailable"] });
+  assert.equal(
+    judgeLocal(windows, await runPlan(windows)).verdict,
+    "unverified",
+  );
+});
+
+await test("a cache query failure warns without changing the failed execution", async () => {
+  const checks = [definition, { ...definition, id: "actions-cache-usage" }];
+  const candidate = plan({ checks });
+  const execution = await runPlan(candidate, checks, async ({ id }) => ({
+    status: id === "alpha" ? "passed" : "failed",
+  }));
+  assert.equal(execution.failed, true);
+  const shadow = judgeLocal(candidate, execution);
+  assert.equal(shadow.verdict, "passed");
+  assert.equal(shadow.warnings[0].id, "actions-cache-usage");
 });
