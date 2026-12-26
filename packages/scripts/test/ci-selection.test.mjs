@@ -1052,6 +1052,9 @@ it("tracks A/B/C/D dependency changes for fast and incremental and catches indir
       timeout: 30_000,
       stdio: ["ignore", "pipe", "pipe"],
     }).trim();
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("TURBO_")),
+  );
   const turboBin = join(root, "node_modules/turbo/bin/turbo");
   const pnpmVersion = execFileSync("pnpm", ["--version"], {
     cwd: root,
@@ -1105,7 +1108,7 @@ it("tracks A/B/C/D dependency changes for fast and incremental and catches indir
         ...(force ? ["--force"] : []),
         ...filters,
       ],
-      { cwd, encoding: "utf8", timeout: 60_000 },
+      { cwd, env, encoding: "utf8", timeout: 60_000 },
     );
     if (
       res.status !== 0 &&
@@ -1161,7 +1164,7 @@ it("tracks A/B/C/D dependency changes for fast and incremental and catches indir
     execFileSync(
       "pnpm",
       ["install", "--offline", "--ignore-scripts", "--no-frozen-lockfile"],
-      { cwd, encoding: "utf8", timeout: 60_000 },
+      { cwd, env, encoding: "utf8", timeout: 60_000 },
     );
     git("add", "-A");
     git("commit", "-m", `baseline ${name}`);
@@ -1184,7 +1187,7 @@ it("tracks A/B/C/D dependency changes for fast and incremental and catches indir
     const affected = execFileSync(
       process.execPath,
       [turboBin, "query", "affected", "--base", base, "--head", "HEAD"],
-      { cwd, encoding: "utf8", timeout: 30_000 },
+      { cwd, env, encoding: "utf8", timeout: 30_000 },
     );
     put("affected.json", affected);
     for (const stage of ["fast", "incremental"]) {
