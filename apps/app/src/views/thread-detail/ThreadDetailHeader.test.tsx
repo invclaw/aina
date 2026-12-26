@@ -1311,6 +1311,9 @@ describe("floating thread header style", () => {
     const trigger = screen.getByTestId("mascot-header-trigger");
     expect(trigger.dataset.style).toBe("floating");
     expect(trigger.dataset.title).toBe("Mascot thread");
+    expect(
+      screen.getByTestId("floating-thread-header-pill").className,
+    ).not.toContain("floating-header-glass-pill");
     fireEvent.click(trigger);
     expect(onToggleSecondaryPanel).toHaveBeenCalledOnce();
   });

@@ -143,7 +143,7 @@ export function AppPageHeader({
       {isFloating ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-background/90 via-background/55 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-background/92 via-background/58 to-transparent"
         />
       ) : null}
       {isCompactViewport && !isFloating ? (
@@ -154,38 +154,44 @@ export function AppPageHeader({
           onClick={handleScrollToTop}
         />
       ) : null}
+      {isFloating && center ? (
+        <div
+          data-testid="app-page-header-floating-center"
+          className="pointer-events-none absolute inset-x-0 top-1.5 z-20 flex justify-center px-14 md:px-16"
+        >
+          <div className="pointer-events-auto flex min-w-0 max-w-full items-center justify-center">
+            {center}
+          </div>
+        </div>
+      ) : null}
       <div
         data-testid="app-page-header-content-row"
         className={cn(
           CHROME_ROW_CLASS,
           isInTitleBar && MACOS_TITLE_BAR_ROW_CLASS,
           isFloating
-            ? "pointer-events-none relative z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
+            ? "pointer-events-none relative z-10 flex items-center justify-end gap-2"
             : "relative z-10 gap-1 md:gap-2",
           !isFloating && isCompactViewport && "pointer-events-none",
           usesDesktopChrome && [
             MACOS_CHROME_CONTROL_AXIS_CLASS,
             MACOS_TITLE_BAR_CONTROL_SIZE_CLASS,
           ],
-          "transition-[padding] duration-200 ease-linear",
-          windowTopLeftReserveClassName,
+          !isFloating && [
+            "transition-[padding] duration-200 ease-linear",
+            windowTopLeftReserveClassName,
+          ],
         )}
       >
         {isFloating ? (
-          <>
-            <div aria-hidden="true" className="min-w-0" />
-            <div className="pointer-events-auto flex min-w-0 max-w-full items-center justify-center">
-              {center}
-            </div>
-            <div
-              className={cn(
-                "pointer-events-auto flex shrink-0 items-center justify-end gap-1",
-                usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
-              )}
-            >
-              {actions}
-            </div>
-          </>
+          <div
+            className={cn(
+              "pointer-events-auto flex shrink-0 items-center justify-end gap-1",
+              usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
+            )}
+          >
+            {actions}
+          </div>
         ) : (
           <>
             {center ? (

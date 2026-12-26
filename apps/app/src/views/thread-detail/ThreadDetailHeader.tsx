@@ -279,6 +279,9 @@ export function ThreadDetailHeader({
       </span>
     );
 
+  const isFramelessPluginFloatingTitle =
+    isFloatingHeader && !isEditing && pluginTitleSlot !== null;
+
   const center = isFloatingHeader ? (
     <div
       data-testid="floating-thread-header-pill"
@@ -286,9 +289,16 @@ export function ThreadDetailHeader({
         isSplitPaneHeader && isFocused ? "" : undefined
       }
       className={cn(
-        FLOATING_HEADER_GLASS_PILL_CLASS,
-        "relative flex min-h-9 min-w-0 max-w-[min(22rem,62vw)] items-center px-3 py-1",
-        isSplitPaneHeader && isFocused && "ring-1 ring-border",
+        isFramelessPluginFloatingTitle
+          ? "relative flex min-w-0 max-w-[min(22rem,68vw)] items-center justify-center"
+          : [
+              FLOATING_HEADER_GLASS_PILL_CLASS,
+              "relative flex min-h-9 min-w-0 max-w-[min(22rem,62vw)] items-center px-3 py-1",
+            ],
+        isSplitPaneHeader &&
+          isFocused &&
+          !isFramelessPluginFloatingTitle &&
+          "ring-1 ring-border",
         usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
         beginPaneDrag && !isEditing && "cursor-grab touch-none select-none",
       )}

@@ -775,10 +775,10 @@ export function ThreadScreen({
               scrollContentCenteredMinWidthPx={transcriptCenteredMinWidth}
               shellClassName="!mx-0 !mt-0 md:!mx-0 md:!mt-0"
               scrollAreaClassName={
-                isFloatingHeader ? "scroll-pt-16" : "scroll-pt-4"
+                isFloatingHeader ? "scroll-pt-24" : "scroll-pt-4"
               }
-              contentClassName={isFloatingHeader ? "gap-2 pt-16" : "gap-2 pt-4"}
-              scrollOverlayClassName={isFloatingHeader ? "pt-14" : undefined}
+              contentClassName={isFloatingHeader ? "gap-2 pt-24" : "gap-2 pt-4"}
+              scrollOverlayClassName={isFloatingHeader ? "pt-16" : undefined}
               footerClassName="chat-prompt-box"
               footer={composerFooter}
               scrollOverlay={
