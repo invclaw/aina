@@ -25,6 +25,7 @@ import {
   touchesBbBox,
   touchesForkMaintenance,
 } from "./lib/ci-checks.mjs";
+import { openRunHistory } from "./lib/ci-history.mjs";
 import { executeChecks } from "./lib/ci-execute.mjs";
 import { CiSelectionError, checkMappings } from "./lib/ci-paths.mjs";
 import {
@@ -206,6 +207,7 @@ export function formatMarkdownReport(report) {
     `## Local Equivalent CI (${badge})`,
     "",
     `- **Head SHA**: \`${report.headSha}\`${report.dirty ? " (dirty working tree)" : ""}`,
+    ...(report.runId ? [`- **Run ID**: \`${report.runId}\``] : []),
     `- **Base**: \`${report.baseRef}\` (\`${String(report.baseSha).slice(0, 10)}\`)`,
     `- **Selection**: ${report.stage} / ${report.planReason}`,
     `- **Total duration**: ${formatDuration(report.durationMs)}`,
@@ -706,6 +708,18 @@ function writeFailureReport(path, run, error) {
   }
 }
 
+function isSampledRun(opts) {
+  return (
+    !process.env.CI &&
+    !opts.dryRun &&
+    !opts.listChecks &&
+    !opts.only &&
+    !opts.skipDirtyCheck &&
+    opts.queueEnabled &&
+    opts.executionMode !== "native"
+  );
+}
+
 async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
   const run = {
@@ -724,9 +738,14 @@ async function main() {
   run.start("setup", "setup-failed");
   try {
     await runLocalCi(opts, run);
+    run.history?.finish(run.report);
   } catch (error) {
     if (run.phase !== "publish")
       writeFailureReport(opts.reportFile, run, error);
+    run.history?.finish(
+      run.report,
+      (run.firstFailure ?? describeFailure(run, error)).failure,
+    );
     throw error;
   } finally {
     if (run.tempDir) {
@@ -774,6 +793,15 @@ async function runLocalCi(opts, run) {
   }
   const dirtyStatus = git(["status", "--short"], repoRoot);
   const dirty = dirtyStatus.length > 0;
+  if (isSampledRun(opts)) {
+    run.history = openRunHistory(repoRoot, {
+      stage: opts.stage,
+      mode: opts.executionMode,
+      headSha,
+      treeSha,
+    });
+    run.revisions.runId = run.history.runId;
+  }
   if (dirty && !opts.skipDirtyCheck) {
     throw new Error(
       "Working tree has uncommitted changes. Commit first or pass --skip-dirty-check.",
@@ -819,6 +847,7 @@ async function runLocalCi(opts, run) {
     );
   }
   run.mode = executionMode;
+  run.history?.update({ mode: executionMode, baseSha });
   run.start("selection", "selection-failed");
   if (executionMode === "docker" && dirty && !opts.dryRun) {
     throw new Error(
@@ -1038,6 +1067,10 @@ async function runLocalCi(opts, run) {
     );
     run.kind = "interrupted";
     writeFailureReport(opts.reportFile, run);
+    run.history?.finish(
+      undefined,
+      (run.firstFailure ?? describeFailure(run)).failure,
+    );
     cleanupAfterFailure();
     process.exit(signal === "SIGINT" ? 130 : 143);
   };
@@ -1443,6 +1476,7 @@ async function runLocalCi(opts, run) {
             unverifiedPlatforms.length
           ? "incomplete"
           : "passed",
+      ...(run.history ? { runId: run.history.runId } : {}),
       headSha,
       treeSha,
       baseRef: opts.base,
@@ -1534,6 +1568,7 @@ async function runLocalCi(opts, run) {
     }
     if (failed) cleanupAfterFailure();
     else cleanup();
+    run.report = report;
     run.start("publish", "setup-failed");
     const markdown = formatMarkdownReport(report);
     if (opts.reportFile) {

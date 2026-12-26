@@ -107,6 +107,33 @@ command passes those files to Turbo and clears the Vitest shard. Otherwise
 the owner suite retains its normal Actions shards. Turbo keys include test
 arguments and `BB_CI_TEST_SHARD`.
 
+### Local run history
+
+Each formal Local CI run writes one JSON summary to `.local/ci-history/` in the
+main checkout, shared by its worktrees and kept when a worktree is removed. The
+file is created with `status: running` before the run queues and replaced when
+it ends. Reports carry the same run ID, so count a republished report once. A
+record still `running` is either in progress or was cut off. Never count it as a
+pass.
+
+Previews, `--list-checks`, `--only`, `--no-queue`, `--skip-dirty-check`, native
+runs and runs with `CI` set write nothing. Scheduled regression keeps its own
+[batch records](#designated-linux-host), including the native supplement.
+Summaries hold revisions, budget, timings, check outcomes, coverage gaps and the
+failure phase and kind. They are for later analysis only and never skip a check
+or approve a merge. A failed write prints one warning and leaves the CI result
+unchanged.
+
+List unfinished records separately. Delete finished records older than 90 days
+when reviewing. Nothing prunes them automatically, and formal reports are stored
+elsewhere.
+
+```sh
+HISTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.local/ci-history"
+grep -L '"status": "finished"' "$HISTORY"/*.json
+find "$HISTORY" -name '*.json' -mtime +90 -exec grep -q '"status": "finished"' {} \; -delete
+```
+
 ### Optional live provider checks
 
 When a change warrants live verification, for example before shipping a provider
