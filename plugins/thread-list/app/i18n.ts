@@ -76,6 +76,7 @@ export const threadListI18n = experimental_createPluginI18n({
     rows: "Rows",
     providerIcons: "Provider icons",
     metadata: "Metadata",
+    projectNames: "Project names",
     customizeList: "Customize list",
     hideFromList: "Hide from list",
     addToList: "Add to list",

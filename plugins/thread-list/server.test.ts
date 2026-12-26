@@ -38,7 +38,7 @@ describe("thread-list preferences rpc", () => {
     await expect(
       harness.behavior.callRpc("listPreferences", null),
     ).resolves.toMatchObject({
-      preferences: { showProviderIcons: true },
+      preferences: { showProviderIcons: true, showProjectNames: true },
     });
     await harness.behavior.callRpc("setPreference", {
       key: "showProviderIcons",
@@ -108,6 +108,12 @@ describe("thread-list preferences rpc", () => {
         value: "false",
       }),
     ).rejects.toThrow(/Invalid value for showProviderIcons/);
+    await expect(
+      harness.behavior.callRpc("setPreference", {
+        key: "showProjectNames",
+        value: "false",
+      }),
+    ).rejects.toThrow(/Invalid value for showProjectNames/);
   });
 
   it("dedupes hidden groups and resets to the default", async () => {
@@ -317,6 +323,28 @@ describe("bb thread-list prefs", () => {
     ]);
     expect(JSON.parse(resetIcons.stdout)).toEqual({
       key: "showProviderIcons",
+      value: true,
+    });
+
+    const projectNamesOff = await harness.behavior.runCli([
+      "prefs",
+      "set",
+      "showProjectNames",
+      "false",
+    ]);
+    expect(projectNamesOff.exitCode).toBe(0);
+    expect(projectNamesOff.stdout).toBe("showProjectNames = false");
+    await expect(
+      bb.storage.kv.get("preference:showProjectNames"),
+    ).resolves.toBe(false);
+    const resetProjectNames = await harness.behavior.runCli([
+      "prefs",
+      "reset",
+      "showProjectNames",
+      "--json",
+    ]);
+    expect(JSON.parse(resetProjectNames.stdout)).toEqual({
+      key: "showProjectNames",
       value: true,
     });
 

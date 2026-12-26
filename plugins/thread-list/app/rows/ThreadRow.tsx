@@ -71,6 +71,7 @@ import { useSidebarProjectName } from "../model/use-sidebar-data.js";
 import {
   sidebarShowProviderIconsAtom,
   sidebarShowRowMetadataAtom,
+  sidebarShowProjectNamesAtom,
   threadRowActionsAtom,
 } from "../preferences/atoms.js";
 import { ShortcutPill } from "@/components/ui/shortcut-pill";
@@ -396,6 +397,7 @@ function ThreadRowComponent({
   const selectionMenu = useThreadSelectionMenu(multiSelection);
   const showProviderIcons = useAtomValue(sidebarShowProviderIconsAtom);
   const showRowMetadata = useAtomValue(sidebarShowRowMetadataAtom);
+  const showProjectNames = useAtomValue(sidebarShowProjectNamesAtom);
   const providers = useContext(SidebarProvidersContext);
   const provider = showProviderIcons
     ? providers.find((candidate) => candidate.id === thread.providerId)
@@ -421,7 +423,8 @@ function ThreadRowComponent({
   const stamp = automation ? getThreadDateTimestamp(thread, sort) : null;
   const date = stamp === null ? null : formatThreadCompactDate(stamp, now);
   const badge = useSidebarProjectName(
-    (automation || effectiveMode === "chronological") &&
+    showProjectNames &&
+      (automation || effectiveMode === "chronological") &&
       (options.depth === 0 || !thread.parentThreadId || crossProjectId)
       ? thread.projectId
       : null,
