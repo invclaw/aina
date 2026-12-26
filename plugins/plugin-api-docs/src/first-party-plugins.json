@@ -175,6 +175,11 @@
     "icon": "Workflow"
   },
   {
+    "id": "bb--subthread-manager",
+    "name": "Subthread manager",
+    "icon": "Fork"
+  },
+  {
     "id": "environment-git-worktree",
     "name": "Worktree",
     "icon": "FolderGit"

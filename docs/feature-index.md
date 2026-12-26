@@ -18,6 +18,7 @@ Start with the behavior that needs to change. For an installed plugin, check its
 | Provider profiles and sessions                                         | [provider-codex](../plugins/provider-codex) handles home bindings and launcher choices, [provider-claude-code](../plugins/provider-claude-code) handles [Claude profiles](claude-code-profiles.md), and [provider-pi](../plugins/provider-pi) owns Pi integration.               |
 | Account routing and automatic retries                                  | [account-pool](../plugins/account-pool) owns account imports, selection and fallback. [provider-retry](../plugins/provider-retry) owns retry settings. The server delivers child thread notifications.                                                                           |
 | Agent guidance and SDK discovery                                       | [bb-guide](../plugins/bb-guide) ships guidance from [templates](../packages/templates). [bb-harness](../plugins/bb-harness) publishes the SDK method catalog.                                                                                                                    |
+| Autonomous child thread governance                                     | [subthread-manager](../plugins/subthread-manager) (`bb--subthread-manager`, opt-in) owns delegation policies, per-tree budgets, approvals, role routing, and batch summaries. See [subthread-manager-design.md](subthread-manager-design.md).                                    |
 
 ## Native core
 
