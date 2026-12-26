@@ -28,8 +28,6 @@ export interface AcpAgentDefinition {
   supportsNativeUserQuestion?: boolean;
   fork?: "none" | "tip" | "checkpoint";
   steeringMode?: "auto" | "interrupt" | "prompt";
-  parameterizedModelPicker?: boolean;
-  primaryModels?: readonly string[];
   reasoningProbePriorityModelIds?: readonly string[];
   permissionModes?: readonly ("accept-edits" | "auto" | "full")[];
   supportsServiceTier?: boolean;
