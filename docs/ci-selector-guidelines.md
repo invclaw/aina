@@ -68,32 +68,16 @@ Routine changes only add rules. A rule may be removed once no file needs it.
 Whole-package or full coverage is valid when it matches the risk: record why.
 It is not a way to leave a path unexplained.
 
-## Selection boundaries (keep rules simple and graph-driven)
+## Selection boundaries
 
-Keep CI selection maintainable for a long-lived fork. Do not grow parallel
-selection engines outside the build graph:
+Package selection belongs to Turbo's task graph (`package.json` and
+`turbo.json`), not parallel heuristics in CI scripts:
 
-- **Rely on Turbo for package selection**: use `turbo query affected`,
-  `package.json` dependencies, and explicit `turbo.json` `inputs` to determine
-  affected packages and cache reuse. Do not work around package boundaries by
-  layering path-guessing rules on top.
-- **No custom static analyzers or ad-hoc path blocklists**: do not add
-  hand-written import, glob, or `tsconfig` parsers to
-  `scripts/safari/related.mjs`, and do not scatter hardcoded plugin or file
-  exception lists across `scripts/plan-ci.mjs`. Keep routine path rules
-  declaratively in `scripts/ci-path-mappings.json` and structural dependencies
-  in `package.json` / `turbo.json`.
-- **Prefer converging specialized checks into Turbo tasks**: when reducing CI
-  overhead without creating upstream merge conflicts, move standalone checks
-  into standard Turbo tasks (so they inherit graph selection and content-hash
-  caching) rather than adding external `if/else` trigger scripts. Keep heavy
-  tasks separately named so local CI can still bound their concurrency and
-  memory profile.
-- **Use proven tools for file-level test narrowing**: keep
-  `scripts/safari/related.mjs` to trivial sibling matching. If finer
-  file-level test narrowing is needed later, evaluate Vitest's native
-  `vitest related` (backed by Vite's module graph) instead of maintaining a
-  custom parser.
+- Do not add custom code or config parsers to infer affected packages or
+  related tests; if finer narrowing is ever needed, use the build or test
+  tool's own graph instead.
+- Do not add ad-hoc path or plugin blocklists in selector scripts to skip
+  checks; fix package boundaries or `turbo.json` inputs instead.
 
 ## Verify
 
