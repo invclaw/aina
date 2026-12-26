@@ -93,6 +93,8 @@ export async function executeChecks({
           originalDurationMs: receipt?.durationMs ?? null,
           imageId: receipt?.imageId ?? null,
           mode: receipt?.mode ?? null,
+          ttlMs: receipt?.ttlMs ?? null,
+          shadowPolicy: receipt?.shadowPolicy ?? null,
         },
       };
       results.push(result);
@@ -197,7 +199,8 @@ export async function executeChecks({
     bound.commitSha === ctx.headSha &&
     bound.event === "local" &&
     !ctx.dirty &&
-    ctx.executionMode === "docker"
+    (ctx.executionMode === "docker" ||
+      (bound.supplement === true && !bound.diagnostics.length))
   ) {
     executions.set(execution, {
       candidate: bound,

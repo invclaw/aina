@@ -28,6 +28,7 @@ import {
 } from "./lib/ci-checks.mjs";
 import { openRunHistory } from "./lib/ci-history.mjs";
 import {
+  NATIVE_SUPPLEMENT_CHECKS,
   localCandidate,
   judgeLocal,
   unverifiedShadow,
@@ -84,6 +85,7 @@ export function parseCliArgs(argv) {
       docker: { type: "boolean", default: false },
       native: { type: "boolean", default: false },
       "native-diagnostics": { type: "boolean", default: false },
+      "native-supplement": { type: "boolean", default: false },
       only: { type: "string" },
       "list-checks": { type: "boolean", default: false },
       "no-resume": { type: "boolean", default: false },
@@ -112,6 +114,19 @@ export function parseCliArgs(argv) {
   if (values.docker && (values.native || values["native-diagnostics"])) {
     throw new Error("--docker and native diagnostics are mutually exclusive");
   }
+  if (
+    values["native-supplement"] &&
+    (values.docker ||
+      values.native ||
+      values["native-diagnostics"] ||
+      values.only ||
+      values["no-queue"] ||
+      values["skip-dirty-check"])
+  ) {
+    throw new Error(
+      "--native-supplement cannot be combined with --docker, --native, --native-diagnostics, --only, --no-queue, or --skip-dirty-check",
+    );
+  }
   let queueTimeoutMs = 2 * 60 * 60_000;
   if (values["queue-timeout"] !== undefined) {
     if (!/^[1-9]\d*$/u.test(values["queue-timeout"])) {
@@ -139,12 +154,15 @@ export function parseCliArgs(argv) {
     repo: values.repo,
     skipDirtyCheck: values["skip-dirty-check"],
     executionMode:
-      values.native || values["native-diagnostics"]
+      values["native-supplement"] ||
+      values.native ||
+      values["native-diagnostics"]
         ? "native"
         : values.docker
           ? "docker"
           : "auto",
     nativeDiagnostics: values["native-diagnostics"],
+    nativeSupplement: values["native-supplement"],
     only,
     listChecks: values["list-checks"],
     resume: !values["no-resume"] && process.env.TURBO_FORCE !== "true",
@@ -593,9 +611,55 @@ function resolveChecks({
   budget,
   only,
   executionMode,
+  nativeSupplement = false,
   fullRun,
   queryArtifactsDir,
 }) {
+  if (nativeSupplement) {
+    const dockerPlan = selectCiChecks({
+      repoRoot,
+      selection,
+      changedFiles,
+      baseRef,
+      baseSha,
+      depsChanged,
+      hasXvfb: true,
+      queryArtifactsDir,
+      budget,
+      mode: "local",
+      executionMode: "docker",
+      fullRun,
+    });
+    const wantedIds = new Set(
+      dockerPlan.unverified
+        .map(({ id }) => NATIVE_SUPPLEMENT_CHECKS[id])
+        .filter(Boolean),
+    );
+    const nativePlan = selectCiChecks({
+      repoRoot,
+      selection,
+      changedFiles,
+      baseRef,
+      baseSha,
+      depsChanged,
+      hasXvfb,
+      queryArtifactsDir,
+      budget,
+      mode: "local",
+      executionMode: "native",
+      fullRun,
+    });
+    return {
+      ...nativePlan,
+      checks: nativePlan.checks.filter((check) => wantedIds.has(check.id)),
+      skipped: [],
+      unverified: nativePlan.unverified.filter(
+        (gap) =>
+          NATIVE_SUPPLEMENT_CHECKS[gap.id] &&
+          wantedIds.has(NATIVE_SUPPLEMENT_CHECKS[gap.id]),
+      ),
+    };
+  }
   const result = selectCiChecks({
     repoRoot,
     selection,
@@ -1059,6 +1123,7 @@ async function runLocalCi(opts, run) {
     budget: provisional,
     only: opts.only,
     executionMode,
+    nativeSupplement: opts.nativeSupplement,
     fullRun: opts.full,
     queryArtifactsDir,
   });
@@ -1118,7 +1183,8 @@ async function runLocalCi(opts, run) {
       planReason: plan.reason,
       selectionNotes: plan.notes ?? [],
       executionMode,
-      diagnostics: executionMode === "native",
+      diagnostics: executionMode === "native" && !opts.nativeSupplement,
+      ...(opts.nativeSupplement ? { supplement: true } : {}),
       image,
       budget: provisional,
       queue: queuePreview,
@@ -1651,7 +1717,8 @@ async function runLocalCi(opts, run) {
       arch: process.arch,
       environment: {
         mode: executionMode,
-        diagnostics: executionMode === "native",
+        diagnostics: executionMode === "native" && !opts.nativeSupplement,
+        ...(opts.nativeSupplement ? { supplement: true } : {}),
         image,
         uid: process.getuid?.() ?? null,
         cleanEnv: executionMode === "docker",
@@ -1691,9 +1758,14 @@ async function runLocalCi(opts, run) {
             ]
           : []),
         ...unverifiedPlatforms,
-        ...(executionMode === "native"
+        ...(executionMode === "native" && !opts.nativeSupplement
           ? [
               "Native diagnostics do not provide Docker-equivalent environment coverage.",
+            ]
+          : []),
+        ...(opts.nativeSupplement
+          ? [
+              "Native supplement requires a matching Docker report for full candidate coverage.",
             ]
           : []),
       ],

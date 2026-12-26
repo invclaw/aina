@@ -48,6 +48,20 @@ Keep reviewing the original report and matching hosted checks manually.
   empty requirements, diagnostic runs and unexplained skips cannot pass.
   `shadow.warnings` separates Actions cache health from code coverage. The
   existing gate still applies. A warning cannot clear a native gap.
+- Run `node scripts/local-ci.mjs --native-supplement --stage fast --report-file native.json`
+  for a formal native supplement (only the native-only checks the Docker plan
+  leaves unverified, through the normal exclusive native queue, on a clean
+  checkout; cannot be combined with `--only`, `--native-diagnostics`,
+  `--no-queue`, or `--skip-dirty-check`). A supplement report stays `unverified`
+  on its own. `judgeCandidate(dockerReport, nativeReports)` in
+  `scripts/lib/ci-shadow.mjs` combines a Docker report and matching native
+  supplement report(s) for the exact same candidate (`baseSha`, `headSha`,
+  `treeSha`, `policyVersion`, `platform`, `stage`, `purpose`) into one advisory
+  per-check verdict. Mismatched, diagnostic, stale, expired, cold-forced,
+  missing, cancelled, or failed native results keep the check `unverified` or
+  `failed`. `actions-cache-usage` remains an operational warning. The scheduler
+  uses `--native-supplement` on passing Docker batches and records the advisory
+  combined `shadow` field without changing `validateReport` or exit codes.
 - `node scripts/ci-status.mjs --pr NUMBER --repo invclaw/aina --json` keeps
   the existing SHA summary and reports missing evidence alongside it. Check
   names and conclusions alone cannot establish workflow origin or the tested
