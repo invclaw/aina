@@ -45,6 +45,21 @@ export function cacheRoot(env = process.env) {
   return resolve(env.BB_CI_CACHE_DIR ?? join(homedir(), ".cache", "bb-ci"));
 }
 
+function sanitizeCacheSegment(value) {
+  const cleaned = String(value ?? "unknown")
+    .replace(/[^a-zA-Z0-9._-]+/gu, "-")
+    .replace(/^-+|-+$/gu, "");
+  return cleaned || "unknown";
+}
+
+export function vitestCacheDir(
+  cacheDir,
+  { imageId, nodeVersion = "unknown" } = {},
+) {
+  const key = `${sanitizeCacheSegment(imageId)}-node-${sanitizeCacheSegment(nodeVersion)}`;
+  return join(cacheDir, "vitest-cache", key);
+}
+
 export function shellJoin(argv) {
   return argv
     .map((arg) =>
@@ -105,6 +120,8 @@ function envArgs(env) {
 
 export function planDockerInvocation({
   imageId,
+  nodeVersion,
+  vitestCache,
   workspace,
   outputsDir,
   homeDir,
@@ -123,6 +140,8 @@ export function planDockerInvocation({
       "Docker invocation requires workspace, outputs, home and cache paths",
     );
   }
+  const vitestCachePath =
+    vitestCache ?? vitestCacheDir(cacheDir, { imageId, nodeVersion });
   const containerCwd = resolve("/workspace", cwd).replace(
     /^\/workspace$/u,
     "/workspace",
@@ -169,11 +188,15 @@ export function planDockerInvocation({
     `type=bind,source=${cacheDir}/pnpm-store,target=/pnpm-store`,
     "--mount",
     `type=bind,source=${cacheDir}/turbo,target=/turbo-cache`,
+    "--mount",
+    `type=bind,source=${vitestCachePath},target=/vitest-cache`,
     ...(readOnlyRoot ? ["--tmpfs", "/tmp:rw,exec,size=2048m"] : []),
     "--env",
     "pnpm_config_store_dir=/pnpm-store",
     "--env",
     "TURBO_CACHE_DIR=/turbo-cache",
+    "--env",
+    "VITEST_FS_MODULE_CACHE_PATH=/vitest-cache",
     ...envArgs(env),
     "--entrypoint",
     "bash",
@@ -377,6 +400,7 @@ export function pruneStaleWorkspaces({
 
 export function createDockerRun({
   imageId,
+  nodeVersion,
   paths,
   limits,
   cacheDir = cacheRoot(),
@@ -385,12 +409,19 @@ export function createDockerRun({
   logPath,
   append = false,
 }) {
+  const vitestCacheRoot = join(cacheDir, "vitest-cache");
+  const vitestCache = vitestCacheDir(cacheDir, { imageId, nodeVersion });
   mkdirSync(join(cacheDir, "pnpm-store"), { recursive: true });
   mkdirSync(join(cacheDir, "turbo"), { recursive: true });
+  mkdirSync(vitestCache, { recursive: true });
   chmodSync(join(cacheDir, "pnpm-store"), 0o777);
   chmodSync(join(cacheDir, "turbo"), 0o777);
+  chmodSync(vitestCacheRoot, 0o777);
+  chmodSync(vitestCache, 0o777);
   return {
     imageId,
+    nodeVersion,
+    vitestCache,
     paths,
     limits,
     cacheDir,
@@ -414,6 +445,8 @@ export function runDockerCommand({
 }) {
   const invocation = planDockerInvocation({
     imageId: context.imageId,
+    nodeVersion: context.nodeVersion,
+    vitestCache: context.vitestCache,
     workspace: context.paths.workspace,
     outputsDir: context.paths.outputsDir,
     homeDir: context.paths.homeDir,
@@ -565,7 +598,7 @@ export function pruneCacheDir({
   return { removed, freedBytes };
 }
 
-function pruneDockerCaches(cache) {
+export function pruneDockerCaches(cache) {
   mkdirSync(cache, { recursive: true });
   const lock = join(cache, ".cache-prune.lock");
   try {
@@ -582,6 +615,11 @@ function pruneDockerCaches(cache) {
   }
   try {
     pruneCacheDir({ dir: join(cache, "turbo"), maxBytes: 4 * GiB });
+    pruneCacheDir({
+      dir: join(cache, "vitest-cache"),
+      maxAgeMs: 14 * 24 * 60 * 60_000,
+      maxBytes: 2 * GiB,
+    });
     pruneCacheDir({
       dir: join(cache, "pnpm-store"),
       maxAgeMs: 30 * 24 * 60 * 60_000,
@@ -630,6 +668,7 @@ export function prepareDockerRun({
   repoRoot,
   headSha,
   imageId,
+  nodeVersion,
   selected,
   env = process.env,
   keepWorkspace = false,
@@ -649,6 +688,7 @@ export function prepareDockerRun({
   });
   const runContext = createDockerRun({
     imageId,
+    nodeVersion,
     paths,
     limits: dockerLimits(selected),
     cacheDir: cache,

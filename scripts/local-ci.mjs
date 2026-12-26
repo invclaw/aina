@@ -1237,6 +1237,7 @@ async function runLocalCi(opts, run) {
             repoRoot,
             headSha,
             imageId: image.id,
+            nodeVersion: image.nodeVersion,
             selected: selectedBudget,
             env,
             keepWorkspace: opts.keepWorkspace,
