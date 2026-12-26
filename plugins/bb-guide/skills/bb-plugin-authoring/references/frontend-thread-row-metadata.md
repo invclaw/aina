@@ -10,8 +10,10 @@ bb's sidebar:
 - `placement: "before-title"`: renders a compact inline icon or interactive
   control between the provider icon and the thread title, always active when
   registered. Clickable controls inside it should stop propagation so they do
-  not open the thread row. The Automations plugin's status alarm badge uses
-  this placement.
+  not open the thread row.
+- `placement: "before-project"` (SDK 0.6.265): the same inline behavior at
+  the right edge of the title area, before the optional project label and date.
+  Automations uses this placement for its alarm, even on rows without a project label.
 
 Plugin-built lists draw each placement with `experimental_ThreadRowMetadata`
 (see "bb's row metadata on your row").

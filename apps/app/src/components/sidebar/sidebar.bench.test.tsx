@@ -476,9 +476,9 @@ describe.skipIf(!BENCH_ENABLED)("sidebar thread list benchmark", () => {
   );
 
   it.skipIf(
-    BENCH_SCENARIO !== "all" && BENCH_SCENARIO !== "plugin+before-title",
+    BENCH_SCENARIO !== "all" && BENCH_SCENARIO !== "plugin+before-project",
   )(
-    `mounts and updates the plugin list with ${THREAD_COUNT} threads and before-title automation badges`,
+    `mounts and updates the plugin list with ${THREAD_COUNT} threads and before-project automation badges`,
     { timeout: 180_000 },
     async () => {
       automationLinksRequests = 0;
@@ -491,7 +491,7 @@ describe.skipIf(!BENCH_ENABLED)("sidebar thread list benchmark", () => {
       try {
         collected.push(
           await runScenario(
-            "plugin+before-title",
+            "plugin+before-project",
             seedSidebarQueryClient(THREAD_COUNT),
             <>
               <ThreadRowMetadataCollectorsView />

@@ -642,7 +642,7 @@ function ThreadRowComponent({
         if (!(event.target instanceof Element)) return;
         if (
           !event.target.closest(
-            "[data-sidebar-thread-trailing], [data-thread-row-metadata], [data-thread-row-before-title]",
+            "[data-sidebar-thread-trailing], [data-thread-row-metadata], [data-thread-row-before-title], [data-thread-row-before-project]",
           )
         )
           return;
@@ -894,41 +894,50 @@ function ThreadRowComponent({
               collapseAtRest={!isParentCollapsed}
             />
           ) : null}
-          {badge && (
-            <span
-              data-sidebar-thread-project-name=""
-              title={`Project: ${badge}`}
-              className={cn(
-                "pointer-events-none ml-auto shrink-0 truncate rounded-sm bg-muted/50 px-1.5 py-0.5 text-2xs leading-none text-subtle-foreground",
-                isCompactViewport ? "max-w-20" : "max-w-24",
-              )}
-            >
-              {badge}
-            </span>
-          )}
-          {!isEditing && date && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <time
-                  dateTime={date.iso}
-                  data-sidebar-thread-date=""
-                  title={date.full}
-                  className={cn(
-                    "pointer-events-auto relative z-[31] shrink-0 text-2xs leading-none tabular-nums text-subtle-foreground",
-                    !badge && "ml-auto",
-                  )}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    rowLinkRef.current?.click();
-                  }}
-                >
-                  {date.compact}
-                </time>
-              </TooltipTrigger>
-              <TooltipContent side="top">{date.full}</TooltipContent>
-            </Tooltip>
-          )}
+          <span
+            className={cn(
+              "ml-auto shrink-0 items-center gap-1.5",
+              badge || (!isEditing && date)
+                ? "flex"
+                : "hidden has-[[data-bb-plugin-root]:not(:empty)]:flex",
+            )}
+          >
+            {!isEditing && !isCustomizingActions ? (
+              <ThreadRowMetadata thread={thread} placement="before-project" />
+            ) : null}
+            {badge && (
+              <span
+                data-sidebar-thread-project-name=""
+                title={`Project: ${badge}`}
+                className={cn(
+                  "pointer-events-none shrink-0 truncate rounded-sm bg-muted/50 px-1.5 py-0.5 text-2xs leading-none text-subtle-foreground",
+                  isCompactViewport ? "max-w-20" : "max-w-24",
+                )}
+              >
+                {badge}
+              </span>
+            )}
+            {!isEditing && date && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <time
+                    dateTime={date.iso}
+                    data-sidebar-thread-date=""
+                    title={date.full}
+                    className="pointer-events-auto relative z-[31] shrink-0 text-2xs leading-none tabular-nums text-subtle-foreground"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      rowLinkRef.current?.click();
+                    }}
+                  >
+                    {date.compact}
+                  </time>
+                </TooltipTrigger>
+                <TooltipContent side="top">{date.full}</TooltipContent>
+              </Tooltip>
+            )}
+          </span>
           {renderDecorations("trailing")}
         </span>
         {!showRowMetadata || isEditing || isCustomizingActions ? null : (

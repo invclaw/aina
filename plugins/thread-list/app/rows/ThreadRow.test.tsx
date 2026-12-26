@@ -726,7 +726,7 @@ describe("ThreadRow", () => {
     expect(clickLink).toHaveBeenCalledOnce();
   });
 
-  it("renders the before-title slot even when row metadata is off and skips the metadata line", () => {
+  it("renders both inline slots even when row metadata is off and skips the metadata line", () => {
     getDefaultStore().set(sidebarShowRowMetadataAtom, false);
     renderThreadRow({});
     const link = screen.getByRole("link", { name: "Open Thread" });
@@ -734,7 +734,16 @@ describe("ThreadRow", () => {
     expect(
       row?.querySelector("[data-sidebar-thread-metadata-line]"),
     ).toBeNull();
-    expect(row?.querySelectorAll("[data-thread-row-metadata]")).toHaveLength(1);
+    const [leading, trailing] = row!.querySelectorAll(
+      "[data-thread-row-metadata]",
+    );
+    const title = row!.querySelector(".bb-thread-title")!;
+    expect(leading.compareDocumentPosition(title)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(title.compareDocumentPosition(trailing)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it("does not route a suppressed drag click on the trailing area", () => {
@@ -1228,7 +1237,11 @@ it("renders compact right-aligned project badges consistently on parent and plai
     expect(parentBadge?.textContent).toBe("SaiensCreditSystemRails");
     expect(parentBadge?.className).toContain("text-2xs");
     expect(parentBadge?.className).toContain("leading-none");
-    expect(parentBadge?.className).toContain("ml-auto");
+    expect(
+      parentBadge?.previousElementSibling?.hasAttribute(
+        "data-thread-row-metadata",
+      ),
+    ).toBe(true);
     expect(parentBadge?.className).toContain("max-w-24");
     expect(
       parentSlot.container.querySelector(".bb-sidebar-hover-actions-inset"),

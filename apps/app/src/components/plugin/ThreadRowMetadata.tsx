@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type {
   ExperimentalThreadRowMetadataLineProps,
+  ExperimentalThreadRowMetadataPlacement,
   PluginSidebarThread,
 } from "@get-bb/plugin-sdk";
 import { PluginSlotMount } from "@/components/plugin/PluginSlotMount";
@@ -40,22 +41,29 @@ function recordItemContent(container: HTMLElement): void {
   );
 }
 
-function MountedBeforeTitleMetadata({
+function MountedInlineMetadata({
+  placement,
   thread,
   slots,
 }: {
   thread: PluginSidebarThread;
   slots: readonly PluginThreadRowMetadataSlot[];
+  placement: Exclude<ExperimentalThreadRowMetadataPlacement, "metadata">;
 }) {
-  useRegisterLineThread(thread, "before-title");
+  useRegisterLineThread(thread, placement);
   const collected = useSyncExternalStore(
     collectedStore.subscribe,
     collectedStore.getSnapshot,
   );
   return (
     <span
-      data-thread-row-before-title=""
-      className="pointer-events-auto relative z-[31] mr-1.5 hidden shrink-0 items-center gap-1 has-[>_[data-bb-plugin-root]:not(:empty)]:inline-flex"
+      data-thread-row-before-title={
+        placement === "before-title" ? "" : undefined
+      }
+      data-thread-row-before-project={
+        placement === "before-project" ? "" : undefined
+      }
+      className="pointer-events-auto relative z-[31] data-[thread-row-before-title]:mr-1.5 hidden shrink-0 items-center gap-1 has-[>_[data-bb-plugin-root]:not(:empty)]:inline-flex"
     >
       {slots.map((slot) => {
         const entry = collected.get(slotKey(slot));
@@ -138,8 +146,12 @@ export const ThreadRowMetadata = memo(function ThreadRowMetadata({
   );
   if (threadRowMetadata.length === 0) return null;
   const sorted = sortThreadRowMetadata(threadRowMetadata);
-  return resolvedPlacement === "before-title" ? (
-    <MountedBeforeTitleMetadata thread={thread} slots={sorted} />
+  return resolvedPlacement !== "metadata" ? (
+    <MountedInlineMetadata
+      placement={resolvedPlacement}
+      thread={thread}
+      slots={sorted}
+    />
   ) : (
     <MountedThreadRowMetadata thread={thread} slots={sorted} />
   );
