@@ -1059,7 +1059,13 @@ it("tracks A/B/C/D dependency changes for fast and incremental and catches indir
   put("package.json", {
     name: "dep-fixture",
     private: true,
-    packageManager: `pnpm@${pnpmVersion}`,
+    devEngines: {
+      packageManager: {
+        name: "pnpm",
+        version: pnpmVersion,
+        onFail: "ignore",
+      },
+    },
   });
   put("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
   put("turbo.json", {
