@@ -331,7 +331,9 @@ const DefaultNewThreadComposer = memo(function DefaultNewThreadComposer({
         <ComposerBannersSlot ownerPlacement="before">
           {modeConfig.banner}
           {fitDraft && project ? (
-            <PromptStackCard className={PROMPT_STACK_INLAY_INSET_CLASS}>
+            <PromptStackCard
+              className={`${PROMPT_STACK_INLAY_INSET_CLASS} max-md:pointer-coarse:py-0.5`}
+            >
               <ProjectSelector
                 {...project}
                 className="max-md:pointer-coarse:min-h-11"
