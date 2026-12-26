@@ -25,9 +25,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@bb/shared-ui/tooltip";
 import { ThreadActionLabel } from "@/components/thread/ThreadActionMenuItems";
 import {
   AppPageHeader,
+  FLOATING_HEADER_GLASS_PILL_CLASS,
   HEADER_ICON_BUTTON_CLASS,
   HEADER_PANE_ACTION_ICON_BUTTON_CLASS,
 } from "@/components/layout/AppPageHeader";
+import { useThreadHeaderStyle } from "@/lib/thread-header-style-preference";
 import {
   getBbDesktopInfo,
   MACOS_TITLE_BAR_TRAILING_TOGGLE_CLASS,
@@ -113,6 +115,7 @@ function isInteractiveTitleTarget(event: ReactPointerEvent): boolean {
 
 export interface ThreadDetailHeaderActionsMenuArgs {
   includeResponsiveActions: boolean;
+  isFloatingHeader: boolean;
   headerActions: readonly PluginThreadActionEntry[];
   requestRename: (threadId: string) => void;
   onCloseAutoFocus: (event: Event) => void;
@@ -157,6 +160,8 @@ export function ThreadDetailHeader({
 }: ThreadDetailHeaderProps) {
   const { t } = threadDetailHeaderI18n.useTranslate();
   const isCompactViewport = useIsCompactViewport();
+  const headerStyle = useThreadHeaderStyle();
+  const isFloatingHeader = headerStyle === "floating";
   const threadId = thread.id;
   const headerActions = useThreadHeaderActionEntries(thread);
   const pluginTitle = usePluginThreadHeaderTitle();
@@ -206,7 +211,9 @@ export function ThreadDetailHeader({
   const isSplitPaneHeader = beginPaneDrag !== undefined;
   const [isNarrowSplitPane, setIsNarrowSplitPane] = useState(false);
   const usesResponsiveActionOverflow =
-    isCompactViewport || (isSplitPaneHeader && isNarrowSplitPane);
+    isFloatingHeader ||
+    isCompactViewport ||
+    (isSplitPaneHeader && isNarrowSplitPane);
   useLayoutEffect(() => {
     if (!isSplitPaneHeader) {
       return;
@@ -236,20 +243,102 @@ export function ThreadDetailHeader({
     beginPaneDrag(event, threadTitle);
   };
   const handleTitleDoubleClick = () => {
-    if (!isEditing && pluginTitleSlot === null) startEditingFromDoubleClick();
+    if (!isEditing && !isFloatingHeader && pluginTitleSlot === null) {
+      startEditingFromDoubleClick();
+    }
   };
   const coreTitle = <ThreadTitle title={threadTitle} />;
-  const TitleElement = pluginTitleSlot === null || isEditing ? "p" : "div";
+  const TitleElement =
+    pluginTitleSlot === null && !isFloatingHeader ? "p" : "div";
   const rightPanelIconName = RIGHT_PANEL_TOGGLE_ICON_NAME;
   const mountRightPanelToggle = secondaryPanelHost === null;
   const showRightPanelToggle =
-    mountRightPanelToggle && (!isSecondaryPanelOpen || isCompactViewport);
+    !isFloatingHeader &&
+    mountRightPanelToggle &&
+    (!isSecondaryPanelOpen || isCompactViewport);
   const rightPanelLabel =
-    isSecondaryPanelOpen && showRightPanelToggle
+    isSecondaryPanelOpen && (showRightPanelToggle || isFloatingHeader)
       ? t("hideRightPanel")
       : t("showRightPanel");
 
-  const center = (
+  const renderedActionsMenu =
+    actionsMenu == null ? null : (
+      <span
+        className={cn(
+          "flex items-center",
+          usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
+        )}
+      >
+        {actionsMenu({
+          includeResponsiveActions: usesResponsiveActionOverflow,
+          isFloatingHeader,
+          headerActions,
+          requestRename: startEditingFromMenu,
+          onCloseAutoFocus,
+        })}
+      </span>
+    );
+
+  const center = isFloatingHeader ? (
+    <div
+      data-testid="floating-thread-header-pill"
+      data-pane-header-focus-tab={
+        isSplitPaneHeader && isFocused ? "" : undefined
+      }
+      className={cn(
+        FLOATING_HEADER_GLASS_PILL_CLASS,
+        "relative flex min-h-9 min-w-0 max-w-[min(22rem,62vw)] items-center px-3 py-1",
+        isSplitPaneHeader && isFocused && "ring-1 ring-border",
+        usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
+        beginPaneDrag && !isEditing && "cursor-grab touch-none select-none",
+      )}
+      onPointerDown={beginPaneDrag ? handleTitlePointerDown : undefined}
+    >
+      <TitleElement
+        className={cn(
+          "relative flex min-w-0 items-center text-sm font-normal transition-colors",
+          isEditing && "overflow-visible",
+          isSplitPaneHeader &&
+            !isFocused &&
+            dimsInactiveSplits &&
+            CONTEXT_INACTIVE_TEXT_CLASS,
+        )}
+      >
+        {isEditing ? (
+          editor
+        ) : pluginTitle.kind === "loading" ? (
+          <span aria-hidden className="invisible">
+            {coreTitle}
+          </span>
+        ) : pluginTitleSlot === null ? (
+          <button
+            type="button"
+            className="flex min-w-0 items-center gap-1.5 rounded-full text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            aria-label={rightPanelLabel}
+            aria-expanded={isSecondaryPanelOpen}
+            onPointerEnter={preloadThreadSecondaryPanel}
+            onFocus={preloadThreadSecondaryPanel}
+            onPointerDown={preloadThreadSecondaryPanel}
+            onClick={onToggleSecondaryPanel}
+          >
+            <span className="min-w-0 truncate font-medium">{coreTitle}</span>
+          </button>
+        ) : (
+          <PluginThreadHeaderTitle
+            slot={pluginTitleSlot}
+            threadId={threadId}
+            projectId={thread.projectId}
+            environmentId={environmentId}
+            headerStyle={headerStyle}
+            threadTitle={threadTitle}
+            isSecondaryPanelOpen={isSecondaryPanelOpen}
+            onToggleSecondaryPanel={onToggleSecondaryPanel}
+            fallback={coreTitle}
+          />
+        )}
+      </TitleElement>
+    </div>
+  ) : (
     <>
       <div
         data-pane-header-focus-tab={
@@ -289,26 +378,16 @@ export function ThreadDetailHeader({
               threadId={threadId}
               projectId={thread.projectId}
               environmentId={environmentId}
+              headerStyle={headerStyle}
+              threadTitle={threadTitle}
+              isSecondaryPanelOpen={isSecondaryPanelOpen}
+              onToggleSecondaryPanel={onToggleSecondaryPanel}
               fallback={coreTitle}
             />
           )}
         </TitleElement>
       </div>
-      {actionsMenu == null ? null : (
-        <span
-          className={cn(
-            "flex items-center",
-            usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
-          )}
-        >
-          {actionsMenu({
-            includeResponsiveActions: usesResponsiveActionOverflow,
-            headerActions,
-            requestRename: startEditingFromMenu,
-            onCloseAutoFocus,
-          })}
-        </span>
-      )}
+      {renderedActionsMenu}
     </>
   );
 
@@ -394,8 +473,9 @@ export function ThreadDetailHeader({
             <Icon name="CloseThreadPane" />
           </Button>
         ) : null}
-        {contextCardButton}
-        {mountRightPanelToggle ? (
+        {isFloatingHeader ? renderedActionsMenu : null}
+        {isFloatingHeader ? null : contextCardButton}
+        {mountRightPanelToggle && !isFloatingHeader ? (
           <Button
             type="button"
             variant="ghost"
@@ -429,7 +509,9 @@ export function ThreadDetailHeader({
             />
           </Button>
         ) : null}
-        {reservesWindowPanelToggle && !isWindowPanelOpen ? (
+        {reservesWindowPanelToggle &&
+        !isWindowPanelOpen &&
+        !isFloatingHeader ? (
           <span
             aria-hidden
             className={cn(
@@ -449,9 +531,10 @@ export function ThreadDetailHeader({
       headerRef={headerRef}
       center={center}
       actions={actions}
+      variant={headerStyle}
       isWindowDragRegion={isTopRow}
       ownsWindowTopLeft={ownsWindowTopLeft}
-      className={beginPaneDrag ? "z-[21]" : undefined}
+      className={beginPaneDrag ? "z-[31]" : undefined}
     />
   );
 }

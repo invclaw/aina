@@ -2631,11 +2631,31 @@ export interface ExperimentalTimelineViewport {
 }
 
 /**
- * Props passed to an `experimental_threadHeaderTitle` component, the same
- * props a header row receives.
+ * Chrome style active for a thread pane's header.
+ * - `"floating"`: translucent floating glass capsule over the timeline with
+ *   secondary actions folded into the right overflow menu.
+ * - `"bar"`: classic full-width header bar above the timeline.
  */
-export type ExperimentalThreadHeaderTitleProps =
-  ExperimentalThreadHeaderRowProps;
+export type ExperimentalThreadHeaderStyle = "bar" | "floating";
+
+/**
+ * Props passed to an `experimental_threadHeaderTitle` component. Extends the
+ * header row props with optional floating-header chrome context and the core
+ * secondary-panel toggle handler.
+ */
+export interface ExperimentalThreadHeaderTitleProps extends ExperimentalThreadHeaderRowProps {
+  /** Active header chrome style (`"floating"` or `"bar"`). */
+  headerStyle?: ExperimentalThreadHeaderStyle;
+  /** Resolved display title of the thread (e.g., for tooltips or fallbacks). */
+  threadTitle?: string;
+  /** Whether the thread's right-hand secondary panel / drawer is currently open. */
+  isSecondaryPanelOpen?: boolean;
+  /**
+   * Toggle the thread's right-hand secondary panel (docked panel on desktop,
+   * drawer on compact viewports), routed through bb's core toggle handler.
+   */
+  onToggleSecondaryPanel?: () => void;
+}
 
 /**
  * Replaces the thread title text in the header of every thread pane, such as

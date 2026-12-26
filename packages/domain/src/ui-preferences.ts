@@ -38,6 +38,11 @@ export type ProviderIconColorPreference = z.infer<
   typeof providerIconColorPreferenceSchema
 >;
 
+export const threadHeaderStylePreferenceSchema = z.enum(["floating", "bar"]);
+export type ThreadHeaderStylePreference = z.infer<
+  typeof threadHeaderStylePreferenceSchema
+>;
+
 const uiPreferenceStringSchema = z
   .string()
   .min(1)
@@ -80,6 +85,7 @@ export const UI_PREFERENCE_KEYS = [
   "diff.provider",
   "sourceCode.provider",
   "threadHeader.titleProvider",
+  "threadHeader.style",
   "threadRail.outlineProvider",
   "fileOpener.byExtension",
   "fileOpener.byFilename",
@@ -217,6 +223,11 @@ export const uiPreferenceDefinitions = {
     uiPreferenceStringSchema,
     "__automatic__",
     `Plugin that draws the thread title in the thread header: a plugin key, __builtin__ for aina's own title, or __automatic__ for the first header title from a plugin you installed (by plugin id), then aina's own (bundled or from aina's official marketplace), then aina's built-in one. ${EXCLUSIVE_PICK_RULE}`,
+  ),
+  "threadHeader.style": defineUiPreference(
+    threadHeaderStylePreferenceSchema,
+    "floating",
+    "Thread header chrome style: floating renders translucent floating glass controls over the timeline with actions folded into the overflow menu; bar renders the classic full-width top bar.",
   ),
   "threadRail.outlineProvider": defineUiPreference(
     uiPreferenceStringSchema,

@@ -1,5 +1,8 @@
 import { useMemo, type ReactNode } from "react";
-import type { ExperimentalThreadHeaderTitleProps } from "@get-bb/plugin-sdk";
+import type {
+  ExperimentalThreadHeaderStyle,
+  ExperimentalThreadHeaderTitleProps,
+} from "@get-bb/plugin-sdk";
 import { useAtomValue } from "jotai";
 import { PluginSlotMount } from "@/components/plugin/PluginSlotMount";
 import {
@@ -31,6 +34,10 @@ interface PluginThreadHeaderTitleProps {
   projectId: string;
   environmentId: string | null;
   fallback: ReactNode;
+  headerStyle?: ExperimentalThreadHeaderStyle;
+  threadTitle?: string;
+  isSecondaryPanelOpen?: boolean;
+  onToggleSecondaryPanel?: () => void;
 }
 
 export function PluginThreadHeaderTitle({
@@ -39,14 +46,32 @@ export function PluginThreadHeaderTitle({
   projectId,
   environmentId,
   fallback,
+  headerStyle,
+  threadTitle,
+  isSecondaryPanelOpen,
+  onToggleSecondaryPanel,
 }: PluginThreadHeaderTitleProps) {
   const props = useMemo<ExperimentalThreadHeaderTitleProps>(
     () => ({
       threadId,
       projectId,
       environment: environmentId === null ? null : { id: environmentId },
+      ...(headerStyle === undefined ? {} : { headerStyle }),
+      ...(threadTitle === undefined ? {} : { threadTitle }),
+      ...(isSecondaryPanelOpen === undefined ? {} : { isSecondaryPanelOpen }),
+      ...(onToggleSecondaryPanel === undefined
+        ? {}
+        : { onToggleSecondaryPanel }),
     }),
-    [environmentId, projectId, threadId],
+    [
+      environmentId,
+      headerStyle,
+      isSecondaryPanelOpen,
+      onToggleSecondaryPanel,
+      projectId,
+      threadId,
+      threadTitle,
+    ],
   );
   const { pluginId, id, generation, component: Component } = slot;
   return (
