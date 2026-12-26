@@ -23,8 +23,10 @@ import {
   planDockerInvocation,
   prepareWorkspace,
   pruneCacheDir,
+  pruneDockerCaches,
   runDockerCommand,
   verifyContainerConfig,
+  vitestCacheDir,
 } from "./ci-docker.mjs";
 import { resolveImage, verifyImageLock } from "./ci-image.mjs";
 
@@ -91,14 +93,17 @@ await test("limits, clean environment and container arguments enforce the bounda
     ANTHROPIC_API_KEY: "secret",
     BB_RESOURCE_VITEST_WORKERS: "2",
     TURBO_CACHE_DIR: "/host/turbo",
+    VITEST_FS_MODULE_CACHE_PATH: "/host/vitest",
   });
   assert.equal(env.CODEX_HOME, undefined);
   assert.equal(env.ANTHROPIC_API_KEY, undefined);
   assert.equal(env.TURBO_CACHE_DIR, undefined);
+  assert.equal(env.VITEST_FS_MODULE_CACHE_PATH, undefined);
   assert.equal(env.BB_RESOURCE_VITEST_WORKERS, "2");
   assert.equal(env.HOME, "/home/node");
   const invocation = planDockerInvocation({
     imageId: "sha256:image",
+    nodeVersion: "22.22.0",
     workspace: "/tmp/workspace",
     outputsDir: "/tmp/outputs",
     homeDir: "/tmp/home",
@@ -141,6 +146,19 @@ await test("limits, clean environment and container arguments enforce the bounda
   assert.ok(!invocation.args.some((arg) => arg.includes("CODEX_HOME")));
   assert.ok(invocation.args.includes("pnpm_config_store_dir=/pnpm-store"));
   assert.ok(
+    invocation.args.includes(
+      "VITEST_FS_MODULE_CACHE_PATH=/vitest-cache/workspace",
+    ),
+  );
+  assert.ok(
+    invocation.args.some(
+      (arg) =>
+        arg.includes(
+          `source=${vitestCacheDir("/tmp/cache", { imageId: "sha256:image", nodeVersion: "22.22.0" })}`,
+        ) && arg.includes("target=/vitest-cache"),
+    ),
+  );
+  assert.ok(
     !invocation.args.some((arg) => arg.startsWith("npm_config_store_dir=")),
   );
   assert.ok(!invocation.args.some((arg) => arg.startsWith("/tmp:rw,")));
@@ -180,6 +198,41 @@ await test("bounded cache cleanup removes old entries and enforces a size cap", 
     });
     assert.ok(capped.removed >= 1);
     assert.ok(capped.freedBytes > 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+await test("vitest cache dir is keyed by image ID and Node version and pruned by pruneDockerCaches", () => {
+  const root = mkdtempSync(join(tmpdir(), "ci-vitest-cache-"));
+  try {
+    const a = vitestCacheDir(root, {
+      imageId: "sha256:111111111111",
+      nodeVersion: "22.22.0",
+    });
+    const b = vitestCacheDir(root, {
+      imageId: "sha256:222222222222",
+      nodeVersion: "22.22.0",
+    });
+    const c = vitestCacheDir(root, {
+      imageId: "sha256:111111111111",
+      nodeVersion: "24.0.0",
+    });
+    assert.notEqual(a, b);
+    assert.notEqual(a, c);
+    assert.notEqual(b, c);
+    assert.ok(a.startsWith(join(root, "vitest-cache")));
+    mkdirSync(a, { recursive: true });
+    mkdirSync(b, { recursive: true });
+    const oldFile = join(a, "stale-entry");
+    const freshFile = join(b, "fresh-entry");
+    writeFileSync(oldFile, "old");
+    writeFileSync(freshFile, "fresh");
+    const old = new Date(Date.now() - 30 * 24 * 60 * 60_000);
+    utimesSync(oldFile, old, old);
+    assert.equal(pruneDockerCaches(root), true);
+    assert.equal(existsSync(oldFile), false);
+    assert.equal(existsSync(freshFile), true);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

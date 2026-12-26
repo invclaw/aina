@@ -131,10 +131,18 @@ to their owner. Helpers, shared packages, mixed edits and risk paths retain
 affected coverage. Missing evidence stops planning. Resolve unmapped paths using
 [CI selector maintenance](ci-selector-guidelines.md). Both `--full` and
 `--stage full` still check PR mappings before execution.
-When all changed files have matching Vitest tests in one workspace, the test
-command passes those files to Turbo and clears the Vitest shard. Otherwise
-the owner suite retains its normal Actions shards. Turbo keys include test
-arguments and `BB_CI_TEST_SHARD`.
+When a fast-stage change edits only standalone tests in one Vitest workspace
+without deletes or renames, the test command passes those files to Turbo and
+clears the Vitest shard. When it edits ordinary leaf sources (optionally with
+tests) in one Vitest workspace and the Linux `ci-schedule` state reports both
+`missing` and `nightlyMissing` as false, the plan defers file discovery to
+`scripts/resolve-vitest-tests.mjs` inside the installed isolated environment:
+it runs `vitest list --filesOnly --changed <baseSha> --json`, checks ownership,
+merges directly changed tests, dedupes, and passes the resolved files to Turbo
+(keeping task prerequisites and counting analysis time). Empty/invalid lists,
+ownership violations, deletes/renames, or stale/missing schedule state fall back
+to the whole owning package; mainline full runs never use file filters. Turbo
+keys include test arguments and `BB_CI_TEST_SHARD`.
 
 ### Local run history
 
@@ -290,7 +298,10 @@ Docker is the default Linux execution mode. It uses the image built from the
 shared `docker/local-ci/Dockerfile` and its digest-pinned base, runs as the host
 non-root UID/GID (`1000:1000` on a root host) with a clean HOME, a controlled
 environment, bounded CPU/memory/swap/PIDs and isolated outputs, while sharing
-pnpm and Turbo caches. Local builds are fully identical only when
+pnpm, Turbo and image/Node-keyed Vitest module caches (mounted at
+`/vitest-cache` with `VITEST_FS_MODULE_CACHE_PATH=/vitest-cache/workspace` so
+Vitest can atomically replace the cache directory on lockfile changes, and
+pruned with the other Docker caches). Local builds are fully identical only when
 `docker/local-ci/image.json` records a published image digest; without one they
 share the Dockerfile and base digest, and receipts bind the locally built image
 ID. `--native-diagnostics` runs on the host for investigation and is

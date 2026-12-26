@@ -302,7 +302,9 @@ async function checkPlugin(pluginDir, workDir, sdkTarball, log) {
     { cwd: target, env: omitNpmScriptPolicyEnv(process.env) },
   );
   await step(log, "typecheck", "npm", ["run", "typecheck"], { cwd: target });
-  await step(log, "test", "npm", ["test"], { cwd: target });
+  const testEnv = { ...process.env };
+  delete testEnv.VITEST_FS_MODULE_CACHE_PATH;
+  await step(log, "test", "npm", ["test"], { cwd: target, env: testEnv });
   await step(
     log,
     "bb plugin build",
