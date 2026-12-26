@@ -312,7 +312,7 @@ await test(
 );
 
 await test(
-  "a pinned checkout supplies both plans and reports, failed retries leave the previous range pending",
+  "a pinned checkout supplies both plans and reports, failures leave the previous range pending",
   { skip: process.platform !== "linux" },
   (t) => {
     const { cwd, git, commit } = fixture(t);
@@ -349,9 +349,14 @@ await test(
    writeFileSync(args[args.indexOf("--report-file")+1],JSON.stringify({...meta,schemaVersion:2,environment:{mode},outcome:"failed",ok:false,failure:{phase:step==="preview"?"queue-preview":"queue-acquire",kind:"queue-lock-timeout"}, error:"Timed out waiting for the CI queue lock."}));
    process.exit(1);
  }
- if(args.includes("--dry-run")) console.log(JSON.stringify({...meta,executionMode:mode,unverified,steps:ids.map(id=>({id,status:"run"}))}));
+ if(args.includes("--dry-run")) console.log(JSON.stringify({...meta,executionMode:mode,unverified,budget:{workers:2},forced:false,depsChanged:false,image:{id:"fixture"},steps:ids.map(id=>({id,status:"run"}))}));
  else {
- if(!args.includes("--retry-failed"))process.exit(1);
+ if(process.env.FAIL_BATCH==="assertion" && mode==="docker"){
+   if(args[args.indexOf("--purpose")+1]!=="nightly")process.exit(2);
+   writeFileSync(args[args.indexOf("--report-file")+1],JSON.stringify({...meta,schemaVersion:2,environment:{mode,image:{id:"fixture"}},outcome:"failed",ok:false,failure:{phase:"execution",kind:"deterministic",interrupted:false},coverage:{unverified:[{id:"consumer"}]},error:"Assertion failed."}));
+   process.exit(1);
+ }
+ if(args.includes("--retry-failed")||args.includes("--continue-on-error")||args[args.indexOf("--purpose")+1] !== (process.env.FAIL_BATCH==="assertion"?"nightly":"daily"))process.exit(1);
  writeFileSync(args[args.indexOf("--report-file")+1],JSON.stringify({...meta,schemaVersion:2,environment:{mode},coverage:{unverified},outcome:"incomplete",platform:"linux",ok:true,results:ids.map(id=>({id,status:"passed"}))}));
  if(process.env.FAIL_BATCH==="yes")process.exit(1);
  }
@@ -361,10 +366,10 @@ await test(
     git("add", ".");
     const first = commit();
     git("remote", "add", "origin", cwd);
-    const run = (fail = "") =>
+    const run = (fail = "", mode = "incremental") =>
       spawnSync(
         process.execPath,
-        [join(import.meta.dirname, "ci-schedule.mjs"), state, "incremental"],
+        [join(import.meta.dirname, "ci-schedule.mjs"), state, mode],
         {
           cwd,
           env: {
@@ -421,6 +426,24 @@ await test(
     assert.equal(green().sha, second);
     assert.deepEqual(readdirSync(temp), []);
     assert.match(green().candidates, /#99/u);
+    const next = commit();
+    assert.equal(run("assertion", "tick").status, 1);
+    const repeat = run("assertion", "tick");
+    assert.equal(repeat.status, 1);
+    const { poll, nightly } = scheduleStatus(state);
+    assert.deepEqual(poll.failure?.unverified, ["consumer"], repeat.stderr);
+    assert.equal(
+      readdirSync(state).filter((name) => name.endsWith(next + ".json")).length,
+      1,
+    );
+    assert.deepEqual(
+      JSON.parse(
+        readFileSync(poll.failedRecord + ".native.report.json"),
+      ).results.map((r) => r.id),
+      ["fork-maintenance"],
+    );
+    assert.equal(green().sha, second);
+    assert.equal(nightly, null);
   },
 );
 
@@ -482,7 +505,7 @@ await test("the blocking policy independently retains high-risk and ambiguous ch
   assert.throws(policy, /CI_EVIDENCE_INVALID/u);
 });
 
-await test("Local CI retries only failed checks and returns nonzero on persistent failure", (t) => {
+await test("Local CI stops on version drift and redacts failure output", (t) => {
   const { cwd, git, commit } = fixture(t);
   for (const dir of ["scripts", ".github/workflows", "node_modules"])
     mkdirSync(join(cwd, dir), { recursive: true });
@@ -501,7 +524,7 @@ await test("Local CI retries only failed checks and returns nonzero on persisten
   );
   writeFileSync(
     join(cwd, ".github/workflows/check-plugin-sdk-version.mjs"),
-    'import {appendFileSync,readFileSync} from "node:fs";appendFileSync("attempts","b"); if(readFileSync("attempts","utf8")==="ab") console.log("Cached: 1 cached, 2 total"); console.error("version drift TOKEN=private",process.cwd());process.exit(1);',
+    'import {appendFileSync,readFileSync} from "node:fs";appendFileSync("attempts","b"); if(readFileSync("attempts","utf8")==="ab") console.log("Cached: 1 cached, 2 total"); console.error("The plugin SDK surface changed without a version bump: version drift TOKEN=private",process.cwd());process.exit(1);',
   );
   git("add", ".");
   const base = commit();
@@ -514,7 +537,6 @@ await test("Local CI retries only failed checks and returns nonzero on persisten
       "--no-resume",
       "--stage",
       "full",
-      "--retry-failed",
       "--base",
       base,
       "--json",
@@ -522,28 +544,27 @@ await test("Local CI retries only failed checks and returns nonzero on persisten
     { cwd, encoding: "utf8", env: { ...process.env, TMPDIR: cwd } },
   );
   assert.equal(result.status, 1);
-  assert.equal(readFileSync(join(cwd, "attempts"), "utf8"), "abb");
+  assert.equal(readFileSync(join(cwd, "attempts"), "utf8"), "ab");
   const report = JSON.parse(result.stdout);
   assert.equal(report.ok, false);
   const failed = report.results[1];
   assert.equal(report.failure.phase, "execution");
-  assert.equal(report.failure.kind, "execution-failed");
+  assert.equal(report.failure.kind, "deterministic");
   assert.match(report.error, /plugin-sdk-version/u);
   assert.doesNotMatch(result.stdout, /TOKEN|private/u);
   assert.ok(!result.stdout.includes(cwd));
-  assert.match(result.stderr, /Cached: 1 cached, 2 total\nversion drift/u);
-  assert.equal(result.stderr.match(/version drift/gu).length, 2);
-  assert.deepEqual(failed.cacheSummary, []);
-  assert.deepEqual(failed.firstAttempt.cacheSummary, [
-    "Cached: 1 cached, 2 total",
-  ]);
-  assert.ok(failed.durationMs >= failed.firstAttempt.durationMs);
-  const logs = join(
-    cwd,
-    readdirSync(cwd).find((name) => name.startsWith("bb-local-ci-")),
+  assert.match(
+    result.stderr,
+    /Cached: 1 cached, 2 total\nThe plugin SDK surface changed without a version bump: version drift/u,
   );
-  for (const name of ["plugin-sdk-version.log", "plugin-sdk-version.retry.log"])
-    assert.match(readFileSync(join(logs, name), "utf8"), /version drift/);
+  assert.equal(result.stderr.match(/version drift/gu).length, 1);
+  assert.deepEqual(failed.cacheSummary, ["Cached: 1 cached, 2 total"]);
+  assert.ok(report.coverage.unverified.length);
+  assert.ok(
+    report.results
+      .slice(2)
+      .every((r) => ["unverified", "skipped"].includes(r.status)),
+  );
 });
 
 await test(
@@ -586,10 +607,8 @@ await test(
         "--no-resume",
         "--stage",
         "full",
-        "--retry-failed",
         "--only",
         "bb-box-static",
-        "--continue-on-error",
         "--base",
         base,
         "--json",
@@ -697,3 +716,143 @@ await test(
     assert.match(result.stderr, /linked git worktree/u);
   },
 );
+
+for (const kind of ["deterministic", "transient"]) {
+  await test(`same-slot ${kind} failure survives a scheduler restart`, (t) => {
+    const { cwd, git, commit } = fixture(t);
+    const state = join(cwd, "state");
+    let sha = commit();
+    const night = nightlySlot(new Date("2026-12-19T17:59:59Z"));
+    const inputs = {
+      plan: "A",
+      image: "one",
+      parameters: "args",
+      external: "feed",
+    };
+    const calls = [];
+    function tick(current = inputs, slot = night) {
+      try {
+        batch({
+          state,
+          git,
+          head: () => sha,
+          night: slot,
+          inputs: current,
+          verify(job) {
+            calls.push(job);
+            throw Object.assign(new Error("assertion"), {
+              failure: {
+                kind,
+                retries: kind === "transient" ? 1 : 0,
+                unverified: ["dependent"],
+              },
+            });
+          },
+        });
+      } catch (error) {
+        assert.equal(error.message, "assertion");
+      }
+    }
+    tick();
+    tick();
+    assert.equal(calls.length, 1);
+    const { poll, green, nightly } = scheduleStatus(state);
+    assert.equal(poll.failedRecord, calls[0].record);
+    assert.deepEqual(poll.failure.unverified, ["dependent"]);
+    assert.equal(green, null);
+    assert.equal(nightly, null);
+    for (const field of Object.keys(inputs))
+      tick({ ...inputs, [field]: "changed" });
+    tick(null);
+    tick(null);
+    tick(inputs, { ...night, manual: true });
+    assert.equal(calls.length, 8);
+    sha = commit();
+    tick();
+    tick(inputs, nightlySlot(new Date("2026-12-19T18:00:00Z")));
+    assert.equal(calls.length, 10);
+    assert.equal(calls.at(-1).night.force, true);
+    assert.equal(scheduleStatus(state).green, null);
+  });
+}
+
+await test("only a confirmed registry outage retries the audit, preserving both attempts", (t) => {
+  const { cwd, git, commit } = fixture(t);
+  for (const dir of ["scripts", "node_modules"]) mkdirSync(join(cwd, dir));
+  writeFileSync(
+    join(cwd, "scripts/ci-test-shards.json"),
+    readFileSync(join(import.meta.dirname, "ci-test-shards.json")),
+  );
+  writeFileSync(join(cwd, "scripts/plan-ci.mjs"), 'console.log("{}");');
+  writeFileSync(
+    join(cwd, "scripts/ci-dependencies-changed.mjs"),
+    'console.log("true");',
+  );
+  writeFileSync(
+    join(cwd, "scripts/check-dependencies-audit.mjs"),
+    readFileSync(join(import.meta.dirname, "check-dependencies-audit.mjs")),
+  );
+  for (const file of ["package.json", "pnpm-lock.yaml"])
+    writeFileSync(join(cwd, file), "{}");
+  mkdirSync(join(cwd, ".local/bin"), { recursive: true });
+  writeFileSync(join(cwd, ".local/bin/claude"), "");
+  writeFileSync(
+    join(cwd, ".local/bin/pnpm"),
+    `#!/bin/sh
+echo audit >> "$TMPDIR/calls"
+if test "$OUTAGE" = yes; then echo '{"error":{"summary":"read ECONNRESET"}}'; elif test -d scripts; then echo '{"advisories":{"1":{"severity":"high","module_name":"foo"}}}'; else echo '{"advisories":{}}'; fi
+`,
+    { mode: 0o755 },
+  );
+  git("add", ".");
+  const base = commit();
+  for (const outage of ["yes", "no"]) {
+    const tmp = mkdtempSync(join(tmpdir(), "bb-audit-test-"));
+    t.after(() => rmSync(tmp, { recursive: true, force: true }));
+    const result = spawnSync(
+      process.execPath,
+      [
+        join(import.meta.dirname, "local-ci.mjs"),
+        "--native-diagnostics",
+        "--no-queue",
+        "--no-resume",
+        "--stage",
+        "full",
+        "--only",
+        "dependencies-audit",
+        "--base",
+        base,
+        "--json",
+      ],
+      {
+        cwd,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: cwd + ":" + process.env.PATH,
+          HOME: cwd,
+          TMPDIR: tmp,
+          OUTAGE: outage,
+        },
+      },
+    );
+    assert.equal(result.status, 1, result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.equal(
+      report.failure.kind,
+      outage === "yes" ? "transient" : "unknown",
+      result.stderr,
+    );
+    assert.equal(report.failure.retries, outage === "yes" ? 1 : 0);
+    assert.equal(readFileSync(join(tmp, "calls"), "utf8"), "audit\naudit\n");
+    if (outage === "yes") {
+      const audit = report.results[0];
+      assert.equal(audit.firstAttempt.failure.kind, "transient");
+      assert.equal(
+        audit.firstAttempt.durationMs + audit.attemptDurationMs,
+        audit.durationMs,
+      );
+      assert.doesNotMatch(result.stdout, /ECONNRESET/u);
+    }
+  }
+});

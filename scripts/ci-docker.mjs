@@ -468,12 +468,20 @@ export function runDockerCommand({
     const state = run("docker", [
       "inspect",
       "--format",
-      "{{.State.ExitCode}}",
+      "{{json .State}}",
       context.name,
     ]);
-    const exitCode = Number(state.stdout.trim());
+    if (state.status !== 0)
+      throw new Error("Cannot inspect completed container");
+    const completed = JSON.parse(state.stdout);
+    if (
+      completed?.Status !== "exited" ||
+      !Number.isSafeInteger(completed.ExitCode)
+    )
+      throw new Error("Container did not report a final exit status");
     return {
-      exitCode: Number.isSafeInteger(exitCode) ? exitCode : 1,
+      oomKilled: completed.OOMKilled === true,
+      exitCode: completed.OOMKilled ? 137 : completed.ExitCode,
       container: context.name,
       peaks: readOutputPeaks(context.paths.outputsDir),
     };
