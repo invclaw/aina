@@ -4,6 +4,8 @@ type AppShellElement = HTMLDivElement;
 
 export const SHELL_SAFE_AREA_BOTTOM_PROPERTY = "--bb-safe-area-bottom";
 
+export const SHELL_TOP_PROPERTY = "--bb-shell-top";
+
 export const KEYBOARD_OPEN_MIN_SHRINK_PX = 80;
 
 function getVisualViewportPageTop(visualViewport: VisualViewport) {
@@ -64,6 +66,7 @@ function attachMobileVisualViewportHeight(
     appliedOverride = null;
     shell.style.removeProperty("top");
     shell.style.removeProperty("height");
+    viewportStyleRoot.style.removeProperty(SHELL_TOP_PROPERTY);
     viewportStyleRoot.style.removeProperty("--bb-shell-height");
   };
   const updateHeight = () => {
@@ -93,39 +96,56 @@ function attachMobileVisualViewportHeight(
       window.scrollTo(0, 0);
     }
     const shellTop = getVisualViewportPageTop(visualViewport);
+    const previousOverride = appliedOverride;
     if (
-      appliedOverride !== null &&
-      appliedOverride.top === shellTop &&
-      appliedOverride.height === visualViewportHeight
+      previousOverride !== null &&
+      previousOverride.top === shellTop &&
+      previousOverride.height === visualViewportHeight
     ) {
       return;
     }
     appliedOverride = { top: shellTop, height: visualViewportHeight };
-    shell.style.top = `${shellTop}px`;
-    shell.style.height = `${visualViewportHeight}px`;
-    viewportStyleRoot.style.setProperty(
-      "--bb-shell-height",
-      `${visualViewportHeight}px`,
-    );
+    if (previousOverride === null || previousOverride.top !== shellTop) {
+      shell.style.top = `${shellTop}px`;
+      viewportStyleRoot.style.setProperty(SHELL_TOP_PROPERTY, `${shellTop}px`);
+    }
+    if (
+      previousOverride === null ||
+      previousOverride.height !== visualViewportHeight
+    ) {
+      shell.style.height = `${visualViewportHeight}px`;
+      viewportStyleRoot.style.setProperty(
+        "--bb-shell-height",
+        `${visualViewportHeight}px`,
+      );
+    }
+    if (hasVisualViewportPan) {
+      scheduleUpdate();
+    }
   };
   const scheduleUpdate = () => {
+    if (animationFrame !== null) return;
+    animationFrame = window.requestAnimationFrame(updateHeight);
+  };
+  const syncViewportImmediately = () => {
     if (animationFrame !== null) {
       window.cancelAnimationFrame(animationFrame);
+      animationFrame = null;
     }
-    animationFrame = window.requestAnimationFrame(updateHeight);
+    updateHeight();
   };
   const scheduleContainingBlockUpdate = () => {
     shellContainingBlockHeightStale = true;
     scheduleUpdate();
   };
-  const handleVisualViewportScroll = () => {
+  const handleViewportPanEvent = () => {
     if (
       appliedOverride === null &&
       !isKeyboardFocusTarget(document.activeElement)
     ) {
       return;
     }
-    scheduleUpdate();
+    syncViewportImmediately();
   };
 
   const handleFocusOut = (event: FocusEvent) => {
@@ -138,6 +158,9 @@ function attachMobileVisualViewportHeight(
       window.cancelAnimationFrame(animationFrame);
       animationFrame = null;
     }
+    if (visualViewport.offsetTop > 1 || window.scrollY > 0) {
+      window.scrollTo(0, 0);
+    }
     clearViewportOverride();
   };
   const handleFocusIn = (event: FocusEvent) => {
@@ -147,16 +170,18 @@ function attachMobileVisualViewportHeight(
   };
 
   updateHeight();
-  visualViewport.addEventListener("resize", scheduleUpdate);
-  visualViewport.addEventListener("scroll", handleVisualViewportScroll);
+  visualViewport.addEventListener("resize", syncViewportImmediately);
+  visualViewport.addEventListener("scroll", handleViewportPanEvent);
+  window.addEventListener("scroll", handleViewportPanEvent, { passive: true });
   window.addEventListener("resize", scheduleContainingBlockUpdate);
   window.addEventListener("orientationchange", scheduleContainingBlockUpdate);
   document.addEventListener("focusout", handleFocusOut);
   document.addEventListener("focusin", handleFocusIn);
 
   return () => {
-    visualViewport.removeEventListener("resize", scheduleUpdate);
-    visualViewport.removeEventListener("scroll", handleVisualViewportScroll);
+    visualViewport.removeEventListener("resize", syncViewportImmediately);
+    visualViewport.removeEventListener("scroll", handleViewportPanEvent);
+    window.removeEventListener("scroll", handleViewportPanEvent);
     window.removeEventListener("resize", scheduleContainingBlockUpdate);
     window.removeEventListener(
       "orientationchange",

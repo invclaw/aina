@@ -7,6 +7,7 @@ import { CompactSecondaryPanelShelf } from "@/components/secondary-panel/Compact
 import {
   KEYBOARD_OPEN_MIN_SHRINK_PX,
   SHELL_SAFE_AREA_BOTTOM_PROPERTY,
+  SHELL_TOP_PROPERTY,
   useMobileVisualViewportHeight,
 } from "./useMobileVisualViewportHeight";
 
@@ -139,32 +140,38 @@ describe("useMobileVisualViewportHeight", () => {
     const visualViewport = new FakeVisualViewport();
     visualViewport.offsetTop = 0;
     visualViewport.height = 874;
-    await withElementClientHeight(document.body, () => 874, async () => {
-      await withFakeVisualViewport(visualViewport, async () => {
-        const { rerender, unmount } = render(<VisualViewportShell />);
-        const previousShell = screen.getByTestId("shell");
-        rerender(<VisualViewportShell shellKey="thread" />);
-        const currentShell = screen.getByTestId("shell");
+    await withElementClientHeight(
+      document.body,
+      () => 874,
+      async () => {
+        await withFakeVisualViewport(visualViewport, async () => {
+          const { rerender, unmount } = render(<VisualViewportShell />);
+          const previousShell = screen.getByTestId("shell");
+          rerender(<VisualViewportShell shellKey="thread" />);
+          const currentShell = screen.getByTestId("shell");
 
-        act(() => {
-          screen.getByTestId("editor").focus();
-          visualViewport.height = 539;
-          visualViewport.dispatchEvent(new Event("resize"));
-        });
-        await waitFor(() => expect(currentShell.style.height).toBe("539px"));
-        expect(previousShell.isConnected).toBe(false);
-        expect(previousShell.style.height).toBe("");
+          act(() => {
+            screen.getByTestId("editor").focus();
+            visualViewport.height = 539;
+            visualViewport.dispatchEvent(new Event("resize"));
+          });
+          await waitFor(() => expect(currentShell.style.height).toBe("539px"));
+          expect(previousShell.isConnected).toBe(false);
+          expect(previousShell.style.height).toBe("");
 
-        act(() => {
-          screen.getByTestId("editor").blur();
-          visualViewport.height = 874;
-          visualViewport.dispatchEvent(new Event("resize"));
+          act(() => {
+            screen.getByTestId("editor").blur();
+            visualViewport.height = 874;
+            visualViewport.dispatchEvent(new Event("resize"));
+          });
+          await waitFor(() => expect(currentShell.style.height).toBe(""));
+          unmount();
+          expect(
+            document.body.style.getPropertyValue("--bb-shell-height"),
+          ).toBe("");
         });
-        await waitFor(() => expect(currentShell.style.height).toBe(""));
-        unmount();
-        expect(document.body.style.getPropertyValue("--bb-shell-height")).toBe("");
-      });
-    });
+      },
+    );
   });
 
   it("publishes the corrected height where a body-portaled panel can inherit it", async () => {
@@ -175,9 +182,7 @@ describe("useMobileVisualViewportHeight", () => {
       () => 560,
       async () => {
         await withFakeVisualViewport(visualViewport, async () => {
-          const { unmount } = render(
-            <VisualViewportShell portaledShelf />,
-          );
+          const { unmount } = render(<VisualViewportShell portaledShelf />);
           const shelf = await screen.findByTestId("secondary-panel-shelf");
 
           expect(shelf.parentElement).toBe(document.body);
@@ -574,6 +579,84 @@ describe("useMobileVisualViewportHeight", () => {
           });
           await waitFor(() => expect(shell.style.top).toBe("340px"));
           expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+        }),
+    );
+  });
+
+  it("applies visual viewport pan and resize synchronously and publishes --bb-shell-top", async () => {
+    const visualViewport = new FakeVisualViewport();
+    visualViewport.offsetTop = 0;
+    visualViewport.height = 844;
+    await withElementClientHeight(
+      document.body,
+      () => 844,
+      async () =>
+        withFakeVisualViewport(visualViewport, async () => {
+          const { unmount } = render(<VisualViewportShell />);
+          const shell = screen.getByTestId("shell");
+          const editor = screen.getByTestId("editor");
+
+          act(() => {
+            editor.focus();
+            visualViewport.offsetTop = 180;
+            visualViewport.height = 520;
+            visualViewport.dispatchEvent(new Event("scroll"));
+          });
+
+          expect(shell.style.top).toBe("180px");
+          expect(shell.style.height).toBe("520px");
+          expect(document.body.style.getPropertyValue(SHELL_TOP_PROPERTY)).toBe(
+            "180px",
+          );
+          expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+
+          visualViewport.offsetTop = 0;
+          await flushScheduledViewportPass();
+          expect(shell.style.top).toBe("0px");
+          expect(document.body.style.getPropertyValue(SHELL_TOP_PROPERTY)).toBe(
+            "0px",
+          );
+
+          unmount();
+          expect(document.body.style.getPropertyValue(SHELL_TOP_PROPERTY)).toBe(
+            "",
+          );
+        }),
+    );
+  });
+
+  it("resets residual visual viewport pan on keyboard focusout and reacts to window scroll", async () => {
+    const visualViewport = new FakeVisualViewport();
+    visualViewport.offsetTop = 0;
+    visualViewport.height = 844;
+    await withElementClientHeight(
+      document.body,
+      () => 844,
+      async () =>
+        withFakeVisualViewport(visualViewport, async () => {
+          render(<VisualViewportShell />);
+          const shell = screen.getByTestId("shell");
+          const editor = screen.getByTestId("editor");
+
+          act(() => {
+            editor.focus();
+            visualViewport.offsetTop = 96;
+            window.dispatchEvent(new Event("scroll"));
+          });
+          expect(shell.style.top).toBe("96px");
+          expect(document.body.style.getPropertyValue(SHELL_TOP_PROPERTY)).toBe(
+            "96px",
+          );
+
+          vi.mocked(window.scrollTo).mockClear();
+          act(() => {
+            editor.blur();
+          });
+          expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+          expect(shell.style.top).toBe("");
+          expect(document.body.style.getPropertyValue(SHELL_TOP_PROPERTY)).toBe(
+            "",
+          );
         }),
     );
   });
