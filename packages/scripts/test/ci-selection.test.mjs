@@ -83,7 +83,7 @@ function fixture({ database = false } = {}) {
   );
   put(
     "pnpm-lock.yaml",
-    "lockfileVersion: '9.0'\nimporters:\n  .: {}\n  apps/app:\n    dependencies:\n      '@bb/config':\n        specifier: workspace:*\n        version: link:../../packages/config\n  packages/config: {}\n  packages/text-utils: {}\n  apps/mobile: {}\n  plugins/with-app: {}\n  plugins/server-only: {}\n",
+    "lockfileVersion: '9.0'\nimporters:\n  .:\n    devDependencies:\n      turbo:\n        specifier: ^2.11.13\n        version: 2.11.13\n  apps/app:\n    dependencies:\n      '@bb/config':\n        specifier: workspace:*\n        version: link:../../packages/config\n  packages/config: {}\n  packages/text-utils: {}\n  apps/mobile: {}\n  plugins/with-app: {}\n  plugins/server-only: {}\n",
   );
   put(
     "turbo.json",
@@ -1265,33 +1265,12 @@ it.skipIf(process.platform !== "linux")(
     const scratch = tempDir("ci-local-preview-");
     const xdgHome = join(scratch, "xdg");
     const stateDir = join(xdgHome, "bb-ci", "linux");
-    const binDir = join(scratch, "bin");
     const queueDir = join(scratch, "queue");
-    const affectedFile = join(scratch, "affected.json");
-    mkdirSync(binDir, { recursive: true });
     f.put("apps/app/src/index.ts", "export const value = 2;\n");
     f.put("scripts/ci-path-mappings.json", "{}");
     f.git("add", ".");
     f.git("commit", "-m", "edit app source");
-    const affected = execFileSync(
-      process.execPath,
-      [
-        join(root, "node_modules/turbo/bin/turbo"),
-        "query",
-        "affected",
-        "--base",
-        f.base,
-        "--head",
-        "HEAD",
-      ],
-      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
-    );
-    writeFileSync(affectedFile, affected);
-    writeFileSync(
-      join(binDir, "pnpm"),
-      `#!/bin/sh\ncat ${JSON.stringify(affectedFile)}\n`,
-      { mode: 0o755 },
-    );
+    symlinkSync(join(root, "node_modules"), join(f.cwd, "node_modules"), "dir");
     const preview = () =>
       JSON.parse(
         execFileSync(
@@ -1314,7 +1293,6 @@ it.skipIf(process.platform !== "linux")(
             env: {
               ...process.env,
               XDG_STATE_HOME: xdgHome,
-              PATH: `${binDir}:${process.env.PATH}`,
             },
           },
         ),
