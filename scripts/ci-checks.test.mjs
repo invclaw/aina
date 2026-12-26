@@ -1,8 +1,20 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  diffAdvisories,
+  extractAdvisories,
+} from "./check-dependencies-audit.mjs";
 import {
   buildCheckDefinitions,
   dedupeTestShards,
@@ -456,4 +468,126 @@ await test("local and Actions commands select the same fast test file", () => {
     assert.deepEqual(cmd.args.slice(-2), ["--", "src/foo.test.ts"]);
     assert.equal(cmd.env.BB_CI_TEST_SHARD, "");
   }
+});
+
+await test("dependencies-audit diffs advisories against base and blocks only new moderate+ paths", () => {
+  const makeAudit = (advisories) => ({ advisories });
+  const existing = {
+    id: 1001,
+    severity: "high",
+    module_name: "parse5",
+    title: "Existing issue",
+    url: "https://example.test/1001",
+    findings: [{ paths: ["apps__app>parse5"] }],
+  };
+  const added = {
+    id: 1002,
+    severity: "moderate",
+    module_name: "domutils",
+    title: "New issue",
+    url: "https://example.test/1002",
+    findings: [{ paths: ["apps__web>domutils"] }],
+  };
+  const low = {
+    id: 1003,
+    severity: "low",
+    module_name: "tiny",
+    title: "Low issue",
+    findings: [{ paths: ["apps__app>tiny"] }],
+  };
+  assert.equal(
+    diffAdvisories(
+      makeAudit({ 1001: existing }),
+      makeAudit({ 1001: existing, 1003: low }),
+    ).added.length,
+    0,
+  );
+  const regression = diffAdvisories(
+    makeAudit({ 1001: existing }),
+    makeAudit({ 1001: existing, 1002: added }),
+  );
+  assert.equal(regression.preExistingCount, 1);
+  assert.deepEqual(
+    regression.added.map((entry) => entry.id),
+    ["1002"],
+  );
+  assert.throws(
+    () => extractAdvisories({ error: { summary: "registry down" } }),
+    /registry down/u,
+  );
+});
+
+await test("plugin-forks uses verification profile for small scoped plugin changes and package profile for full/shared runs", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "bb-forks-profile-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "ci@example.test");
+  git("config", "user.name", "CI");
+  git("config", "commit.gpgsign", "false");
+  mkdirSync(join(dir, "scripts"), { recursive: true });
+  mkdirSync(join(dir, "apps/app/src"), { recursive: true });
+  mkdirSync(join(dir, "plugins/alpha/src"), { recursive: true });
+  mkdirSync(join(dir, "packages/plugin-sdk/src"), { recursive: true });
+  writeFileSync(
+    join(dir, "scripts/ci-test-shards.json"),
+    readFileSync(join(repoRoot, "scripts/ci-test-shards.json")),
+  );
+  writeFileSync(
+    join(dir, "scripts/forkable-plugins.json"),
+    JSON.stringify({
+      plugins: [
+        "plugins/alpha",
+        "plugins/beta",
+        "plugins/gamma",
+        "plugins/delta",
+        "plugins/epsilon",
+      ],
+    }),
+  );
+  writeFileSync(join(dir, "apps/app/src/app.css"), "body{}\n");
+  writeFileSync(join(dir, "plugins/alpha/src/index.ts"), "export const a=1;\n");
+  writeFileSync(
+    join(dir, "packages/plugin-sdk/src/index.ts"),
+    "export const s=1;\n",
+  );
+  git("add", ".");
+  git("commit", "-qm", "base");
+  const baseSha = git("rev-parse", "HEAD");
+
+  writeFileSync(join(dir, "apps/app/src/app.css"), "body{margin:0}\n");
+  writeFileSync(join(dir, "plugins/alpha/src/index.ts"), "export const a=2;\n");
+  git("add", ".");
+  git("commit", "-qm", "scoped");
+  const scoped = selectCiChecks({
+    repoRoot: dir,
+    selection: selection({ forks: true }),
+    changedFiles: ["apps/app/src/app.css", "plugins/alpha/src/index.ts"],
+    baseSha,
+  }).checks.find((c) => c.id === "plugin-forks");
+  assert.equal(scoped.profile, "verification");
+
+  const full = selectCiChecks({
+    repoRoot: dir,
+    selection: selection({ forks: true }),
+    changedFiles: ["apps/app/src/app.css", "plugins/alpha/src/index.ts"],
+    baseSha,
+    fullRun: true,
+  }).checks.find((c) => c.id === "plugin-forks");
+  assert.equal(full.profile, "package");
+
+  writeFileSync(
+    join(dir, "packages/plugin-sdk/src/index.ts"),
+    "export const s=2;\n",
+  );
+  git("add", ".");
+  git("commit", "-qm", "sdk");
+  const shared = selectCiChecks({
+    repoRoot: dir,
+    selection: selection({ forks: true }),
+    changedFiles: ["packages/plugin-sdk/src/index.ts"],
+    baseSha,
+  }).checks.find((c) => c.id === "plugin-forks");
+  assert.equal(shared.profile, "package");
 });

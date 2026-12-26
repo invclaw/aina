@@ -14,7 +14,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { batch, nightlySlot, validateReport } from "./ci-schedule.mjs";
+import {
+  batch,
+  nightlySlot,
+  scheduleStatus,
+  validateReport,
+} from "./ci-schedule.mjs";
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), "bb-stage-"));
@@ -206,6 +211,7 @@ await test("rejects a different revision, partial report, skipped work or incomp
       "source-nul",
       "provider-ratchet",
       "repo-rules",
+      "i18n-guardrails",
       "test-process-identity",
       "maintenance-fixtures",
       "branch-ref-owner",
@@ -333,7 +339,7 @@ await test(
  const args=process.argv;
  const full=args.includes("full");
  const mode=args.includes("--docker")?"docker":"native";
- const ids=["version-lockstep","plugin-sdk-version","safari","source-nul","provider-ratchet","repo-rules","test-process-identity","maintenance-fixtures","branch-ref-owner","ci-parity"];
+ const ids=["version-lockstep","plugin-sdk-version","safari","source-nul","provider-ratchet","repo-rules","i18n-guardrails","test-process-identity","maintenance-fixtures","branch-ref-owner","ci-parity"];
  if(full)ids.push("build","static","test:integration","render-invariants","plugin-forks","package-smoke","bb-box-platform","bb-box-machines","bb-box-package","bb-box-static","test:server (2 shards)","test:app (8 shards)","test:plugins-1","test:plugins-2","test:packages-host","test:packages-build","test:packages-other","format","sdk-build","bundle-budget","mcp-gateway","query-functions");
  if(mode==="native")ids.splice(0,ids.length,...args[args.indexOf("--only")+1].split(","));
  const unverified=full&&mode==="docker"?[{id:"appimage-lifecycle"},{id:"fork-maintenance"}]:[];
@@ -587,3 +593,65 @@ await test("an edited selector test cannot narrow a push that changes the planne
     ["test", "--filter=@bb/scripts"],
   ]);
 });
+
+await test("scheduleStatus reports stale polls and missing nightly slots", (t) => {
+  const { cwd } = fixture(t);
+  const state = join(cwd, "state");
+  mkdirSync(state, { recursive: true });
+  const now = new Date("2026-12-26T02:30:00Z");
+  writeFileSync(
+    join(state, "poll.json"),
+    JSON.stringify({ at: now.getTime() - 2 * 3600 * 1000 }),
+  );
+  const stale = scheduleStatus(state, now);
+  assert.equal(stale.missing, true);
+  assert.equal(stale.nightlyMissing, true);
+
+  writeFileSync(
+    join(state, "poll.json"),
+    JSON.stringify({ at: now.getTime() - 5 * 60 * 1000 }),
+  );
+  writeFileSync(
+    join(state, "nightly.json"),
+    JSON.stringify({
+      status: "passed",
+      platform: "linux",
+      schemaVersion: 2,
+      stage: "full",
+      started: 100,
+      finished: 200,
+      sha: "a".repeat(40),
+      base: "a".repeat(40),
+      night: { day: "2026-12-26", force: false },
+    }),
+  );
+  const healthy = scheduleStatus(state, now);
+  assert.equal(healthy.missing, false);
+  assert.equal(healthy.nightlyMissing, false);
+});
+
+await test(
+  "ci-schedule enable refuses a linked git worktree",
+  { skip: process.platform !== "linux" },
+  (t) => {
+    const { cwd, git, commit } = fixture(t);
+    mkdirSync(join(cwd, "scripts"), { recursive: true });
+    writeFileSync(
+      join(cwd, "scripts/ci-schedule"),
+      readFileSync(join(import.meta.dirname, "ci-schedule")),
+      { mode: 0o755 },
+    );
+    git("add", ".");
+    commit();
+    const wt = mkdtempSync(join(tmpdir(), "bb-stage-wt-"));
+    rmSync(wt, { recursive: true, force: true });
+    t.after(() => rmSync(wt, { recursive: true, force: true }));
+    git("worktree", "add", "-b", "topic-wt", wt);
+    const result = spawnSync(join(wt, "scripts/ci-schedule"), ["enable"], {
+      cwd: wt,
+      encoding: "utf8",
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /linked git worktree/u);
+  },
+);

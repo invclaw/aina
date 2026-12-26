@@ -72,6 +72,7 @@
     "scripts/bump-version.mjs",
     "scripts/check-actions-cache-usage.mjs",
     "scripts/check-branch-ref-owner.mjs",
+    "scripts/check-dependencies-audit.mjs",
     "scripts/check-format.mjs",
     "scripts/check-plugin-forks.mjs",
     "scripts/check-pr-query-functions.mjs",

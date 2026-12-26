@@ -585,6 +585,46 @@ it.each([
   30_000,
 );
 
+it("skips dependency validation when package.json only edits non-dependency fields and triggers when dependencies change", () => {
+  const f = fixture();
+  const manifestPath = "apps/app/package.json";
+  const manifest = JSON.parse(readFileSync(join(f.cwd, manifestPath), "utf8"));
+  f.put(
+    manifestPath,
+    JSON.stringify({
+      ...manifest,
+      version: "1.0.1",
+      scripts: { ...manifest.scripts, bench: "echo bench" },
+    }),
+  );
+  f.git("add", ".");
+  f.git("commit", "-m", "scripts only");
+  expect(
+    execFileSync(
+      process.execPath,
+      [join(root, "scripts/ci-dependencies-changed.mjs"), f.base],
+      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+    ).trim(),
+  ).toBe("false");
+
+  f.put(
+    manifestPath,
+    JSON.stringify({
+      ...manifest,
+      dependencies: { ...manifest.dependencies, zod: "^4.0.0" },
+    }),
+  );
+  f.git("add", ".");
+  f.git("commit", "-m", "add dep");
+  expect(
+    execFileSync(
+      process.execPath,
+      [join(root, "scripts/ci-dependencies-changed.mjs"), f.base],
+      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+    ).trim(),
+  ).toBe("true");
+}, 30_000);
+
 it.each(["", "missing-ref"])(
   "requires dependency validation without usable history (%s)",
   (base) => {
@@ -725,6 +765,53 @@ it.each(["apps/app", "plugins/with-app"])(
   },
   30000,
 );
+
+it("keeps fast narrow selection for mixed leaf source+test edits and non-helper names containing test", () => {
+  const f = fixture();
+  f.put("apps/app/src/hooks/useRouteState.ts", "export const r = 1;\n");
+  f.put("apps/app/src/hooks/useRouteState.test.ts", "export {};\n");
+  f.git("add", ".");
+  f.git("commit", "-m", "add hook");
+  const base = f.git("rev-parse", "HEAD");
+  f.put("apps/app/src/hooks/useRouteState.ts", "export const r = 2;\n");
+  f.put("apps/app/src/hooks/useRouteState.test.ts", "export const t = 2;\n");
+  f.git("add", ".");
+  f.git("commit", "-m", "edit hook and test");
+  const affected = execFileSync(
+    process.execPath,
+    [
+      join(root, "node_modules/turbo/bin/turbo"),
+      "query",
+      "affected",
+      "--base",
+      base,
+      "--head",
+      "HEAD",
+    ],
+    { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+  );
+  f.put("affected.json", affected);
+  const plan = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        join(root, "scripts/plan-ci.mjs"),
+        "--stage",
+        "fast",
+        "--base",
+        base,
+        "--affected",
+        "affected.json",
+      ],
+      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+    ),
+  );
+  expect(plan.reason).toBe("Fast owner checks");
+  expect(plan.renderInvariants).toBe(false);
+  expect(plan.tests.include.map((job) => job.testFiles)).toEqual([
+    ["src/hooks/useRouteState.test.ts"],
+  ]);
+}, 30_000);
 
 it("keeps broad checks when the planner changes", () => {
   const plan = fixture().plan("scripts/plan-ci.mjs", { stage: "fast" });

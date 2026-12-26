@@ -121,6 +121,7 @@ const mandatory = [
   "source-nul",
   "provider-ratchet",
   "repo-rules",
+  "i18n-guardrails",
   "test-process-identity",
   "maintenance-fixtures",
   "branch-ref-owner",
@@ -289,21 +290,25 @@ function verify(job) {
   }
 }
 
+export function scheduleStatus(state, now = new Date()) {
+  const green = load(join(state, "green.json"));
+  const nightly = load(join(state, "nightly.json"));
+  const poll = load(join(state, "poll.json"));
+  const missing = !poll?.at || now.getTime() - poll.at > 3600000;
+  return {
+    green,
+    nightly,
+    poll,
+    missing,
+    nightlyMissing: !coveredNight(nightly, nightlySlot(now).day),
+  };
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const state = resolve(process.argv[2]);
   const mode = process.argv[3];
   if (mode === "status") {
-    const green = load(join(state, "green.json"));
-    const nightly = load(join(state, "nightly.json"));
-    const poll = load(join(state, "poll.json"));
-    const missing = !poll?.at || Date.now() - poll.at > 3600000;
-    console.log({
-      green,
-      nightly,
-      poll,
-      missing,
-      nightlyMissing: !coveredNight(nightly, nightlySlot(new Date()).day),
-    });
+    console.log(scheduleStatus(state));
     process.exit(0);
   }
   const git = (...args) =>
