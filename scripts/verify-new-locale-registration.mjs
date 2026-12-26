@@ -10,12 +10,18 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = dirname(SCRIPT_DIR);
+
+const WORKTREE_PARENT = join(
+  process.env.XDG_CACHE_HOME || join(homedir(), ".cache"),
+  "bb-verify-locale",
+);
+const TURBO_CONCURRENCY = "--concurrency=1";
 
 const JA_SENTINELS = {
   coreDialogTitle: "スレッドをアーカイブしますか？",
@@ -1107,7 +1113,8 @@ function cleanupWorktree(tempBase, worktreeDir) {
 function main() {
   const startedAt = Date.now();
   const headSha = run("git", ["rev-parse", "--short", "HEAD"]).stdout.trim();
-  const tempBase = mkdtempSync(join(tmpdir(), "bb-verify-locale-"));
+  mkdirSync(WORKTREE_PARENT, { recursive: true });
+  const tempBase = mkdtempSync(join(WORKTREE_PARENT, "run-"));
   const worktreeDir = join(tempBase, "wt");
 
   let diffSummary = null;
@@ -1172,6 +1179,7 @@ function main() {
         "turbo",
         "run",
         "typecheck",
+        TURBO_CONCURRENCY,
         "--filter=@bb/domain",
         "--filter=@bb/shared-ui",
         "--filter=@bb/plugin-registry",
@@ -1189,7 +1197,16 @@ function main() {
     );
     run(
       "scripts/run-resource-isolated",
-      ["--", "pnpm", "exec", "turbo", "run", "build", "--filter=@bb/app"],
+      [
+        "--",
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "build",
+        TURBO_CONCURRENCY,
+        "--filter=@bb/app",
+      ],
       { cwd: worktreeDir },
     );
     chunkSummary = inspectAppBuildChunks(worktreeDir);
@@ -1207,6 +1224,7 @@ function main() {
         "turbo",
         "run",
         "prepare:bundled",
+        TURBO_CONCURRENCY,
         "--filter=bb-plugin-bb--composer",
       ],
       { cwd: worktreeDir },
