@@ -27,7 +27,12 @@ import {
 } from "./lib/ci-checks.mjs";
 import { executeChecks } from "./lib/ci-execute.mjs";
 import { CiSelectionError, checkMappings } from "./lib/ci-paths.mjs";
-import { QueueStore, defaultQueueDir, evaluateWaiters } from "./ci-queue.mjs";
+import {
+  QueueError,
+  QueueStore,
+  defaultQueueDir,
+  evaluateWaiters,
+} from "./ci-queue.mjs";
 import { scheduleStatus } from "./ci-schedule.mjs";
 import { ReceiptStore, computeReceiptInputs } from "./ci-receipts.mjs";
 import {
@@ -204,6 +209,10 @@ export function formatMarkdownReport(report) {
     `- **Execution mode**: ${environment.mode ?? "native"}${environment.diagnostics ? " (native diagnostics; not Docker-equivalent coverage)" : ""}`,
     `- **Node / Host**: ${report.nodeVersion} (${report.platform}/${report.arch})`,
   ];
+  if (report.failure)
+    lines.push(
+      `- **Failure**: ${report.failure.phase} / ${report.failure.kind} — ${report.error}`,
+    );
   if (image) {
     lines.push(
       `- **Image**: \`${image.id ?? image.tag ?? "unresolved"}\`${image.source ? ` (${image.source})` : ""}${image.baseDigest ? `, base \`${image.baseDigest}\`` : ""}`,
@@ -525,11 +534,10 @@ function previewQueue({ opts, profile, exclusive }) {
   });
   return {
     enabled: true,
-    dir: status.dir,
+    probeFailure: status.probeFailure,
     profile,
     active: status.active.map((entry) => ({
       profile: entry.profile,
-      label: entry.label,
       cpuQuotaPercent: entry.cpuQuotaPercent,
       memoryMaxBytes: entry.memoryMaxBytes,
     })),
@@ -576,18 +584,135 @@ function isMainlineCommit(repoRoot, sha) {
   );
 }
 
-function writeFailureReport(reportFile, headSha, error) {
-  const message = error instanceof Error ? error.message : String(error);
-  writeFileSync(
-    reportFile,
-    reportFile.endsWith(".json")
-      ? `${JSON.stringify({ schemaVersion: 2, ok: false, outcome: "failed", headSha, error: message }, null, 2)}\n`
-      : `## Local Equivalent CI (FAIL)\n\n- **Head SHA**: \`${headSha}\`\n\n\`\`\`\n${message}\n\`\`\`\n\n> AGENT GENERATED\n`,
-  );
+function publicResult(entry) {
+  const result = { ...entry };
+  for (const key of [
+    "logPath",
+    "tail",
+    "firstFailure",
+    "provenance",
+    "receiptPath",
+    "reuseReason",
+    "outputs",
+  ])
+    delete result[key];
+  if (entry.firstAttempt)
+    result.firstAttempt = publicResult(entry.firstAttempt);
+  return result;
+}
+
+const messages = {
+  "queue-lock-timeout": "Timed out waiting for the CI queue lock.",
+  "queue-capacity-timeout": "Timed out waiting for a verification slot.",
+  "queue-budget-refused": "The requested verification budget is unavailable.",
+  "queue-state-corrupt": "Corrupt CI queue state.",
+  "docker-probe-failed": "Docker probe failed.",
+  interrupted: "Local CI was interrupted.",
+  "bootstrap-failed": "Docker workspace setup failed.",
+  "execution-failed": "CI execution failed.",
+  "cleanup-failed": "CI resource cleanup failed.",
+  "selection-failed": "Could not select CI checks.",
+  "setup-failed": "Local CI setup failed.",
+};
+
+function describeFailure(run, error) {
+  const details = error instanceof QueueError ? error.details : {};
+  const kind = details.kind ?? run.kind;
+  const failure = {
+    phase: run.phase,
+    kind,
+    profile: run.profile,
+    durationMs: Date.now() - run.started,
+    position: details.position ?? run.position,
+    blockReason:
+      kind === "queue-lock-timeout"
+        ? "state-lock"
+        : (details.blockReason ?? run.blockReason),
+    retries: details.retries ?? run.retries,
+  };
+  const code = error instanceof CiSelectionError ? error.code + " " : "";
+  return { failure, error: code + messages[kind] };
+}
+
+function writeFailureReport(path, run, error) {
+  if (!path) return;
+  const report = {
+    schemaVersion: 2,
+    ok: false,
+    outcome: "failed",
+    ...run.revisions,
+    stage: run.stage,
+    environment: { mode: run.mode },
+    ...(run.firstFailure ?? describeFailure(run, error)),
+    results: [],
+  };
+  try {
+    const markdown = [
+      "## Local Equivalent CI (FAIL)",
+      "",
+      report.error,
+      "",
+      ...Object.entries({
+        ...run.revisions,
+        stage: run.stage,
+        mode: run.mode,
+        ...report.failure,
+      })
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => "- **" + key + "**: " + value),
+      "",
+      "> AGENT GENERATED",
+      "",
+    ].join("\n");
+    writeFileSync(
+      path,
+      path.endsWith(".json")
+        ? JSON.stringify(report, null, 2) + "\n"
+        : markdown,
+    );
+  } catch (writeError) {
+    process.stderr.write(
+      `Could not write failure report: ${writeError.message}\n`,
+    );
+  }
 }
 
 async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
+  const run = {
+    revisions: {},
+    stage: opts.stage,
+    mode: opts.executionMode,
+    start(phase, kind) {
+      this.phase = phase;
+      this.kind = kind;
+      this.started = Date.now();
+      this.retries = 0;
+      this.position = undefined;
+      this.blockReason = undefined;
+    },
+  };
+  run.start("setup", "setup-failed");
+  try {
+    await runLocalCi(opts, run);
+  } catch (error) {
+    if (run.phase !== "publish")
+      writeFailureReport(opts.reportFile, run, error);
+    throw error;
+  } finally {
+    if (run.tempDir) {
+      try {
+        rmSync(run.tempDir, { recursive: true, force: true });
+      } catch (error) {
+        process.stderr.write(
+          `Temporary directory cleanup failed: ${error.message}\n`,
+        );
+      }
+    }
+  }
+}
+
+async function runLocalCi(opts, run) {
   if (!opts.json && process.platform === "linux") {
     const stateDir = join(
       process.env.XDG_STATE_HOME ||
@@ -605,6 +730,10 @@ async function main() {
     }
   }
   const repoRoot = git(["rev-parse", "--show-toplevel"], process.cwd());
+  const headSha = git(["rev-parse", "HEAD"], repoRoot);
+  run.revisions.headSha = headSha;
+  const treeSha = git(["rev-parse", "HEAD^{tree}"], repoRoot);
+  run.revisions.treeSha = treeSha;
   if (
     opts.executionMode === "native" &&
     !opts.dryRun &&
@@ -624,27 +753,23 @@ async function main() {
   if (dirty && opts.postPr !== null) {
     throw new Error("Refusing --post-pr on a dirty working tree.");
   }
-  const headSha = git(["rev-parse", "HEAD"], repoRoot);
-  let baseSha;
-  try {
-    const mergeBase = spawnSync("git", ["merge-base", opts.base, headSha], {
-      cwd: repoRoot,
-      encoding: "utf8",
-    });
-    if (mergeBase.status !== 0) {
-      throw new CiSelectionError(
-        "CI_EVIDENCE_INVALID",
-        `No comparison base for ${opts.base}. Fetch it or pass a valid --base. Do not edit path mappings for this error.`,
-      );
-    }
-    baseSha = mergeBase.stdout.trim();
-    if (!(opts.stage === "full" && isMainlineCommit(repoRoot, headSha))) {
-      checkMappings({ cwd: repoRoot, base: baseSha, head: headSha });
-    }
-  } catch (error) {
-    if (opts.reportFile) writeFailureReport(opts.reportFile, headSha, error);
-    throw error;
+  run.start("selection", "selection-failed");
+  const mergeBase = spawnSync("git", ["merge-base", opts.base, headSha], {
+    cwd: repoRoot,
+    encoding: "utf8",
+  });
+  if (mergeBase.status !== 0) {
+    throw new CiSelectionError(
+      "CI_EVIDENCE_INVALID",
+      `No comparison base for ${opts.base}. Fetch it or pass a valid --base. Do not edit path mappings for this error.`,
+    );
   }
+  const baseSha = mergeBase.stdout.trim();
+  run.revisions.baseSha = baseSha;
+  if (!(opts.stage === "full" && isMainlineCommit(repoRoot, headSha))) {
+    checkMappings({ cwd: repoRoot, base: baseSha, head: headSha });
+  }
+  run.start("docker-probe", "docker-probe-failed");
   const dockerUsable = dockerAvailable();
   let executionMode = opts.executionMode;
   if (executionMode === "auto") {
@@ -664,13 +789,14 @@ async function main() {
       "Docker is not available. Install/start Docker or pass --native-diagnostics for explicit native diagnostics (not Docker-equivalent coverage).",
     );
   }
+  run.mode = executionMode;
+  run.start("selection", "selection-failed");
   if (executionMode === "docker" && dirty && !opts.dryRun) {
     throw new Error(
       "Docker mode cannot produce clean evidence from a dirty checkout. Commit first or use --native-diagnostics for diagnostics.",
     );
   }
 
-  const treeSha = git(["rev-parse", "HEAD^{tree}"], repoRoot);
   const changedFiles = git(
     ["diff", "--name-only", "--no-renames", baseSha, "HEAD", "--"],
     repoRoot,
@@ -682,25 +808,19 @@ async function main() {
   const logDir = mkdtempSync(
     join(tmpdir(), `bb-local-ci-${headSha.slice(0, 8)}-`),
   );
+  run.tempDir = logDir;
   const queryArtifactsDir =
     executionMode === "docker"
       ? "/outputs/query-functions"
       : join(logDir, "query-functions");
-  let plan;
-  try {
-    plan = computeCiPlan({
-      repoRoot,
-      baseSha,
-      full: opts.full,
-      stage: opts.stage,
-      tempDir: logDir,
-      env,
-    });
-  } catch (error) {
-    if (opts.reportFile) writeFailureReport(opts.reportFile, headSha, error);
-    rmSync(logDir, { recursive: true, force: true });
-    throw error;
-  }
+  const plan = computeCiPlan({
+    repoRoot,
+    baseSha,
+    full: opts.full,
+    stage: opts.stage,
+    tempDir: logDir,
+    env,
+  });
   const depsChanged =
     execFileSync(
       process.execPath,
@@ -712,7 +832,9 @@ async function main() {
       },
     ).trim() === "true";
   const hasXvfb = executionMode === "docker" ? true : commandExists("xvfb-run");
+  run.start("budget", "queue-budget-refused");
   const provisional = provisionalBudget();
+  run.start("selection", "selection-failed");
   let selected = resolveChecks({
     repoRoot,
     selection: plan,
@@ -757,12 +879,14 @@ async function main() {
   };
   const profile = queueProfile(selected.checks, executionMode, plan);
   const exclusive = executionMode === "native";
+  run.profile = profile;
+  run.start("queue-preview", "setup-failed");
   const queuePreview = previewQueue({ opts, profile, exclusive });
+  run.start("selection", "selection-failed");
   if (opts.listChecks) {
     for (const check of selected.checks) {
       process.stdout.write(`${check.id}\t${check.reason}\n`);
     }
-    rmSync(logDir, { recursive: true, force: true });
     return;
   }
   if (opts.dryRun) {
@@ -843,7 +967,6 @@ async function main() {
         process.stdout.write(`  [platform gap] ${gap}\n`);
       }
     }
-    rmSync(logDir, { recursive: true, force: true });
     return;
   }
 
@@ -860,16 +983,37 @@ async function main() {
       spawnSync("docker", ["rm", "--force", name], { stdio: "ignore" });
     }
     activeContainers.clear();
-    if (reservation && queueStore) queueStore.release(reservation.token);
-    if (workspaceRun) workspaceRun.cleanup();
+    let failure;
+    try {
+      if (reservation && queueStore) queueStore.release(reservation.token);
+    } catch (error) {
+      failure = error;
+    }
+    try {
+      workspaceRun?.cleanup();
+    } catch (error) {
+      failure ??= error;
+    }
+    if (failure) throw failure;
+  };
+  const cleanupAfterFailure = () => {
+    try {
+      cleanup();
+    } catch (error) {
+      process.stderr.write(`Cleanup failed: ${error.message}\n`);
+    }
   };
   const onSignal = (signal) => {
     process.stderr.write(
       `local-ci interrupted (${signal}); releasing resources\n`,
     );
-    cleanup();
+    run.kind = "interrupted";
+    writeFailureReport(opts.reportFile, run);
+    cleanupAfterFailure();
     process.exit(signal === "SIGINT" ? 130 : 143);
   };
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
   let budget = provisional;
   try {
     const needsQueue =
@@ -892,13 +1036,17 @@ async function main() {
       queueStore = new QueueStore({ dir: opts.queueDir ?? defaultQueueDir() });
       const startedWaiting = Date.now();
       let lastWait = "";
-      const acquisition = queueStore.acquire({
+      run.start("queue-acquire", "setup-failed");
+      const acquisition = await queueStore.acquireAsync({
         profile,
         label: `${repoRoot.split("/").at(-1)}@${headSha.slice(0, 8)}`,
         cwd: repoRoot,
         timeoutMs: opts.queueTimeoutMs,
         exclusive,
         onWait: (decision) => {
+          run.position = decision.position;
+          run.blockReason = decision.blockReason;
+          run.retries++;
           const text = `queue position ${decision.position}: ${decision.reason}`;
           if (text !== lastWait) {
             lastWait = text;
@@ -907,6 +1055,7 @@ async function main() {
         },
       });
       reservation = acquisition.reservation;
+      run.start("budget", "queue-budget-refused");
       budget = budgetFromAllocation(reservation, profile);
       queueInfo = {
         profile,
@@ -919,6 +1068,7 @@ async function main() {
         allocationReason: `admitted ${reservation.cpuQuotaPercent}% CPU, ${formatGiB(reservation.memoryMaxBytes)}`,
       };
       Object.assign(env, frozenEnv(budget));
+      run.start("selection", "selection-failed");
       selected = resolveChecks({
         repoRoot,
         selection: plan,
@@ -936,12 +1086,12 @@ async function main() {
     } else {
       Object.assign(env, frozenEnv(budget));
     }
-    process.once("SIGINT", onSignal);
-    process.once("SIGTERM", onSignal);
+
     ctx.budget = budget;
     ctx.imageId = imageId;
 
-    const runResults = [];
+    run.tempDir = null;
+    let bootstrapError;
     const progress = (entry) => {
       if (opts.json) return;
       if (entry.status === "running") {
@@ -971,6 +1121,7 @@ async function main() {
       const logPath = join(logDir, `${safeId}${retry ? ".retry" : ""}.log`);
       if (executionMode === "docker") {
         if (!workspaceRun) {
+          run.start("bootstrap", "bootstrap-failed");
           image ??= resolveImage({ repoRoot, build: opts.buildImage });
           imageId = image.id;
           ctx.imageId = imageId;
@@ -1012,6 +1163,7 @@ async function main() {
           }
         }
         const startedAt = Date.now();
+        run.start("execution", "execution-failed");
         let lastPeaks = null;
         for (const command of check.commands) {
           const commandName =
@@ -1179,12 +1331,14 @@ async function main() {
           }).valid,
       )
     ) {
+      run.start("bootstrap", "bootstrap-failed");
       image = resolveImage({ repoRoot, build: opts.buildImage });
       imageId = image.id;
       ctx.imageId = imageId;
     }
     mkdirSync(join(logDir, "query-functions"), { recursive: true });
     const startedAt = Date.now();
+    run.start("execution", "execution-failed");
     const execution = await executeChecks({
       checks: selected.checks,
       ctx,
@@ -1193,7 +1347,15 @@ async function main() {
       reuse: opts.resume,
       retryFailed: opts.retryFailed,
       execute: async (check, retry) => {
-        const result = await executeCheck(check, retry);
+        let result;
+        try {
+          result = await executeCheck(check, retry);
+        } catch (error) {
+          if (run.phase === "bootstrap" && !run.firstFailure)
+            bootstrapError = error;
+          run.firstFailure ??= describeFailure(run, error);
+          throw error;
+        }
         const output = readFileSync(result.logPath, "utf8");
         return {
           ...result,
@@ -1201,10 +1363,14 @@ async function main() {
             output.match(/Cached:\s+\d+ cached,\s+\d+ total/gu) ?? [],
         };
       },
-      onProgress: progress,
+      onProgress: (entry) => {
+        if (entry.status === "failed")
+          run.firstFailure ??= describeFailure(run);
+        progress(entry);
+      },
       continueOnError: opts.continueOnError,
     });
-    runResults.push(...execution.results);
+    if (bootstrapError) throw bootstrapError;
     const skippedResults = selected.skipped.map((check) => ({
       id: check.id,
       title: check.title,
@@ -1214,7 +1380,7 @@ async function main() {
       durationMs: 0,
       reused: false,
     }));
-    const allResults = [...runResults, ...skippedResults];
+    const allResults = [...execution.results, ...skippedResults];
     const failed = execution.failed;
     const passed = allResults.filter((entry) => entry.status === "passed");
     const skipped = allResults.filter((entry) => entry.status === "skipped");
@@ -1291,7 +1457,9 @@ async function main() {
       unverifiedPlatforms,
       gaps: [
         ...(opts.only
-          ? [`Diagnostic selection limited to ${opts.only.join(", ")}`]
+          ? [
+              `Diagnostic selection limited to ${selected.checks.map((check) => check.id).join(", ")}`,
+            ]
           : []),
         ...unverifiedPlatforms,
         ...(executionMode === "native"
@@ -1300,19 +1468,36 @@ async function main() {
             ]
           : []),
       ],
-      logDir: failed ? logDir : null,
+      logDir: null,
       commentUrl: null,
     };
+    run.start("cleanup", "cleanup-failed");
     if (!failed && !opts.keepWorkspace) {
-      workspaceRun?.cleanup();
-      workspaceRun = null;
       rmSync(logDir, { recursive: true, force: true });
       for (const entry of report.results) {
         entry.logPath = null;
         if (entry.firstAttempt) entry.firstAttempt.logPath = null;
       }
-      report.logDir = null;
     }
+    if (failed) {
+      const firstFail = allResults.find((entry) => entry.status === "failed");
+      const cause = firstFail.firstAttempt ?? firstFail;
+      Object.assign(report, run.firstFailure);
+      report.error += ` ${firstFail.id} (exit ${cause.exitCode ?? "unknown"}).`;
+      if (firstFail.firstAttempt) report.failure.retries = 1;
+      report.baseRef = baseSha;
+      report.results = allResults.map(publicResult);
+      process.stderr.write(report.error + "\n");
+      for (const attempt of [firstFail.firstAttempt, firstFail]) {
+        if (attempt?.tail)
+          process.stderr.write(
+            `\n--- tail of ${firstFail.id} (${attempt.logPath}) ---\n${attempt.tail}\n`,
+          );
+      }
+    }
+    if (failed) cleanupAfterFailure();
+    else cleanup();
+    run.start("publish", "setup-failed");
     const markdown = formatMarkdownReport(report);
     if (opts.reportFile) {
       writeFileSync(
@@ -1337,18 +1522,10 @@ async function main() {
       if (report.commentUrl) {
         process.stdout.write(`Posted PR comment: ${report.commentUrl}\n`);
       }
-      if (failed) {
-        const firstFail = allResults.find((entry) => entry.status === "failed");
-        if (firstFail?.tail) {
-          process.stderr.write(
-            `\n--- tail of ${firstFail.id} (${firstFail.logPath}) ---\n${firstFail.tail}\n`,
-          );
-        }
-      }
     }
     if (failed) process.exitCode = 1;
   } finally {
-    cleanup();
+    cleanupAfterFailure();
     process.removeListener("SIGINT", onSignal);
     process.removeListener("SIGTERM", onSignal);
   }

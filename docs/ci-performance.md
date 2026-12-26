@@ -133,9 +133,18 @@ Use a temporary path that the non-root Docker user can traverse inside the
 container (normally `/tmp`) so Git can read its worktree metadata.
 Each attempt records its range, candidate commit subjects, plan,
 results and prior green SHA. A running record without a live job indicates an
-interruption. Inspect failed step tails and retries in the report. A missing
+interruption. Failed batches identify the Docker or native step and its
+diagnostic file beside the batch record. Preview failures use a separate
+`.preview.json` file. Execution reports use `.report.json`. Look for
+`failure.phase` and `failure.kind` in v2 failure reports. Raw command tails
+and log paths stay in local stderr and the journal. A missing
 poll for over an hour or a missing Shanghai nightly slot appears in status.
 A failed setup may leave only the attempt record and journal.
+
+For a local investigation, set `NODE_DEBUG=ci-queue` on the Local CI command.
+It logs lock wait, time holding the lock, capacity waits and Docker probe
+durations to stderr, with one `state-write` per completed state replacement.
+A lock timeout alone does not identify what the lock holder was doing.
 
 The half-hourly timer fetches main, pins a disposable clone and drains changes
 arriving during a pass. An unchanged green revision skips incremental execution.
