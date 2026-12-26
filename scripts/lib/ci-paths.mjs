@@ -70,6 +70,7 @@ const PROTECTED_REPOSITORY = new Set([
   "scripts/lib/ci-checks.mjs",
   "scripts/lib/ci-execute.mjs",
   "scripts/lib/ci-stage.mjs",
+  "scripts/resolve-vitest-tests.mjs",
   ".github/workflows/ci-script-tests.yml",
 ]);
 const CONTRACT_TESTED = new Set([
@@ -86,6 +87,7 @@ const CONTRACT_TESTED = new Set([
   "scripts/local-ci.mjs",
   "scripts/safari/push.mjs",
   "scripts/safari/related.mjs",
+  "scripts/resolve-vitest-tests.mjs",
   ".github/workflows/ci-script-tests.yml",
 ]);
 const TOO_BROAD = new Set([

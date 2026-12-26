@@ -131,10 +131,18 @@ to their owner. Helpers, shared packages, mixed edits and risk paths retain
 affected coverage. Missing evidence stops planning. Resolve unmapped paths using
 [CI selector maintenance](ci-selector-guidelines.md). Both `--full` and
 `--stage full` still check PR mappings before execution.
-When all changed files have matching Vitest tests in one workspace, the test
-command passes those files to Turbo and clears the Vitest shard. Otherwise
-the owner suite retains its normal Actions shards. Turbo keys include test
-arguments and `BB_CI_TEST_SHARD`.
+When a fast-stage change edits only standalone tests in one Vitest workspace
+without deletes or renames, the test command passes those files to Turbo and
+clears the Vitest shard. When it edits ordinary leaf sources (optionally with
+tests) in one Vitest workspace and the Linux `ci-schedule` state reports both
+`missing` and `nightlyMissing` as false, the plan defers file discovery to
+`scripts/resolve-vitest-tests.mjs` inside the installed isolated environment:
+it runs `vitest list --filesOnly --changed <baseSha> --json`, checks ownership,
+merges directly changed tests, dedupes, and passes the resolved files to Turbo
+(keeping task prerequisites and counting analysis time). Empty/invalid lists,
+ownership violations, deletes/renames, or stale/missing schedule state fall back
+to the whole owning package; mainline full runs never use file filters. Turbo
+keys include test arguments and `BB_CI_TEST_SHARD`.
 
 ### Local run history
 

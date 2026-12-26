@@ -1,7 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { scheduleStatus } from "./ci-schedule.mjs";
 import { resolveCiStage } from "./lib/ci-stage.mjs";
-import { relatedTests } from "./safari/related.mjs";
 import { changedQueryFiles } from "./lib/pr-query-functions.mjs";
 import {
   CiSelectionError,
@@ -16,6 +17,7 @@ const { values } = parseArgs({
     integration: { type: "boolean", default: false },
     base: { type: "string" },
     affected: { type: "string" },
+    "schedule-state": { type: "string" },
   },
 });
 const stage = resolveCiStage(values);
@@ -121,16 +123,20 @@ function minimalPlan(reason) {
   };
 }
 
-function testMatrix(entries, tests, files = [], owner) {
+function testMatrix(entries, tests, files = [], owner, vitestSelection = null) {
   return {
     include: entries.flatMap((entry) => {
       const selected = [...tests].filter((name) =>
         matchesFilter(name, entry.filter),
       );
-      const filterFiles =
-        files.length > 0 && selected.length === 1 && selected[0] === owner;
+      const ownerOnly = selected.length === 1 && selected[0] === owner;
+      const filterFiles = files.length > 0 && ownerOnly;
+      const pendingVitest =
+        Boolean(vitestSelection) &&
+        ownerOnly &&
+        vitestSelection.owner === owner;
       if (
-        filterFiles &&
+        (filterFiles || pendingVitest) &&
         entry.vitestShard &&
         !entry.vitestShard.startsWith("1/")
       )
@@ -141,6 +147,7 @@ function testMatrix(entries, tests, files = [], owner) {
             {
               ...entry,
               ...(filterFiles ? { vitestShard: "", testFiles: files } : {}),
+              ...(pendingVitest ? { vitestShard: "", vitestSelection } : {}),
               mobile: selected.includes("@bb/mobile"),
               filter: selected
                 .sort()
@@ -157,6 +164,51 @@ function missingCheck(detail) {
     "CI_REQUIRED_CHECK_MISSING",
     `${detail}\nFix the Turbo task graph or selection logic. The changed paths are already classified; do not edit path mappings for this error.`,
   );
+}
+
+function hasDeleteOrRename(base, targetPaths) {
+  if (!base || !targetPaths.length) return false;
+  const output = execFileSync(
+    "git",
+    [
+      "diff",
+      "--name-status",
+      "--no-renames",
+      "-z",
+      base,
+      "HEAD",
+      "--",
+      ...targetPaths,
+    ],
+    { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+  );
+  const tokens = output.split("\0").filter(Boolean);
+  for (let index = 0; index < tokens.length; index += 2) {
+    const status = tokens[index];
+    if (status.startsWith("D") || status.startsWith("R")) return true;
+  }
+  return false;
+}
+
+function readScheduleFileSelection(stateDir) {
+  if (!stateDir) {
+    return { allowed: false, reason: "no trusted schedule state provided" };
+  }
+  const status = scheduleStatus(stateDir);
+  if (!status.missing && !status.nightlyMissing) {
+    return { allowed: true, reason: null };
+  }
+  const gaps = [
+    ...(status.missing ? ["poll missing or stale"] : []),
+    ...(status.nightlyMissing ? ["nightly slot not covered"] : []),
+  ];
+  return { allowed: false, reason: gaps.join(", ") };
+}
+
+function resolveCommitSha(ref) {
+  return execFileSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], {
+    encoding: "utf8",
+  }).trim();
 }
 
 function manifestOf(dir) {
@@ -245,13 +297,9 @@ function select() {
     (standalone || leaf) &&
     manifests.every((manifest) => manifest?.scripts?.test);
   let files = [];
+  let vitestSelection = null;
   const notes = [];
   if (narrow) {
-    if (dirs.length === 1 && manifests[0].scripts.test.includes("vitest run"))
-      files = relatedTests(
-        dirs[0],
-        paths.map((path) => path.slice(dirs[0].length + 1)),
-      );
     for (const name of owners) {
       if (!tasks.some((task) => task.package === name && task.name === "test"))
         throw missingCheck(`Turbo selected no test task for owner ${name}`);
@@ -259,10 +307,43 @@ function select() {
     tasks = tasks.filter(
       (task) => owners.has(task.package) && task.name !== "build",
     );
-    if (!files.length)
+    if (dirs.length === 1 && manifests[0].scripts.test.includes("vitest run")) {
+      const relPaths = [
+        ...new Set(paths.map((path) => path.slice(dirs[0].length + 1))),
+      ].sort();
+      if (hasDeleteOrRename(values.base, paths)) {
+        notes.push(
+          `Deleted or renamed files in ${dirs[0]}; running whole owner package ${manifests[0].name}`,
+        );
+      } else if (standalone) {
+        files = relPaths;
+      } else {
+        const schedule = readScheduleFileSelection(values["schedule-state"]);
+        if (schedule.allowed) {
+          const baseSha = resolveCommitSha(values.base);
+          const directTests = relPaths.filter((rel) =>
+            isStandaloneTest(`${dirs[0]}/${rel}`),
+          );
+          vitestSelection = {
+            dir: dirs[0],
+            owner: manifests[0].name,
+            baseSha,
+            ...(directTests.length ? { directTests } : {}),
+          };
+          notes.push(
+            `Vitest file selection deferred until installed environment for ${manifests[0].name} (base ${baseSha.slice(0, 10)})`,
+          );
+        } else {
+          notes.push(
+            `File-level selection disabled (${schedule.reason}); running whole owner package ${manifests[0].name}`,
+          );
+        }
+      }
+    } else {
       notes.push(
-        `No related test files for ${paths.join(", ")}; running whole owner packages`,
+        `No single Vitest owner package for ${paths.join(", ")}; running whole owner packages`,
       );
+    }
   }
   const tests = new Set(
     tasks.filter((task) => task.name === "test").map((task) => task.package),
@@ -365,10 +446,22 @@ function select() {
     ),
   );
   return {
-    tests: testMatrix(shards.tests, tests, files, manifests[0]?.name),
+    tests: testMatrix(
+      shards.tests,
+      tests,
+      files,
+      manifests[0]?.name,
+      vitestSelection,
+    ),
     "windows-tests":
       !uiOnly && windowsAffected
-        ? testMatrix(shards["windows-tests"], tests, files, manifests[0]?.name)
+        ? testMatrix(
+            shards["windows-tests"],
+            tests,
+            files,
+            manifests[0]?.name,
+            vitestSelection,
+          )
         : { include: [] },
     foundation:
       !uiOnly &&

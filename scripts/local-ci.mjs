@@ -334,7 +334,15 @@ function dockerAvailable() {
   );
 }
 
-function computeCiPlan({ repoRoot, baseSha, full, stage, tempDir, env }) {
+function computeCiPlan({
+  repoRoot,
+  baseSha,
+  full,
+  stage,
+  scheduleStateDir,
+  tempDir,
+  env,
+}) {
   if (full) {
     const raw = execFileSync(
       process.execPath,
@@ -382,6 +390,7 @@ function computeCiPlan({ repoRoot, baseSha, full, stage, tempDir, env }) {
       baseSha,
       "--affected",
       affectedPath,
+      ...(scheduleStateDir ? ["--schedule-state", scheduleStateDir] : []),
     ],
     { cwd: repoRoot, env, encoding: "utf8" },
   );
@@ -790,20 +799,25 @@ async function main() {
 }
 
 async function runLocalCi(opts, run) {
-  if (!opts.json && process.platform === "linux") {
-    const stateDir = join(
-      process.env.XDG_STATE_HOME ||
-        join(process.env.HOME || "", ".local/state"),
-      "bb-ci",
-      "linux",
-    );
-    if (existsSync(join(stateDir, "poll.json"))) {
-      const sched = scheduleStatus(stateDir);
-      if (sched.missing || sched.nightlyMissing) {
-        process.stderr.write(
-          `[schedule] warning: bb-ci-regression is stale (poll missing=${sched.missing}, nightly missing=${sched.nightlyMissing}); run scripts/ci-schedule status\n`,
-        );
-      }
+  const scheduleStateDir =
+    process.platform === "linux"
+      ? join(
+          process.env.XDG_STATE_HOME ||
+            join(process.env.HOME || "", ".local/state"),
+          "bb-ci",
+          "linux",
+        )
+      : null;
+  if (
+    !opts.json &&
+    scheduleStateDir &&
+    existsSync(join(scheduleStateDir, "poll.json"))
+  ) {
+    const sched = scheduleStatus(scheduleStateDir);
+    if (sched.missing || sched.nightlyMissing) {
+      process.stderr.write(
+        `[schedule] warning: bb-ci-regression is stale (poll missing=${sched.missing}, nightly missing=${sched.nightlyMissing}); run scripts/ci-schedule status\n`,
+      );
     }
   }
   const repoRoot = git(["rev-parse", "--show-toplevel"], process.cwd());
@@ -905,6 +919,7 @@ async function runLocalCi(opts, run) {
     baseSha,
     full: opts.full,
     stage: opts.stage,
+    scheduleStateDir,
     tempDir: logDir,
     env,
   });

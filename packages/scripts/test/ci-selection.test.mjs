@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  appendFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -12,8 +13,46 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it, onTestFinished } from "vitest";
 import { parse } from "yaml";
+import { nightlySlot } from "../../../scripts/ci-schedule.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+
+function tempDir(prefix = "ci-selection-state-") {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function writeScheduleState(
+  dir,
+  {
+    pollAt = Date.now(),
+    nightDay = nightlySlot(new Date()).day,
+    includeNightly = true,
+  } = {},
+) {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "poll.json"),
+    JSON.stringify({ at: pollAt, sha: "a".repeat(40), last: "a".repeat(40) }),
+  );
+  if (includeNightly) {
+    writeFileSync(
+      join(dir, "nightly.json"),
+      JSON.stringify({
+        status: "passed",
+        platform: "linux",
+        schemaVersion: 2,
+        stage: "full",
+        started: 100,
+        finished: 200,
+        sha: "a".repeat(40),
+        base: "a".repeat(40),
+        night: { day: nightDay, force: false },
+      }),
+    );
+  }
+}
 
 function fixture({ database = false } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), "ci-selection-"));
@@ -130,6 +169,7 @@ function fixture({ database = false } = {}) {
         stage = "incremental",
         full = false,
         contents = "export const value = 2;\n",
+        scheduleState = null,
       } = {},
     ) {
       put(path, contents);
@@ -166,6 +206,7 @@ function fixture({ database = false } = {}) {
             base,
             "--affected",
             "affected.json",
+            ...(scheduleState ? ["--schedule-state", scheduleState] : []),
           ],
           {
             cwd,
@@ -335,17 +376,28 @@ it.each([
   30_000,
 );
 
-it("scopes leaf test files to the app while running the full selector contract", () => {
+it("defers leaf Vitest file selection to the installed environment while running the full selector contract", () => {
   const f = fixture();
+  const stateDir = tempDir();
+  writeScheduleState(stateDir);
   f.put("scripts/ci-path-mappings.json", "{}");
-  const plan = f.plan("apps/app/src/index.ts", { stage: "fast" });
+  const plan = f.plan("apps/app/src/index.ts", {
+    stage: "fast",
+    scheduleState: stateDir,
+  });
   const jobs = plan.tests.include;
-  expect(
-    jobs.find((job) => job.filter === "--filter=@bb/app")?.testFiles,
-  ).toEqual(["src/index.test.ts"]);
+  const app = jobs.find((job) => job.filter === "--filter=@bb/app");
+  expect(app?.vitestShard).toBe("");
+  expect(app?.testFiles).toBeUndefined();
+  expect(app?.vitestSelection).toEqual({
+    dir: "apps/app",
+    owner: "@bb/app",
+    baseSha: f.base,
+  });
   const scripts = jobs.find((job) => job.filter === "--filter=@bb/scripts");
   expect(scripts).toBeDefined();
   expect(scripts).not.toHaveProperty("testFiles");
+  expect(scripts).not.toHaveProperty("vitestSelection");
 }, 30_000);
 
 it("keeps the app checks when selector guidelines change with app code", () => {
@@ -747,27 +799,41 @@ it("keeps #112 and #113 templates lightweight and covers mixed changes", () => {
 }, 30000);
 
 it.each(["apps/app", "plugins/with-app"])(
-  "fast %s targets the sibling test and incremental keeps rendered coverage",
+  "fast %s runs standalone tests directly, defers leaf source selection when schedule is healthy, and incremental keeps rendered coverage",
   (dir) => {
     const f = fixture();
+    const stateDir = tempDir();
+    writeScheduleState(stateDir);
     const standalone = fixture().plan(dir + "/src/index.test.ts", {
       stage: "fast",
     });
     expect(standalone.tests.include.map((job) => job.testFiles)).toEqual([
       ["src/index.test.ts"],
     ]);
-    const source = fixture().plan(dir + "/src/index.ts", { stage: "fast" });
+    const source = fixture().plan(dir + "/src/index.ts", {
+      stage: "fast",
+      scheduleState: stateDir,
+    });
     expect(source.renderInvariants).toBe(false);
-    expect(source.tests.include.map((job) => job.testFiles)).toEqual([
-      ["src/index.test.ts"],
+    expect(source.tests.include.map((job) => job.vitestSelection)).toEqual([
+      {
+        dir,
+        owner: dir === "apps/app" ? "@bb/app" : "bb-plugin-with-app",
+        baseSha: expect.stringMatching(/^[a-f0-9]{40}$/u),
+      },
     ]);
+    expect(
+      source.tests.include.every((job) => job.testFiles === undefined),
+    ).toBe(true);
     expect(f.plan(dir + "/src/index.ts").renderInvariants).toBe(true);
   },
   30000,
 );
 
-it("keeps fast narrow selection for mixed leaf source+test edits and non-helper names containing test", () => {
+it("keeps fast narrow selection with directTests for mixed leaf source+test edits and non-helper names containing test", () => {
   const f = fixture();
+  const stateDir = tempDir();
+  writeScheduleState(stateDir);
   f.put("apps/app/src/hooks/useRouteState.ts", "export const r = 1;\n");
   f.put("apps/app/src/hooks/useRouteState.test.ts", "export {};\n");
   f.git("add", ".");
@@ -802,16 +868,484 @@ it("keeps fast narrow selection for mixed leaf source+test edits and non-helper 
         base,
         "--affected",
         "affected.json",
+        "--schedule-state",
+        stateDir,
       ],
       { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
     ),
   );
   expect(plan.reason).toBe("Fast owner checks");
   expect(plan.renderInvariants).toBe(false);
-  expect(plan.tests.include.map((job) => job.testFiles)).toEqual([
-    ["src/hooks/useRouteState.test.ts"],
+  expect(plan.tests.include.map((job) => job.vitestSelection)).toEqual([
+    {
+      dir: "apps/app",
+      owner: "@bb/app",
+      baseSha: base,
+      directTests: ["src/hooks/useRouteState.test.ts"],
+    },
   ]);
 }, 30_000);
+
+it("widens ordinary source changes to the owning package when schedule state is missing, stale, or uncovered, and recovers", () => {
+  const f = fixture();
+  f.put("apps/app/src/index.ts", "export const value = 2;\n");
+  f.git("add", ".");
+  f.git("commit", "-m", "edit app source");
+  const affected = execFileSync(
+    process.execPath,
+    [
+      join(root, "node_modules/turbo/bin/turbo"),
+      "query",
+      "affected",
+      "--base",
+      f.base,
+      "--head",
+      "HEAD",
+    ],
+    { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+  );
+  f.put("affected.json", affected);
+  const runPlan = (stateDir, stage = "fast") =>
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          join(root, "scripts/plan-ci.mjs"),
+          "--stage",
+          stage,
+          "--base",
+          f.base,
+          "--affected",
+          "affected.json",
+          ...(stateDir ? ["--schedule-state", stateDir] : []),
+        ],
+        { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+      ),
+    );
+  const assertWholeOwner = (plan) => {
+    expect(plan.tests.include.map((job) => job.shard)).toEqual([
+      "app-1",
+      "app-2",
+      "app-3",
+      "app-4",
+      "app-5",
+      "app-6",
+      "app-7",
+      "app-8",
+    ]);
+    expect(
+      plan.tests.include.every((job) => !job.testFiles && !job.vitestSelection),
+    ).toBe(true);
+    expect(plan.renderInvariants).toBe(false);
+    expect(plan.packaging).toBe(false);
+  };
+  const missingDir = tempDir();
+  assertWholeOwner(runPlan(null));
+  assertWholeOwner(runPlan(missingDir));
+
+  const stalePoll = tempDir();
+  writeScheduleState(stalePoll, { pollAt: Date.now() - 2 * 3600_000 });
+  assertWholeOwner(runPlan(stalePoll));
+
+  const uncoveredNight = tempDir();
+  writeScheduleState(uncoveredNight, { nightDay: "2020-01-01" });
+  assertWholeOwner(runPlan(uncoveredNight));
+
+  const noNightly = tempDir();
+  writeScheduleState(noNightly, { includeNightly: false });
+  assertWholeOwner(runPlan(noNightly));
+
+  const recovered = tempDir();
+  writeScheduleState(recovered);
+  const narrowed = runPlan(recovered);
+  expect(narrowed.tests.include).toHaveLength(1);
+  expect(narrowed.tests.include[0].vitestSelection).toEqual({
+    dir: "apps/app",
+    owner: "@bb/app",
+    baseSha: f.base,
+  });
+
+  const full = runPlan(recovered, "full");
+  expect(
+    full.tests.include.every((job) => !job.testFiles && !job.vitestSelection),
+  ).toBe(true);
+}, 30_000);
+
+it("falls back to the whole owning package when a file is deleted or renamed", () => {
+  for (const mutate of [
+    (f) => rmSync(join(f.cwd, "apps/app/src/index.ts")),
+    (f) => rmSync(join(f.cwd, "apps/app/src/index.test.ts")),
+    (f) => f.git("mv", "apps/app/src/index.ts", "apps/app/src/renamed.ts"),
+  ]) {
+    const f = fixture();
+    const stateDir = tempDir();
+    writeScheduleState(stateDir);
+    mutate(f);
+    f.git("add", "-A");
+    f.git("commit", "-m", "delete or rename");
+    const affected = execFileSync(
+      process.execPath,
+      [
+        join(root, "node_modules/turbo/bin/turbo"),
+        "query",
+        "affected",
+        "--base",
+        f.base,
+        "--head",
+        "HEAD",
+      ],
+      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+    );
+    f.put("affected.json", affected);
+    const plan = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          join(root, "scripts/plan-ci.mjs"),
+          "--stage",
+          "fast",
+          "--base",
+          f.base,
+          "--affected",
+          "affected.json",
+          "--schedule-state",
+          stateDir,
+        ],
+        { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+      ),
+    );
+    expect(plan.tests.include.map((job) => job.shard)).toEqual([
+      "app-1",
+      "app-2",
+      "app-3",
+      "app-4",
+      "app-5",
+      "app-6",
+      "app-7",
+      "app-8",
+    ]);
+    expect(
+      plan.tests.include.every((job) => !job.testFiles && !job.vitestSelection),
+    ).toBe(true);
+    expect(plan.notes).toEqual(
+      expect.arrayContaining([expect.stringMatching(/Deleted or renamed/u)]),
+    );
+  }
+}, 45_000);
+
+it("tracks A/B/C/D dependency changes for fast and incremental and catches indirect regressions through warm cache", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "ci-dep-graph-"));
+  onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
+  const trace = join(cwd, "ran");
+  const put = (path, contents) => {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(
+      join(cwd, path),
+      typeof contents === "string" ? contents : JSON.stringify(contents),
+    );
+  };
+  const git = (...args) =>
+    execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      timeout: 30_000,
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  const turboBin = join(root, "node_modules/turbo/bin/turbo");
+  const pnpmVersion = execFileSync("pnpm", ["--version"], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
+  put("package.json", {
+    name: "dep-fixture",
+    private: true,
+    packageManager: `pnpm@${pnpmVersion}`,
+  });
+  put("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
+  put("turbo.json", {
+    tasks: {
+      test: { dependsOn: ["topo"] },
+      topo: { dependsOn: ["^topo"] },
+    },
+  });
+  put(".gitignore", "node_modules/\n.turbo/\naffected.json\nran\n");
+  put(
+    "scripts/ci-test-shards.json",
+    readFileSync(join(root, "scripts/ci-test-shards.json"), "utf8"),
+  );
+  git("init", "--initial-branch=main");
+  git("config", "user.email", "ci@example.test");
+  git("config", "user.name", "CI Test");
+  git("config", "commit.gpgsign", "false");
+
+  const expectedTable = [
+    ["none", "b", "", ["@tiny/c"]],
+    ["indirect", "b", "c", ["@tiny/a", "@tiny/b", "@tiny/c"]],
+    ["removed", "b", "", ["@tiny/c"]],
+    ["direct", "c", "", ["@tiny/a", "@tiny/c"]],
+  ];
+  const runTurbo = (filters = [], force = false) => {
+    writeFileSync(trace, "");
+    const res = spawnSync(
+      process.execPath,
+      [
+        turboBin,
+        "run",
+        "test",
+        "--concurrency=1",
+        "--continue",
+        "--output-logs=errors-only",
+        ...(force ? ["--force"] : []),
+        ...filters,
+      ],
+      { cwd, encoding: "utf8", timeout: 60_000 },
+    );
+    if (
+      res.status !== 0 &&
+      !(res.stdout + res.stderr).includes(
+        "AssertionError [ERR_ASSERTION]: A observed a regression in C",
+      )
+    ) {
+      throw new Error((res.stdout + res.stderr).slice(-1600));
+    }
+    return {
+      ran: readFileSync(trace, "utf8").split("").sort().join(""),
+      fault: res.status !== 0,
+    };
+  };
+
+  for (const [name, depA, depB, expected] of expectedTable) {
+    for (const [letter, dep] of Object.entries({
+      a: depA,
+      b: depB,
+      c: "",
+      d: "",
+    })) {
+      const direct = letter === "a" && name === "direct";
+      const dependencies = dep ? { [`@tiny/${dep}`]: "workspace:*" } : {};
+      if (direct) dependencies["@tiny/b"] = "workspace:*";
+      put(`packages/${letter}/package.json`, {
+        name: `@tiny/${letter}`,
+        version: "1.0.0",
+        type: "module",
+        exports: "./src/index.js",
+        scripts: { test: "node test.js" },
+        dependencies,
+      });
+      put(
+        `packages/${letter}/src/index.js`,
+        direct
+          ? 'import { value as b } from "@tiny/b"; import { value as c } from "@tiny/c"; export const value = b + c - 1;\n'
+          : dep
+            ? `export { value } from "@tiny/${dep}";\n`
+            : "export const value = 1;\n",
+      );
+      put(
+        `packages/${letter}/test.js`,
+        `import { value } from "./src/index.js";\n` +
+          `import { appendFileSync } from "node:fs";\n` +
+          `import assert from "node:assert/strict";\n` +
+          `appendFileSync(${JSON.stringify(trace)}, ${JSON.stringify(letter)});\n` +
+          (letter === "a"
+            ? 'assert.equal(value, 1, "A observed a regression in C");\n'
+            : 'assert.equal(typeof value, "number");\n'),
+      );
+    }
+    execFileSync(
+      "pnpm",
+      ["install", "--offline", "--ignore-scripts", "--no-frozen-lockfile"],
+      { cwd, encoding: "utf8", timeout: 60_000 },
+    );
+    git("add", "-A");
+    git("commit", "-m", `baseline ${name}`);
+    const base = git("rev-parse", "HEAD");
+
+    let cacheChecks = null;
+    if (name === "indirect") {
+      cacheChecks = {
+        first: runTurbo(),
+        warm: runTurbo(),
+      };
+    }
+
+    put("packages/c/src/index.js", "export const value = 2;\n");
+    git("add", "packages/c/src/index.js");
+    git("commit", "-m", `change c (${name})`);
+    expect(git("diff", "--name-only", base, "HEAD")).toBe(
+      "packages/c/src/index.js",
+    );
+    const affected = execFileSync(
+      process.execPath,
+      [turboBin, "query", "affected", "--base", base, "--head", "HEAD"],
+      { cwd, encoding: "utf8", timeout: 30_000 },
+    );
+    put("affected.json", affected);
+    for (const stage of ["fast", "incremental"]) {
+      const plan = JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            join(root, "scripts/plan-ci.mjs"),
+            "--stage",
+            stage,
+            "--base",
+            base,
+            "--affected",
+            "affected.json",
+          ],
+          { cwd, encoding: "utf8", timeout: 30_000 },
+        ),
+      );
+      const filters = plan.tests.include.flatMap((entry) =>
+        entry.filter.split(" ").filter(Boolean),
+      );
+      const packages = filters
+        .map((flag) => flag.replace(/^--filter=/u, ""))
+        .sort();
+      expect(packages, `${name}/${stage}`).toEqual(expected);
+      expect(packages, `${name}/${stage} excludes D`).not.toContain("@tiny/d");
+      if (cacheChecks && stage === "fast") {
+        cacheChecks.selected = runTurbo(filters);
+      }
+    }
+    if (cacheChecks) {
+      cacheChecks.full = runTurbo([], true);
+      expect(cacheChecks).toEqual({
+        first: { ran: "abcd", fault: false },
+        warm: { ran: "", fault: false },
+        selected: { ran: "abc", fault: true },
+        full: { ran: "abcd", fault: true },
+      });
+    }
+  }
+}, 120_000);
+
+it("invalidates @bb/server#test hash on declared cross-package source changes but not cache logs", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "ci-explicit-input-"));
+  onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
+  execFileSync("git", ["checkout-index", "--all", `--prefix=${cwd}/`], {
+    cwd: root,
+    timeout: 60_000,
+  });
+  execFileSync("git", ["init", "-q"], { cwd });
+  execFileSync("git", ["add", "."], { cwd, timeout: 60_000 });
+  const turboBin = join(root, "node_modules/turbo/bin/turbo");
+  const serverHash = () => {
+    const out = execFileSync(
+      process.execPath,
+      [turboBin, "run", "@bb/server#test", "--dry=json"],
+      { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 30_000 },
+    );
+    const hash = JSON.parse(out).tasks.find(
+      (task) => task.taskId === "@bb/server#test",
+    )?.hash;
+    expect(hash).toMatch(/^[a-f0-9]+$/u);
+    return hash;
+  };
+  const original = serverHash();
+  const providerDir = join(cwd, "plugins/provider-codex");
+  mkdirSync(join(providerDir, ".turbo"), { recursive: true });
+  appendFileSync(join(providerDir, ".turbo/turbo-test.log"), "probe");
+  expect(serverHash()).toBe(original);
+  appendFileSync(join(providerDir, "src/ai-service.ts"), "\n// probe\n");
+  expect(serverHash()).not.toBe(original);
+}, 120_000);
+
+it.skipIf(process.platform !== "linux")(
+  "local-ci preview uses XDG_STATE_HOME ci-schedule state to widen and recover fast leaf selection",
+  () => {
+    const f = fixture();
+    const scratch = tempDir("ci-local-preview-");
+    const xdgHome = join(scratch, "xdg");
+    const stateDir = join(xdgHome, "bb-ci", "linux");
+    const binDir = join(scratch, "bin");
+    const queueDir = join(scratch, "queue");
+    const affectedFile = join(scratch, "affected.json");
+    mkdirSync(binDir, { recursive: true });
+    f.put("apps/app/src/index.ts", "export const value = 2;\n");
+    f.put("scripts/ci-path-mappings.json", "{}");
+    f.git("add", ".");
+    f.git("commit", "-m", "edit app source");
+    const affected = execFileSync(
+      process.execPath,
+      [
+        join(root, "node_modules/turbo/bin/turbo"),
+        "query",
+        "affected",
+        "--base",
+        f.base,
+        "--head",
+        "HEAD",
+      ],
+      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
+    );
+    writeFileSync(affectedFile, affected);
+    writeFileSync(
+      join(binDir, "pnpm"),
+      `#!/bin/sh\ncat ${JSON.stringify(affectedFile)}\n`,
+      { mode: 0o755 },
+    );
+    const preview = () =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            join(root, "scripts/local-ci.mjs"),
+            "--native-diagnostics",
+            "--dry-run",
+            "--json",
+            "--skip-dirty-check",
+            "--queue-dir",
+            queueDir,
+            "--base",
+            f.base,
+          ],
+          {
+            cwd: f.cwd,
+            encoding: "utf8",
+            timeout: 30_000,
+            env: {
+              ...process.env,
+              XDG_STATE_HOME: xdgHome,
+              PATH: `${binDir}:${process.env.PATH}`,
+            },
+          },
+        ),
+      );
+    for (const name of [
+      "plan-ci.mjs",
+      "ci-dependencies-changed.mjs",
+      "resolve-vitest-tests.mjs",
+    ]) {
+      symlinkSync(join(root, "scripts", name), join(f.cwd, "scripts", name));
+    }
+    const stale = preview();
+    const staleStep = stale.steps.find((step) => step.id.startsWith("test:"));
+    expect(staleStep?.command).not.toContain("resolve-vitest-tests.mjs");
+    expect(staleStep?.command).toContain("--filter=@bb/app");
+    expect(stale.selectionNotes.join("\n")).toMatch(
+      /File-level selection disabled/u,
+    );
+
+    writeScheduleState(stateDir);
+    const healthy = preview();
+    const healthyStep = healthy.steps.find((step) =>
+      step.id.startsWith("test:"),
+    );
+    expect(healthyStep?.command).toContain("resolve-vitest-tests.mjs");
+    expect(healthyStep?.command).toContain(`--base ${f.base}`);
+    expect(healthy.selectionNotes.join("\n")).toMatch(
+      /deferred until installed environment/u,
+    );
+
+    writeScheduleState(stateDir, { pollAt: Date.now() - 2 * 3600_000 });
+    const expiredPoll = preview();
+    expect(
+      expiredPoll.steps.find((step) => step.id.startsWith("test:"))?.command,
+    ).not.toContain("resolve-vitest-tests.mjs");
+  },
+  60_000,
+);
 
 it("keeps broad checks when the planner changes", () => {
   const plan = fixture().plan("scripts/plan-ci.mjs", { stage: "fast" });

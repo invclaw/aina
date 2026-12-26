@@ -155,7 +155,7 @@ function staticConcurrency(ctx) {
 
 function testShardEnv(ctx, shard, includeShard = false) {
   const env = {};
-  if (shard.testFiles?.length) {
+  if (shard.testFiles?.length || shard.vitestSelection) {
     env.BB_CI_TEST_SHARD = "";
   } else if (includeShard && shard.vitestShard) {
     env.BB_CI_TEST_SHARD = shard.vitestShard;
@@ -207,9 +207,30 @@ function testCommand(ctx, shard, includeShard) {
     "--filter=@bb/desktop",
   );
   const useXvfb = includesDesktop && ctx.hasXvfb;
-  const primary = useXvfb
-    ? { command: "xvfb-run", args: ["-a", "pnpm", ...args], env }
-    : pnpm(args, env);
+  const primary = shard.vitestSelection
+    ? node(
+        [
+          "scripts/resolve-vitest-tests.mjs",
+          "--dir",
+          shard.vitestSelection.dir,
+          "--owner",
+          shard.vitestSelection.owner,
+          "--base",
+          shard.vitestSelection.baseSha,
+          ...(shard.vitestSelection.directTests ?? []).flatMap((file) => [
+            "--direct",
+            file,
+          ]),
+          "--",
+          ...(useXvfb
+            ? ["xvfb-run", "-a", "pnpm", ...args]
+            : ["pnpm", ...args]),
+        ],
+        env,
+      )
+    : useXvfb
+      ? { command: "xvfb-run", args: ["-a", "pnpm", ...args], env }
+      : pnpm(args, env);
   if (!includesDesktop) return primary;
   const browserArgs = [
     "pnpm",
@@ -1356,11 +1377,13 @@ export function localTestChecks(ctx, definitions) {
     coverage: group.shards,
     reason: () => `selected test shards ${group.shards.join(", ")}`,
     resolve: (innerCtx) => {
+      const entry = innerCtx.selection.tests.include.find(
+        (item) => item.shard === group.shards[0],
+      );
       const shard = {
         shard: group.label,
-        testFiles: innerCtx.selection.tests.include.find(
-          (item) => item.shard === group.shards[0],
-        )?.testFiles,
+        testFiles: entry?.testFiles,
+        vitestSelection: entry?.vitestSelection,
         filter: group.filterArgs.join(" "),
         mobile: group.mobile,
       };

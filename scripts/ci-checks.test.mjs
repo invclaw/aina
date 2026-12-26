@@ -21,6 +21,10 @@ import {
   detectUnverifiedPlatforms,
   selectCiChecks,
 } from "./lib/ci-checks.mjs";
+import {
+  resolveVitestFiles,
+  validateVitestList,
+} from "./resolve-vitest-tests.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -591,4 +595,195 @@ await test("plugin-forks uses verification profile for small scoped plugin chang
     baseSha,
   }).checks.find((c) => c.id === "plugin-forks");
   assert.equal(shared.profile, "package");
+});
+
+await test("vitestSelection wraps the test command and clears BB_CI_TEST_SHARD", () => {
+  const baseSha = "a".repeat(40);
+  const plan = selection({
+    tests: {
+      include: [
+        {
+          shard: "app-1",
+          filter: "--filter=@bb/app",
+          vitestShard: "",
+          vitestSelection: {
+            dir: "apps/app",
+            owner: "@bb/app",
+            baseSha,
+            directTests: ["src/direct.test.ts"],
+          },
+        },
+      ],
+    },
+  });
+  for (const mode of ["local", "actions"]) {
+    const cmd = select({ plan, mode }).checks.find((c) => c.id === "test:app-1")
+      .commands[0];
+    assert.equal(cmd.env.BB_CI_TEST_SHARD, "");
+    assert.deepEqual(cmd.args.slice(0, 10), [
+      "scripts/resolve-vitest-tests.mjs",
+      "--dir",
+      "apps/app",
+      "--owner",
+      "@bb/app",
+      "--base",
+      baseSha,
+      "--direct",
+      "src/direct.test.ts",
+      "--",
+    ]);
+    assert.ok(cmd.args.includes("turbo"));
+    assert.ok(cmd.args.includes("--filter=@bb/app"));
+  }
+});
+
+await test("resolve-vitest-tests validates ownership, merges direct tests, dedupes, and falls back safely", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "bb-vitest-resolve-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const pkgDir = join(root, "apps/app");
+  mkdirSync(join(pkgDir, "src"), { recursive: true });
+  mkdirSync(join(root, "packages/other/src"), { recursive: true });
+  writeFileSync(join(pkgDir, "src/a.test.ts"), "export {};\n");
+  writeFileSync(join(pkgDir, "src/b.test.ts"), "export {};\n");
+  writeFileSync(join(root, "packages/other/src/c.test.ts"), "export {};\n");
+
+  const ok = validateVitestList(
+    JSON.stringify([
+      { file: join(pkgDir, "src/b.test.ts"), projectName: "@bb/app" },
+      { file: join(pkgDir, "src/b.test.ts"), projectName: "@bb/app:isolated" },
+    ]),
+    {
+      pkgDir,
+      owner: "@bb/app",
+      directTests: ["src/a.test.ts", "src/b.test.ts"],
+    },
+  );
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.files, ["src/a.test.ts", "src/b.test.ts"]);
+  assert.equal(ok.listedCount, 1);
+  assert.equal(ok.directCount, 2);
+
+  for (const [label, raw] of [
+    ["invalid json", "{"],
+    ["not an array", "{}"],
+    ["empty array", "[]"],
+    ["malformed entry", JSON.stringify([{ wrong: 1 }])],
+    [
+      "outside package",
+      JSON.stringify([{ file: join(root, "packages/other/src/c.test.ts") }]),
+    ],
+    [
+      "missing file",
+      JSON.stringify([{ file: join(pkgDir, "src/missing.test.ts") }]),
+    ],
+  ]) {
+    const res = validateVitestList(raw, { pkgDir, owner: "@bb/app" });
+    assert.equal(res.ok, false, label);
+  }
+
+  let calls = 0;
+  const resolved = resolveVitestFiles({
+    repoRoot: root,
+    dir: "apps/app",
+    owner: "@bb/app",
+    base: "a".repeat(40),
+    direct: ["src/a.test.ts"],
+    spawn: (_cmd, args, opts) => {
+      calls += 1;
+      assert.equal(opts.cwd, pkgDir);
+      assert.equal(opts.env.BB_CI_TEST_SHARD, "");
+      const jsonArg = args.find((arg) => arg.startsWith("--json="));
+      assert.ok(jsonArg);
+      writeFileSync(
+        jsonArg.slice("--json=".length),
+        JSON.stringify([{ file: join(pkgDir, "src/b.test.ts") }]),
+      );
+      return { status: 0, stdout: "", stderr: "" };
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(resolved.ok, true);
+  assert.deepEqual(resolved.files, ["src/a.test.ts", "src/b.test.ts"]);
+  assert.ok(resolved.analysisMs >= 0);
+
+  const failedList = resolveVitestFiles({
+    repoRoot: root,
+    dir: "apps/app",
+    owner: "@bb/app",
+    base: "a".repeat(40),
+    spawn: () => ({ status: 1, stdout: "", stderr: "boom" }),
+  });
+  assert.equal(failedList.ok, false);
+  assert.equal(failedList.interrupted, false);
+
+  const interrupted = resolveVitestFiles({
+    repoRoot: root,
+    dir: "apps/app",
+    owner: "@bb/app",
+    base: "a".repeat(40),
+    spawn: () => ({ status: null, signal: "SIGTERM", stdout: "", stderr: "" }),
+  });
+  assert.equal(interrupted.ok, false);
+  assert.equal(interrupted.interrupted, true);
+});
+
+await test("resolve-vitest-tests CLI passes resolved files once and propagates child exit code", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "bb-vitest-cli-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const pkgDir = join(root, "apps/app");
+  const binDir = join(pkgDir, "node_modules/.bin");
+  mkdirSync(join(pkgDir, "src"), { recursive: true });
+  mkdirSync(binDir, { recursive: true });
+  writeFileSync(join(pkgDir, "src/a.test.ts"), "export {};\n");
+  writeFileSync(join(pkgDir, "src/b.test.ts"), "export {};\n");
+  const listLog = join(root, "list-calls");
+  const runLog = join(root, "run-args.json");
+  writeFileSync(
+    join(binDir, "vitest"),
+    `#!/usr/bin/env node
+const fs = require("node:fs");
+fs.appendFileSync(${JSON.stringify(listLog)}, "1\\n");
+const out = process.argv.find((a) => a.startsWith("--json=")).slice(7);
+fs.writeFileSync(out, JSON.stringify([{ file: ${JSON.stringify(join(pkgDir, "src/b.test.ts"))} }]));
+`,
+    { mode: 0o755 },
+  );
+  const runner = join(root, "runner.mjs");
+  writeFileSync(
+    runner,
+    `import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(runLog)}, JSON.stringify(process.argv.slice(2)));
+process.exitCode = Number(process.env.FAKE_EXIT || "0");
+`,
+  );
+  const scriptPath = join(repoRoot, "scripts/resolve-vitest-tests.mjs");
+  const ok = execFileSync(
+    process.execPath,
+    [
+      scriptPath,
+      "--dir",
+      "apps/app",
+      "--owner",
+      "@bb/app",
+      "--base",
+      "a".repeat(40),
+      "--direct",
+      "src/a.test.ts",
+      "--",
+      process.execPath,
+      runner,
+      "exec",
+      "turbo",
+    ],
+    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  );
+  assert.equal(ok, "");
+  assert.equal(readFileSync(listLog, "utf8").trim().split("\n").length, 1);
+  assert.deepEqual(JSON.parse(readFileSync(runLog, "utf8")), [
+    "exec",
+    "turbo",
+    "--",
+    "src/a.test.ts",
+    "src/b.test.ts",
+  ]);
 });
