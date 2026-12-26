@@ -24,6 +24,7 @@ import {
   sidebarSortDirectionAtom,
   sidebarShowProviderIconsAtom,
   sidebarShowRowMetadataAtom,
+  sidebarShowProjectNamesAtom,
 } from "../preferences/atoms.js";
 import type { OrganizationMode } from "../../shared/preferences.js";
 
@@ -56,6 +57,7 @@ function setup(
   store.set(sidebarEnvironmentGroupingAtom, "auto");
   store.set(sidebarShowProviderIconsAtom, false);
   store.set(sidebarShowRowMetadataAtom, false);
+  store.set(sidebarShowProjectNamesAtom, true);
   const newThread = vi.fn();
   const newSection = vi.fn();
   const Harness = () => (
@@ -76,8 +78,8 @@ function setup(
       </CompactViewportOverrideProvider>
     </Provider>
   );
-  renderSlot({ component: Harness }, {});
-  return { store, newThread, newSection };
+  const view = renderSlot({ component: Harness }, {});
+  return { store, view, newThread, newSection };
 }
 
 async function openMenu(label = "Pinned") {
@@ -286,5 +288,38 @@ it.each([false, true])(
     expect(store.get(sidebarThreadLifecyclesAtom)).toEqual(["archived"]);
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Archived" }));
     expect(store.get(sidebarThreadLifecyclesAtom)).toEqual(["archived"]);
+  },
+);
+
+it.each([false, true])(
+  "toggles project names under Organize -> Rows (compact=%s)",
+  async (compact) => {
+    const { store, view } = setup("Pinned", false, "chronological", compact);
+    if (compact) {
+      fireEvent.click(
+        screen.getByRole("button", { name: /^Pinned actions(?:;|$)/ }),
+      );
+      fireEvent.click(
+        await screen.findByRole("menuitem", { name: "Organize" }),
+      );
+    } else {
+      await openMenu();
+      await openSubmenu("Organize");
+    }
+    const toggle = await screen.findByRole("menuitemcheckbox", {
+      name: "Project names",
+    });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    expect(store.get(sidebarShowProjectNamesAtom)).toBe(false);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(toggle);
+    expect(store.get(sidebarShowProjectNamesAtom)).toBe(true);
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+
+    await view.experimental_setLocale("zh-CN");
+    expect(
+      screen.getByRole("menuitemcheckbox", { name: "项目名称" }),
+    ).toBeTruthy();
   },
 );

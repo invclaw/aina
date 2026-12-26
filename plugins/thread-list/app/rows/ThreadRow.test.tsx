@@ -42,8 +42,10 @@ import {
 } from "../model/fixtures.js";
 import {
   sidebarOrganizationModeAtom,
+  sidebarShowProjectNamesAtom,
   sidebarShowRowMetadataAtom,
 } from "../preferences/atoms.js";
+import { AutomationRows } from "./sidebar-day.js";
 import { SidebarProjectNamesContext } from "../model/use-sidebar-data.js";
 import type { ThreadRowOptions } from "./ThreadRow.js";
 import {
@@ -1268,7 +1270,71 @@ it("renders compact right-aligned project badges consistently on parent and plai
         ?.classList.contains("truncate"),
     ).toBe(false);
     projectSlot.unmount();
+
+    store.set(sidebarOrganizationModeAtom, "chronological");
+    store.set(sidebarShowProjectNamesAtom, false);
+    const hiddenSlot = renderThreadRow({
+      thread: createThread({ id: "thr_hidden_badge", projectId: "proj_test" }),
+      projects,
+    });
+    expect(
+      hiddenSlot.container.querySelector("[data-sidebar-thread-project-name]"),
+    ).toBeNull();
+    expect(
+      hiddenSlot.container
+        .querySelector(".bb-thread-title")
+        ?.classList.contains("truncate"),
+    ).toBe(false);
+    hiddenSlot.unmount();
+
+    const automationSlot = renderSlot(
+      {
+        component: () => (
+          <TooltipProvider>
+            <SidebarProjectNamesContext.Provider
+              value={new Map(projects.map((p) => [p.id, p.name]))}
+            >
+              <AutomationRows.Provider value={true}>
+                <ThreadRowNavigationProvider>
+                  <ThreadSelectionProvider activeThreadId={null}>
+                    <SidebarRenameProvider>
+                      <ThreadRow
+                        thread={createThread({
+                          id: "thr_auto_hidden_badge",
+                          projectId: "proj_test",
+                          updatedAt: Date.UTC(2026, 5, 1),
+                        })}
+                        crossProjectId={null}
+                        isActive={false}
+                        options={{
+                          kind: "default",
+                          depth: 0,
+                          isCompact: false,
+                        }}
+                      />
+                    </SidebarRenameProvider>
+                  </ThreadSelectionProvider>
+                </ThreadRowNavigationProvider>
+              </AutomationRows.Provider>
+            </SidebarProjectNamesContext.Provider>
+          </TooltipProvider>
+        ),
+      },
+      {},
+    );
+    expect(
+      automationSlot.container.querySelector(
+        "[data-sidebar-thread-project-name]",
+      ),
+    ).toBeNull();
+    expect(
+      automationSlot.container.querySelector<HTMLElement>(
+        "[data-sidebar-thread-date]",
+      )?.className,
+    ).toContain("ml-auto");
+    automationSlot.unmount();
   } finally {
+    store.set(sidebarShowProjectNamesAtom, true);
     store.set(sidebarOrganizationModeAtom, prevMode);
   }
 });

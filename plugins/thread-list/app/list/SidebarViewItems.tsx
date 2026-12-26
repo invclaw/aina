@@ -28,6 +28,7 @@ import {
   sidebarGroupByReadStatusAtom,
   sidebarShowProviderIconsAtom,
   sidebarShowRowMetadataAtom,
+  sidebarShowProjectNamesAtom,
   sidebarShowEmptyProjectsAtom,
 } from "../preferences/atoms.js";
 
@@ -162,6 +163,9 @@ function SidebarViewItems({ page }: { page: SidebarViewPage }) {
   );
   const [showRowMetadata, setShowRowMetadata] = useAtom(
     sidebarShowRowMetadataAtom,
+  );
+  const [showProjectNames, setShowProjectNames] = useAtom(
+    sidebarShowProjectNamesAtom,
   );
   const [showEmptyProjects, setShowEmptyProjects] = useAtom(
     sidebarShowEmptyProjectsAtom,
@@ -335,6 +339,20 @@ function SidebarViewItems({ page }: { page: SidebarViewPage }) {
             {t("metadata")}
             <span className="ml-auto inline-flex size-4 shrink-0 items-center justify-center">
               {showRowMetadata && <Icon name="Check" className="size-4" />}
+            </span>
+          </DropdownMenuItem>
+
+          <DropdownMenuItem
+            role="menuitemcheckbox"
+            aria-checked={showProjectNames}
+            onSelect={(event) => {
+              event.preventDefault();
+              setShowProjectNames(!showProjectNames);
+            }}
+          >
+            {t("projectNames")}
+            <span className="ml-auto inline-flex size-4 shrink-0 items-center justify-center">
+              {showProjectNames && <Icon name="Check" className="size-4" />}
             </span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
