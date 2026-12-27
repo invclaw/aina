@@ -897,6 +897,7 @@ globalThis.Date = class extends Real {
       .filter((name) => /^\d+-[a-f0-9]{40}\.json$/u.test(name))
       .sort()
       .map((name) => read(join(state, name)));
+  let ticks = 0;
   return {
     ...origin,
     first,
@@ -921,7 +922,7 @@ globalThis.Date = class extends Real {
           XDG_STATE_HOME: join(host, "state"),
           TMPDIR: join(host, "tmp"),
           NODE_OPTIONS: "--import=" + join(host, "clock.mjs"),
-          FAKE_NOW: now,
+          FAKE_NOW: new Date(Date.parse(now) + ticks++ * 60000).toISOString(),
           FAIL_BATCH: fail,
         },
       });
