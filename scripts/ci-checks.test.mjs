@@ -74,6 +74,32 @@ function select({
   });
 }
 
+await test("workspace-only changes skip local CI fixtures while CI inputs and full runs retain them", () => {
+  const fixtures = (changedFiles, fullRun = false) => {
+    const check = select({ changedFiles, fullRun }).checks.find(
+      ({ id }) => id === "maintenance-fixtures",
+    );
+    return check.commands[0].args.slice(1);
+  };
+  const app = "apps/app/src/App.tsx";
+  const plugin = "plugins/example/src/index.ts";
+  const all = fixtures(["scripts/local-ci.mjs"]);
+  const localCi = "scripts/local-ci.test.mjs";
+  assert.ok(all.includes(localCi));
+  const ordinary = all.filter((file) => file !== localCi);
+  assert.ok(ordinary.includes("scripts/check-i18n.test.mjs"));
+  assert.deepEqual(fixtures([app]), ordinary);
+  assert.deepEqual(fixtures([plugin]), ordinary);
+  assert.deepEqual(fixtures([app, "scripts/lib/ci-history.mjs"]), all);
+  assert.deepEqual(fixtures(["scripts/plan-ci.mjs"]), all);
+  assert.deepEqual(
+    fixtures([".github/actions/setup-workspace/action.yml"]),
+    all,
+  );
+  assert.deepEqual(fixtures([]), all);
+  assert.deepEqual(fixtures([app], true), all);
+});
+
 await test("lightweight maintenance changes select the shared scripts checks and skip unrelated suites", () => {
   const result = select({
     plan: selection({ lightweight: true }),

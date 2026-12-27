@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve, matchesGlob } from "node:path";
-import { isBbBoxPath } from "./ci-paths.mjs";
+import { isBbBoxPath, isWorkspaceSource } from "./ci-paths.mjs";
 import { affectedPluginForks } from "./ci-plugin-forks.mjs";
 
 export const FORK_MAINTENANCE_PATTERNS = [
@@ -270,6 +270,31 @@ export BB_BOX_ENGINES=chromium GIT_CONFIG_COUNT=4 GIT_CONFIG_KEY_0=safe.director
     cwd: join(ctx.repoRoot, "bb-box"),
     ...command,
   };
+}
+
+function maintenanceFixtures({ changedFiles, fullRun }) {
+  const workspaceOnly =
+    !fullRun &&
+    changedFiles.length > 0 &&
+    changedFiles.every(isWorkspaceSource);
+  return [
+    "scripts/upstream-review.test.mjs",
+    "scripts/daily-security.test.mjs",
+    "scripts/ci-status.test.mjs",
+    ...(workspaceOnly ? [] : ["scripts/local-ci.test.mjs"]),
+    "scripts/ci-stage.test.mjs",
+    "scripts/local-release.test.mjs",
+    "scripts/ci-checks.test.mjs",
+    "scripts/ci-parity.test.mjs",
+    "scripts/ci-queue.test.mjs",
+    "scripts/ci-receipts.test.mjs",
+    "scripts/ci-check-runner.test.mjs",
+    "scripts/ci-docker.test.mjs",
+    "scripts/resource-runtime.test.mjs",
+    "scripts/check-i18n.test.mjs",
+    "scripts/check-product-name.test.mjs",
+    "scripts/ci-mappings.test.mjs",
+  ];
 }
 
 function semanticCheck(entry) {
@@ -555,46 +580,8 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       },
       when: () => true,
       reason: () => "required on every change",
-      resolve: () =>
-        node([
-          "--test",
-          "scripts/upstream-review.test.mjs",
-          "scripts/daily-security.test.mjs",
-          "scripts/ci-status.test.mjs",
-          "scripts/local-ci.test.mjs",
-          "scripts/ci-stage.test.mjs",
-          "scripts/local-release.test.mjs",
-          "scripts/ci-checks.test.mjs",
-          "scripts/ci-parity.test.mjs",
-          "scripts/ci-queue.test.mjs",
-          "scripts/ci-receipts.test.mjs",
-          "scripts/ci-check-runner.test.mjs",
-          "scripts/ci-docker.test.mjs",
-          "scripts/resource-runtime.test.mjs",
-          "scripts/check-i18n.test.mjs",
-          "scripts/check-product-name.test.mjs",
-          "scripts/ci-mappings.test.mjs",
-        ]),
-      semantic: semanticCheck({
-        scripts: [
-          "scripts/upstream-review.test.mjs",
-          "scripts/daily-security.test.mjs",
-          "scripts/ci-status.test.mjs",
-          "scripts/local-ci.test.mjs",
-          "scripts/ci-stage.test.mjs",
-          "scripts/local-release.test.mjs",
-          "scripts/ci-checks.test.mjs",
-          "scripts/ci-parity.test.mjs",
-          "scripts/ci-queue.test.mjs",
-          "scripts/ci-receipts.test.mjs",
-          "scripts/ci-check-runner.test.mjs",
-          "scripts/ci-docker.test.mjs",
-          "scripts/resource-runtime.test.mjs",
-          "scripts/check-i18n.test.mjs",
-          "scripts/check-product-name.test.mjs",
-          "scripts/ci-mappings.test.mjs",
-        ],
-      }),
+      resolve: (ctx) => node(["--test", ...maintenanceFixtures(ctx)]),
+      semantic: (ctx) => semanticCheck({ scripts: maintenanceFixtures(ctx) }),
     }),
     definition({
       id: "branch-ref-owner",
