@@ -214,8 +214,9 @@ scripts/ci-schedule status
 
 After verification use `scripts/ci-schedule enable` to install and start the
 user timer. Use `scripts/ci-schedule disable` to prevent future starts while
-allowing the current run to finish. Refresh the persistent checkout when
-upgrading the scheduler. Inspect `journalctl --user -u bb-ci-regression.service`
+allowing the current run to finish. Ordinary scheduler changes need no update of
+the persistent checkout (see [scheduler deployment](#scheduler-deployment)).
+Inspect `journalctl --user -u bb-ci-regression.service`
 and `${XDG_STATE_HOME:-$HOME/.local/state}/bb-ci/linux`. Keep this state outside
 any checkout. The disposable clone lives in the system temporary directory.
 Use a temporary path that the non-root Docker user can traverse inside the
@@ -230,13 +231,55 @@ and log paths stay in local stderr and the journal. A missing
 poll for over an hour or a missing Shanghai nightly slot appears in status.
 A failed setup may leave only the attempt record and journal.
 
+#### Scheduler deployment
+
+Batch logic follows the candidate commit, so it always matches the
+`local-ci.mjs` it calls.
+
+| Runs from the persistent root checkout                                                                   | Runs from the candidate's clone                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/ci-schedule`: environment, lock, priority, `enable`, `disable`, `status`                        | `scripts/ci-batch.mjs`: batch entry                                                                                                                                        |
+| `scripts/ci-bootstrap.mjs`: fetch main, choose the head, clone it, call its entry, record entry failures | `scripts/ci-schedule.mjs` and its imports: stage and nightly choice, Local CI arguments, repeat handling, report validation, shadow verdict, green and nightly advancement |
+| The installed systemd units                                                                              | `scripts/local-ci.mjs` and the checks                                                                                                                                      |
+
+The bootstrap calls `scripts/ci-batch.mjs` with protocol 1: one JSON argument
+`{protocol, state, mode, sha, result}`, with the clone as working directory. The
+entry writes `{protocol, ok, failure?, error?}` to `result`, and sets `failure`
+only when it could not write a batch record itself. The path and protocol span
+two revisions, so a newer entry must keep accepting protocol 1. Entry
+dependencies must load before `pnpm install`: use Node built-ins and repository
+files only.
+
+A candidate without that file, such as one predating this layout or reverting
+it, runs with the root checkout's copy of the batch logic. That is the only case
+where scheduler and Local CI versions can differ, and the journal says so. A
+candidate entry that fails to load or ends without a result produces a failed
+record with phase `scheduler-entry` and advances nothing. Every poll tries it
+again, an identical failure adds no record, and the next commit recovers. An
+entry that hangs holds the lock and needs a manual stop.
+
+State records carry `schemaVersion` 2. Missing state or an older version means
+a full baseline. A batch that reads corrupt JSON renames the file to
+`<name>.corrupt-<milliseconds>` and continues as if it were missing, so nothing
+advances from it. `status` lists these files under `corruptState` until they are
+deleted. A newer version, as after a downgrade, fails the batch without touching
+the file; `status` reports the error. Run the newer scheduler or move that file
+to resume.
+
+Changes to the root column take effect only after the persistent checkout is
+fast-forwarded between ticks. Changes to the unit or timer text also need
+`scripts/ci-schedule enable`. Adopting this layout needs one fast-forward and no
+service change: `git -C <root checkout> pull --ff-only` while
+`systemctl --user is-active bb-ci-regression.service` reports `inactive`.
+
 For a local investigation, set `NODE_DEBUG=ci-queue` on the Local CI command.
 It logs lock wait, time holding the lock, capacity waits and Docker probe
 durations to stderr, with one `state-write` per completed state replacement.
 A lock timeout alone does not identify what the lock holder was doing.
 
 The half-hourly timer fetches main, pins a disposable clone and drains changes
-arriving during a pass. An unchanged green revision skips incremental execution.
+arriving during a pass. Every poll clones, but an unchanged green revision
+installs and runs nothing.
 Absent or divergent history requires a full baseline. The first tick after
 02:00 Asia/Shanghai catches up a missed nightly, including after initial setup.
 Sunday slots set TURBO_FORCE=true. Manual full runs leave the nightly slot due.
@@ -256,11 +299,13 @@ without a recognized cause stay unknown.
 
 Before dispatch, the scheduler compares the pinned preview, image, runtime,
 parameters, base and candidate against failed batch records for the current
-Shanghai slot. After a deterministic nightly failure or an exhausted retry,
-a matching poll reports the original failure and gaps in `poll.json`
-and exits unsuccessfully. Missing identity permits fresh verification.
-Manual runs are separate. A new slot, changed inputs or a new candidate
-triggers a fresh decision.
+Shanghai slot. A matching poll, incremental or nightly, reports the original
+failure and gaps in `poll.json` and exits unsuccessfully. Missing identity, such
+as a report that does not name its image, permits fresh verification. A daily
+preview or install failure is tried again on each poll, and an identical result
+adds no new batch record. A new slot, changed inputs or a new candidate triggers
+a fresh decision. `scripts/ci-schedule incremental` and `full` are manual
+requests and are not suppressed.
 
 Only a matching Linux SHA and completed scope count locally. A successful
 nightly also covers incremental through that SHA. Aina has no hosted nightly platform coverage.

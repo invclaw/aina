@@ -92,6 +92,8 @@
     "scripts/ci-queue.test.mjs",
     "scripts/ci-receipts.mjs",
     "scripts/ci-receipts.test.mjs",
+    "scripts/ci-batch.mjs",
+    "scripts/ci-bootstrap.mjs",
     "scripts/ci-schedule",
     "scripts/ci-schedule.mjs",
     "scripts/cleanup-actions-caches.mjs",
