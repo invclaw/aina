@@ -1227,7 +1227,7 @@ async function runLocalCi(opts, run) {
       );
       process.stdout.write(`Selection: ${opts.stage} / ${plan.reason}\n`);
       process.stdout.write(
-        `Execution: ${executionMode}${executionMode === "docker" ? ` (${image?.id ?? image?.tag ?? "image unresolved"})` : " (native diagnostics; not Docker-equivalent coverage)"}\n`,
+        `Execution: ${executionMode}${executionMode === "docker" ? ` (${image?.id ?? image?.tag ?? "image unresolved"})` : opts.nativeSupplement ? " (native supplement; requires matching Docker report)" : " (native diagnostics; not Docker-equivalent coverage)"}\n`,
       );
       process.stdout.write(
         `Queue: ${queuePreview.enabled === false ? queuePreview.reason : `${queuePreview.profile}, ${queuePreview.admittedNow ? "slot available now" : queuePreview.reason}`}\n`,
@@ -1364,6 +1364,7 @@ async function runLocalCi(opts, run) {
         budget,
         only: opts.only,
         executionMode,
+        nativeSupplement: opts.nativeSupplement,
         fullRun: opts.full,
         queryArtifactsDir,
       });
