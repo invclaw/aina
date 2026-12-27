@@ -341,7 +341,7 @@ await test(
  const mode=args.includes("--docker")?"docker":"native";
  const ids=["version-lockstep","plugin-sdk-version","safari","source-nul","provider-ratchet","repo-rules","i18n-guardrails","test-process-identity","maintenance-fixtures","branch-ref-owner","ci-parity"];
  if(full)ids.push("build","static","test:integration","render-invariants","plugin-forks","package-smoke","bb-box-platform","bb-box-machines","bb-box-package","bb-box-static","test:server (2 shards)","test:app (8 shards)","test:plugins-1","test:plugins-2","test:packages-host","test:packages-build","test:packages-other","format","sdk-build","bundle-budget","mcp-gateway","query-functions");
- if(mode==="native")ids.splice(0,ids.length,...args[args.indexOf("--only")+1].split(","));
+ if(mode==="native")ids.splice(0,ids.length,...(args.includes("--only")?args[args.indexOf("--only")+1].split(","):full?["package-smoke","fork-maintenance"]:[]));
  const unverified=full&&mode==="docker"?[{id:"appimage-lifecycle"},{id:"fork-maintenance"}]:[];
  const meta={headSha:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),treeSha:"tree",stage:full?"full":"incremental",baseSha:args[args.indexOf("--base")+1],dirty:false};
  const step=args.includes("--dry-run")?"preview":"execute";

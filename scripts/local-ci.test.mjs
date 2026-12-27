@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   appendFileSync,
   symlinkSync,
@@ -1197,5 +1197,81 @@ await test(
         assert.deepEqual(preview(clean, base), preview(installed, base));
         assert.equal(existsSync(join(clean, "node_modules")), false);
       });
+  },
+);
+
+await test(
+  "--native-supplement keeps native-only selection after queue admission",
+  historyTest,
+  (t) => {
+    const f = historyFixture(t);
+    const put = (path, contents) => {
+      const target = join(f.repo, path);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, contents);
+    };
+    for (const file of [
+      "scripts/resource-profile.test.mjs",
+      "scripts/fork-maintenance.test.mjs",
+      "scripts/fork-flow.test.mjs",
+      "scripts/daily-security.test.mjs",
+      "scripts/fork-release/enhanced/launch.test.mjs",
+      "scripts/fork-release/windows-desktop.test.mjs",
+    ])
+      put(file, 'import test from "node:test"; test("ok", () => {});\n');
+    put(
+      "scripts/ci-path-mappings.json",
+      JSON.stringify({
+        maintenance: [],
+        docs: [],
+        repository: [
+          "scripts/fork-flow.test.mjs",
+          "scripts/fork-maintenance.test.mjs",
+          "scripts/resource-profile.test.mjs",
+        ],
+      }),
+    );
+    f.git(f.repo, "add", ".");
+    f.git(f.repo, "commit", "-qm", "fork maintenance change");
+    const env = {
+      ...process.env,
+      HOME: f.home,
+      TMPDIR: f.home,
+      BB_CI_QUEUE: "1",
+      BB_CI_QUEUE_DIR: join(f.home, "queue"),
+      BB_CI_CACHE_DIR: join(f.home, "cache"),
+      BB_CI_RECEIPT_DIR: join(f.home, "receipts"),
+      BB_CI_MIN_FREE_BYTES: "1",
+    };
+    delete env.CI;
+    const reportPath = f.reportAt("native-supplement.json");
+    const result = spawnSync(
+      process.execPath,
+      [
+        join(process.cwd(), "scripts/local-ci.mjs"),
+        "--native-supplement",
+        "--base",
+        "HEAD~1",
+        "--stage",
+        "fast",
+        "--report-file",
+        reportPath,
+      ],
+      { cwd: f.repo, env, encoding: "utf8", timeout: 60_000 },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const report = JSON.parse(readFileSync(reportPath, "utf8"));
+    assert.equal(report.environment.mode, "native");
+    assert.equal(report.environment.diagnostics, false);
+    assert.equal(report.environment.supplement, true);
+    assert.deepEqual(
+      report.results.map((entry) => entry.id),
+      ["fork-maintenance"],
+    );
+    assert.equal(report.shadow.verdict, "unverified");
+    assert.deepEqual(
+      report.shadow.checks.map((entry) => [entry.id, entry.state]),
+      [["fork-maintenance", "executed-pass"]],
+    );
   },
 );

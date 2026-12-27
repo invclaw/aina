@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { NATIVE_SUPPLEMENT_CHECKS, judgeCandidate } from "./lib/ci-shadow.mjs";
 
 export function nightlySlot(now) {
   const date = new Date(now.getTime() + 6 * 3600000);
@@ -251,8 +252,7 @@ const regression = [
 function nativeChecks(plan) {
   const checks = [];
   for (const { id } of plan.unverified) {
-    if (id === "appimage-lifecycle") checks.push("package-smoke");
-    else if (id === "fork-maintenance") checks.push(id);
+    if (NATIVE_SUPPLEMENT_CHECKS[id]) checks.push(NATIVE_SUPPLEMENT_CHECKS[id]);
     else if (
       ![
         "actions-cache-usage",
@@ -515,11 +515,12 @@ function prepare(job, dispatch) {
             report?.coverage?.passed?.includes(id),
         );
         if (ids.length)
-          native = previewMode("native", [
-            "--native-diagnostics",
-            "--only",
-            ids.join(","),
-          ]).execute();
+          native = previewMode(
+            "native",
+            firstError
+              ? ["--native-diagnostics", "--only", ids.join(",")]
+              : ["--native-supplement"],
+          ).execute();
       } catch (error) {
         throw firstError ?? error;
       }
@@ -540,6 +541,8 @@ function prepare(job, dispatch) {
           failure: { step: "validate", kind: "incomplete-coverage" },
         });
       }
+      if (report.shadow)
+        job.shadow = judgeCandidate(report, native ? [native.report] : []);
     });
   } finally {
     rmSync(cwd, { recursive: true, force: true });
