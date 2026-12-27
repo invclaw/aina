@@ -2,14 +2,11 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   renameSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { NATIVE_SUPPLEMENT_CHECKS, judgeCandidate } from "./lib/ci-shadow.mjs";
@@ -29,6 +26,25 @@ function load(path) {
     if (error.code === "ENOENT" || error instanceof SyntaxError) return null;
     throw error;
   }
+}
+export class SchedulerStateError extends Error {}
+
+function loadState(path) {
+  let value;
+  try {
+    value = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    if (error instanceof SyntaxError)
+      throw new SchedulerStateError("Corrupt scheduler state " + path);
+    throw error;
+  }
+  const version = value?.schemaVersion;
+  if (version !== undefined && version !== 1 && version !== 2)
+    throw new SchedulerStateError(
+      `Unsupported scheduler state version ${version} in ${path}`,
+    );
+  return value;
 }
 function save(path, value) {
   writeFileSync(path + ".tmp", JSON.stringify(value, null, 2) + "\n");
@@ -96,7 +112,7 @@ function previousFailure(state, job) {
       !name.endsWith("-" + job.sha + ".json")
     )
       continue;
-    const prior = load(join(state, name));
+    const prior = loadState(join(state, name));
     if (
       prior?.status === "failed" &&
       prior.schemaVersion === job.schemaVersion &&
@@ -108,14 +124,28 @@ function previousFailure(state, job) {
       Number.isSafeInteger(prior.finished) &&
       prior.finished >= prior.started &&
       prior.night?.day === job.night?.day &&
-      prior.failureKey === job.failureKey &&
-      (job.night ||
-        prior.failure?.retryExhausted ||
-        (prior.failure?.kind === "transient" && prior.failure.retries === 1))
+      prior.failureKey === job.failureKey
     )
       return prior;
   }
   return null;
+}
+
+function setupFailureKey(job, { error, failure }) {
+  const { diagnostic, ...cause } = failure;
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        job.sha,
+        job.base,
+        job.stage,
+        nightlySlot(new Date(job.started)).day,
+        scheduleArgs(job),
+        error,
+        cause,
+      ]),
+    )
+    .digest("hex");
 }
 
 export function batch({
@@ -126,13 +156,14 @@ export function batch({
   inputs,
   prepare = (job, dispatch) => dispatch(inputs, verify),
   night = null,
+  manual = false,
 }) {
   mkdirSync(state, { recursive: true });
   const green = join(state, "green.json");
   const nightly = join(state, "nightly.json");
   for (;;) {
     const sha = head();
-    const prior = load(green);
+    const prior = loadState(green);
     const last = completed(prior) ? prior.sha : null;
     const poll = { at: Date.now(), sha, last };
     save(join(state, "poll.json"), poll);
@@ -146,7 +177,7 @@ export function batch({
         }
       } catch {}
     }
-    if (night && coveredNight(load(nightly), night.day)) night = null;
+    if (night && coveredNight(loadState(nightly), night.day)) night = null;
     if (night) stage = "full";
     if (stage === "incremental" && base === sha) {
       console.log("Unchanged", sha);
@@ -170,10 +201,21 @@ export function batch({
         ...(base === sha ? ["-1", sha] : [base + ".." + sha]),
       ),
     };
+    const report = (previous) => {
+      const summary = {
+        ...poll,
+        failedRecord: previous.record,
+        failure: previous.failure,
+        error: previous.error,
+      };
+      save(join(state, "poll.json"), summary);
+      console.error(summary);
+      return previous;
+    };
     try {
       let executed = false;
       const previous = prepare(job, (current, execute) => {
-        job.failureKey = failureKey(job, current);
+        job.failureKey = manual ? null : failureKey(job, current);
         const failed = previousFailure(state, job);
         if (failed) return failed;
         save(record, { ...job, status: "running" });
@@ -182,26 +224,23 @@ export function batch({
         executed = true;
         return null;
       });
-      if (previous) {
-        const summary = {
-          ...poll,
-          failedRecord: previous.record,
-          failure: previous.failure,
-          error: previous.error,
-        };
-        save(join(state, "poll.json"), summary);
-        console.error(summary);
-        return previous;
-      }
+      if (previous) return report(previous);
       if (!executed) throw new Error("Batch verification did not run");
     } catch (error) {
-      save(record, {
+      const failed = {
         ...job,
         status: "failed",
         error: error.failure ? error.message : "Batch verification failed.",
         failure: error.failure ?? { step: "setup", kind: "setup-failed" },
         finished: Date.now(),
-      });
+      };
+      if (job.failureKey === undefined && !job.night && !manual) {
+        failed.failureKey = setupFailureKey(job, failed);
+        const previous = previousFailure(state, failed);
+        if (previous) return report(previous);
+      }
+      save(record, failed);
+      error.recorded = true;
       throw error;
     }
     const success = { ...job, status: "passed", finished: Date.now() };
@@ -390,168 +429,161 @@ export function validateReport(plan, report, job, native) {
   }
 }
 
-function prepare(job, dispatch) {
-  const cwd = mkdtempSync(join(tmpdir(), "bb-ci-checkout-"));
+export function prepare(job, dispatch) {
   const env = {
     ...process.env,
     CI: "true",
     ...(job.night?.force ? { TURBO_FORCE: "true" } : {}),
   };
   const run = (bin, args, options = {}) =>
-    execFileSync(bin, args, { cwd, env, stdio: "inherit", ...options });
-  try {
-    run("git", ["clone", "--shared", "--no-checkout", process.cwd(), "."]);
-    run("git", ["checkout", "--detach", job.sha]);
-    const args = ["scripts/local-ci.mjs", ...scheduleArgs(job)];
-    run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"]);
-    function previewMode(mode, options) {
-      const prefix = job.record + (mode === "docker" ? "" : ".native");
-      const preview = prefix + ".preview.json";
-      const execution = prefix + ".report.json";
-      let plan;
+    execFileSync(bin, args, { env, stdio: "inherit", ...options });
+  const args = ["scripts/local-ci.mjs", ...scheduleArgs(job)];
+  run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"]);
+  function previewMode(mode, options) {
+    const prefix = job.record + (mode === "docker" ? "" : ".native");
+    const preview = prefix + ".preview.json";
+    const execution = prefix + ".report.json";
+    let plan;
+    try {
+      plan = JSON.parse(
+        run(
+          process.execPath,
+          [
+            ...args,
+            ...options,
+            "--dry-run",
+            "--json",
+            "--report-file",
+            preview,
+          ],
+          {
+            stdio: "pipe",
+            maxBuffer: 16777216,
+          },
+        ),
+      );
+      if (!Array.isArray(plan?.steps) || !Array.isArray(plan.unverified))
+        throw new Error("Invalid Local CI plan");
+    } catch (error) {
+      throw commandFailure(job, mode, "preview", preview, load(preview), error);
+    }
+    function execute() {
+      save(prefix + ".plan.json", plan);
       try {
-        plan = JSON.parse(
-          run(
-            process.execPath,
-            [
-              ...args,
-              ...options,
-              "--dry-run",
-              "--json",
-              "--report-file",
-              preview,
-            ],
-            {
-              stdio: "pipe",
-              maxBuffer: 16777216,
-            },
-          ),
-        );
-        if (!Array.isArray(plan?.steps) || !Array.isArray(plan.unverified))
-          throw new Error("Invalid Local CI plan");
+        run(process.execPath, [
+          ...args,
+          ...options,
+          "--report-file",
+          execution,
+        ]);
       } catch (error) {
         throw commandFailure(
           job,
           mode,
-          "preview",
-          preview,
-          load(preview),
+          "execute",
+          execution,
+          load(execution),
           error,
         );
       }
-      function execute() {
-        save(prefix + ".plan.json", plan);
-        try {
-          run(process.execPath, [
-            ...args,
-            ...options,
-            "--report-file",
-            execution,
-          ]);
-        } catch (error) {
-          throw commandFailure(
-            job,
-            mode,
-            "execute",
-            execution,
-            load(execution),
-            error,
-          );
-        }
-        const report = load(execution);
-        if (!report || report.ok !== true)
-          throw commandFailure(job, mode, "execute", execution, report);
-        return { plan, report };
-      }
-      return { plan, execute };
+      const report = load(execution);
+      if (!report || report.ok !== true)
+        throw commandFailure(job, mode, "execute", execution, report);
+      return { plan, report };
     }
-    const docker = previewMode("docker", ["--docker"]);
-    const plan = docker.plan;
-    job.imageId = plan.image?.id;
-    const inputs =
-      plan.dirty === false &&
-      plan.headSha === job.sha &&
-      plan.baseSha === job.base &&
-      plan.stage === job.stage &&
-      plan.treeSha &&
-      plan.steps.length &&
-      typeof plan.forced === "boolean" &&
-      typeof plan.depsChanged === "boolean" &&
-      plan.executionMode === "docker" &&
-      plan.budget
-        ? {
-            plan: [plan.treeSha, plan.steps, plan.unverified],
-            image: job.imageId,
-            parameters: [plan.budget, plan.forced, plan.queue?.profile],
-            external: [
-              process.platform,
-              process.arch,
-              process.version,
-              plan.depsChanged,
-            ],
-          }
-        : null;
-    return dispatch(inputs, () => {
-      let report;
-      let firstError;
-      try {
-        ({ report } = docker.execute());
-      } catch (error) {
-        if (
-          !job.night ||
-          job.night.manual ||
-          error.failure?.interrupted !== false
-        )
-          throw error;
-        firstError = error;
-        report = load(job.record + ".report.json");
-      }
-      let native;
-      try {
-        const ids = nativeChecks(plan).filter(
-          (id) =>
-            !firstError ||
-            id === "fork-maintenance" ||
-            report?.coverage?.passed?.includes(id),
-        );
-        if (ids.length)
-          native = previewMode(
-            "native",
-            firstError
-              ? ["--native-diagnostics", "--only", ids.join(",")]
-              : ["--native-supplement"],
-          ).execute();
-      } catch (error) {
-        throw firstError ?? error;
-      }
-      if (firstError) {
-        const passed = native?.report?.coverage?.passed ?? [];
-        firstError.failure.unverified = firstError.failure.unverified?.filter(
-          (id) =>
-            !passed.includes(
-              id === "appimage-lifecycle" ? "package-smoke" : id,
-            ),
-        );
-        throw firstError;
-      }
-      try {
-        validateReport(plan, report, job, native);
-      } catch (error) {
-        throw Object.assign(error, {
-          failure: { step: "validate", kind: "incomplete-coverage" },
-        });
-      }
-      if (report.shadow)
-        job.shadow = judgeCandidate(report, native ? [native.report] : []);
-    });
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    return { plan, execute };
   }
+  const docker = previewMode("docker", ["--docker"]);
+  const plan = docker.plan;
+  job.imageId = plan.image?.id;
+  const inputs =
+    plan.dirty === false &&
+    plan.headSha === job.sha &&
+    plan.baseSha === job.base &&
+    plan.stage === job.stage &&
+    plan.treeSha &&
+    plan.steps.length &&
+    typeof plan.forced === "boolean" &&
+    typeof plan.depsChanged === "boolean" &&
+    plan.executionMode === "docker" &&
+    plan.budget
+      ? {
+          plan: [plan.treeSha, plan.steps, plan.unverified],
+          image: job.imageId,
+          parameters: [plan.budget, plan.forced, plan.queue?.profile],
+          external: [
+            process.platform,
+            process.arch,
+            process.version,
+            plan.depsChanged,
+          ],
+        }
+      : null;
+  return dispatch(inputs, () => {
+    let report;
+    let firstError;
+    try {
+      ({ report } = docker.execute());
+    } catch (error) {
+      if (
+        !job.night ||
+        job.night.manual ||
+        error.failure?.interrupted !== false
+      )
+        throw error;
+      firstError = error;
+      report = load(job.record + ".report.json");
+    }
+    let native;
+    try {
+      const ids = nativeChecks(plan).filter(
+        (id) =>
+          !firstError ||
+          id === "fork-maintenance" ||
+          report?.coverage?.passed?.includes(id),
+      );
+      if (ids.length)
+        native = previewMode(
+          "native",
+          firstError
+            ? ["--native-diagnostics", "--only", ids.join(",")]
+            : ["--native-supplement"],
+        ).execute();
+    } catch (error) {
+      throw firstError ?? error;
+    }
+    if (firstError) {
+      const passed = native?.report?.coverage?.passed ?? [];
+      firstError.failure.unverified = firstError.failure.unverified?.filter(
+        (id) =>
+          !passed.includes(id === "appimage-lifecycle" ? "package-smoke" : id),
+      );
+      throw firstError;
+    }
+    try {
+      validateReport(plan, report, job, native);
+    } catch (error) {
+      throw Object.assign(error, {
+        failure: { step: "validate", kind: "incomplete-coverage" },
+      });
+    }
+    if (report.shadow)
+      job.shadow = judgeCandidate(report, native ? [native.report] : []);
+  });
 }
 
 export function scheduleStatus(state, now = new Date()) {
-  const green = load(join(state, "green.json"));
-  const nightly = load(join(state, "nightly.json"));
+  let error;
+  const read = (name) => {
+    try {
+      return loadState(join(state, name));
+    } catch (cause) {
+      error = cause.message;
+      return null;
+    }
+  };
+  const green = read("green.json");
+  const nightly = read("nightly.json");
   const poll = load(join(state, "poll.json"));
   const missing = !poll?.at || now.getTime() - poll.at > 3600000;
   return {
@@ -560,41 +592,11 @@ export function scheduleStatus(state, now = new Date()) {
     poll,
     missing,
     nightlyMissing: !coveredNight(nightly, nightlySlot(now).day),
+    ...(error ? { error } : {}),
   };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const state = resolve(process.argv[2]);
-  const mode = process.argv[3];
-  if (mode === "status") {
-    console.log(scheduleStatus(state));
-    process.exit(0);
-  }
-  const git = (...args) =>
-    execFileSync("git", args, { encoding: "utf8" }).trim();
-  const head = () => {
-    git(
-      "fetch",
-      "--no-tags",
-      "origin",
-      "+refs/heads/main:refs/remotes/origin/main",
-    );
-    return git("rev-parse", "refs/remotes/origin/main");
-  };
-  if (!["tick", "incremental", "full"].includes(mode))
-    throw new Error("Expected tick, incremental or full");
-  const slot = nightlySlot(new Date());
-  const prior = batch({
-    state,
-    git,
-    head,
-    prepare,
-    night:
-      mode === "incremental"
-        ? null
-        : mode === "full"
-          ? { ...slot, manual: true, day: "manual-" + Date.now() }
-          : slot,
-  });
-  if (prior) process.exitCode = 1;
+  if (process.argv[3] !== "status") throw new Error("Expected status");
+  console.log(scheduleStatus(resolve(process.argv[2])));
 }

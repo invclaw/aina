@@ -43,7 +43,7 @@ TIMER
     ;;
   tick|incremental|full)
     mkdir -p "$state"
-    exec flock -n "$state/lock" nice -n 15 ionice -c 3 node scripts/ci-schedule.mjs "$state" "$1"
+    exec flock -n "$state/lock" nice -n 15 ionice -c 3 node scripts/ci-bootstrap.mjs "$state" "$1"
     ;;
   *) echo "Usage: $0 enable|disable|status|tick|incremental|full" >&2; exit 2 ;;
 esac

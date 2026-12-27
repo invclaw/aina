@@ -5,6 +5,7 @@ import {
   statSync,
   accessSync,
   constants,
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -20,6 +21,37 @@ import {
   scheduleStatus,
   validateReport,
 } from "./ci-schedule.mjs";
+
+const FAKE_LOCAL_CI = `
+ import {execFileSync} from "node:child_process";
+ import {writeFileSync} from "node:fs";
+ import {dirname} from "node:path";
+ if(dirname(process.cwd())!==process.env.TMPDIR)throw new Error("Git mount must use temporary storage outside private state");
+ const args=process.argv;
+ const full=args.includes("full");
+ const mode=args.includes("--docker")?"docker":"native";
+ const ids=["version-lockstep","plugin-sdk-version","safari","source-nul","provider-ratchet","repo-rules","i18n-guardrails","test-process-identity","maintenance-fixtures","branch-ref-owner","ci-parity"];
+ if(full)ids.push("build","static","test:integration","render-invariants","plugin-forks","package-smoke","bb-box-platform","bb-box-machines","bb-box-package","bb-box-static","test:server (2 shards)","test:app (8 shards)","test:plugins-1","test:plugins-2","test:packages-host","test:packages-build","test:packages-other","format","sdk-build","bundle-budget","mcp-gateway","query-functions");
+ if(mode==="native")ids.splice(0,ids.length,...(args.includes("--only")?args[args.indexOf("--only")+1].split(","):full?["package-smoke","fork-maintenance"]:[]));
+ const unverified=full&&mode==="docker"?[{id:"appimage-lifecycle"},{id:"fork-maintenance"}]:[];
+ const meta={headSha:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),treeSha:"tree",stage:full?"full":"incremental",baseSha:args[args.indexOf("--base")+1],dirty:false};
+ const step=args.includes("--dry-run")?"preview":"execute";
+ if(process.env.FAIL_BATCH===mode+"-"+step){
+   writeFileSync(args[args.indexOf("--report-file")+1],JSON.stringify({...meta,schemaVersion:2,environment:{mode},outcome:"failed",ok:false,failure:{phase:step==="preview"?"queue-preview":"queue-acquire",kind:"queue-lock-timeout"}, error:"Timed out waiting for the CI queue lock."}));
+   process.exit(1);
+ }
+ if(args.includes("--dry-run")) console.log(JSON.stringify({...meta,executionMode:mode,unverified,budget:{workers:2},forced:process.env.TURBO_FORCE==="true",depsChanged:false,image:{id:"fixture"},steps:ids.map(id=>({id,status:"run"}))}));
+ else {
+ if(["assertion","check"].includes(process.env.FAIL_BATCH) && mode==="docker"){
+   if(process.env.FAIL_BATCH==="assertion" && args[args.indexOf("--purpose")+1]!=="nightly")process.exit(2);
+   writeFileSync(args[args.indexOf("--report-file")+1],JSON.stringify({...meta,schemaVersion:2,environment:{mode,image:{id:"fixture"}},outcome:"failed",ok:false,failure:{phase:"execution",kind:"deterministic",interrupted:false},coverage:{unverified:[{id:"consumer"}]},error:"Assertion failed."}));
+   process.exit(1);
+ }
+ if(args.includes("--retry-failed")||args.includes("--continue-on-error")||!["daily","nightly"].includes(args[args.indexOf("--purpose")+1]))process.exit(1);
+ writeFileSync(args[args.indexOf("--report-file")+1],JSON.stringify({...meta,schemaVersion:2,environment:{mode},coverage:{unverified},forced:process.env.TURBO_FORCE==="true",outcome:"incomplete",platform:"linux",ok:true,results:ids.map(id=>({id,status:"passed"}))}));
+ if(process.env.FAIL_BATCH==="yes")process.exit(1);
+ }
+`;
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), "bb-stage-"));
@@ -105,8 +137,7 @@ await test("coalesces arrivals, retains last green after failures and interrupti
   run();
   assert.equal(calls.at(-1).stage, "full");
   writeFileSync(join(state, "green.json"), "{");
-  run();
-  assert.equal(calls.at(-1).stage, "full");
+  assert.throws(() => run(), /Corrupt scheduler state/u);
 });
 
 await test("push covers first push and multiple commits, skips deletions and rejects an unknown base", (t) => {
@@ -329,39 +360,7 @@ await test(
     const temp = mkdtempSync(join(scratch, "ci-stage-"));
     t.after(() => rmSync(temp, { recursive: true, force: true }));
     mkdirSync(join(cwd, "scripts"));
-    writeFileSync(
-      join(cwd, "scripts/local-ci.mjs"),
-      `
- import {execFileSync} from "node:child_process";
- import {writeFileSync} from "node:fs";
- import {dirname} from "node:path";
- if(dirname(process.cwd())!==process.env.TMPDIR)throw new Error("Git mount must use temporary storage outside private state");
- const args=process.argv;
- const full=args.includes("full");
- const mode=args.includes("--docker")?"docker":"native";
- const ids=["version-lockstep","plugin-sdk-version","safari","source-nul","provider-ratchet","repo-rules","i18n-guardrails","test-process-identity","maintenance-fixtures","branch-ref-owner","ci-parity"];
- if(full)ids.push("build","static","test:integration","render-invariants","plugin-forks","package-smoke","bb-box-platform","bb-box-machines","bb-box-package","bb-box-static","test:server (2 shards)","test:app (8 shards)","test:plugins-1","test:plugins-2","test:packages-host","test:packages-build","test:packages-other","format","sdk-build","bundle-budget","mcp-gateway","query-functions");
- if(mode==="native")ids.splice(0,ids.length,...(args.includes("--only")?args[args.indexOf("--only")+1].split(","):full?["package-smoke","fork-maintenance"]:[]));
- const unverified=full&&mode==="docker"?[{id:"appimage-lifecycle"},{id:"fork-maintenance"}]:[];
- const meta={headSha:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),treeSha:"tree",stage:full?"full":"incremental",baseSha:args[args.indexOf("--base")+1],dirty:false};
- const step=args.includes("--dry-run")?"preview":"execute";
- if(process.env.FAIL_BATCH===mode+"-"+step){
-   writeFileSync(args[args.indexOf("--report-file")+1],JSON.stringify({...meta,schemaVersion:2,environment:{mode},outcome:"failed",ok:false,failure:{phase:step==="preview"?"queue-preview":"queue-acquire",kind:"queue-lock-timeout"}, error:"Timed out waiting for the CI queue lock."}));
-   process.exit(1);
- }
- if(args.includes("--dry-run")) console.log(JSON.stringify({...meta,executionMode:mode,unverified,budget:{workers:2},forced:false,depsChanged:false,image:{id:"fixture"},steps:ids.map(id=>({id,status:"run"}))}));
- else {
- if(process.env.FAIL_BATCH==="assertion" && mode==="docker"){
-   if(args[args.indexOf("--purpose")+1]!=="nightly")process.exit(2);
-   writeFileSync(args[args.indexOf("--report-file")+1],JSON.stringify({...meta,schemaVersion:2,environment:{mode,image:{id:"fixture"}},outcome:"failed",ok:false,failure:{phase:"execution",kind:"deterministic",interrupted:false},coverage:{unverified:[{id:"consumer"}]},error:"Assertion failed."}));
-   process.exit(1);
- }
- if(args.includes("--retry-failed")||args.includes("--continue-on-error")||args[args.indexOf("--purpose")+1] !== (process.env.FAIL_BATCH==="assertion"?"nightly":"daily"))process.exit(1);
- writeFileSync(args[args.indexOf("--report-file")+1],JSON.stringify({...meta,schemaVersion:2,environment:{mode},coverage:{unverified},outcome:"incomplete",platform:"linux",ok:true,results:ids.map(id=>({id,status:"passed"}))}));
- if(process.env.FAIL_BATCH==="yes")process.exit(1);
- }
- `,
-    );
+    writeFileSync(join(cwd, "scripts/local-ci.mjs"), FAKE_LOCAL_CI);
     writeFileSync(join(cwd, "pnpm"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     git("add", ".");
     const first = commit();
@@ -369,7 +368,7 @@ await test(
     const run = (fail = "", mode = "incremental") =>
       spawnSync(
         process.execPath,
-        [join(import.meta.dirname, "ci-schedule.mjs"), state, mode],
+        [join(import.meta.dirname, "ci-bootstrap.mjs"), state, mode],
         {
           cwd,
           env: {
@@ -864,3 +863,198 @@ if test "$OUTAGE" = yes; then echo '{"error":{"summary":"read ECONNRESET"}}'; el
     }
   }
 });
+
+const MONDAY = "2026-12-21T04:00:00Z";
+
+function deployment(t) {
+  const origin = fixture(t);
+  const { cwd, git } = origin;
+  cpSync(import.meta.dirname, join(cwd, "scripts"), { recursive: true });
+  writeFileSync(join(cwd, "scripts/local-ci.mjs"), FAKE_LOCAL_CI);
+  git("add", ".");
+  const first = origin.commit();
+  const host = mkdtempSync(join(tmpdir(), "bb-host-"));
+  t.after(() => rmSync(host, { recursive: true, force: true }));
+  const root = join(host, "root");
+  git("clone", "-q", cwd, root);
+  mkdirSync(join(host, "bin"));
+  mkdirSync(join(host, "tmp"));
+  writeFileSync(join(host, "bin/pnpm"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  writeFileSync(
+    join(host, "clock.mjs"),
+    `const Real = Date;
+const shift = Real.parse(process.env.FAKE_NOW) - Real.now();
+globalThis.Date = class extends Real {
+  constructor(...args) { super(...(args.length ? args : [Real.now() + shift])); }
+  static now() { return Real.now() + shift; }
+};
+`,
+  );
+  const state = join(host, "state/bb-ci/linux");
+  const read = (path) => JSON.parse(readFileSync(path, "utf8"));
+  const records = () =>
+    readdirSync(state)
+      .filter((name) => /^\d+-[a-f0-9]{40}\.json$/u.test(name))
+      .sort()
+      .map((name) => read(join(state, name)));
+  return {
+    ...origin,
+    first,
+    state,
+    records,
+    read: (name) => read(join(state, name)),
+    tmp: () => readdirSync(join(host, "tmp")),
+    change(file, edit) {
+      const path = join(cwd, file);
+      if (edit) writeFileSync(path, edit(readFileSync(path, "utf8")));
+      else rmSync(path);
+      git("add", "-A", "scripts");
+      git("commit", "-qm", "change " + file);
+      return git("rev-parse", "HEAD");
+    },
+    tick({ now = MONDAY, fail = "", mode = "tick" } = {}) {
+      return spawnSync("bash", [join(root, "scripts/ci-schedule"), mode], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: join(host, "bin") + ":" + process.env.PATH,
+          XDG_STATE_HOME: join(host, "state"),
+          TMPDIR: join(host, "tmp"),
+          NODE_OPTIONS: "--import=" + join(host, "clock.mjs"),
+          FAKE_NOW: now,
+          FAIL_BATCH: fail,
+        },
+      });
+    },
+  };
+}
+
+const linux = { skip: process.platform !== "linux" };
+
+await test(
+  "a stale root runs the candidate's batch logic after Local CI renames a flag",
+  linux,
+  (t) => {
+    const d = deployment(t);
+    const cold = d.tick({ now: "2026-12-19T18:00:00Z" });
+    assert.equal(cold.status, 0, cold.stderr);
+    assert.equal(d.read("nightly.json").night.force, true);
+    assert.equal(d.read("green.json").sha, d.first);
+
+    d.change("scripts/local-ci.mjs", (s) =>
+      s
+        .replaceAll('"--purpose"', '"--reason"')
+        .replace(
+          "const args=process.argv;",
+          'const args=process.argv;\nif(args.includes("--purpose")){console.error("Unknown option --purpose");process.exit(1);}',
+        ),
+    );
+    const next = d.change("scripts/ci-schedule.mjs", (s) =>
+      s.replace('"--purpose",', '"--reason",'),
+    );
+    const result = d.tick({ now: "2026-12-19T19:00:00Z" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(d.read("green.json").sha, next);
+    assert.equal(d.read("green.json").base, d.first);
+    assert.deepEqual(d.tmp(), []);
+  },
+);
+
+await test(
+  "a candidate without the batch entry uses the root's",
+  linux,
+  (t) => {
+    const d = deployment(t);
+    assert.equal(d.tick().status, 0);
+    const old = d.change("scripts/ci-batch.mjs");
+    const result = d.tick();
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /no scripts\/ci-batch\.mjs/u);
+    assert.equal(d.read("green.json").sha, old);
+  },
+);
+
+for (const [name, broken, expected] of [
+  ["does not load", () => "import './missing.mjs';\n", "entry-failed"],
+  ["exits without a result", () => "process.exit(0);\n", "entry-failed"],
+]) {
+  await test(
+    `a candidate entry that ${name} fails visibly and the next commit recovers`,
+    linux,
+    (t) => {
+      const d = deployment(t);
+      assert.equal(d.tick().status, 0);
+      const nightly = d.read("nightly.json");
+      const good = readFileSync(join(d.cwd, "scripts/ci-batch.mjs"), "utf8");
+      const bad = d.change("scripts/ci-batch.mjs", broken);
+      const tuesday = { now: "2026-12-22T04:00:00Z" };
+      assert.equal(d.tick(tuesday).status, 1);
+      assert.equal(d.tick(tuesday).status, 1);
+      const failed = d.records().filter((record) => record.sha === bad);
+      assert.equal(failed.length, 1);
+      assert.equal(failed[0].status, "failed");
+      assert.equal(failed[0].failure.phase, "scheduler-entry");
+      assert.equal(failed[0].failure.kind, expected);
+      assert.equal(d.read("poll.json").failedRecord, failed[0].record);
+      assert.equal(d.read("green.json").sha, d.first);
+      assert.deepEqual(d.read("nightly.json"), nightly);
+      assert.deepEqual(d.tmp(), []);
+
+      const fixed = d.change("scripts/ci-batch.mjs", () => good);
+      const result = d.tick(tuesday);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(d.read("green.json").sha, fixed);
+    },
+  );
+}
+
+for (const step of ["preview", "execute"]) {
+  await test(
+    `a failed daily incremental ${step} is not dispatched again until something changes`,
+    linux,
+    (t) => {
+      const d = deployment(t);
+      assert.equal(d.tick().status, 0);
+      const sha = d.commit();
+      const fail = step === "preview" ? "docker-preview" : "check";
+      const count = () => d.records().filter((r) => r.sha === sha).length;
+      for (let poll = 0; poll < 3; poll++) {
+        assert.equal(d.tick({ fail }).status, 1);
+        assert.equal(count(), 1);
+      }
+      assert.equal(d.read("poll.json").failedRecord, d.records().at(-1).record);
+      assert.equal(d.tick({ fail, mode: "incremental" }).status, 1);
+      assert.equal(count(), 2);
+      assert.equal(d.tick({ fail, now: "2026-12-22T04:00:00Z" }).status, 1);
+      assert.equal(count(), 3);
+      const next = d.commit();
+      const result = d.tick({ now: "2026-12-22T04:00:00Z" });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(d.read("green.json").sha, next);
+    },
+  );
+}
+
+for (const [name, content, message] of [
+  ["corrupt", "{", /Corrupt scheduler state .*green\.json/u],
+  [
+    "newer",
+    '{"schemaVersion":3,"status":"passed"}',
+    /Unsupported scheduler state version 3 .*green\.json/u,
+  ],
+]) {
+  await test(`${name} state fails clearly and is left alone`, linux, (t) => {
+    const d = deployment(t);
+    assert.equal(d.tick().status, 0);
+    writeFileSync(join(d.state, "green.json"), content);
+    d.commit();
+    const count = d.records().length;
+    const result = d.tick();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+    assert.equal(readFileSync(join(d.state, "green.json"), "utf8"), content);
+    assert.equal(d.records().length, count + 1);
+    assert.equal(d.records().at(-1).failure.phase, "state");
+    assert.match(scheduleStatus(d.state).error, message);
+  });
+}
