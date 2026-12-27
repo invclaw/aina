@@ -259,9 +259,12 @@ again, an identical failure adds no record, and the next commit recovers. An
 entry that hangs holds the lock and needs a manual stop.
 
 State records carry `schemaVersion` 2. Missing state or an older version means
-a full baseline. Corrupt JSON or a newer version fails the batch without
-overwriting the file; `status` reports the error. Repair or move that file to
-resume.
+a full baseline. A batch that reads corrupt JSON renames the file to
+`<name>.corrupt-<milliseconds>` and continues as if it were missing, so nothing
+advances from it. `status` lists these files under `corruptState` until they are
+deleted. A newer version, as after a downgrade, fails the batch without touching
+the file; `status` reports the error. Run the newer scheduler or move that file
+to resume.
 
 Changes to the root column take effect only after the persistent checkout is
 fast-forwarded between ticks. Changes to the unit or timer text also need

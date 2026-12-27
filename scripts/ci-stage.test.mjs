@@ -13,7 +13,7 @@ import {
   writeFileSync,
   rmSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 import {
   batch,
@@ -137,7 +137,8 @@ await test("coalesces arrivals, retains last green after failures and interrupti
   run();
   assert.equal(calls.at(-1).stage, "full");
   writeFileSync(join(state, "green.json"), "{");
-  assert.throws(() => run(), /Corrupt scheduler state/u);
+  run();
+  assert.equal(calls.at(-1).stage, "full");
 });
 
 await test("push covers first push and multiple commits, skips deletions and rejects an unknown base", (t) => {
@@ -1036,26 +1037,68 @@ for (const step of ["preview", "execute"]) {
   );
 }
 
-for (const [name, content, message] of [
-  ["corrupt", "{", /Corrupt scheduler state .*green\.json/u],
-  [
-    "newer",
-    '{"schemaVersion":3,"status":"passed"}',
-    /Unsupported scheduler state version 3 .*green\.json/u,
-  ],
-]) {
-  await test(`${name} state fails clearly and is left alone`, linux, (t) => {
+const quarantined = (d, file) =>
+  readdirSync(d.state).filter((name) => name.startsWith(file + ".corrupt-"));
+
+for (const file of ["green.json", "nightly.json"]) {
+  await test(
+    `corrupt ${file} is set aside and handled like a missing file`,
+    linux,
+    (t) => {
+      const d = deployment(t);
+      assert.equal(d.tick().status, 0);
+      writeFileSync(join(d.state, file), "{");
+      assert.match(scheduleStatus(d.state).error, /Corrupt scheduler state/u);
+      assert.deepEqual(quarantined(d, file), [], "status only reads");
+      if (file === "green.json") d.commit();
+
+      const failed = d.tick({ fail: "check" });
+      assert.equal(failed.status, 1, failed.stderr);
+      assert.equal(d.records().at(-1).stage, "full");
+      assert.ok(!readdirSync(d.state).includes(file), "nothing advanced");
+      const [aside, ...others] = quarantined(d, file);
+      assert.deepEqual(others, []);
+      assert.equal(readFileSync(join(d.state, aside), "utf8"), "{");
+      assert.deepEqual(scheduleStatus(d.state).corruptState, [aside]);
+
+      const next = d.commit();
+      const result = d.tick();
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(d.read(file).sha, next);
+      assert.deepEqual(scheduleStatus(d.state).corruptState, [aside]);
+    },
+  );
+}
+
+await test(
+  "a corrupt batch record does not block its candidate",
+  linux,
+  (t) => {
     const d = deployment(t);
     assert.equal(d.tick().status, 0);
-    writeFileSync(join(d.state, "green.json"), content);
     d.commit();
-    const count = d.records().length;
+    assert.equal(d.tick({ fail: "check" }).status, 1);
+    const { record } = d.records().at(-1);
+    writeFileSync(record, "{");
     const result = d.tick();
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, message);
-    assert.equal(readFileSync(join(d.state, "green.json"), "utf8"), content);
-    assert.equal(d.records().length, count + 1);
-    assert.equal(d.records().at(-1).failure.phase, "state");
-    assert.match(scheduleStatus(d.state).error, message);
-  });
-}
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(quarantined(d, basename(record)).length, 1);
+  },
+);
+
+await test("newer state fails clearly and is left alone", linux, (t) => {
+  const d = deployment(t);
+  assert.equal(d.tick().status, 0);
+  const content = '{"schemaVersion":3,"status":"passed"}';
+  const message = /Unsupported scheduler state version 3 .*green\.json/u;
+  writeFileSync(join(d.state, "green.json"), content);
+  d.commit();
+  const count = d.records().length;
+  const result = d.tick();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, message);
+  assert.equal(readFileSync(join(d.state, "green.json"), "utf8"), content);
+  assert.equal(d.records().length, count + 1);
+  assert.equal(d.records().at(-1).failure.phase, "state");
+  assert.match(scheduleStatus(d.state).error, message);
+});

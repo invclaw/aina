@@ -28,6 +28,7 @@ function load(path) {
   }
 }
 export class SchedulerStateError extends Error {}
+class CorruptStateError extends SchedulerStateError {}
 
 function loadState(path) {
   let value;
@@ -36,7 +37,7 @@ function loadState(path) {
   } catch (error) {
     if (error.code === "ENOENT") return null;
     if (error instanceof SyntaxError)
-      throw new SchedulerStateError("Corrupt scheduler state " + path);
+      throw new CorruptStateError("Corrupt scheduler state " + path);
     throw error;
   }
   const version = value?.schemaVersion;
@@ -45,6 +46,17 @@ function loadState(path) {
       `Unsupported scheduler state version ${version} in ${path}`,
     );
   return value;
+}
+function recoverState(path) {
+  try {
+    return loadState(path);
+  } catch (error) {
+    if (!(error instanceof CorruptStateError)) throw error;
+    const aside = path + ".corrupt-" + Date.now();
+    renameSync(path, aside);
+    console.error(error.message + "; moved to " + aside);
+    return null;
+  }
 }
 function save(path, value) {
   writeFileSync(path + ".tmp", JSON.stringify(value, null, 2) + "\n");
@@ -112,7 +124,7 @@ function previousFailure(state, job) {
       !name.endsWith("-" + job.sha + ".json")
     )
       continue;
-    const prior = loadState(join(state, name));
+    const prior = recoverState(join(state, name));
     if (
       prior?.status === "failed" &&
       prior.schemaVersion === job.schemaVersion &&
@@ -163,7 +175,7 @@ export function batch({
   const nightly = join(state, "nightly.json");
   for (;;) {
     const sha = head();
-    const prior = loadState(green);
+    const prior = recoverState(green);
     const last = completed(prior) ? prior.sha : null;
     const poll = { at: Date.now(), sha, last };
     save(join(state, "poll.json"), poll);
@@ -177,7 +189,7 @@ export function batch({
         }
       } catch {}
     }
-    if (night && coveredNight(loadState(nightly), night.day)) night = null;
+    if (night && coveredNight(recoverState(nightly), night.day)) night = null;
     if (night) stage = "full";
     if (stage === "incremental" && base === sha) {
       console.log("Unchanged", sha);
@@ -585,6 +597,14 @@ export function scheduleStatus(state, now = new Date()) {
   const green = read("green.json");
   const nightly = read("nightly.json");
   const poll = load(join(state, "poll.json"));
+  let corruptState = [];
+  try {
+    corruptState = readdirSync(state).filter((name) =>
+      name.includes(".json.corrupt-"),
+    );
+  } catch (cause) {
+    if (cause.code !== "ENOENT") throw cause;
+  }
   const missing = !poll?.at || now.getTime() - poll.at > 3600000;
   return {
     green,
@@ -593,6 +613,7 @@ export function scheduleStatus(state, now = new Date()) {
     missing,
     nightlyMissing: !coveredNight(nightly, nightlySlot(now).day),
     ...(error ? { error } : {}),
+    ...(corruptState.length ? { corruptState } : {}),
   };
 }
 
