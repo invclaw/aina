@@ -282,7 +282,7 @@ const BUNDLED_PLUGIN: PluginListItem = {
   source: "builtin:github",
   rootDir: "/managed/plugins/github",
   provenance: "builtin",
-  sourceDisplay: "Ships with bb",
+  sourceDisplay: "Ships with aina",
   capabilities: STATIC_CAPABILITIES,
 };
 
@@ -482,14 +482,14 @@ export function PluginDetailStates() {
         </State>
 
         <State
-          name="BB Official · catalog"
+          name="aina Official · catalog"
           note="A catalog installation has the same runtime controls as a direct installation."
         >
           <Plugin plugin={CATALOG_PLUGIN} />
         </State>
 
         <State
-          name="BB Official · built-in"
+          name="aina Official · built-in"
           note="Ships and updates with bb. It can be disabled but not uninstalled separately."
         >
           <Plugin plugin={BUNDLED_PLUGIN} />
@@ -871,7 +871,7 @@ export function ResourceControlStates() {
             meaning="Local sources can be edited, opened, or removed from bb without deleting the source directory."
           />
           <ControlRow
-            state="BB Official built-in actions"
+            state="aina Official built-in actions"
             control={<NoControl>No ownership menu</NoControl>}
             meaning="Built-in plugins cannot be uninstalled or source-edited here."
           />

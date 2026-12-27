@@ -245,12 +245,12 @@ export class ShareRegistry {
       validated === serverOwnPort(this.options.getLoopbackBaseUrl())
     ) {
       throw new SharePortError(
-        `Cannot share port ${validated}: that is the bb server's own port — the bare handle URL already serves bb`,
+        `Cannot share port ${validated}: that is the aina server's own port — the bare handle URL already serves aina`,
       );
     }
     if (this.options.getIdentity() === null) {
       throw new SharePortError(
-        "this bb isn't signed in to a bb account — run `bb account login`, then share again",
+        "this aina isn't signed in to a bb account — run `bb account login`, then share again",
       );
     }
     if (host.isServer) this.serverHostId = host.id;

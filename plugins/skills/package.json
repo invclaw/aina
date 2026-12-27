@@ -1,16 +1,16 @@
 {
   "name": "bb-plugin-bb--skills",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "Browse agent skills from skills.sh and manage the skills available to your agents in bb.",
+  "description": "Browse agent skills from skills.sh and manage the skills available to your agents in aina.",
   "engines": {
     "bb": ">=0.0",
     "bbPluginSdk": ">=0.6.231"
   },
   "bb": {
     "name": "Skills",
-    "description": "Browse agent skills from skills.sh and manage the skills available to your agents in bb.",
+    "description": "Browse agent skills from skills.sh and manage the skills available to your agents in aina.",
     "branding": {
       "icon": "Zap"
     },

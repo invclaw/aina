@@ -87,7 +87,7 @@ export default async function acpProvidersPlugin(
       label: "Custom agents",
       description: bin
         ? CUSTOM_AGENTS_SETTING_DESCRIPTION +
-          " Custom cursor-sdk entries take precedence. Remove the Cursor entry and restart BB to switch to the bundled adapter."
+          " Custom cursor-sdk entries take precedence. Remove the Cursor entry and restart aina to switch to the bundled adapter."
         : CUSTOM_AGENTS_SETTING_DESCRIPTION,
       experimental_multiline: true,
       experimental_schema: z.string().superRefine((value, context) => {

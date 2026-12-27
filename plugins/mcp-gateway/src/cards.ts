@@ -108,6 +108,6 @@ export type SecretResponse = z.infer<typeof secretResponseSchema>;
 
 export function keyPlaceholder(name: string): string | null {
   return name.toLowerCase() === "authorization"
-    ? "Paste the key; bb sends it as Bearer"
+    ? "Paste the key; aina sends it as Bearer"
     : null;
 }

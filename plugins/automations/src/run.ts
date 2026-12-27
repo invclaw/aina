@@ -308,7 +308,7 @@ async function runScript(
     );
     if (workingDir === null) {
       throw new Error(
-        `Project ${args.automation.projectId} has no source on the bb server host`,
+        `Project ${args.automation.projectId} has no source on the aina server host`,
       );
     }
     const result = await executeStoredScript({

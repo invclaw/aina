@@ -97,7 +97,7 @@ it("keeps the provider diagnostic actionable when the adapter assets are missing
   );
   expect(result.status).toBe("unknown");
   expect(result.statusMessage).toContain("adapter is missing");
-  expect(result.statusMessage).toContain("Reinstall BB");
+  expect(result.statusMessage).toContain("Reinstall aina");
   expect(result.adapter.available).toBe(false);
   expect(result.capabilities.chat.available).toBe(false);
   expect(executeHostFile).not.toHaveBeenCalled();

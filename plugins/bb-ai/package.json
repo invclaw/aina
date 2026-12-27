@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-bb-ai",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Thread titles, commit messages, and voice input from bb cloud, included with your bb account.",

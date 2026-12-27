@@ -210,7 +210,7 @@ function AddConnection({
           onChange={(event) => setUrl(event.target.value)}
         />
         <p className="text-xs text-muted-foreground">
-          bb checks the address when you add it.
+          aina checks the address when you add it.
         </p>
       </div>
       <div className="space-y-1.5">
@@ -274,7 +274,7 @@ function AddConnection({
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Sealed on this bb server. Never shown again and never sent to an
+            Sealed on this aina server. Never shown again and never sent to an
             agent.
           </p>
         </CollapsibleContent>
@@ -1051,7 +1051,7 @@ export function ConnectionsSettings() {
           <SettingsListMessage>
             {connections === null
               ? (error ?? "Loading the connections…")
-              : "No connections yet. Add an MCP server and every agent in bb can use its tools."}
+              : "No connections yet. Add an MCP server and every agent in aina can use its tools."}
           </SettingsListMessage>
         </SettingsList>
       ) : (

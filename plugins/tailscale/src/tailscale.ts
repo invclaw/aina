@@ -203,7 +203,7 @@ export class Tailscale {
       if (after.status.state !== "served") {
         throw new Error(
           after.status.message ??
-            "Tailscale accepted the Serve command but bb's mapping is not listed",
+            "Tailscale accepted the Serve command but aina's mapping is not listed",
         );
       }
       return after.status;
@@ -218,7 +218,7 @@ export class Tailscale {
         const serve = snapshot.status.serve;
         if (serve?.owner === "adopted") {
           throw new Error(
-            `bb didn't create the Tailscale Serve mapping at ${serve.url}, so it leaves it alone. Remove it yourself with \`tailscale serve --https=${serve.port} off\`.`,
+            `aina didn't create the Tailscale Serve mapping at ${serve.url}, so it leaves it alone. Remove it yourself with \`tailscale serve --https=${serve.port} off\`.`,
           );
         }
         return snapshot.status;
@@ -312,7 +312,7 @@ export class Tailscale {
           ...base,
           state: "not-installed",
           message:
-            "Install Tailscale on this server's machine to reach bb over your tailnet",
+            "Install Tailscale on this server's machine to reach aina over your tailnet",
           adminUrl: "https://tailscale.com/download",
           checkedAt: this.now(),
         },
@@ -398,7 +398,7 @@ export class Tailscale {
       default:
         return failed(
           "not-running",
-          `Tailscale is ${node.backendState === "Stopped" ? "disconnected" : node.backendState.toLowerCase()} on this server's machine; connect it to reach bb over your tailnet`,
+          `Tailscale is ${node.backendState === "Stopped" ? "disconnected" : node.backendState.toLowerCase()} on this server's machine; connect it to reach aina over your tailnet`,
           node,
           nodeFields,
         );
@@ -457,7 +457,7 @@ export class Tailscale {
           message:
             free.length === 0
               ? conflictMessage(base.target)
-              : "Set up Tailscale Serve for bb in Settings → Tailscale, or run bb tailscale setup",
+              : "Set up Tailscale Serve for aina in Settings → Tailscale, or run bb tailscale setup",
           checkedAt: this.now(),
         },
       };
@@ -483,7 +483,7 @@ export class Tailscale {
         ...nodeFields,
         state: "served",
         message: mapping.funnel
-          ? `Tailscale Funnel is on for this address, so anyone on the internet can reach bb. Turn it off with \`tailscale funnel --https=${mapping.port} off\`.`
+          ? `Tailscale Funnel is on for this address, so anyone on the internet can reach aina. Turn it off with \`tailscale funnel --https=${mapping.port} off\`.`
           : null,
         serve,
         https: previous?.serve?.url === url ? previous.https : null,
@@ -524,7 +524,7 @@ export class Tailscale {
         remote !== null && local !== null && remote !== local
           ? {
               result: "other-server",
-              error: `${url} answers, but it is a different bb server`,
+              error: `${url} answers, but it is a different aina server`,
               checkedAt,
             }
           : { result: "ok", error: null, checkedAt };

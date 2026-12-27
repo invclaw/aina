@@ -31,7 +31,7 @@ export function resolveBaseUrl(
   const origin = normalizeOrigin(override, "baseUrl");
   if (!policy.allowed(origin)) {
     throw new Error(
-      `bb can't sign in to ${origin}; use https://getbb.app or https://vibecodethis.site (a development build also accepts http://bb.localhost:<port>)`,
+      `aina can't sign in to ${origin}; use https://getbb.app or https://vibecodethis.site (a development build also accepts http://bb.localhost:<port>)`,
     );
   }
   return origin;
@@ -72,7 +72,7 @@ export function registerAccountRpc(args: {
     {
       experimental_discoverable: true,
       experimental_description:
-        "Sign-in state for this bb's getbb.app account, and authenticated requests to getbb.app made as this server.",
+        "Sign-in state for this aina's getbb.app account, and authenticated requests to getbb.app made as this server.",
     },
   );
   bb.rpc.register(accountPrivateRpcContract, {

@@ -43,7 +43,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
     title: "The bb app window",
     fixtureKind: "spatial",
     blurb:
-      "The main bb window, containing the sidebar, the conversation, and the side panel. A plugin can add rows, controls, panel tabs, and message content to the numbered regions.",
+      "The main aina window, containing the sidebar, the conversation, and the side panel. A plugin can add rows, controls, panel tabs, and message content to the numbered regions.",
     surfaces: [
       {
         id: "sidebar-navigation",
@@ -52,7 +52,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Replace the sidebar's navigation, as a rail or as rows above the thread list. With this, a plugin can:",
         bullets: [
           "Arrange New thread, Search, Plugins, Skills, and plugin pages in any layout",
-          "Choose the rail or list placement, and get bb's layout around it",
+          "Choose the rail or list placement, and get aina's layout around it",
           "Keep saved order and badges; Cmd/Ctrl-click splits supported pages or opens Plugins/Skills in tabs",
           "Add controls to the header row beside the sidebar toggle",
         ],
@@ -131,7 +131,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         bullets: [
           "Show that the plugin is working on a thread, with a shimmering icon",
           "Settle the icon to succeeded or failed when the work ends",
-          "Set it from an [app-wide script](content-scripts), which bb cleans up after",
+          "Set it from an [app-wide script](content-scripts), which aina cleans up after",
         ],
         apiSymbols: [
           "PluginComposerThreadRowStatus",
@@ -147,7 +147,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         bullets: [
           "Show per-thread state at a glance, like a pull request's number and its checks",
           "Load every listed thread in one hook, so rows have their final height before they scroll in",
-          "Appear on plugin-built thread lists too, and on bb's rows once Metadata is turned on",
+          "Appear on plugin-built thread lists too, and on aina's rows once Metadata is turned on",
         ],
         apiSymbols: [
           "ExperimentalThreadRowMetadataPlacement",
@@ -168,8 +168,8 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         bullets: [
           "Register root groups and add labels or avatars beside thread titles",
           "Read each list's grouping and load visible row data in batches",
-          "Use optimistic SDK writes and bb's actions to move, pin, rename, restore, archive, and split threads",
-          "Keep bb's New thread, search, and footer; new threads inherit the current, last, or recent project",
+          "Use optimistic SDK writes and aina's actions to move, pin, rename, restore, archive, and split threads",
+          "Keep aina's New thread, search, and footer; new threads inherit the current, last, or recent project",
         ],
         apiSymbols: [
           "PluginAppSlots.experimental_threadListGrouping",
@@ -252,12 +252,12 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         id: "sidebar-footer",
         title: "Sidebar footer items",
         summary:
-          "Add an icon to the bottom of bb's sidebar. With this, a plugin can:",
+          "Add an icon to the bottom of aina's sidebar. With this, a plugin can:",
         bullets: [
           "Run an action, or open a small panel above the footer",
           "Show quick status, such as usage limits, without leaving the thread",
           "Follow the user's order and visibility choices in Appearance",
-          "Switch this device between its bb servers or add one, in bb Desktop and the mobile app",
+          "Switch this device between its aina servers or add one, in bb Desktop and the mobile app",
         ],
         apiSymbols: [
           "ExperimentalSidebarFooter",
@@ -285,9 +285,9 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Replace the thread title text in the header of every thread pane. With this, a plugin can:",
         bullets: [
           "Show a project › branch breadcrumb when a [header row](thread-header-row) shows the title",
-          "Put links and buttons in the title while bb keeps the thread menu, header buttons and pane controls",
-          "Step aside for bb's rename field while the user renames the thread",
-          "Fall back to bb's title on a crash; users pick one title ([exclusive slots](exclusive-slots))",
+          "Put links and buttons in the title while aina keeps the thread menu, header buttons and pane controls",
+          "Step aside for aina's rename field while the user renames the thread",
+          "Fall back to aina's title on a crash; users pick one title ([exclusive slots](exclusive-slots))",
         ],
         apiSymbols: [
           "PluginAppSlots.experimental_threadHeaderTitle",
@@ -317,9 +317,9 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Add an action to every thread menu and the sidebar row's quick actions. With this, a plugin can:",
         bullets: [
           "Appear in every thread menu, the long-press drawer, and the menu for several selected threads",
-          "Offer a list of choices that bb renders as a submenu, a drawer step, or a popover",
+          "Offer a list of choices that aina renders as a submenu, a drawer step, or a popover",
           "Read app-wide data once and derive each thread's entry from it",
-          "Render bb's thread menus in your own list, or run its Archive and Delete with confirmation and Undo",
+          "Render aina's thread menus in your own list, or run its Archive and Delete with confirmation and Undo",
         ],
         apiSymbols: [
           "PluginThreadActionRegistration",
@@ -366,10 +366,10 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         id: "thread-context-card",
         title: "Thread context card",
         summary:
-          "Add thread context that bb places in the context card, above the composer, or both. With this, a plugin can:",
+          "Add thread context that aina places in the context card, above the composer, or both. With this, a plugin can:",
         bullets: [
           "Keep a pull request, change counts, or related threads in view while messages scroll",
-          "Sit among bb's own rows and sections in the Info tab's groups, drawn with the same row and section",
+          "Sit among aina's own rows and sections in the Info tab's groups, drawn with the same row and section",
           "Show one item in the card and above the composer, never twice in the same pane",
           "Appear in thread panes on desktops and tablets, never on phones",
         ],
@@ -393,12 +393,12 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         id: "thread-rail",
         title: "Thread outline and rail",
         summary:
-          "Replace bb's thread outline, or add an item to the rail beside a thread's conversation. With this, a plugin can:",
+          "Replace aina's thread outline, or add an item to the rail beside a thread's conversation. With this, a plugin can:",
         bullets: [
           "Draw your own outline of every prompt and reply; users pick one ([exclusive slots](exclusive-slots))",
-          "Mark the messages in view and reveal any message in place, as bb's outline does",
+          "Mark the messages in view and reveal any message in place, as aina's outline does",
           "Stack a minimap or other strip under the outline, in every pane of a split layout",
-          "Pause while the pane is too narrow; a crash falls back to bb's outline",
+          "Pause while the pane is too narrow; a crash falls back to aina's outline",
         ],
         apiSymbols: [
           "PluginAppSlots.experimental_threadRailOutline",
@@ -422,8 +422,8 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         summary:
           "Add rich detail to the timeline entries your plugin creates. With this, a plugin can:",
         bullets: [
-          "Draw custom content under each entry while bb keeps its header and controls",
-          "Fall back to bb's default view if the plugin is off or crashes",
+          "Draw custom content under each entry while aina keeps its header and controls",
+          "Fall back to aina's default view if the plugin is off or crashes",
         ],
         apiSymbols: [
           "PluginTimelineRendererRegistration",
@@ -464,7 +464,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Let an agent write a fenced ```ui block that your component renders live as the reply streams",
           "Keep one component, with its state, per block for the whole reply",
           "Tell a block that is still streaming from one that closed or was cut off",
-          "Fall back to BB's code block if off or throwing; [one pick](exclusive-slots) per language",
+          "Fall back to aina's code block if off or throwing; [one pick](exclusive-slots) per language",
         ],
         apiSymbols: [
           "ExperimentalCodeFenceRendererRegistration",
@@ -484,7 +484,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Appear under user or assistant messages, in their menu, or on text selected in a reply",
           "Show, hide or disable itself per message, from the message, its thread and its own data",
           "Receive the message with its link sequence and attachments, or the selected text and its Markdown",
-          "Quote into the prompt box, fork the thread, or open bb's Edit, as bb's own actions do",
+          "Quote into the prompt box, fork the thread, or open aina's Edit, as aina's own actions do",
         ],
         apiSymbols: [
           "PluginMessageActionRegistration",
@@ -525,7 +525,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Show timestamps, status, or statistics beside chosen user and assistant messages",
           "Read message identity, link sequence, time, and turn without receiving streaming text",
           "Use React state and shared queries; mounted effects clean up when messages leave view",
-          "Rely on bb for placement, styling, ordering, plugin context, and isolated loading and errors",
+          "Rely on aina for placement, styling, ordering, plugin context, and isolated loading and errors",
         ],
         apiSymbols: [
           "ExperimentalMessageMetadataRegistration",
@@ -543,7 +543,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         bullets: [
           "Replace the prompt box with your form, even after the turn has ended",
           "Return the answer or cancellation to the agent and keep a record in the thread",
-          "Show bb's answer shortcuts and respond to its answer, submit, switch, and cancel keys",
+          "Show aina's answer shortcuts and respond to its answer, submit, switch, and cancel keys",
           "Dictate editable answers and wait for voice input before navigating or submitting",
         ],
         reference: [
@@ -583,9 +583,9 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Add a row to a thread's Info tab details, or a section below them. With this, a plugin can:",
         bullets: [
           "Show plugin state for the thread beside Project, Environment, Branch, and Pull request",
-          'List related items in a section with bb\'s heading, count, collapse, and "N more" list',
-          "Sit among bb's own rows and sections, which use the same slots and hooks",
-          "Show the whole Info body, bb's rows and yours, in a tab of your own",
+          'List related items in a section with aina\'s heading, count, collapse, and "N more" list',
+          "Sit among aina's own rows and sections, which use the same slots and hooks",
+          "Show the whole Info body, aina's rows and yours, in a tab of your own",
         ],
         apiSymbols: [
           "experimental_ThreadInfo",
@@ -618,11 +618,11 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         id: "code-renderers",
         title: "Code & diff renderers",
         summary:
-          "Replace bb's code or diff viewer everywhere it appears. With this, a plugin can:",
+          "Replace aina's code or diff viewer everywhere it appears. With this, a plugin can:",
         bullets: [
           "Restyle file previews, timeline diffs, and plugin pages in one place",
           "Replace code and diffs independently",
-          "Hand any render back to bb, which also takes over if the plugin crashes",
+          "Hand any render back to aina, which also takes over if the plugin crashes",
         ],
         apiSymbols: [
           "PluginSourceCodeRendererRegistration",
@@ -665,8 +665,8 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         reference: [
           "Register tabs with app.slots.experimental_tab({ id, title, icon, tooltip?, layout?, context, availability, useVisible?, component }). context is { kind: 'thread' } or { kind: 'nav-panel', panelId }. Thread tabs and their useVisible receive threadId and environment ({ id } | null, taken from the thread and null only without one) and read anything else about the environment themselves; navigation-page tabs receive subPath. Core Info and the Git plugin's Diff use thread + fixed registrations. tooltip defaults to title; layout is padded (default) or flush.",
           "availability: 'fixed' creates one pinned, non-closable destination per owner and tab id. availability: 'action' adds a launcher for closable instances; only actions accept run, default params and persisted instance params. Identical params focus the existing instance; different params open siblings. useVisible controls the fixed tab or launcher, never existing action instances. Hooks and components run in plugin scope with crash isolation.",
-          "Open, toggle and close through the surface's panel controller: experimental_useAppPanel() in components, or ctx.panel in commands, thread actions, message actions, New-thread panel actions and action tabs' run. openTab({ tab: { id, context, availability }, target?, params?, title? }) takes a session-only target for fixed tabs (validated by the tab's experimental_target and read with experimental_useFixedTabTarget, on thread and navigation-page fixed tabs) and persisted params plus a title for action tabs. toggleTab closes the side panel when that tab is showing, otherwise opens it; close() closes the side panel. Unknown, hidden or wrong-context destinations return false. bb's panel toggle, Info and tab-strip controls and the Git plugin's Mod+D command use the same controller.",
-          "List every open tab, bb's and other plugins', with experimental_usePanelTabs(): { open, selectedKey, tabs } in the tab strip's order, each { key, title, status, closable, detail } where detail is info, file (with its live file target), browser, terminal, new-tab, plugin (with its tab reference and params) or plugin-details. getTabs() on the panel controller reads the same list once for commands and other non-component code; selectTab(key) and closeTab(key) run the strip's own select and close; experimental_PanelTabIcon draws a tab's icon. The strip, the phone pager and these calls share one list on the thread view, plugin pages, the New thread screen and the Plugins browse page.",
+          "Open, toggle and close through the surface's panel controller: experimental_useAppPanel() in components, or ctx.panel in commands, thread actions, message actions, New-thread panel actions and action tabs' run. openTab({ tab: { id, context, availability }, target?, params?, title? }) takes a session-only target for fixed tabs (validated by the tab's experimental_target and read with experimental_useFixedTabTarget, on thread and navigation-page fixed tabs) and persisted params plus a title for action tabs. toggleTab closes the side panel when that tab is showing, otherwise opens it; close() closes the side panel. Unknown, hidden or wrong-context destinations return false. aina's panel toggle, Info and tab-strip controls and the Git plugin's Mod+D command use the same controller.",
+          "List every open tab, aina's and other plugins', with experimental_usePanelTabs(): { open, selectedKey, tabs } in the tab strip's order, each { key, title, status, closable, detail } where detail is info, file (with its live file target), browser, terminal, new-tab, plugin (with its tab reference and params) or plugin-details. getTabs() on the panel controller reads the same list once for commands and other non-component code; selectTab(key) and closeTab(key) run the strip's own select and close; experimental_PanelTabIcon draws a tab's icon. The strip, the phone pager and these calls share one list on the thread view, plugin pages, the New thread screen and the Plugins browse page.",
           "experimental_useTabVisible() is true while the tab is selected and the side panel is open, and false while the panel is closed, suppressed or showing another tab. A closed panel keeps its tab mounted, so pause reads that only feed the tab while it is false.",
           "Identity and order survive hiding, disabling and reload. Thread fixed tabs persist as { id, kind: 'plugin-fixed', pluginId, tabId }; navigation-page fixed tabs and action instances keep their existing storage identities. SDK threads.tabs.get/update and CLI bb thread tabs show/set support thread tab entries with revision checks. Selection stays client-local. See the authoring skill's Tab API migration section for upgrading source registrations.",
         ],
@@ -711,7 +711,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Use lowercase alphanumeric extension names with single `_` or `-` separators between segments",
           "Claim files by whole name or `*` pattern, such as `Dockerfile` or `.env.*`",
           "Jump to the linked lines when someone opens a file reference",
-          "Hand individual files back to bb's built-in preview",
+          "Hand individual files back to aina's built-in preview",
         ],
         apiSymbols: [
           "PluginFileOpenerRegistration",
@@ -725,7 +725,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         id: "app-overlay",
         title: "App-wide overlays",
         summary:
-          "Add a floating widget that stays on screen across bb. With this, a plugin can:",
+          "Add a floating widget that stays on screen across aina. With this, a plugin can:",
         bullets: [
           "Show persistent UI, such as a timer or a status badge, on every page",
           "Control its own position and visibility",
@@ -742,7 +742,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         id: "content-scripts",
         title: "App-wide scripts",
         summary:
-          "Run code in every bb window, without a UI of its own. With this, a plugin can:",
+          "Run code in every aina window, without a UI of its own. With this, a plugin can:",
         bullets: [
           "Add app-wide behavior, such as a keyboard shortcut",
           "Set a [thread row status](thread-row-status) on any thread",
@@ -761,18 +761,18 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
     title: "Command palette",
     fixtureKind: "spatial",
     blurb:
-      "bb's searchable command menu. A plugin can add actions that match, rank, and run alongside bb's own commands.",
+      "aina's searchable command menu. A plugin can add actions that match, rank, and run alongside aina's own commands.",
     surfaces: [
       {
         id: "command-palette-actions",
         title: "Command palette actions",
         summary:
-          "Add commands to bb's command palette. With this, a plugin can:",
+          "Add commands to aina's command palette. With this, a plugin can:",
         bullets: [
           "Run actions from the palette or a shortcut, and label the plugin's buttons with it",
           "Suggest a rebindable default shortcut, even a single key that works only on the plugin's page",
           "Show a command only when the current thread or project fits",
-          "Open a plugin panel, call bb's SDK, or navigate from the focused screen",
+          "Open a plugin panel, call aina's SDK, or navigate from the focused screen",
         ],
         apiSymbols: [
           "PluginAppBuilder.commands",
@@ -801,11 +801,11 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         id: "composer-replacement",
         title: "The composer box",
         summary:
-          "Replace the prompt box with one your plugin draws, everywhere bb shows a composer. With this, a plugin can:",
+          "Replace the prompt box with one your plugin draws, everywhere aina shows a composer. With this, a plugin can:",
         bullets: [
           "Bring its own editor, from a plain textarea to a code editor",
           "Search mentions, run commands, and keep pills, attachments, history and voice input",
-          "Place bb's model and mode controls, and show where a handoff or reply sends",
+          "Place aina's model and mode controls, and show where a handoff or reply sends",
           "Keep other plugins' actions, popups and menu entries working inside it",
         ],
         apiSymbols: [
@@ -856,7 +856,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Warn or inform before someone sends, such as a rate limit or a retry",
           "Show only on new threads, open threads, or queued messages",
           "Add a segment to an open thread's context row, with details below it",
-          "Draw a collapsible card like bb's Plan card, with a dismiss button",
+          "Draw a collapsible card like aina's Plan card, with a dismiss button",
         ],
         apiSymbols: [
           "ComposerCustomization",
@@ -955,15 +955,15 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "ExperimentalComposerActionContext",
           "ComposerSubmitOptions",
         ],
-        firstParty: ["Automations", "BB guide", "Drafts", "Send later"],
+        firstParty: ["Automations", "aina guide", "Drafts", "Send later"],
       },
       {
         id: "provider-picker",
         title: "Agent providers",
         summary:
-          "Provide an agent people can pick in bb's model picker. With this, a plugin can:",
+          "Provide an agent people can pick in aina's model picker. With this, a plugin can:",
         bullets: [
-          "Bring a CLI agent into bb with its own bridge, models and icon",
+          "Bring a CLI agent into aina with its own bridge, models and icon",
           "Report context usage, service tiers, and install status",
           "Resolve host-specific options and refresh model catalogs when external identities change",
           "Distinguish unknown reasoning from confirmed models with no selectable levels",
@@ -1037,12 +1037,12 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
     title: "Home page",
     fixtureKind: "spatial",
     blurb:
-      "The screen bb opens on, holding the new-thread composer and a side panel. A plugin can add a section below the composer, and an action in that panel that opens its own tab.",
+      "The screen aina opens on, holding the new-thread composer and a side panel. A plugin can add a section below the composer, and an action in that panel that opens its own tab.",
     surfaces: [
       {
         id: "homepage-section",
         title: "Home-screen sections",
-        summary: "Add a section to bb's home page. With this, a plugin can:",
+        summary: "Add a section to aina's home page. With this, a plugin can:",
         bullets: [
           "Show shortcuts, pinned work, or recent activity before any thread exists",
           "Span the full width below the composer on desktop",
@@ -1075,7 +1075,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
     title: "Plugin settings page",
     fixtureKind: "spatial",
     blurb:
-      "The settings page bb creates for every installed plugin. A plugin can declare fields for bb to render and add its own section below them.",
+      "The settings page aina creates for every installed plugin. A plugin can declare fields for aina to render and add its own section below them.",
     surfaces: [
       {
         id: "declarative-settings",
@@ -1099,7 +1099,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         firstParty: [
           "ACP providers",
           "bb connect",
-          "BB guide",
+          "aina guide",
           "Claude Code provider",
           "Codex provider",
           "Custom instructions",
@@ -1117,8 +1117,8 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Add your own section to the plugin's settings page. With this, a plugin can:",
         bullets: [
           "Show anything that isn't a form field, such as a connect-account button",
-          "Sit below the [generated fields](declarative-settings) under a heading bb renders",
-          "Open this page, or a bb settings section, from a command or a link",
+          "Sit below the [generated fields](declarative-settings) under a heading aina renders",
+          "Open this page, or an aina settings section, from a command or a link",
         ],
         apiSymbols: [
           "BbNavigate.experimental_toSettings",
@@ -1148,7 +1148,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
     title: "Plugin page",
     fixtureKind: "spatial",
     blurb:
-      "The page bb shows for an installed plugin under Plugins: what it is, what it registers, and whether it is healthy. A plugin can report that it needs configuring, and bb says so at the top of this page.",
+      "The page aina shows for an installed plugin under Plugins: what it is, what it registers, and whether it is healthy. A plugin can report that it needs configuring, and aina says so at the top of this page.",
     surfaces: [
       {
         id: "plugin-status",
@@ -1171,7 +1171,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         id: "plugin-management",
         title: "Installed plugin management",
         summary:
-          "Use bb's management page for an installed plugin. With this, a plugin can:",
+          "Use aina's management page for an installed plugin. With this, a plugin can:",
         bullets: [
           "Open the selected installation from a catalog entry or command",
           "Let people inspect its status and manage it with the same controls as the installed list",
@@ -1277,7 +1277,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         summary:
           "Add tools, skills, and instructions to every agent session. With this, a plugin can:",
         bullets: [
-          "Give agents native tools that work like bb's built-in ones",
+          "Give agents native tools that work like aina's built-in ones",
           "Choose per thread which tools and skills are available",
           "Add instructions to the system prompt when a session starts",
         ],
@@ -1296,7 +1296,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "bb account",
           "bb cloud AI",
           "bb connect",
-          "BB guide",
+          "aina guide",
           "Browser Automation",
           "Claude Code provider",
           "Codex provider",
@@ -1320,7 +1320,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         tagline: "Supervised services and cron schedules",
         title: "Background work",
         summary:
-          "Run code on the bb server when no window is open. With this, a plugin can:",
+          "Run code on the aina server when no window is open. With this, a plugin can:",
         bullets: [
           "Keep services running, with automatic restarts after a failure",
           "Run jobs on a cron schedule",
@@ -1361,7 +1361,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Data retains successful values and shared predictions during refresh errors. Plain reads start undefined; keyed reads expose loaded rows, initially an empty record, through select",
           "isLoading means an enabled read is fetching never-loaded data, including missing requested keys. isFetching includes background attempts; keyed views share their method's activity",
           "error is an experimental_PluginRpcCallError or null. Success clears it; retrying a first load clears its previous error while loading. refetch forces a read, waits through retries, and records failures in error without rejecting. Keyed reads also have refetchKeys(keys), which reads only those keys again and keeps every other row",
-          "Reads stay fresh for two seconds without polling. Focus does not refetch while BB's realtime connection is healthy; while disconnected, focus/browser-online events recheck stale active reads. BB reconnect invalidates all plugin reads. Page hiding cancels active attempts and resume restarts those cancelled reads",
+          "Reads stay fresh for two seconds without polling. Focus does not refetch while aina's realtime connection is healthy; while disconnected, focus/browser-online events recheck stale active reads. aina reconnect invalidates all plugin reads. Page hiding cancels active attempts and resume restarts those cancelled reads",
           "Invalidations refresh immediately. Network/abort failures retry twice at 250 ms, HTTP failures never retry, and writes never retry automatically. Tags are plain strings: reads declare them with tags or keyTags, and the server marks them stale with bb.rpc.experimental_invalidate where the data changes, so writes from the app, the CLI, agent tools and background work each refresh matching reads once",
           "mutate, isPending and pendingInputs settle at write acknowledgement; matched reads refresh in the background. Shared predictions stay until confirmed reads arrive, or roll back on write failure",
           "Optimistic updaters must be pure and replayable; generate IDs and timestamps before mutate",
@@ -1500,7 +1500,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         tagline: "Keep a copy before a thread is removed",
         title: "Delete finalize hook",
         summary:
-          "Run a check before bb removes a deleted thread's history from its database. With this, a plugin can:",
+          "Run a check before aina removes a deleted thread's history from its database. With this, a plugin can:",
         bullets: [
           "Export the thread to its own storage while it can no longer change",
           "Hold the removal until the copy is written",
@@ -1577,7 +1577,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         tagline: "Create and own execution machines",
         title: "Machine providers",
         summary:
-          "Provide machines that bb creates and manages, such as cloud sandboxes. With this, a plugin can:",
+          "Provide machines that aina creates and manages, such as cloud sandboxes. With this, a plugin can:",
         bullets: [
           "Create, suspend, resume, and remove machines on demand",
           "Pair them with an [environment provider](environment-providers) for one-step threads",
@@ -1623,12 +1623,12 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         tagline: "Connect machines to their server",
         title: "Machine server access",
         summary:
-          "Provide a route machines and apps use to reach their bb server. With this, a plugin can:",
+          "Provide a route machines and apps use to reach their aina server. With this, a plugin can:",
         bullets: [
           "Give new machines what they need to enroll, such as a tunnel URL",
           "Add a route, ranked by its kind, that machines switch to when it answers",
           "Appear as a route in Settings → Machines and `bb server access`",
-          "Run a gate in front of bb and tell the server who it let in",
+          "Run a gate in front of aina and tell the server who it let in",
         ],
         apiSymbols: [
           "PluginServerAccess",
@@ -1695,14 +1695,14 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
       {
         id: "provider-bridges",
         title: "Provider bridges",
-        tagline: "Bring any agent's runtime into bb",
+        tagline: "Bring any agent's runtime into aina",
         summary:
           "Run an agent's sessions through a bridge your plugin ships to each machine. With this, a plugin can:",
         bullets: [
-          "Translate an agent CLI or SDK into bb's timeline, tool calls, approvals, and usage",
+          "Translate an agent CLI or SDK into aina's timeline, tool calls, approvals, and usage",
           "Run any Agent Client Protocol agent through the bundled ACP bridge, with no bridge code",
           "Show native skills, commands, and plugins; validate selections with the shared skills index",
-          "Test it against bb's conformance suite and recorded sessions, without a running bb",
+          "Test it against aina's conformance suite and recorded sessions, without a running aina",
         ],
         reference: [
           "Forward an MCP server's elicitation with experimental_normalizeMcpElicitation, which builds the form, link, or unsupported-request payload the registry's mcp-elicitation-form renders, then turn the user's answer into the MCP result with experimental_buildMcpElicitationResult. It rejects answers that break the form's rules.",
@@ -1816,11 +1816,11 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         tagline: "Namespaced KV plus your own SQLite",
         title: "Storage",
         summary:
-          "Use storage on the bb server that only your plugin can see. With this, a plugin can:",
+          "Use storage on the aina server that only your plugin can see. With this, a plugin can:",
         bullets: [
           "Keep small values such as flags and cursors in a key-value store",
           "Get its own SQLite database with migrations",
-          "Keep its own files in a directory bb snapshots on update and deletes on uninstall",
+          "Keep its own files in a directory aina snapshots on update and deletes on uninstall",
           "Keep internal credentials out of settings",
         ],
         apiSymbols: ["PluginStorage"],
@@ -1855,11 +1855,11 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         bullets: [
           "Read and write picks through the synced UI preferences that Settings and the CLI use",
           "Pin itself on install, and leave a pick the user made alone",
-          "Count on the same rule that bb's own bundled views follow",
+          "Count on the same rule that aina's own bundled views follow",
         ],
         reference: [
           "Exclusive slots. The composer, thread list, sidebar navigation, diff renderer, source code renderer and thread header title and thread outline each show one plugin. File openers (per extension or file name), code fence renderers (per language) and message directives (per name) show one plugin per key. Which one wins is a user setting, stored as a synced UI preference whose value is <pluginId>/<registrationId>, __automatic__ or __builtin__: composer.provider, sidebar.threadListProvider, sidebar.navigationProvider, diff.provider, sourceCode.provider, threadHeader.titleProvider, threadRail.outlineProvider, and the maps fileOpener.byExtension, fileOpener.byFilename, codeFence.byLanguage and messageDirective.byName, where a missing key means Automatic",
-          "The user's pick wins while that plugin is installed and enabled. Otherwise Automatic picks the first plugin the user installed (by plugin id), then bb's own (bundled or from bb's official marketplace), then bb's built-in view. bb's own plugins go through the same rule. While plugins are still loading, a surface whose picked plugin has not arrived yet waits for it instead of drawing another one",
+          "The user's pick wins while that plugin is installed and enabled. Otherwise Automatic picks the first plugin the user installed (by plugin id), then aina's own (bundled or from aina's official marketplace), then aina's built-in view. aina's own plugins go through the same rule. While plugins are still loading, a surface whose picked plugin has not arrived yet waits for it instead of drawing another one",
           "A message directive claimed by more than one plugin has no automatic winner. It shows a plugin picker in the message, with the directive text, until the user picks",
           "Users change picks in Settings → Appearance (its Markdown section for code blocks and directives), Settings → Files → File openers, or with bb settings ui set <key> <value>. Your plugin may write a pick through sdk.system.uiPreferences.set, for example on install or when the user turns your view on. The user can change it back at any time. Do not overwrite a pick the user made",
           "Write only when the current value is __automatic__ (or the key is missing from a map) or the user asked for it. Pass expectedRevision. Treat a key missing from list() as unavailable rather than reading .revision off it",
@@ -1872,7 +1872,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         tagline: "Create threads and projects from plugin code",
         title: "The bb SDK",
         summary:
-          "Use bb's own API from plugin server code. With this, a plugin can:",
+          "Use aina's own API from plugin server code. With this, a plugin can:",
         bullets: [
           "Create threads attributed to the plugin, send messages, and manage projects and machines",
           "Search a thread's messages with counts, highlighted snippets, and pagination",
@@ -1886,7 +1886,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Join relative paths, obtain dirname/basename, derive a slash-separated relative path within a root, and create case-insensitive Windows comparison keys with the experimental host-path helpers; invalid absolute inputs return null",
           "Check lexical containment separately with experimental_isHostPathWithin({ rootPath, candidatePath }): resolution allows .. escapes, and neither helper resolves symlinks",
           "Cap text with experimental_sliceUtf16Head(value, maxChars) from @get-bb/plugin-sdk, @get-bb/plugin-sdk/app or @get-bb/plugin-sdk/host (and experimental_sliceUtf16Tail from @get-bb/plugin-sdk/host) so a cut never leaves half an emoji, which strict agent providers such as Codex reject",
-          "Filter and rank picker options with bb's own fuzzy search, experimental_searchPickerOptions({ options, query, getLabel, getAliases }) from @get-bb/plugin-sdk/app",
+          "Filter and rank picker options with aina's own fuzzy search, experimental_searchPickerOptions({ options, query, getLabel, getAliases }) from @get-bb/plugin-sdk/app",
           "Read a removed machine's name with sdk.hosts.get({ hostId, includeRemoved: true }), which returns it disconnected instead of failing with 404",
           "Narrow a rejected bb.sdk call with error instanceof experimental_BbHttpError from @get-bb/plugin-sdk, then read status, code (the server's error code or null) and body; it matches errors thrown by the host's copy of the SDK",
         ],
@@ -1993,7 +1993,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         title: "Desktop browser control",
         tagline: "Use your automation tool on BB-owned tabs",
         summary:
-          "Use bb's desktop browser tabs from plugin code. With this, a plugin can:",
+          "Use aina's desktop browser tabs from plugin code. With this, a plugin can:",
         bullets: [
           "Open signed-in tabs that belong to a thread",
           "Give an automation tool private control of a tab",
@@ -2013,10 +2013,10 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
       },
       {
         id: "ai-services",
-        tagline: "Write bb's titles, commit messages, and transcripts",
+        tagline: "Write aina's titles, commit messages, and transcripts",
         title: "AI services",
         summary:
-          "Provide the models that write bb's titles, commit messages, and transcripts. With this, a plugin can:",
+          "Provide the models that write aina's titles, commit messages, and transcripts. With this, a plugin can:",
         bullets: [
           "Write thread titles and commit messages with any model",
           "Transcribe voice input from the microphone button",
@@ -2032,15 +2032,15 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
       },
       {
         id: "host-components",
-        tagline: "Embed bb's chat and prompt box",
+        tagline: "Embed aina's chat and prompt box",
         title: "Host components",
         summary:
-          "Use bb's own chat, prompt box, and pickers inside plugin pages. With this, a plugin can:",
+          "Use aina's own chat, prompt box, and pickers inside plugin pages. With this, a plugin can:",
         bullets: [
           "Embed a thread, a prompt box for new or existing threads, or a voice textarea",
           "Render Markdown with images from a skill folder, or show code, diffs, and file links",
           "Open app links with device approval, remember allowed apps, and revoke approvals in Settings",
-          "Add or override app icons while matching bb's styling",
+          "Add or override app icons while matching aina's styling",
         ],
         apiSymbols: [
           "experimental_getApplicationLinkApprovals",
@@ -2124,14 +2124,14 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Use separate chunks for surfaces that are not on screen at startup. With this, a plugin can:",
         bullets: [
           "Register settings sections, panels, tabs and dialogs whose code downloads after startup",
-          "Open them later in their first frame, because bb loads lazy chunks once startup settles",
+          "Open them later in their first frame, because aina loads lazy chunks once startup settles",
           "Stack lazy Info rows, context card rows and rail items in order as their code arrives",
           "Keep a failed chunk to its own slot, which crashes like any render error",
         ],
         reference: [
           "experimental_lazy(() => import('./Panel.js')) returns a component to pass straight to a slot's component field. load resolves to { default: Component }, as for React.lazy; call it once at module scope.",
-          "Every dynamic import() becomes a chunk in dist/chunks/, served under the bundle's content hash. A bundle with chunks has artifactFormatVersion 2, which older bb versions refuse.",
-          "Hosts that stack entries reveal one only after the entries above it are ready, holding the rest for at most 3 seconds behind a slow entry, which then appears in its place when it loads; a page waits for the lazy parts of the plugin that owns it. bb's own core contributions use the same helper.",
+          "Every dynamic import() becomes a chunk in dist/chunks/, served under the bundle's content hash. A bundle with chunks has artifactFormatVersion 2, which older aina versions refuse.",
+          "Hosts that stack entries reveal one only after the entries above it are ready, holding the rest for at most 3 seconds behind a slow entry, which then appears in its place when it loads; a page waits for the lazy parts of the plugin that owns it. aina's own core contributions use the same helper.",
         ],
         apiSymbols: ["experimental_lazy", "ExperimentalLazyComponent"],
         firstParty: [
@@ -2144,12 +2144,12 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
       },
       {
         id: "testing",
-        tagline: "Unit-test every surface without a running bb",
+        tagline: "Unit-test every surface without a running aina",
         title: "Testing harnesses",
         summary:
-          "Use test harnesses that run without bb. With this, a plugin can:",
+          "Use test harnesses that run without aina. With this, a plugin can:",
         bullets: [
-          "Test server code against an in-process fake bb server",
+          "Test server code against an in-process fake aina server",
           "Render UI slots under vitest",
           "Drive host workers without a machine",
         ],
@@ -2192,7 +2192,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "bb account",
           "bb cloud AI",
           "bb connect",
-          "BB guide",
+          "aina guide",
           "Browser Automation",
           "Claude Code provider",
           "Codex provider",

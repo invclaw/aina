@@ -161,7 +161,7 @@ export function SignInCard({
         <p className="font-medium text-foreground">{title}</p>
         <p className="text-muted-foreground">
           {payload.reason === null ? "" : `${payload.reason} `}
-          bb keeps the token; the agent never sees it.
+          aina keeps the token; the agent never sees it.
         </p>
       </div>
 
@@ -183,7 +183,7 @@ export function SignInCard({
               className="underline underline-offset-2"
               onClick={() => setPasting((value) => !value)}
             >
-              It did not come back to bb
+              It did not come back to aina
             </button>
           </p>
           {pasting ? (

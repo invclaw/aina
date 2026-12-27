@@ -25,7 +25,7 @@ export const threadListI18n = experimental_createPluginI18n({
     removeSectionConfirm: "Remove section",
     removeProjectTitle: "Remove {name}?",
     removeProjectDesc:
-      "The project and its threads are removed from bb. This cannot be undone.",
+      "The project and its threads are removed from aina. This cannot be undone.",
     removeProjectConfirm: "Remove project",
     loadMoreThreads: "Load more threads",
     loadMoreArchivedThreads: "Load more archived threads",

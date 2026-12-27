@@ -70,7 +70,7 @@ describe("Codex credential import", () => {
     );
     for (const file of [missing, broken, invalid]) {
       await expect(importCodexCredentials(file)).rejects.toThrow(
-        "Codex OAuth credentials were not found or usable at the specified auth file on the bb server host.",
+        "Codex OAuth credentials were not found or usable at the specified auth file on the aina server host.",
       );
     }
   });

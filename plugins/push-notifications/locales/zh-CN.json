@@ -10,7 +10,7 @@
     },
     "webEnabled": {
       "label": "网页端通知",
-      "description": "在浏览器打开 bb 时显示系统通知（需在各浏览器授予通知权限）。"
+      "description": "在浏览器打开 aina 时显示系统通知（需在各浏览器授予通知权限）。"
     },
     "desktopEnabled": {
       "label": "桌面端通知",
@@ -18,7 +18,7 @@
     },
     "activeDeviceFirst": {
       "label": "优先通知当前正在使用的设备",
-      "description": "当你正在手机、浏览器或桌面端使用 bb 时，优先立即通知该类设备；若 90 秒后仍未读再通知其他设备。"
+      "description": "当你正在手机、浏览器或桌面端使用 aina 时，优先立即通知该类设备；若 90 秒后仍未读再通知其他设备。"
     },
     "defaultLevel": {
       "label": "默认通知级别",

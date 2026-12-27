@@ -165,7 +165,7 @@ function buildWorkBuddyAskUserQuestionPlan(
     return {
       kind: "invalid",
       toolCallId,
-      detail: `bb shows at most ${USER_QUESTION_MAX_QUESTIONS} questions and this request has ${parsed.data.questions.length}`,
+      detail: `aina shows at most ${USER_QUESTION_MAX_QUESTIONS} questions and this request has ${parsed.data.questions.length}`,
       ...(cancel === undefined ? {} : { cancel }),
     };
   }
@@ -193,7 +193,7 @@ function buildWorkBuddyAskUserQuestionPlan(
       return {
         kind: "invalid",
         toolCallId,
-        detail: `bb shows at most ${USER_QUESTION_MAX_OPTIONS} options per question and "${id}" has ${options.length}`,
+        detail: `aina shows at most ${USER_QUESTION_MAX_OPTIONS} options per question and "${id}" has ${options.length}`,
         ...(cancel === undefined ? {} : { cancel }),
       };
     }

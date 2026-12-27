@@ -40,7 +40,7 @@ export type CliRunner = (
 export class CliUnavailableError extends Error {
   constructor() {
     super(
-      "The bb CLI could not be found on the bb server's machine, so MCP calls cannot run commands.",
+      "The bb CLI could not be found on the aina server's machine, so MCP calls cannot run commands.",
     );
     this.name = "CliUnavailableError";
   }

@@ -39,7 +39,7 @@ export const accountStatusSchema = z.discriminatedUnion("state", [
       state: z
         .literal("profile-pending")
         .describe(
-          "bb holds a server credential but hasn't loaded its account yet; it keeps retrying",
+          "aina holds a server credential but hasn't loaded its account yet; it keeps retrying",
         ),
       revision: z.number().int().nonnegative(),
       account: z.null(),

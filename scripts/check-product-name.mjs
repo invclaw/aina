@@ -20,7 +20,25 @@ const EXCLUDED_ROOTS = [
   "packages/domain/src/thread-name-tags.ts",
   "packages/domain/src/code-themes/",
   "packages/domain/src/queued-message.ts",
+  "plugins/agent-annotations/page-script.ts",
+  "plugins/bb-guide/introduction.ts",
+  "plugins/bb-harness/src/",
+  "plugins/github-star/",
+  "plugins/mcp-gateway/src/agent-tools.ts",
+  "plugins/mcp-gateway/src/engine/",
+  "plugins/mcp-gateway/src/manage-tools.ts",
+  "plugins/mcp/src/mcp-handler.ts",
+  "plugins/mcp/src/policy.ts",
+  "plugins/mcp/src/sandbox.ts",
+  "plugins/provider-claude-code/src/bridge/",
+  "plugins/provider-codex/src/bridge/",
+  "plugins/tasks/attachments/",
+  "plugins/tasks/delegate/",
+  "plugins/workflows/src/server.ts",
+  "plugins/workflows/src/service.ts",
 ];
+
+const PLUGIN_MANIFEST = /^plugins\/[^/]+\/package\.json$/u;
 
 const SCOPES = [
   /^apps\/app\/src\/.*\.(?:tsx?|json)$/u,
@@ -29,9 +47,13 @@ const SCOPES = [
   /^apps\/cli\/src\/.*\.ts$/u,
   /^packages\/templates\/src\/templates\/bb-guide-[a-z-]+\.md$/u,
   /^docs\/(?:configuration|multiple-devices|platform-support|worktrees)\.md$/u,
+  /^plugins\/[^/]+\/(?!skills\/).*\.tsx?$/u,
+  /^plugins\/[^/]+\/(?:src\/)?locales\/[^/]+\.json$/u,
 ];
 
 export function inScope(rel) {
+  if (PLUGIN_MANIFEST.test(rel))
+    return !EXCLUDED_ROOTS.some((root) => rel.startsWith(root));
   return (
     !EXCLUDED.test(rel) &&
     !/(^|\/)(?:package|tsconfig[^/]*)\.json$/u.test(rel) &&
@@ -43,9 +65,22 @@ export function inScope(rel) {
 const TOKEN = /(?<![\w@/.$#~`:<[-])(?:bb|BB)(?![\w@/:=\]-]|\.\w)/gu;
 
 const KEPT_NAME =
-  /^\s+(?:[Cc]onnect|account|cloud|harness|(?:machine )?CLI|SDK|plugin SDK|[Dd]esktop|mobile|app|beta|Nightly|Community|registry|host[- ]daemon|invocations?)\b|^\s+command\b(?!s)|^\s*(?:桌面|移动|移動|行動|测试计划|測試計畫|远程连接|遠端連線)/u;
+  /^\s+(?:[Cc]onnect|account|cloud|harness|(?:machine )?CLI|SDK|plugin SDK|[Dd]esktop|mobile|app|beta|Nightly|Community|registry|host[- ]daemon|invocations?)\b|^\s+command\b(?!s)|^\s+App\b|^\s*(?:帳號|账号|帐号|雲端|云端|桌面|移动|移動|行動|测试计划|測試計畫|远程连接|遠端連線)/u;
+
+const PLUGIN_COMMANDS = [
+  "acp",
+  "antigravity",
+  "automation",
+  "hello",
+  "modal",
+  "pool",
+  "prompts",
+  "secret",
+  "storage",
+];
 
 const NOUN_COMMANDS = new Set([
+  "automation",
   "browser",
   "commands",
   "environment",
@@ -66,6 +101,8 @@ const COMMAND_CONTEXT =
 
 const SETTINGS_OR_COMMAND = /→ \w+ and\s+$/u;
 const CHINESE_COMMAND_CONTEXT = /(?:通过|透過)\s*$/u;
+
+const NAMED_COMMAND = /^\s+(?:machine install|[a-z-]+(?: [a-z-]+)? command)\b/u;
 
 function isCommand(before, after, kind, commands) {
   if (/["'|]\s*$/u.test(before) || /^\s+\.\.\./u.test(after)) return true;
@@ -96,11 +133,16 @@ export function rewriteText(text, kind, commands) {
     const before = text.slice(0, offset);
     const after = text.slice(offset + token.length);
     if (KEPT_NAME.test(after)) return token;
+    if (kind === "head" && after === ".") return token;
     if (/\b(?:requires|upstream)\s+$/u.test(before)) return token;
     if (/\b(?:a|another)\s+$/iu.test(before) && /^\s+at\b/u.test(after))
       return token;
     if (/^\)\s*=>/u.test(after)) return token;
-    if (isCommand(before, after, kind, commands)) return token;
+    const afterArticle = /\b(?:an?|another|this)\s+$/iu.test(before);
+    if (token === "bb" && afterArticle && NAMED_COMMAND.test(after))
+      return token;
+    const isNoun = token === "BB" || afterArticle;
+    if (!isNoun && isCommand(before, after, kind, commands)) return token;
     if (kind === "head" && after.trim() === "" && after !== "") {
       if (before.trim() === "" || COMMAND_CONTEXT.test(before)) return token;
     }
@@ -139,6 +181,16 @@ function isIdentifierPosition(node) {
 }
 
 export function segments(rel, text) {
+  if (PLUGIN_MANIFEST.test(rel)) {
+    return [
+      ...text.matchAll(
+        /"(?:description|displayName|label|title)":\s*"((?:[^"\\]|\\.)*)"/gu,
+      ),
+    ].map((match) => {
+      const end = match.index + match[0].length - 1;
+      return { start: end - match[1].length, end, kind: "text" };
+    });
+  }
   if (rel.endsWith(".json")) {
     return [...text.matchAll(/:\s*"((?:[^"\\]|\\.)*)"/gu)].map((match) => {
       const end = match.index + match[0].length - 1;
@@ -227,7 +279,7 @@ export function rewriteFile(rel, text, commands) {
 }
 
 export function collectCommands(files) {
-  const commands = new Set();
+  const commands = new Set(PLUGIN_COMMANDS);
   for (const [rel, text] of files) {
     if (EXCLUDED.test(rel)) continue;
     if (rel.startsWith("apps/cli/src/"))

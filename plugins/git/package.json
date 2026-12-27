@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-bb--git",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Git status, changed files and the Diff tab for each environment",

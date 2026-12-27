@@ -99,11 +99,11 @@ Skills (.bb/skills/):
 
   Use the skill-creator skill to author and iterate on skills.
 
-BB guide plugin:
+aina guide plugin:
 
-  The enabled-by-default BB guide plugin owns the aina introduction and the
+  The enabled-by-default aina guide plugin owns the aina introduction and the
   bb-cli, bb-plugin-authoring, skill-creator, and publish-a-plugin skills. Settings → Installed
-  plugins → BB guide exposes introduction, a master skills switch, and one
+  plugins → aina guide exposes introduction, a master skills switch, and one
   switch per skill. All default to true. Use:
 
     bb plugin config bb-guide set introduction false

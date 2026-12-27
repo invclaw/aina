@@ -6,9 +6,9 @@ export const connectI18n = experimental_createPluginI18n({
     pairingCode: "Pairing code",
     pair: "Pair",
     setupGuideDescription:
-      "A private web address for your bb server, like me.getbb.app, to use bb from any browser or your phone. Your projects and files stay on your machines.",
+      "A private web address for your aina server, like me.getbb.app, to use aina from any browser or your phone. Your projects and files stay on your machines.",
     haveTheApp: "I have the app",
-    installQrAlt: "QR code to install bb on {label}",
+    installQrAlt: "QR code to install aina on {label}",
     scanWithPhoneCamera: "Scan with your phone's camera.",
     installLinkCopied: "Install link copied",
     copyInstallLink: "Copy install link",

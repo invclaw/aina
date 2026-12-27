@@ -215,8 +215,8 @@ function MachineScan({
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        bb copies the definition only. Nothing runs and no token is copied. Your
-        agents' own settings stay as they are.
+        aina copies the definition only. Nothing runs and no token is copied.
+        Your agents' own settings stay as they are.
       </p>
       {error && scan && <p role="alert">{error}</p>}
       <div className="flex justify-end gap-2">

@@ -260,7 +260,7 @@ function capped(response: Response): Response {
           controller.error(
             new SignInError(
               "unsafe_server",
-              "the authorization server sent more than bb accepts",
+              "the authorization server sent more than aina accepts",
             ),
           );
           return;
@@ -309,13 +309,13 @@ export function createAddressGuard(input: {
     if (url.protocol !== "https:" && url.protocol !== "http:") {
       throw new SignInError(
         "unsafe_server",
-        `bb does not open ${url.protocol} addresses`,
+        `aina does not open ${url.protocol} addresses`,
       );
     }
     if (url.username !== "" || url.password !== "") {
       throw new SignInError(
         "unsafe_server",
-        "bb does not open addresses that carry credentials",
+        "aina does not open addresses that carry credentials",
       );
     }
     serverKind ??= addressKind(
@@ -332,7 +332,7 @@ export function createAddressGuard(input: {
     ) {
       throw new SignInError(
         "unsafe_server",
-        `the server points bb at ${url.host}, which is not a public address`,
+        `the server points aina at ${url.host}, which is not a public address`,
       );
     }
     return target;
@@ -341,7 +341,7 @@ export function createAddressGuard(input: {
     if (url.protocol === "http:" && target.kind === "public") {
       throw new SignInError(
         "unsafe_server",
-        `the server points bb at ${url.origin}, which is not https`,
+        `the server points aina at ${url.origin}, which is not https`,
       );
     }
   };
