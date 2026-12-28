@@ -16,7 +16,7 @@ permissions:
 jobs:
   check:
     name: Check bb-app and desktop versions
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 5
 
     steps:
@@ -42,7 +42,7 @@ jobs:
 
   plugin-sdk:
     name: Check plugin SDK version bump
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 5
 
     steps:

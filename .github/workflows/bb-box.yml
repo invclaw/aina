@@ -29,7 +29,7 @@ defaults:
 
 jobs:
   scope:
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     permissions:
       contents: read
     outputs:
@@ -128,7 +128,7 @@ jobs:
     name: bb box
     needs: [scope, check]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 5
     steps:
       - name: Verify bb box check gate

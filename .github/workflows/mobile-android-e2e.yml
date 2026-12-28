@@ -27,7 +27,7 @@ jobs:
       github.repository == 'get-bb/bb'
       && (github.event_name != 'pull_request'
       || contains(github.event.pull_request.labels.*.name, 'mobile-e2e'))
-    runs-on: ubuntu-latest
+    runs-on: roka-ci
     timeout-minutes: 60
     steps:
       - name: Checkout repository
