@@ -9,7 +9,7 @@ permissions:
 jobs:
   compatibility:
     name: Plugin compatibility
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 30
     # Report failures on the check while keeping the workflow advisory.
     continue-on-error: true
