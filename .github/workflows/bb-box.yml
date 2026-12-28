@@ -56,7 +56,7 @@ jobs:
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.unchanged != 'true' }}
     name: bb box (${{ matrix.name }})
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 10
     strategy:
       fail-fast: false
