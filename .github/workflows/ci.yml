@@ -25,7 +25,7 @@ concurrency:
 jobs:
   plan:
     name: Select CI checks
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 10
     permissions:
       contents: read
@@ -1091,7 +1091,7 @@ jobs:
   provider-model-listing:
     needs: plan
     name: Provider Model Listing
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 20
 
     if: ${{ needs.plan.outputs.provider-probe == 'true' }}
