@@ -53,7 +53,7 @@ export function ComposerEditorSlot({
       data-promptbox-editor-scroll=""
       aria-busy={inputLocked || undefined}
       className={cn(
-        "w-full overflow-y-auto bg-transparent px-4 pb-1 pr-14 pt-3 outline-none",
+        "w-full overflow-y-auto bg-transparent px-4 pb-1 pt-3 outline-none",
         COARSE_POINTER_INPUT_TEXT_CLASS,
         fitDraft ? "leading-normal" : "leading-relaxed",
         fitDraft && isCompactLayout && "pl-1",
