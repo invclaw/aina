@@ -117,6 +117,21 @@ await test("overrides cannot bypass effective limits or reserve", () => {
   ])
     assert.throws(() => selectResources(host, env));
 });
+await test("cgroup headroom must leave the minimum budget after reserve", () => {
+  const MiB = 1024 ** 2;
+  const constrained = { ...host, cgroupHeadroomBytes: 640 * MiB };
+  assert.equal(selectResources(constrained).memoryMaxBytes, 512 * MiB);
+  const below = { ...host, cgroupHeadroomBytes: 639 * MiB };
+  assert.throws(() => selectResources(below), /Insufficient safe memory/);
+  assert.throws(
+    () =>
+      selectResources(below, {
+        BB_RESOURCE_MEMORY_MAX_BYTES: String(512 * MiB),
+      }),
+    /unsafe memory override/,
+  );
+});
+
 await test("ancestor quotas and memory usage constrain selection even if child is unlimited", () => {
   const read = (p) => {
     if (p === "/proc/meminfo") return "MemAvailable: 44040192 kB\n";
