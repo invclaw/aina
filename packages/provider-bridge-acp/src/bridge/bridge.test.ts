@@ -5497,6 +5497,91 @@ describe("acp bridge", () => {
     ]);
   });
 
+  it("does not cancel an active turn when a second steer queues behind an in-flight native steer", async () => {
+    const requestLog = join(workspaceDir, "steer-second-queued-requests.jsonl");
+    const promptLog = join(workspaceDir, "steer-second-queued-prompts.jsonl");
+    const { providerThreadId } = await startThread({
+      envVars: {
+        FAKE_ACP_MID_TURN_STEERING: "1",
+        FAKE_ACP_CONCURRENT_PROMPTS: "1",
+        FAKE_ACP_REQUEST_LOG: requestLog,
+        FAKE_ACP_PROMPT_LOG: promptLog,
+      },
+    });
+    const turnId = sendTurnRequest("turn/start", providerThreadId, {
+      input: [{ type: "text", text: "request-permission", mentions: [] }],
+      clientRequestId: "creq_prmnat2222",
+      options: executionOptions({ permissionMode: "accept-edits" }),
+    });
+    await waitForResponse(turnId);
+    const forwarded = await waitFor(
+      () =>
+        output.messages.find(
+          (message) =>
+            message.method === "interaction/request" &&
+            message.id !== undefined,
+        ),
+      "forwarded permission request",
+    );
+
+    const firstSteerId = sendTurnRequest("turn/steer", providerThreadId, {
+      expectedTurnId: "turn-1",
+      input: [{ type: "text", text: "slow first-steer", mentions: [] }],
+      clientRequestId: "creq_strnat2222",
+      options: executionOptions({ permissionMode: "accept-edits" }),
+    });
+    const secondSteerId = sendTurnRequest("turn/steer", providerThreadId, {
+      expectedTurnId: "turn-1",
+      input: [{ type: "text", text: "second-steer", mentions: [] }],
+      clientRequestId: "creq_strnat2223",
+      options: executionOptions({ permissionMode: "accept-edits" }),
+    });
+    await waitForResponse(firstSteerId);
+    await waitForResponse(secondSteerId);
+    await waitFor(
+      () =>
+        loggedAcpRequests(requestLog).filter(
+          (entry) => entry.method === "session/prompt",
+        ).length === 2
+          ? true
+          : undefined,
+      "first native steer prompt",
+    );
+    expect(
+      loggedAcpRequests(requestLog).filter(
+        (entry) => entry.method === "session/cancel",
+      ),
+    ).toHaveLength(0);
+
+    handleLine(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: forwarded.id,
+        result: { decision: "allow_once", grantedPermissions: null },
+      }),
+    );
+
+    const completed = await waitForTurnCompleted();
+    expect(completed).toMatchObject({ status: "completed" });
+    expect(
+      loggedAcpRequests(requestLog).filter(
+        (entry) => entry.method === "session/cancel",
+      ),
+    ).toHaveLength(0);
+    expect(threadEventsOfType("client/turn/rejected")).toEqual([]);
+    expect(loggedPrompts(promptLog)).toEqual([
+      "request-permission",
+      "slow first-steer",
+      "second-steer",
+    ]);
+    expect(turnInputDeliveries("creq_strnat2222")).toMatchObject([
+      { delivery: "steer" },
+    ]);
+    expect(turnInputDeliveries("creq_strnat2223")).toMatchObject([
+      { delivery: "queued" },
+    ]);
+  });
+
   it("honors acpSteeringMode=interrupt even when the agent advertises steering", async () => {
     const requestLog = join(workspaceDir, "steer-forced-interrupt.jsonl");
     const { providerThreadId } = await startThread({
