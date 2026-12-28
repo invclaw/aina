@@ -519,9 +519,7 @@ export function ThreadDetailHeader({
             />
           </Button>
         ) : null}
-        {reservesWindowPanelToggle &&
-        !isWindowPanelOpen &&
-        !isFloatingHeader ? (
+        {reservesWindowPanelToggle && !isWindowPanelOpen ? (
           <span
             aria-hidden
             className={cn(
