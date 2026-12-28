@@ -186,6 +186,71 @@ describe("completed turn summary rendering", () => {
     ]);
   });
 
+  it("keeps a substantive mid-turn summary visible when follow-up tool work precedes the final reply", () => {
+    const event = createTimelineEventFactory({ threadId: "thread-1" });
+    const request = event.clientTurnRequested({
+      target: { kind: "new-turn" },
+      text: "Can we make this fix work across all providers?",
+    });
+    const narration = "Let me audit the other provider paths.";
+    const midTurnSummary = [
+      "Audited all multi-model providers and fixed 4 edge cases (`6f72440`):",
+      "",
+      "1. Guarded default brand fallback during model hydration.",
+      "2. Recorded cross-provider handoff state on thread switch.",
+      "3. Checked `thread.createdAt` before applying handoff cache.",
+      "4. Extended slow ACP hydration grace window to 1200ms.",
+      "",
+      "Pushed to main; waiting for CI and CodeQL to finish.",
+    ].join("\n");
+    const finalReply = "CI and CodeQL are both green; ready to verify.";
+
+    const timeline = renderCompletedTimeline({
+      events: [
+        request,
+        event.turnStarted(),
+        event.inputAccepted({ clientRequestId: request.data.requestId }),
+        event.assistantCompleted({ itemId: "narration", text: narration }),
+        event.commandCompleted({ itemId: "tool-1", command: "pnpm test" }),
+        event.assistantCompleted({
+          itemId: "mid-turn-summary",
+          text: midTurnSummary,
+        }),
+        event.commandCompleted({
+          itemId: "ci-poll",
+          command: "gh run watch 52318734297",
+        }),
+        event.assistantCompleted({ itemId: "final-reply", text: finalReply }),
+        event.turnCompleted(),
+      ],
+    });
+
+    expect(rowSignatures(timeline.rows)).toEqual([
+      "conversation:user",
+      "turn:4-5",
+      "conversation:assistant",
+      "turn:7-7",
+      "conversation:assistant",
+    ]);
+    const assistantRows = timeline.rows.filter(
+      (
+        row,
+      ): row is Extract<
+        TimelineRow,
+        { kind: "conversation"; role: "assistant" }
+      > => row.kind === "conversation" && row.role === "assistant",
+    );
+    expect(assistantRows.map((row) => [row.text, row.phase])).toEqual([
+      [midTurnSummary, "commentary"],
+      [finalReply, "final"],
+    ]);
+    const turns = turnRows(timeline.rows);
+    expect(turns.map((row) => rowSignatures(row.children ?? []))).toEqual([
+      ["conversation:assistant", "work:command"],
+      ["work:command"],
+    ]);
+  });
+
   it("keeps turn-scoped environment directory update operations inside the completed turn summary", () => {
     const event = createTimelineEventFactory({ threadId: "thread-1" });
     const request = event.clientTurnRequested({

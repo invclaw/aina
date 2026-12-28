@@ -1,6 +1,9 @@
 import { turnScope } from "@bb/domain";
 import { describe, expect, it } from "vitest";
-import { groupCompletedTurnMessages } from "../src/completed-turn-grouping.js";
+import {
+  groupCompletedTurnMessages,
+  isSubstantiveAssistantResponseText,
+} from "../src/completed-turn-grouping.js";
 import type { CompletedTurnMessageGroups } from "../src/completed-turn-grouping.js";
 import type {
   EventProjectionAssistantTextMessage,
@@ -31,12 +34,12 @@ function messageBase({ id, seq }: MessageBaseArgs) {
 }
 
 function assistantMessage(
-  args: MessageBaseArgs,
+  args: MessageBaseArgs & { text?: string },
 ): EventProjectionAssistantTextMessage {
   return {
     ...messageBase(args),
     kind: "assistant-text",
-    text: args.id,
+    text: args.text ?? args.id,
     status: "completed",
   };
 }
@@ -332,5 +335,80 @@ describe("groupCompletedTurnMessages", () => {
     expect(groups.trailingMessages.map((message) => message.id)).toEqual([
       "trailing",
     ]);
+  });
+
+  it("keeps a substantive mid-turn summary visible when a follow-up command runs before the final reply", () => {
+    const narration = assistantMessage({
+      id: "narration",
+      seq: 1,
+      text: "Let me check all multi-model provider paths.",
+    });
+    const initialWork = commandMessage({ id: "initial-work", seq: 2 });
+    const summaryReply = assistantMessage({
+      id: "summary-reply",
+      seq: 3,
+      text: [
+        "已完成通用修复并补齐 4 个边界情况（`6f72440`）：",
+        "",
+        "1. 带默认品牌映射的多模型 Provider 不再在冷打开时先闪错误品牌。",
+        "2. 会话内跨 Provider 切换写入短期交接缓存，首帧无缝衔接。",
+        "3. 结合 `thread.createdAt` 避免 15 秒内误借旧会话模型。",
+        "4. 将慢速 ACP 目录水合宽限期放宽到 1200ms。",
+        "",
+        "已推送到远端，正在等 CI 和 CodeQL 跑完，有结果马上同步你。",
+      ].join("\n"),
+    });
+    const ciPoll = commandMessage({ id: "ci-poll", seq: 4 });
+    const finalReply = assistantMessage({
+      id: "final-reply",
+      seq: 5,
+      text: "CI 和 CodeQL 均已通过，可以刷新验证。",
+    });
+    const groups = groupCompletedTurnMessages(
+      completedTurn(
+        [narration, initialWork, summaryReply, ciPoll, finalReply],
+        finalReply,
+      ),
+    );
+
+    expect(groups.summaryItems).toMatchObject([
+      {
+        kind: "summary",
+        segmentIndex: 0,
+        sourceMessages: [{ id: "narration" }, { id: "initial-work" }],
+      },
+      { kind: "ungrouped-message", message: { id: "summary-reply" } },
+      {
+        kind: "summary",
+        segmentIndex: 1,
+        sourceMessages: [{ id: "ci-poll" }],
+      },
+    ]);
+    expect(groups.terminalMessages).toEqual([finalReply]);
+  });
+
+  it("distinguishes short tool narration from substantive mid-turn responses", () => {
+    const foldedNarrations = [
+      "Let me check the pruning code.",
+      "Good catch — I'll inspect `completed-turn-grouping.ts` and run the `@bb/thread-view` tests to verify.",
+      "好的，我先看一下 `completed-turn-grouping.ts` 和相关单测，确认消息为什么会被折叠。",
+      "Found the issue.\n\nLet me run the test suite now.",
+      "I'll check:\n- a.ts\n- b.ts\n- c.ts",
+    ];
+    for (const text of foldedNarrations) {
+      expect(isSubstantiveAssistantResponseText(text)).toBe(false);
+    }
+
+    const visibleResponses = [
+      "## Summary\n\nUpdated completed-turn grouping so mid-turn summaries stay visible when a follow-up tool runs.",
+      "Here is the patch I pushed:\n\n```ts\nexport const ok = true;\n```",
+      "| Check | Status |\n| --- | --- |\n| CI | running |",
+      "Fixed two issues:\n1. Preserved provider handoff state across multi-model switches.\n2. Avoided reusing cached models on historical threads opened within 15s.",
+      "已完成修复并推送到 `invclaw/bb-plugins@main`（`6f72440`），本机 154/154 单测与 Safari 校验均已通过。\n\n正在等 GitHub Actions CI 与 CodeQL 跑完，有结果马上同步你。",
+      "The cache invalidation bug came from two separate paths mutating the shared timeline window key without clearing the previous completed-turn display entry, so switching a provider between collapsed and flat mode left stale older pages mounted until a full reload. I unified the surface key derivation and added regression coverage across both cached and uncached loads before starting the final CI poll.",
+    ];
+    for (const text of visibleResponses) {
+      expect(isSubstantiveAssistantResponseText(text)).toBe(true);
+    }
   });
 });
