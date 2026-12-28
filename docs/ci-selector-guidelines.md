@@ -116,6 +116,38 @@ any other check. A public plugin SDK change keeps its consumer, packaging and
 fork checks even when the diff looks small. Neither is narrowed through
 mapping data.
 
+## Server test groups
+
+`@bb/server#test` runs every server test by default. Only a fast plan can
+exclude the Harness projects, and only if it would run the server suite,
+Turbo attributes the change to the broad plugin inputs alone, and both the
+poll and nightly slot are current. A missing or changed reason, a workspace
+deletion or rename, or an unavailable schedule keeps the suite intact.
+Direct test files still run by name. A plugin's declared `bb.server` or
+`bb.host` entry and changes affecting Harness keep Turbo's server check
+even when the owner also qualifies for file selection. A change only in
+an indirectly imported plugin module can still run just the owner's tests.
+The mainline incremental plan retains affected server tests. Check runtime
+dependencies when reviewing a failure found only on mainline.
+
+- Put ordinary server tests in the regular suite. Reserve
+  `test/providers/bb-harness-*.test.ts` for tests whose runtime inputs are
+  covered by `@bb/server#test:inputs` in `turbo.json`. That shared task supplies
+  both test commands with the server, its prerequisites, providers and SDK.
+  The default command additionally tracks every plugin.
+- Keep cross-plugin tests in the regular suite. The existing
+  `bb-harness-plugin-tools.test.ts` loads other built-ins at runtime and stays
+  there. Give new cross-plugin suites a name outside the Harness pattern.
+  When the entire group gains a dependency, declare it in the shared task.
+  Ordinary plugin and UI changes need no CI edits.
+- After changing the boundary, check Vitest collection in
+  `apps/server/test/server-test-coverage.test.ts`, then run the scripts tests
+  and `node scripts/verify-ci-inputs.mjs`. The server selector tests exercise
+  a plugin UI change, real runtime entries, protected inputs and cache keys.
+  Inspect the final commands as well as the affected graph. If a required
+  test is missed or an incompatible result is reused, restore the full
+  command first and investigate the dependency.
+
 ## Self-check
 
 Use this while working. Report only the differences that matter.

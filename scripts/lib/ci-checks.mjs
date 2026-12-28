@@ -196,14 +196,19 @@ function testCommand(ctx, shard, includeShard) {
     `--concurrency=${concurrency(ctx, ["packages-host", "packages-other"].includes(shard.shard) ? 2 : 4)}`,
     ...(shard.testFiles?.length ? ["--", ...shard.testFiles] : []),
   ];
-  if (
-    ctx.selection.skipServerHarness === true &&
-    shard.filter === "--filter=@bb/server" &&
-    !shard.testFiles?.length &&
-    !shard.vitestSelection &&
-    !ctx.selection.queryFunctions
-  ) {
-    args.push("--", "--project=!@bb/server:harness*");
+  let serverTestScope;
+  if (shard.filter === "--filter=@bb/server") {
+    if (shard.testFiles?.length || shard.vitestSelection) {
+      serverTestScope = "files";
+    } else if (
+      ctx.selection.skipServerHarness === true &&
+      !ctx.selection.queryFunctions
+    ) {
+      args.push("--", "--project=!@bb/server:harness*");
+      serverTestScope = "regular";
+    } else {
+      serverTestScope = "full";
+    }
   }
   const env = testShardEnv(ctx, shard, includeShard);
   if (ctx.mode === "local" && ctx.selection.queryFunctions) {
@@ -240,6 +245,7 @@ function testCommand(ctx, shard, includeShard) {
     : useXvfb
       ? { command: "xvfb-run", args: ["-a", "pnpm", ...args], env }
       : pnpm(args, env);
+  if (serverTestScope) return { ...primary, serverTestScope };
   if (!includesDesktop) return primary;
   const browserArgs = [
     "pnpm",
@@ -1532,6 +1538,9 @@ export function selectCiChecks({
             ? check.semantic(ctx)
             : check.semantic,
         reason: check.reason(ctx),
+        ...(resolved.serverTestScope
+          ? { serverTestScope: resolved.serverTestScope }
+          : {}),
         commands: commands.map((command) => ({
           command: command.command,
           args: command.args ?? [],

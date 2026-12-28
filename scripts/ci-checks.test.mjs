@@ -250,6 +250,7 @@ await test("only the regular server run filters harness projects, preserving sha
     for (const [i, check] of servers.entries()) {
       const cmd = check.commands[0];
       assert.deepEqual(cmd.args.slice(-2), ["--", filter]);
+      assert.equal(check.serverTestScope, "regular");
       assert.equal(
         cmd.env.BB_CI_TEST_SHARD,
         mode === "actions" ? shards[i].vitestShard : undefined,
@@ -257,13 +258,31 @@ await test("only the regular server run filters harness projects, preserving sha
     }
     const app = checks.find((check) => check.id === "test:app-1");
     assert.ok(!app.commands[0].args.includes(filter));
+    assert.equal(app.serverTestScope, undefined);
   }
-  const query = select({ plan: { ...plan, queryFunctions: true } });
-  assert.ok(
-    !query.checks
-      .find((check) => check.id.startsWith("test:server"))
-      .commands[0].args.includes(filter),
+  const query = select({ plan: { ...plan, queryFunctions: true } }).checks.find(
+    (check) => check.id.startsWith("test:server"),
   );
+  assert.equal(query.serverTestScope, "full");
+  assert.ok(!query.commands[0].args.includes(filter));
+  const direct = select({
+    plan: {
+      ...plan,
+      tests: {
+        include: [
+          {
+            ...shards[0],
+            testFiles: ["test/providers/bb-harness-joined.test.ts"],
+          },
+        ],
+      },
+    },
+  }).checks.find((check) => check.id.startsWith("test:server"));
+  assert.equal(direct.serverTestScope, "files");
+  assert.deepEqual(direct.commands[0].args.slice(-2), [
+    "--",
+    "test/providers/bb-harness-joined.test.ts",
+  ]);
 });
 
 await test("local app tests use the allocated workers while Actions shards and the server keep their caps", () => {

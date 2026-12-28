@@ -1167,11 +1167,11 @@ function serverFixture() {
 it("invalidates the two server test caches independently and ignores plugin cache logs", () => {
   const { cwd } = serverFixture();
   const turboBin = join(root, "node_modules/turbo/bin/turbo");
-  const serverHashes = () => {
+  const serverHashes = (...args) => {
     const tasks = ["@bb/server#test", "@bb/server#test:harness"];
     const out = execFileSync(
       process.execPath,
-      [turboBin, "run", ...tasks, "--dry=json"],
+      [turboBin, "run", ...tasks, "--dry=json", ...args],
       { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 30_000 },
     );
     const result = JSON.parse(out);
@@ -1182,6 +1182,9 @@ it("invalidates the two server test caches independently and ignores plugin cach
     });
   };
   const original = serverHashes();
+  expect(serverHashes("--", "--project=!@bb/server:harness*")[0]).not.toBe(
+    original[0],
+  );
   const providerDir = join(cwd, "plugins/provider-codex");
   mkdirSync(join(providerDir, ".turbo"), { recursive: true });
   appendFileSync(join(providerDir, ".turbo/turbo-test.log"), "probe");
@@ -1228,6 +1231,9 @@ it("keeps server coverage for runtime entries and narrows only a healthy fast pl
   const stale = tempDir();
   writeScheduleState(stale, { pollAt: Date.now() - 2 * 3600_000 });
   expect(server(ui({ stage: "fast", scheduleState: stale }))).toBe("full");
+  const missingNight = tempDir();
+  writeScheduleState(missingNight, { includeNightly: false });
+  expect(server(ui({ ...fast, scheduleState: missingNight }))).toBe("full");
   expect(server(ui({ stage: "fast" }))).toBe("full");
   expect(server(ui({ stage: "incremental", scheduleState }))).toBe("full");
   expect(server(ui({ stage: "full", scheduleState }))).toBe("full");

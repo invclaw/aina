@@ -141,8 +141,11 @@ the trusted build.
 Full regression retains ordinary
 integration tests and recorded provider fixtures. It does not exercise live models. The input probe uses the Git index and real Turbo dry runs.
 Fast selection limits standalone tests and ordinary client or plugin leaf edits
-to their owner. Helpers, shared packages, mixed edits and risk paths retain
-affected coverage. Missing evidence stops planning. Resolve unmapped paths using
+to their owner. Declared plugin runtime entries and Harness inputs retain the
+affected server check. A healthy fast run can omit the [Harness test group](ci-selector-guidelines.md#server-test-groups)
+when only the broader plugin inputs affect that check. Helpers, shared packages,
+mixed edits and risk paths retain affected coverage. Missing evidence stops
+planning. Resolve unmapped paths using
 [CI selector maintenance](ci-selector-guidelines.md). Both `--full` and
 `--stage full` still check PR mappings before execution.
 When a fast-stage change edits only standalone tests in one Vitest workspace
@@ -174,6 +177,18 @@ Summaries hold revisions, budget, timings, check outcomes, coverage gaps and the
 failure phase and kind. They are for later analysis only and never skip a check
 or approve a merge. A failed write prints one warning and leaves the CI result
 unchanged.
+
+For a dedicated server test command, `checks[].serverTestScope` records
+the scope used for that check. `regular` excludes the Harness group, `full` has no
+project filter and `files` targets specific tests. Read `status` and
+`cacheSummary` alongside the scope. Cached task counts can include
+prerequisites. Only logs can establish which test files actually ran. A missing field leaves the
+scope unknown, including on older records.
+
+Use the manual [`$ci-retro` skill](../.bb/skills/ci-retro/SKILL.md) after a PR
+to compare actual coverage and time with the previous expectation. Give it a
+PR number to revisit a merged change. A review uses existing evidence.
+Request an optimization explicitly to change CI.
 
 List unfinished records separately. Delete finished records older than 90 days
 when reviewing. Nothing prunes them automatically, and formal reports are stored
@@ -406,6 +421,34 @@ cgroup exposes them, and reused stages. A local
 Docker pass does not establish that GitHub-hosted execution passed; record real
 Actions runs separately when they are available. Tune concurrency from measured
 queue wait and peak usage, not from a fixed assumption about the host.
+
+### Server Harness selection
+
+We replayed the four-file [composer patch (#83)](https://github.com/invclaw/aina/pull/83)
+on `6545e598ac` and `7fce0c2ef5` by reversing it and reapplying it on each
+tree. Linux Docker fast runs used the same image (`sha256:1f9f08292b1f`),
+1600% CPU, four server workers and eight app workers. The queue varied the
+memory cap from 19.5 to 22.3 GiB. Each diagnostic ran all 25 planned checks
+with `--no-resume` and `--only`, without prior test results. Timings exclude
+queue wait. The only command change was the server project filter.
+
+| Cache at start                       | Paired runs | Before (s)       | After (s)        | Saved (s)     |
+| ------------------------------------ | ----------- | ---------------- | ---------------- | ------------- |
+| Before the CI change, median (range) | 3           | 1622 (1606–1642) | 1348 (1344–1429) | 275 (177–298) |
+| Both pre-PR trees warmed             | 1           | 1630             | 1304             | 326           |
+
+The first three pairs alternated the starting version. Changing `turbo.json`
+reduced build cache hits from 74/80 to 20/80. One pair missed the three-minute
+target by three seconds. Warming both pre-PR trees brought both builds to
+74/80 and both server checks to 10/12. One more warm run of the new version
+took 1270 seconds. Its counterpart was stopped and is excluded. These are
+observations for one patch. More PRs are needed to assess consistency.
+
+The regular run kept the cross-plugin suite, app and browser tests. It
+omitted 21 Harness files and added a collection check. The complete suite
+collected 495 files. Revisit the split if comparable runs repeatedly save
+less than three minutes or it needs recurring exceptions. Restore full
+coverage immediately for missed requirements or incompatible cache reuse.
 
 ### App test worker scaling
 

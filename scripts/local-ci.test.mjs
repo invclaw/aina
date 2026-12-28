@@ -693,10 +693,10 @@ else if (verb === "inspect") {
   const created = load();
   console.log(JSON.stringify({ Config: { User: after(created, "--user"), Env: [] }, HostConfig: { NanoCpus: Number(after(created, "--cpus")) * 1e9, Memory: Number(after(created, "--memory")), MemorySwap: Number(after(created, "--memory-swap")), PidsLimit: Number(after(created, "--pids-limit")), CapDrop: ["ALL"] } }));
 }
-if (verb === "start") console.log("TOKEN=private-log-line");
+if (verb === "start") console.log("TOKEN=private-log-line\\nCached:    2 cached, 3 total");
 `;
 
-function historyFixture(t) {
+function historyFixture(t, plan = { mcpGateway: true }) {
   const home = mkdtempSync(join(tmpdir(), "bb-history-secret-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const repo = join(home, "repo");
@@ -721,7 +721,7 @@ if [ "$1" = --version ]; then echo "${planningTurboLock(repo).version}"; else ec
   put(join(repo, ".gitignore"), "/.local/\n");
   put(
     join(repo, "scripts/plan-ci.mjs"),
-    "console.log(JSON.stringify({ mcpGateway: true }));",
+    `console.log(JSON.stringify(${JSON.stringify(plan)}));`,
   );
   put(
     join(repo, "scripts/ci-dependencies-changed.mjs"),
@@ -806,7 +806,24 @@ await test(
   "formal runs from two worktrees each keep one summary in the main checkout",
   historyTest,
   async (t) => {
-    const f = historyFixture(t);
+    const f = historyFixture(t, {
+      mcpGateway: true,
+      skipServerHarness: true,
+      tests: {
+        include: [
+          {
+            shard: "server-1",
+            filter: "--filter=@bb/server",
+            vitestShard: "1/2",
+          },
+          {
+            shard: "server-2",
+            filter: "--filter=@bb/server",
+            vitestShard: "2/2",
+          },
+        ],
+      },
+    });
     const trees = [f.worktree("one"), f.worktree("two")];
     const first = await Promise.all(
       trees.map((tree, index) =>
@@ -834,6 +851,16 @@ await test(
       assert.equal(record.baseSha, report.baseSha);
       assert.equal(record.mode, "docker");
       assert.equal(record.stage, "fast");
+      const server = record.checks.find((check) =>
+        check.id.startsWith("test:server"),
+      );
+      assert.equal(server.status, "passed");
+      assert.equal(server.serverTestScope, "regular");
+      assert.deepEqual(server.cacheSummary, ["Cached:    2 cached, 3 total"]);
+      assert.equal(
+        report.results.find((check) => check.id === server.id).serverTestScope,
+        server.serverTestScope,
+      );
       assert.equal(record.image, "sha256:" + "a".repeat(64));
       assert.equal(record.budget.memoryMaxBytes, report.budget.memoryMaxBytes);
       assert.equal(record.waitedMs, report.queue.waitedMs);
