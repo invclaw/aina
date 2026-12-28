@@ -4489,6 +4489,7 @@ function drainQueuedInputs(
   }
   if (
     ctx.primarySubmitted &&
+    ctx.nativeSteerInFlight === undefined &&
     (session.steeringInterrupt ||
       session.pendingPermissions.size > 0 ||
       session.pendingDialectQuestions.size > 0 ||

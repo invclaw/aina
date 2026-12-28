@@ -2635,4 +2635,213 @@ describe("turn details for an item that finishes in a later turn", () => {
       expect(details, turnId).toEqual(children);
     }
   });
+
+  it("paginates a completed turn with a late-confirmed steer identically across page boundaries", () => {
+    const { db, thread } = setup();
+    const events: EventInput[] = [];
+    let sequence = 0;
+    const push = (event: Omit<EventInput, "sequence" | "threadId">): number => {
+      sequence += 1;
+      events.push({ ...event, sequence, threadId: thread.id });
+      return sequence;
+    };
+
+    const turnId = "turn-late-steer";
+    const primaryRequestId = requestId(1);
+    const steerRequestId = requestId(2);
+    const scope = turnScope(turnId);
+
+    push({
+      type: "client/turn/requested",
+      scope: threadScope(),
+      itemId: null,
+      itemKind: null,
+      parentToolCallId: null,
+      data: JSON.stringify({
+        direction: "outbound",
+        source: "tell",
+        initiator: "user",
+        request: { method: "turn/start", params: {} },
+        requestId: primaryRequestId,
+        senderThreadId: null,
+        target: { kind: "thread-start" },
+        execution,
+        input: [{ type: "text", text: "Start work", mentions: [] }],
+      }),
+    });
+    push({
+      type: "turn/started",
+      scope,
+      providerThreadId,
+      itemId: null,
+      itemKind: null,
+      parentToolCallId: null,
+      data: JSON.stringify({}),
+    });
+    push({
+      type: "turn/input/accepted",
+      scope,
+      providerThreadId,
+      itemId: null,
+      itemKind: null,
+      parentToolCallId: null,
+      data: JSON.stringify({ clientRequestId: primaryRequestId }),
+    });
+    push({
+      type: "item/completed",
+      scope,
+      providerThreadId,
+      itemId: "cmd-before-steer",
+      itemKind: "commandExecution",
+      parentToolCallId: null,
+      data: JSON.stringify({
+        item: {
+          type: "commandExecution",
+          id: "cmd-before-steer",
+          command: "echo before",
+          cwd: "/tmp/test",
+          status: "completed",
+          exitCode: 0,
+          output: "before",
+          approvalStatus: null,
+        },
+      }),
+    });
+    const steerRequestSeq = push({
+      type: "client/turn/requested",
+      scope: threadScope(),
+      itemId: null,
+      itemKind: null,
+      parentToolCallId: null,
+      data: JSON.stringify({
+        direction: "outbound",
+        source: "tell",
+        initiator: "user",
+        request: { method: "turn/start", params: {} },
+        requestId: steerRequestId,
+        senderThreadId: null,
+        target: { kind: "steer", expectedTurnId: turnId },
+        execution,
+        input: [{ type: "text", text: "Switch direction", mentions: [] }],
+      }),
+    });
+    push({
+      type: "item/completed",
+      scope,
+      providerThreadId,
+      itemId: "cmd-after-steer",
+      itemKind: "commandExecution",
+      parentToolCallId: null,
+      data: JSON.stringify({
+        item: {
+          type: "commandExecution",
+          id: "cmd-after-steer",
+          command: "echo after",
+          cwd: "/tmp/test",
+          status: "completed",
+          exitCode: 0,
+          output: "after",
+          approvalStatus: null,
+        },
+      }),
+    });
+    push({
+      type: "item/started",
+      scope,
+      providerThreadId,
+      itemId: "assistant-final",
+      itemKind: "agentMessage",
+      parentToolCallId: null,
+      data: JSON.stringify({
+        item: {
+          type: "agentMessage",
+          id: "assistant-final",
+          text: "",
+        },
+      }),
+    });
+    push({
+      type: "item/agentMessage/delta",
+      scope,
+      providerThreadId,
+      itemId: "assistant-final",
+      itemKind: null,
+      parentToolCallId: null,
+      data: JSON.stringify({
+        itemId: "assistant-final",
+        delta: "Done with the new direction.",
+      }),
+    });
+    push({
+      type: "turn/input/accepted",
+      scope,
+      providerThreadId,
+      itemId: null,
+      itemKind: null,
+      parentToolCallId: null,
+      data: JSON.stringify({ clientRequestId: steerRequestId }),
+    });
+    push({
+      type: "turn/input/delivery",
+      scope,
+      providerThreadId,
+      itemId: null,
+      itemKind: null,
+      parentToolCallId: null,
+      data: JSON.stringify({
+        clientRequestId: steerRequestId,
+        delivery: "steer",
+      }),
+    });
+    push({
+      type: "item/completed",
+      scope,
+      providerThreadId,
+      itemId: "assistant-final",
+      itemKind: "agentMessage",
+      parentToolCallId: null,
+      data: JSON.stringify({
+        item: {
+          type: "agentMessage",
+          id: "assistant-final",
+          text: "Done with the new direction.",
+        },
+      }),
+    });
+    push({
+      type: "turn/completed",
+      scope,
+      providerThreadId,
+      itemId: null,
+      itemKind: null,
+      parentToolCallId: null,
+      data: JSON.stringify({ status: "completed" }),
+    });
+    insertEvents(db, noopNotifier, events);
+
+    const reference = walkAllPages(db, thread, LARGE_BUDGET, 20);
+    const paged = walkAllPages(db, thread, LARGE_BUDGET, 1);
+
+    expect(paged.pages).toBeGreaterThan(1);
+    expect(paged.rows).toEqual(reference.rows);
+
+    const rows = reference.rows.map((row) => JSON.parse(row) as TimelineRow);
+    expect(
+      rows.map((row) =>
+        row.kind === "conversation" ? `${row.role}:${row.text}` : row.kind,
+      ),
+    ).toEqual([
+      "user:Start work",
+      "turn",
+      "user:Switch direction",
+      "turn",
+      "assistant:Done with the new direction.",
+    ]);
+    expect(rows[2]).toMatchObject({
+      kind: "conversation",
+      role: "user",
+      sourceSeqStart: steerRequestSeq,
+      sourceSeqEnd: steerRequestSeq,
+    });
+  });
 });

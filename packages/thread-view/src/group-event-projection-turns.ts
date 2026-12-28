@@ -5,6 +5,7 @@ import type {
   EventProjectionEntry,
   EventProjectionTurn,
   EventProjectionTurnStatus,
+  EventProjectionUserMessage,
 } from "./event-projection-types.js";
 import { requireThreadEventScopeTurnId } from "@bb/domain";
 import { assertNever } from "./assert-never.js";
@@ -13,6 +14,7 @@ import {
   assertTerminalMessageIncludedInMessages,
   getProjectionSummaryCount,
 } from "./apply-turn-message-detail.js";
+import { sortEventProjectionMessagesBySource } from "./normalize-event-projection.js";
 import { findLastTerminalTimelineMessage } from "./timeline-message-helpers.js";
 
 export interface ThreadEventWithMeta {
@@ -323,16 +325,70 @@ function createEventProjectionEntry(
   };
 }
 
+function isLateConfirmedAcceptedSteer(
+  message: EventProjectionMessage,
+  terminalMessage: EventProjectionMessage,
+): message is EventProjectionUserMessage {
+  return (
+    message.kind === "user" &&
+    !message.parentToolCallId &&
+    message.turnRequest.kind === "steer" &&
+    message.turnRequest.status === "accepted" &&
+    message.sourceSeqStart > terminalMessage.sourceSeqStart &&
+    message.messageSeq < terminalMessage.sourceSeqStart
+  );
+}
+
+function repositionLateConfirmedAcceptedSteers(
+  turnsById: Map<string, ProjectionTurnDraft>,
+  clientRequestMetaBySeq: ReadonlyMap<number, EventMeta>,
+): void {
+  for (const turnDraft of turnsById.values()) {
+    if (
+      turnDraft.turn.status === "pending" ||
+      turnDraft.turn.completedAt === null
+    ) {
+      continue;
+    }
+
+    const terminalMessage = findLastTerminalTimelineMessage(turnDraft.messages);
+    if (!terminalMessage) {
+      continue;
+    }
+
+    let repositioned = false;
+    const nextMessages = turnDraft.messages.map((message) => {
+      if (!isLateConfirmedAcceptedSteer(message, terminalMessage)) {
+        return message;
+      }
+      repositioned = true;
+      const requestMeta = clientRequestMetaBySeq.get(message.messageSeq);
+      return {
+        ...message,
+        sourceSeqStart: message.messageSeq,
+        sourceSeqEnd: message.messageSeq,
+        createdAt: requestMeta?.createdAt ?? message.createdAt,
+      };
+    });
+
+    if (repositioned) {
+      turnDraft.messages = sortEventProjectionMessagesBySource(nextMessages);
+    }
+  }
+}
+
 export function groupEventProjectionTurns(
   args: GroupEventProjectionTurnsArgs,
 ): EventProjection {
   const turnsById = new Map<string, ProjectionTurnDraft>();
   const clientRequestMetaById = new Map<string, EventMeta>();
+  const clientRequestMetaBySeq = new Map<number, EventMeta>();
   const entryDrafts: ProjectionEntryDraft[] = [];
 
   for (const { event, meta } of args.events) {
     if (event.type === "client/turn/requested") {
       clientRequestMetaById.set(event.requestId, meta);
+      clientRequestMetaBySeq.set(meta.seq, meta);
     }
   }
 
@@ -426,6 +482,8 @@ export function groupEventProjectionTurns(
 
     addProjectionTurnMessage(turnDraft, message);
   }
+
+  repositionLateConfirmedAcceptedSteers(turnsById, clientRequestMetaBySeq);
 
   applyExternalUserBoundaries(
     turnsById,
