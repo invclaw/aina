@@ -70,6 +70,14 @@
   }
 }
 
+/* Only reserve space for controls displayed over the editor. */
+[data-promptbox-collapse] ~ [data-promptbox-editor-scroll],
+[data-promptbox]:not(:focus-within)
+  [data-promptbox-shortcut]:not(:empty)
+  ~ [data-promptbox-editor-scroll] {
+  padding-right: 3.5rem;
+}
+
 @container follow-up-composer style(--follow-up-composer-container-compact: true) {
   [data-promptbox] [data-promptbox-layout] {
     height: 100%;

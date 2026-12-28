@@ -3624,7 +3624,7 @@ export function PromptBoxInternal({
           >
             {!showCompactLayout ? (
               <>
-                <div data-promptbox-expanded-only="">
+                <div data-promptbox-expanded-only="" data-promptbox-shortcut="">
                   <AppCommandShortcutHint
                     shortcut={focusComposerShortcut}
                     className={cn(
@@ -3636,6 +3636,7 @@ export function PromptBoxInternal({
                 {onCollapse ? (
                   <div
                     data-promptbox-expanded-only=""
+                    data-promptbox-collapse=""
                     data-promptbox-standard-actions=""
                     inert={showVoiceActionGroup ? true : undefined}
                     className="absolute right-[13px] top-2 z-20 flex items-center"
