@@ -230,6 +230,42 @@ await test("test shards are shared, locally grouped, and keep the Actions shard 
   assert.equal(actions.checks[0].commands[0].env.VITEST_MAX_WORKERS, "4");
 });
 
+await test("only the regular server run filters harness projects, preserving shard budgets", () => {
+  const shards = [
+    { shard: "server-1", filter: "--filter=@bb/server", vitestShard: "1/2" },
+    { shard: "server-2", filter: "--filter=@bb/server", vitestShard: "2/2" },
+    { shard: "app-1", filter: "--filter=@bb/app", vitestShard: "1/8" },
+  ];
+  const plan = selection({
+    tests: { include: shards },
+    skipServerHarness: true,
+  });
+  const filter = "--project=!@bb/server:harness*";
+  for (const mode of ["local", "actions"]) {
+    const checks = select({ plan, mode }).checks;
+    const servers = checks.filter((check) =>
+      check.id.startsWith("test:server"),
+    );
+    assert.equal(servers.length, mode === "local" ? 1 : 2);
+    for (const [i, check] of servers.entries()) {
+      const cmd = check.commands[0];
+      assert.deepEqual(cmd.args.slice(-2), ["--", filter]);
+      assert.equal(
+        cmd.env.BB_CI_TEST_SHARD,
+        mode === "actions" ? shards[i].vitestShard : undefined,
+      );
+    }
+    const app = checks.find((check) => check.id === "test:app-1");
+    assert.ok(!app.commands[0].args.includes(filter));
+  }
+  const query = select({ plan: { ...plan, queryFunctions: true } });
+  assert.ok(
+    !query.checks
+      .find((check) => check.id.startsWith("test:server"))
+      .commands[0].args.includes(filter),
+  );
+});
+
 await test("local app tests use the allocated workers while Actions shards and the server keep their caps", () => {
   const budget = { turboConcurrency: 4, vitestWorkers: 8 };
   const appPlan = selection({

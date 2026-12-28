@@ -196,6 +196,15 @@ function testCommand(ctx, shard, includeShard) {
     `--concurrency=${concurrency(ctx, ["packages-host", "packages-other"].includes(shard.shard) ? 2 : 4)}`,
     ...(shard.testFiles?.length ? ["--", ...shard.testFiles] : []),
   ];
+  if (
+    ctx.selection.skipServerHarness === true &&
+    shard.filter === "--filter=@bb/server" &&
+    !shard.testFiles?.length &&
+    !shard.vitestSelection &&
+    !ctx.selection.queryFunctions
+  ) {
+    args.push("--", "--project=!@bb/server:harness*");
+  }
   const env = testShardEnv(ctx, shard, includeShard);
   if (ctx.mode === "local" && ctx.selection.queryFunctions) {
     env.BB_QUERY_PLAN_EXECUTED = join(

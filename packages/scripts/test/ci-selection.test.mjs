@@ -55,6 +55,41 @@ function writeScheduleState(
   }
 }
 
+function queryPlan(cwd, base) {
+  const run = (args) =>
+    execFileSync(process.execPath, args, {
+      cwd,
+      encoding: "utf8",
+      timeout: 30_000,
+      maxBuffer: 32 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  const affected = run([
+    join(root, "node_modules/turbo/bin/turbo"),
+    "query",
+    "affected",
+    "--base",
+    base,
+    "--head",
+    "HEAD",
+  ]);
+  writeFileSync(join(cwd, "affected.json"), affected);
+  return ({ stage, full, scheduleState }) =>
+    JSON.parse(
+      run([
+        join(root, "scripts/plan-ci.mjs"),
+        ...(full ? ["--full"] : []),
+        "--stage",
+        stage,
+        "--base",
+        base,
+        "--affected",
+        "affected.json",
+        ...(scheduleState ? ["--schedule-state", scheduleState] : []),
+      ]),
+    );
+}
+
 function fixture({ database = false } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), "ci-selection-"));
   onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
@@ -176,47 +211,7 @@ function fixture({ database = false } = {}) {
       put(path, contents);
       git("add", ".");
       git("commit", "-m", "change");
-      const affected = execFileSync(
-        process.execPath,
-        [
-          join(root, "node_modules/turbo/bin/turbo"),
-          "query",
-          "affected",
-          "--base",
-          base,
-          "--head",
-          "HEAD",
-        ],
-        {
-          cwd,
-          encoding: "utf8",
-          timeout: 30_000,
-          stdio: ["ignore", "pipe", "pipe"],
-        },
-      );
-      put("affected.json", affected);
-      return JSON.parse(
-        execFileSync(
-          process.execPath,
-          [
-            join(root, "scripts/plan-ci.mjs"),
-            ...(full ? ["--full"] : []),
-            "--stage",
-            stage,
-            "--base",
-            base,
-            "--affected",
-            "affected.json",
-            ...(scheduleState ? ["--schedule-state", scheduleState] : []),
-          ],
-          {
-            cwd,
-            encoding: "utf8",
-            timeout: 30_000,
-            stdio: ["ignore", "pipe", "pipe"],
-          },
-        ),
-      );
+      return queryPlan(cwd, base)({ stage, full, scheduleState });
     },
   };
 }
@@ -844,37 +839,10 @@ it("keeps fast narrow selection with directTests for mixed leaf source+test edit
   f.put("apps/app/src/hooks/useRouteState.test.ts", "export const t = 2;\n");
   f.git("add", ".");
   f.git("commit", "-m", "edit hook and test");
-  const affected = execFileSync(
-    process.execPath,
-    [
-      join(root, "node_modules/turbo/bin/turbo"),
-      "query",
-      "affected",
-      "--base",
-      base,
-      "--head",
-      "HEAD",
-    ],
-    { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
-  );
-  f.put("affected.json", affected);
-  const plan = JSON.parse(
-    execFileSync(
-      process.execPath,
-      [
-        join(root, "scripts/plan-ci.mjs"),
-        "--stage",
-        "fast",
-        "--base",
-        base,
-        "--affected",
-        "affected.json",
-        "--schedule-state",
-        stateDir,
-      ],
-      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
-    ),
-  );
+  const plan = queryPlan(
+    f.cwd,
+    base,
+  )({ stage: "fast", scheduleState: stateDir });
   expect(plan.reason).toBe("Fast owner checks");
   expect(plan.renderInvariants).toBe(false);
   expect(plan.tests.include.map((job) => job.vitestSelection)).toEqual([
@@ -892,37 +860,9 @@ it("widens ordinary source changes to the owning package when schedule state is 
   f.put("apps/app/src/index.ts", "export const value = 2;\n");
   f.git("add", ".");
   f.git("commit", "-m", "edit app source");
-  const affected = execFileSync(
-    process.execPath,
-    [
-      join(root, "node_modules/turbo/bin/turbo"),
-      "query",
-      "affected",
-      "--base",
-      f.base,
-      "--head",
-      "HEAD",
-    ],
-    { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
-  );
-  f.put("affected.json", affected);
-  const runPlan = (stateDir, stage = "fast") =>
-    JSON.parse(
-      execFileSync(
-        process.execPath,
-        [
-          join(root, "scripts/plan-ci.mjs"),
-          "--stage",
-          stage,
-          "--base",
-          f.base,
-          "--affected",
-          "affected.json",
-          ...(stateDir ? ["--schedule-state", stateDir] : []),
-        ],
-        { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
-      ),
-    );
+  const plan = queryPlan(f.cwd, f.base);
+  const runPlan = (scheduleState, stage = "fast") =>
+    plan({ stage, scheduleState });
   const assertWholeOwner = (plan) => {
     expect(plan.tests.include.map((job) => job.shard)).toEqual([
       "app-1",
@@ -984,37 +924,10 @@ it("falls back to the whole owning package when a file is deleted or renamed", (
     mutate(f);
     f.git("add", "-A");
     f.git("commit", "-m", "delete or rename");
-    const affected = execFileSync(
-      process.execPath,
-      [
-        join(root, "node_modules/turbo/bin/turbo"),
-        "query",
-        "affected",
-        "--base",
-        f.base,
-        "--head",
-        "HEAD",
-      ],
-      { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
-    );
-    f.put("affected.json", affected);
-    const plan = JSON.parse(
-      execFileSync(
-        process.execPath,
-        [
-          join(root, "scripts/plan-ci.mjs"),
-          "--stage",
-          "fast",
-          "--base",
-          f.base,
-          "--affected",
-          "affected.json",
-          "--schedule-state",
-          stateDir,
-        ],
-        { cwd: f.cwd, encoding: "utf8", timeout: 30_000 },
-      ),
-    );
+    const plan = queryPlan(
+      f.cwd,
+      f.base,
+    )({ stage: "fast", scheduleState: stateDir });
     expect(plan.tests.include.map((job) => job.shard)).toEqual([
       "app-1",
       "app-2",
@@ -1230,35 +1143,105 @@ it("tracks A/B/C/D dependency changes for fast and incremental and catches indir
   }
 }, 120_000);
 
-it("invalidates @bb/server#test hash on declared cross-package source changes but not cache logs", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "ci-explicit-input-"));
-  onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
+function serverFixture() {
+  const cwd = tempDir("ci-server-graph-");
   execFileSync("git", ["checkout-index", "--all", `--prefix=${cwd}/`], {
     cwd: root,
     timeout: 60_000,
   });
-  execFileSync("git", ["init", "-q"], { cwd });
-  execFileSync("git", ["add", "."], { cwd, timeout: 60_000 });
+  const git = (...args) =>
+    execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      timeout: 60_000,
+    }).trim();
+  git("init", "-q");
+  git("config", "user.email", "ci@example.test");
+  git("config", "user.name", "CI");
+  git("config", "commit.gpgsign", "false");
+  git("add", ".");
+  git("commit", "-qm", "server graph");
+  return { cwd, git };
+}
+
+it("invalidates the two server test caches independently and ignores plugin cache logs", () => {
+  const { cwd } = serverFixture();
   const turboBin = join(root, "node_modules/turbo/bin/turbo");
-  const serverHash = () => {
+  const serverHashes = () => {
+    const tasks = ["@bb/server#test", "@bb/server#test:harness"];
     const out = execFileSync(
       process.execPath,
-      [turboBin, "run", "@bb/server#test", "--dry=json"],
+      [turboBin, "run", ...tasks, "--dry=json"],
       { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 30_000 },
     );
-    const hash = JSON.parse(out).tasks.find(
-      (task) => task.taskId === "@bb/server#test",
-    )?.hash;
-    expect(hash).toMatch(/^[a-f0-9]+$/u);
-    return hash;
+    const result = JSON.parse(out);
+    return tasks.map((id) => {
+      const hash = result.tasks.find((task) => task.taskId === id)?.hash;
+      expect(hash).toMatch(/^[a-f0-9]+$/u);
+      return hash;
+    });
   };
-  const original = serverHash();
+  const original = serverHashes();
   const providerDir = join(cwd, "plugins/provider-codex");
   mkdirSync(join(providerDir, ".turbo"), { recursive: true });
   appendFileSync(join(providerDir, ".turbo/turbo-test.log"), "probe");
-  expect(serverHash()).toBe(original);
+  expect(serverHashes()).toEqual(original);
+  appendFileSync(
+    join(cwd, "plugins/composer/src/composer.css"),
+    "\n/* probe */\n",
+  );
+  const css = serverHashes();
+  expect(css[0]).not.toBe(original[0]);
+  expect(css[1]).toBe(original[1]);
   appendFileSync(join(providerDir, "src/ai-service.ts"), "\n// probe\n");
-  expect(serverHash()).not.toBe(original);
+  const provider = serverHashes();
+  expect(provider[0]).not.toBe(css[0]);
+  expect(provider[1]).not.toBe(css[1]);
+}, 120_000);
+
+it("keeps server coverage for runtime entries and narrows only a healthy fast plan with unaffected harness inputs", () => {
+  const { cwd, git } = serverFixture();
+  const scheduleState = tempDir();
+  writeScheduleState(scheduleState);
+  const fast = { stage: "fast", scheduleState };
+  const change = (...paths) => {
+    const base = git("rev-parse", "HEAD");
+    for (const path of paths) appendFileSync(join(cwd, path), "\n");
+    git("commit", "-qam", "probe");
+    return queryPlan(cwd, base);
+  };
+  const server = (plan) => {
+    expect(plan.tests.include.map((job) => job.filter)).toContain(
+      "--filter=@bb/server",
+    );
+    return plan.skipServerHarness === true ? "regular" : "full";
+  };
+  const css = "plugins/composer/src/composer.css";
+  const ui = change(
+    css,
+    "plugins/composer/src/ComposerEditorSlot.tsx",
+    "tests/render-invariants/src/typing.test.ts",
+  );
+  const selected = ui(fast);
+  expect(server(selected)).toBe("regular");
+  expect(selected.renderInvariants).toBe(true);
+  const stale = tempDir();
+  writeScheduleState(stale, { pollAt: Date.now() - 2 * 3600_000 });
+  expect(server(ui({ stage: "fast", scheduleState: stale }))).toBe("full");
+  expect(server(ui({ stage: "fast" }))).toBe("full");
+  expect(server(ui({ stage: "incremental", scheduleState }))).toBe("full");
+  expect(server(ui({ stage: "full", scheduleState }))).toBe("full");
+  for (const plugin of ["ask-user-question", "workflows"])
+    expect(server(change(`plugins/${plugin}/src/server.ts`)(fast))).toBe(
+      "regular",
+    );
+  expect(server(change("plugins/bb-harness/src/ai-service.ts")(fast))).toBe(
+    "full",
+  );
+  expect(
+    server(change(css, "plugins/provider-codex/src/ai-service.ts")(fast)),
+  ).toBe("full");
+  expect(server(change(css, "apps/server/src/server.ts")(fast))).toBe("full");
 }, 120_000);
 
 it.skipIf(process.platform !== "linux")(
