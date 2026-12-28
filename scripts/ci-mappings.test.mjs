@@ -197,6 +197,22 @@ await test("a reusable rule covers the next file while adjacent paths stay block
   );
 });
 
+await test("a directory mapping excludes siblings with the same name prefix", (t) => {
+  const f = fixture(t, {
+    [MAPPINGS]: mappings({ repository: ["tools/release/"] }),
+    "tools/release/build.mjs": "base\n",
+  });
+  f.put("tools/release/nested/check.mjs");
+  const covered = f.commit();
+  assert.equal(f.check().status, 0);
+  const sibling = "tools/release-old/check.mjs";
+  f.put(sibling);
+  const head = f.commit();
+  assertBlocked(f.check(covered), "CI_MAPPING_REQUIRED", sibling);
+  assertBlocked(f.push(head), "CI_MAPPING_REQUIRED", sibling);
+  assert.equal(f.turboCalls(), "");
+});
+
 await test("untouched backlog passes, while editing, deleting or moving it needs a rule", (t) => {
   const f = fixture(t, { "scripts/legacy.mjs": "old\n" });
   f.put("apps/app/src/index.ts");
