@@ -84,6 +84,17 @@ await test("Shanghai night starts at 02:00 and Sundays bypass cache", () => {
   });
 });
 
+await test("Sunday cache bypass ends at the first Shanghai slot of the new year", () => {
+  const sunday = { day: "2023-12-31", force: true };
+  for (const time of ["00:00:00", "01:59:59"]) {
+    assert.deepEqual(nightlySlot(new Date(`2024-01-01T${time}+08:00`)), sunday);
+  }
+  assert.deepEqual(nightlySlot(new Date("2024-01-01T02:00:00+08:00")), {
+    day: "2024-01-01",
+    force: false,
+  });
+});
+
 await test("coalesces arrivals, retains last green after failures and interruptions", (t) => {
   const { cwd, git, commit } = fixture(t);
   const state = join(cwd, "state");
