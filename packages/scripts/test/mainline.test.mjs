@@ -202,7 +202,7 @@ it("does not publish packages on a push to main", () => {
   expect(workflow("bb-box").jobs.required.name).toBe("bb box");
   expect(workflow("bb-box").jobs.check.if).toContain("unchanged != 'true'");
   expect(workflow("ci-health").jobs.report.if).toBeUndefined();
-  expect(workflow("ci-health").jobs.report["runs-on"]).toBe("ubuntu-24.04");
+  expect(workflow("ci-health").jobs.report["runs-on"]).toBe("roka-ci");
   expect(workflow("deploy-telemetry").jobs.deploy.if).toBe(
     "github.repository == 'get-bb/bb'",
   );
