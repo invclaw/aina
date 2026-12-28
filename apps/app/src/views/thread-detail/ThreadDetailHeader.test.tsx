@@ -1317,4 +1317,37 @@ describe("floating thread header style", () => {
     fireEvent.click(trigger);
     expect(onToggleSecondaryPanel).toHaveBeenCalledOnce();
   });
+
+  it("reserves space for the split-workspace window panel toggle in floating header mode", () => {
+    getDefaultStore().set(threadHeaderStyleAtom, "floating");
+    const { container } = render(
+      <AppCommandProvider>
+        <PaneContext.Provider
+          value={{
+            ...PANE_CONTEXT,
+            isSplitPane: true,
+            reservesWindowPanelToggle: true,
+          }}
+        >
+          <ThreadDetailHeader
+            environmentId="env_header"
+            actionsMenu={() => (
+              <button type="button" aria-label="Thread actions">
+                ···
+              </button>
+            )}
+            isSecondaryPanelOpen={false}
+            onToggleSecondaryPanel={vi.fn()}
+            thread={HEADER_THREAD}
+            threadTitle="Split floating thread"
+          />
+        </PaneContext.Provider>
+      </AppCommandProvider>,
+    );
+
+    const actions = container.querySelector(
+      "[data-thread-header-pane-actions]",
+    );
+    expect(actions?.querySelector("span[aria-hidden]")).not.toBeNull();
+  });
 });
