@@ -1159,6 +1159,7 @@ function serverFixture() {
   git("config", "user.email", "ci@example.test");
   git("config", "user.name", "CI");
   git("config", "commit.gpgsign", "false");
+  git("config", "maintenance.auto", "false");
   git("add", ".");
   git("commit", "-qm", "server graph");
   return { cwd, git };
