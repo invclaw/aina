@@ -40,6 +40,28 @@ const clock =
   };
 `);
 
+const fixtureHost =
+  "data:text/javascript," +
+  encodeURIComponent(`
+  import { registerHooks } from "node:module";
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (!url.endsWith("/scripts/resource-profile.mjs"))
+        return nextLoad(url, context);
+      return {
+        format: "module",
+        shortCircuit: true,
+        source: \`export { selectResources } from "\${url}?real";
+export const detectResources = () => ({
+  effectiveCpus: 8,
+  totalBytes: 34359738368,
+  availableBytes: 34359738368,
+});\`,
+      };
+    },
+  });
+`);
+
 function holdLock(dir) {
   mkdirSync(join(dir, "lock"));
   writeFileSync(
@@ -763,7 +785,15 @@ if [ "$1" = --version ]; then echo "${planningTurboLock(repo).version}"; else ec
       if (!("CI" in env)) delete childEnv.CI;
       const child = spawn(
         process.execPath,
-        [script, "--docker", "--base", "HEAD", ...args],
+        [
+          "--import",
+          fixtureHost,
+          script,
+          "--docker",
+          "--base",
+          "HEAD",
+          ...args,
+        ],
         { cwd, env: childEnv, stdio: ["ignore", "pipe", "pipe"] },
       );
       let stderr = "";
@@ -973,13 +1003,7 @@ await test(
       const result = await f.run(
         f.repo,
         ["--no-resume", "--report-file", f.reportAt(name)],
-        {
-          env: {
-            BB_RESOURCE_MEMORY_MAX_BYTES: String(1024 ** 3),
-            BB_RESOURCE_MEMORY_HIGH_BYTES: String(896 * 1024 ** 2),
-            ...env,
-          },
-        },
+        { env },
       );
       const report = f.readReport(name);
       return {
@@ -1281,6 +1305,8 @@ await test(
     const result = spawnSync(
       process.execPath,
       [
+        "--import",
+        fixtureHost,
         join(process.cwd(), "scripts/local-ci.mjs"),
         "--native-supplement",
         "--base",
