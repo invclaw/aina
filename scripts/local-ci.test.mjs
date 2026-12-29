@@ -973,7 +973,13 @@ await test(
       const result = await f.run(
         f.repo,
         ["--no-resume", "--report-file", f.reportAt(name)],
-        { env },
+        {
+          env: {
+            BB_RESOURCE_MEMORY_MAX_BYTES: String(1024 ** 3),
+            BB_RESOURCE_MEMORY_HIGH_BYTES: String(896 * 1024 ** 2),
+            ...env,
+          },
+        },
       );
       const report = f.readReport(name);
       return {
