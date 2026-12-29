@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import {
+  chmod,
   mkdtemp,
   mkdir,
   readFile,
@@ -239,22 +240,24 @@ describe("plugin install sources", () => {
     "keeps the content hash of a large nested plugin folder unchanged",
     async () => {
       const root = await mkdtemp(join(tmpdir(), "bb-plugin-hash-"));
+      async function writeFixture(path: string, content: string, mode = 0o644) {
+        await writeFile(path, content);
+        await chmod(path, mode);
+      }
       try {
         for (let group = 0; group < 3; group += 1) {
           for (let index = 0; index < 20; index += 1) {
             const directory = join(root, `Group-${group}`, `dir-${index % 4}`);
             await mkdir(directory, { recursive: true });
-            await writeFile(
+            await writeFixture(
               join(directory, `file-${index}.txt`),
               `group ${group} file ${index}\n`.repeat(index + 1),
             );
           }
         }
-        await writeFile(join(root, "run.sh"), "#!/bin/sh\necho hi\n", {
-          mode: 0o755,
-        });
-        await writeFile(join(root, "README.md"), "readme\n", { mode: 0o644 });
-        await writeFile(join(root, "alpha.json"), "{}\n", { mode: 0o600 });
+        await writeFixture(join(root, "run.sh"), "#!/bin/sh\necho hi\n", 0o755);
+        await writeFixture(join(root, "README.md"), "readme\n");
+        await writeFixture(join(root, "alpha.json"), "{}\n", 0o600);
         await symlink("Group-1/dir-2", join(root, "linked"));
 
         expect(await hashInstallDir(root)).toBe(
@@ -516,10 +519,10 @@ async function createPluginInstallFixture() {
 const test = it.extend<{
   fixture: Awaited<ReturnType<typeof createPluginInstallFixture>>;
 }>({
-  fixture: async ({}, use) => {
+  fixture: async ({}, runWithFixture) => {
     const fixture = await createPluginInstallFixture();
     try {
-      await use(fixture);
+      await runWithFixture(fixture);
     } finally {
       try {
         await fixture.service.stop();
