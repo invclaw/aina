@@ -412,7 +412,10 @@ try {
         try {
           await checkPlugin(pluginDir, workDir, sdkTarball, log);
         } catch (error) {
-          failures.push({ pluginDir, error });
+          failures.push(pluginDir);
+          console.error(
+            `\n${pluginDir}: ${error instanceof Error ? error.message : String(error)}`,
+          );
           stage =
             typeof error?.stage === "string"
               ? error.stage
@@ -435,13 +438,8 @@ try {
   );
   if (failures.length > 0) {
     failed = true;
-    for (const { pluginDir, error } of failures) {
-      console.error(
-        `\n${pluginDir}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
     console.error(
-      `\n${failures.length} of ${pluginDirs.length} forkable plugin(s) failed: ${failures.map(({ pluginDir }) => pluginDir).join(", ")}`,
+      `\n${failures.length} of ${pluginDirs.length} forkable plugin(s) failed: ${failures.join(", ")}`,
     );
   } else {
     console.log(`\n${pluginDirs.length} forkable plugin(s) passed.`);

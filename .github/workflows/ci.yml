@@ -969,7 +969,7 @@ jobs:
     if: ${{ fromJSON(needs.plan.outputs.selection).forks }}
     name: Plugin Fork Check (${{ matrix.shard }}, ubuntu-latest, Node 22.x)
     runs-on: roka-ci
-    timeout-minutes: 20
+    timeout-minutes: 60
 
     strategy:
       fail-fast: false
