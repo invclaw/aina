@@ -26,7 +26,7 @@ import {
 
 const run = promisify(execFile);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const DEPENDENCY_CUTOFF = "2026-12-20T00:00:00Z";
+const DEPENDENCY_CUTOFF = "2026-12-23T00:00:00Z";
 const USAGE =
   "Usage: node scripts/check-plugin-forks.mjs [plugins/<name> ...] [--keep] [--concurrency=<n>] [--changed-from=<sha>] [--shard=<index>/<count>] [--list]\n\n" +
   "Copies each forkable built-in plugin (scripts/forkable-plugins.json) out of\n" +
