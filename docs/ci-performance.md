@@ -30,6 +30,8 @@ The CI matrix saves pnpm stores separately for full workspace, desktop
 (without mobile), app, demo and MCP installs. A filtered install can seed
 a larger install through a restore key, but cannot claim an exact cache hit
 for that larger selection. Dependency installs share the job deadline.
+Linux server test shards and standalone plugin builds have a 60-minute
+job budget including setup.
 
 ### Roka execution in Actions
 

@@ -745,7 +745,7 @@ jobs:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection)['tests'].include[0] != null }}
     runs-on: roka-ci
-    timeout-minutes: 30
+    timeout-minutes: ${{ startsWith(matrix.shard, 'server-') && 60 || 30 }}
 
     strategy:
       fail-fast: false
