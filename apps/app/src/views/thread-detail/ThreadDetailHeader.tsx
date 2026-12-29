@@ -25,6 +25,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@bb/shared-ui/tooltip";
 import { ThreadActionLabel } from "@/components/thread/ThreadActionMenuItems";
 import {
   AppPageHeader,
+  FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS,
   FLOATING_HEADER_GLASS_PILL_CLASS,
   HEADER_ICON_BUTTON_CLASS,
   HEADER_PANE_ACTION_ICON_BUTTON_CLASS,
@@ -119,6 +120,7 @@ export interface ThreadDetailHeaderActionsMenuArgs {
   headerActions: readonly PluginThreadActionEntry[];
   requestRename: (threadId: string) => void;
   onCloseAutoFocus: (event: Event) => void;
+  floatingTrigger?: ReactNode;
 }
 
 interface ThreadDetailHeaderProps {
@@ -253,16 +255,14 @@ export function ThreadDetailHeader({
   const rightPanelIconName = RIGHT_PANEL_TOGGLE_ICON_NAME;
   const mountRightPanelToggle = secondaryPanelHost === null;
   const showRightPanelToggle =
-    !isFloatingHeader &&
-    mountRightPanelToggle &&
-    (!isSecondaryPanelOpen || isCompactViewport);
+    mountRightPanelToggle && (!isSecondaryPanelOpen || isCompactViewport);
   const rightPanelLabel =
-    isSecondaryPanelOpen && (showRightPanelToggle || isFloatingHeader)
+    isSecondaryPanelOpen && showRightPanelToggle
       ? t("hideRightPanel")
       : t("showRightPanel");
 
   const renderedActionsMenu =
-    actionsMenu == null ? null : (
+    actionsMenu == null || isFloatingHeader ? null : (
       <span
         className={cn(
           "flex items-center",
@@ -281,6 +281,22 @@ export function ThreadDetailHeader({
 
   const isFramelessPluginFloatingTitle =
     isFloatingHeader && !isEditing && pluginTitleSlot !== null;
+
+  const floatingTriggerContent =
+    pluginTitleSlot === null ? (
+      <span className="min-w-0 truncate font-medium">{coreTitle}</span>
+    ) : (
+      <PluginThreadHeaderTitle
+        slot={pluginTitleSlot}
+        threadId={threadId}
+        projectId={thread.projectId}
+        environmentId={environmentId}
+        headerStyle={headerStyle}
+        threadTitle={threadTitle}
+        isSecondaryPanelOpen={isSecondaryPanelOpen}
+        fallback={coreTitle}
+      />
+    );
 
   const center = isFloatingHeader ? (
     <div
@@ -320,31 +336,17 @@ export function ThreadDetailHeader({
           <span aria-hidden className="invisible">
             {coreTitle}
           </span>
-        ) : pluginTitleSlot === null ? (
-          <button
-            type="button"
-            className="flex min-w-0 items-center gap-1.5 rounded-full text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            aria-label={rightPanelLabel}
-            aria-expanded={isSecondaryPanelOpen}
-            onPointerEnter={preloadThreadSecondaryPanel}
-            onFocus={preloadThreadSecondaryPanel}
-            onPointerDown={preloadThreadSecondaryPanel}
-            onClick={onToggleSecondaryPanel}
-          >
-            <span className="min-w-0 truncate font-medium">{coreTitle}</span>
-          </button>
+        ) : actionsMenu === null ? (
+          floatingTriggerContent
         ) : (
-          <PluginThreadHeaderTitle
-            slot={pluginTitleSlot}
-            threadId={threadId}
-            projectId={thread.projectId}
-            environmentId={environmentId}
-            headerStyle={headerStyle}
-            threadTitle={threadTitle}
-            isSecondaryPanelOpen={isSecondaryPanelOpen}
-            onToggleSecondaryPanel={onToggleSecondaryPanel}
-            fallback={coreTitle}
-          />
+          actionsMenu({
+            includeResponsiveActions: usesResponsiveActionOverflow,
+            isFloatingHeader: true,
+            headerActions,
+            requestRename: startEditingFromMenu,
+            onCloseAutoFocus,
+            floatingTrigger: floatingTriggerContent,
+          })
         )}
       </TitleElement>
     </div>
@@ -483,15 +485,15 @@ export function ThreadDetailHeader({
             <Icon name="CloseThreadPane" />
           </Button>
         ) : null}
-        {isFloatingHeader ? renderedActionsMenu : null}
         {isFloatingHeader ? null : contextCardButton}
-        {mountRightPanelToggle && !isFloatingHeader ? (
+        {mountRightPanelToggle ? (
           <Button
             type="button"
             variant="ghost"
             size="icon"
             className={cn(
               RIGHT_PANEL_TOGGLE_BUTTON_CLASS,
+              isFloatingHeader && FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS,
               "relative",
               usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
               isTopRow &&

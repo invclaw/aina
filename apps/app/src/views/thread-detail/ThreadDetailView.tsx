@@ -57,11 +57,7 @@ import { isTransientReadError } from "@/hooks/queries/query-helpers";
 import { PageShell } from "@/components/ui/page-shell.js";
 import { RouteLoadingSkeleton } from "@/components/ui/route-loading-skeleton";
 import { ThreadTimelineLoadingSkeleton } from "@/components/thread/timeline/ThreadTimelineLoadingSkeleton";
-import {
-  FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS,
-  HEADER_ICON_BUTTON_CLASS,
-} from "@/components/layout/AppPageHeader";
-import { RIGHT_PANEL_TOGGLE_ICON_NAME } from "@/components/secondary-panel/panelToggleControlState";
+import { HEADER_ICON_BUTTON_CLASS } from "@/components/layout/AppPageHeader";
 import { useThreadHeaderStyle } from "@/lib/thread-header-style-preference";
 import type {
   JsonValue,
@@ -1408,23 +1404,11 @@ function ThreadDetailViewInternal(
           headerActions,
           requestRename,
           onCloseAutoFocus,
+          floatingTrigger,
         }) => {
           const floatingActions: PluginThreadActionsInlineItem[] =
             isFloatingHeader
               ? [
-                  {
-                    key: "thread-header/toggle-panel",
-                    group: THREAD_HEADER_ACTIONS_GROUP,
-                    action: {
-                      icon: RIGHT_PANEL_TOGGLE_ICON_NAME,
-                      label: isSecondaryPanelOpen
-                        ? "Hide right panel"
-                        : "Show right panel",
-                      run: () => {
-                        toggleSecondaryPanel();
-                      },
-                    },
-                  },
                   {
                     key: "thread-header/find-in-conversation",
                     group: THREAD_HEADER_ACTIONS_GROUP,
@@ -1441,19 +1425,23 @@ function ThreadDetailViewInternal(
                   },
                 ]
               : [];
+          const usesFloatingTrigger =
+            isFloatingHeader && floatingTrigger !== undefined;
           return (
             <ThreadActionsMenu
               thread={thread}
+              align={usesFloatingTrigger ? "center" : "end"}
+              sideOffset={usesFloatingTrigger ? 6 : undefined}
               trigger={(triggerProps) => (
                 <Button
                   {...triggerProps}
                   type="button"
                   variant="ghost"
-                  size="icon"
+                  size={usesFloatingTrigger ? undefined : "icon"}
                   className={cn(
                     triggerProps.className,
-                    isFloatingHeader
-                      ? FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS
+                    usesFloatingTrigger
+                      ? "h-auto min-w-0 max-w-full cursor-pointer rounded-full p-0 font-normal hover:bg-transparent active:scale-100"
                       : [
                           "rounded-md p-0",
                           "data-[state=open]:bg-state-active data-[state=open]:text-foreground",
@@ -1466,10 +1454,14 @@ function ThreadDetailViewInternal(
                     event.stopPropagation();
                   }}
                 >
-                  <Icon
-                    name="MoreHorizontal"
-                    className={COARSE_POINTER_ICON_SIZE_CLASS}
-                  />
+                  {usesFloatingTrigger ? (
+                    floatingTrigger
+                  ) : (
+                    <Icon
+                      name="MoreHorizontal"
+                      className={COARSE_POINTER_ICON_SIZE_CLASS}
+                    />
+                  )}
                 </Button>
               )}
               inline={
