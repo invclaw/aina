@@ -187,10 +187,11 @@ scope unknown, including on older records.
 
 Use the manual [`$ci-retro` skill](../.bb/skills/ci-retro/SKILL.md) after a PR
 to compare actual coverage and time with the previous expectation. Give it a
-PR number to revisit a merged change. A review uses existing evidence.
-Request an optimization explicitly to change CI.
+PR number to revisit a merged change. The [shared retrospectives](../.bb/skills/ci-retro/references/retrospectives.md)
+keep decisions and follow-up questions in Git so a fresh checkout can use them.
+A review uses existing evidence. Request an optimization explicitly to change CI.
 
-List unfinished records separately. Delete finished records older than 90 days
+List unfinished local summaries separately. Delete finished summaries older than 90 days
 when reviewing. Nothing prunes them automatically, and formal reports are stored
 elsewhere.
 
