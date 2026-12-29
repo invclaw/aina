@@ -195,7 +195,7 @@ export async function fetchProfile(
   const parsed = profileResponseSchema.safeParse(body);
   if (!parsed.success) {
     throw new HostedRequestError(
-      "getbb.app returned an account profile bb doesn't understand",
+      "getbb.app returned an account profile aina doesn't understand",
       response.status,
     );
   }
@@ -221,7 +221,7 @@ export async function startLink(
   const parsed = linkStartResponseSchema.safeParse(body);
   if (!parsed.success) {
     throw new HostedRequestError(
-      "getbb.app returned a sign-in link bb doesn't understand",
+      "getbb.app returned a sign-in link aina doesn't understand",
       response.status,
     );
   }
@@ -265,7 +265,7 @@ export async function pollLink(
   const parsed = linkPollResponseSchema.safeParse(body);
   if (!parsed.success) {
     throw new HostedRequestError(
-      "getbb.app returned a sign-in status bb doesn't understand",
+      "getbb.app returned a sign-in status aina doesn't understand",
       response.status,
     );
   }
@@ -324,7 +324,7 @@ export async function redeemCode(
   if (!parsed.success) {
     throw new RedeemError(
       "network",
-      "getbb.app returned a pairing response bb doesn't understand",
+      "getbb.app returned a pairing response aina doesn't understand",
     );
   }
   return {

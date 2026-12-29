@@ -111,13 +111,13 @@ export function createOrigins(
       ) {
         throw new SignInError(
           "bad_origin",
-          `bb does not answer at ${requested}. Use one of: ${all.join(", ")}`,
+          `aina does not answer at ${requested}. Use one of: ${all.join(", ")}`,
         );
       }
       if (!origin.startsWith("https://") && !isLoopbackOrigin(origin)) {
         throw new SignInError(
           "bad_origin",
-          `A sign-in can only come back to an https address or to this machine, and ${origin} is neither. Open bb over https or on the machine that runs it.`,
+          `A sign-in can only come back to an https address or to this machine, and ${origin} is neither. Open aina over https or on the machine that runs it.`,
         );
       }
       return origin;

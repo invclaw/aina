@@ -48,7 +48,7 @@ it("edits via a seeded compose draft and returns to My skills after a confirmed 
       focusPrompt: true,
       experimental_replacePrompt: true,
       initialPrompt: [
-        'Edit the bb skill "triage" (ID skill_test) at ',
+        'Edit the aina skill "triage" (ID skill_test) at ',
         expect.objectContaining({
           kind: "path",
           path: skill.filePath,

@@ -810,31 +810,31 @@ describe("ThreadRow", () => {
     expect(renderedIndicators()).toEqual(["background-agent"]);
   });
 
-  it.each([{ backgroundAgents: 1 }, { workflows: 1 }])(
-    "combines parent unread with work %o",
-    (flags) => {
-      renderThreadRow({ thread: createThread({ activity: activity(flags) }) });
-      const glyph = screen.getByRole("img", {
-        name: "Thread working with unread replies",
-      });
-      const ringMotion = glyph.querySelector('[data-motion="spin"]');
-      const ringCircle = ringMotion?.querySelector("svg circle");
-      const envelopeSvg = glyph.querySelector("svg rect")?.closest("svg");
-      expect(ringMotion).toBeTruthy();
-      expect(ringCircle?.getAttribute("r")).toBe("8");
-      expect(ringCircle?.getAttribute("opacity")).toBe("0.65");
-      expect(envelopeSvg?.getAttribute("stroke-linecap")).toBe("round");
-      expect(envelopeSvg?.getAttribute("stroke-linejoin")).toBe("round");
-    },
-  );
+  it("shows the unread dot over background work but not over a workflow", () => {
+    const background = renderThreadRow({
+      thread: createThread({
+        activity: activity({ backgroundAgents: 1, backgroundCommands: 1 }),
+      }),
+    });
+    expect(renderedIndicators()).toEqual(["unread-success"]);
+    background.unmount();
+
+    renderThreadRow({
+      thread: createThread({
+        activity: activity({ workflows: 1, backgroundCommands: 1 }),
+      }),
+    });
+    expect(renderedIndicators()).toEqual(["workflow"]);
+  });
+
   it.each([
     { flag: "workflows" as const, indicator: "workflow" },
     { flag: "backgroundAgents" as const, indicator: "background-agent" },
     { flag: "backgroundCommands" as const, indicator: "background-command" },
     { flag: "planMode" as const, indicator: "plan-mode" },
   ])(
-    "identifies child work ($indicator) for collapsed parent rows with hidden child activity",
-    ({ flag }) => {
+    "shows the $indicator indicator for collapsed parent rows with hidden child activity",
+    ({ flag, indicator }) => {
       renderThreadRow({
         thread: createThread({ lastReadAt: 1, latestAttentionAt: 1 }),
         options: {
@@ -854,9 +854,7 @@ describe("ThreadRow", () => {
         },
       });
 
-      expect(
-        screen.getByRole("img", { name: "Child threads working" }),
-      ).toBeTruthy();
+      expect(renderedIndicators()).toEqual([indicator]);
     },
   );
 
@@ -1130,7 +1128,7 @@ describe("ThreadRow", () => {
   );
 });
 
-it("distinguishes child-only work and gives the unread parent priority", () => {
+it("surfaces collapsed child runtime activity through the standard status glyph", () => {
   const options: ThreadRowOptions = {
     kind: "parent",
     depth: 0,
@@ -1150,13 +1148,9 @@ it("distinguishes child-only work and gives the unread parent priority", () => {
     thread: createThread({ isUnread: false }),
     options,
   });
-  expect(
-    screen.getByRole("img", { name: "Child threads working" }),
-  ).toBeTruthy();
+  expect(renderedIndicators()).toEqual(["runtime"]);
   slot.rerenderThreadRow(createThread({ isUnread: true }));
-  expect(
-    screen.getByRole("img", { name: "Thread working with unread replies" }),
-  ).toBeTruthy();
+  expect(renderedIndicators()).toEqual(["runtime"]);
 });
 
 it("shows a collapsed child's unread side chat independently of the parent's read state", async () => {
@@ -1400,7 +1394,7 @@ it("suppresses quick archive on active parent rows with children while keeping o
   }
 });
 
-it("aligns provider icon sizing with coarse-pointer mobile nav and styles child working indicator", () => {
+it("aligns provider icon sizing with coarse-pointer mobile nav", () => {
   const slot = renderThreadRow({
     thread: createThread({
       id: "thr_align",
@@ -1456,15 +1450,7 @@ it("aligns provider icon sizing with coarse-pointer mobile nav and styles child 
     expect(providerInner?.getAttribute("class")).toContain(
       "max-md:pointer-coarse:size-4.5",
     );
-    const childIndicator = slot.container.querySelector<HTMLElement>(
-      '[role="img"][aria-label="Child threads working"]',
-    );
-    expect(childIndicator?.className).toContain("inline-flex");
-    expect(childIndicator?.className).toContain("size-4");
-    const motionEl = childIndicator?.querySelector<HTMLElement>(
-      "[data-motion='shine']",
-    );
-    expect(motionEl?.className).toContain("text-muted-foreground/50");
+    expect(renderedIndicators()).toEqual(["runtime"]);
   } finally {
     slot.unmount();
   }

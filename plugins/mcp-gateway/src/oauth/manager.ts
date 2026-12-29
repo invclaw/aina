@@ -89,7 +89,7 @@ const REFUSED_GRANT_CODES = new Set([
   "unauthorized_client",
 ]);
 const UNKNOWN_CALLBACK =
-  "This sign-in link is not valid any more. Start the sign-in again from bb.";
+  "This sign-in link is not valid any more. Start the sign-in again from aina.";
 
 interface Challenge {
   resourceMetadataUrl?: string;
@@ -210,7 +210,7 @@ export function createOAuthManager(options: OAuthManagerOptions): OAuthManager {
     if (tokens.token_type.toLowerCase() !== "bearer") {
       throw new SignInError(
         "exchange_failed",
-        `${hostOf(issuer)} issued a "${clip(tokens.token_type)}" token, which bb cannot use`,
+        `${hostOf(issuer)} issued a "${clip(tokens.token_type)}" token, which aina cannot use`,
       );
     }
     store.saveGrant(
@@ -300,7 +300,7 @@ export function createOAuthManager(options: OAuthManagerOptions): OAuthManager {
           throw new NeedsSignInError(connection);
         }
         throw new Error(
-          `bb could not renew the sign-in for ${connection.name}: ${failureReason(error, [refreshToken, staleToken, registered.client.client_secret])}`,
+          `aina could not renew the sign-in for ${connection.name}: ${failureReason(error, [refreshToken, staleToken, registered.client.client_secret])}`,
         );
       }
       const renewed = held(connection);
@@ -507,7 +507,7 @@ export function createOAuthManager(options: OAuthManagerOptions): OAuthManager {
           if (!metadata.success) {
             throw new SignInError(
               "not_offered",
-              `${connection.name} does not offer a sign-in bb can use (${hostOf(state.authorizationServerUrl)} publishes no authorization server metadata)`,
+              `${connection.name} does not offer a sign-in aina can use (${hostOf(state.authorizationServerUrl)} publishes no authorization server metadata)`,
             );
           }
           if (
@@ -516,7 +516,7 @@ export function createOAuthManager(options: OAuthManagerOptions): OAuthManager {
           ) {
             throw new SignInError(
               "not_offered",
-              `${hostOf(metadata.data.issuer)} does not say it supports PKCE with S256, so bb will not sign in there`,
+              `${hostOf(metadata.data.issuer)} does not say it supports PKCE with S256, so aina will not sign in there`,
             );
           }
           draft.metadata = metadata.data;
@@ -560,7 +560,7 @@ export function createOAuthManager(options: OAuthManagerOptions): OAuthManager {
           if (elsewhere !== undefined) {
             throw new SignInError(
               "client_mismatch",
-              `${connection.name} now signs in at ${hostOf(issuer)}, but the OAuth app you gave bb belongs to ${hostOf(elsewhere)}. Give bb a client ID for ${hostOf(issuer)}.`,
+              `${connection.name} now signs in at ${hostOf(issuer)}, but the OAuth app you gave aina belongs to ${hostOf(elsewhere)}. Give aina a client ID for ${hostOf(issuer)}.`,
             );
           }
           const viaDocument =
@@ -572,7 +572,7 @@ export function createOAuthManager(options: OAuthManagerOptions): OAuthManager {
           ) {
             throw new SignInError(
               "needs_client",
-              `${hostOf(issuer)} does not let bb register itself. Create an OAuth app there with the redirect address ${request.redirectUri} and give bb its client ID.`,
+              `${hostOf(issuer)} does not let aina register itself. Create an OAuth app there with the redirect address ${request.redirectUri} and give aina its client ID.`,
             );
           }
           return undefined;
@@ -627,18 +627,18 @@ export function createOAuthManager(options: OAuthManagerOptions): OAuthManager {
           const why = said.error_description ?? said.error;
           throw new SignInError(
             "registration_refused",
-            `${hostOf(draft.issuer ?? connection.url)} did not let bb register itself (HTTP ${error.status}${why === undefined ? "" : `: ${clip(scrub(why, secrets))}`}). Create an OAuth app there and give bb its client ID.`,
+            `${hostOf(draft.issuer ?? connection.url)} did not let aina register itself (HTTP ${error.status}${why === undefined ? "" : `: ${clip(scrub(why, secrets))}`}). Create an OAuth app there and give aina its client ID.`,
           );
         }
         if (IssuerMismatchError.isInstance(error)) {
           throw new SignInError(
             "issuer_mismatch",
-            `${connection.name}'s authorization server names a different issuer than its own address, so bb will not sign in there`,
+            `${connection.name}'s authorization server names a different issuer than its own address, so aina will not sign in there`,
           );
         }
         throw new SignInError(
           "failed",
-          `bb could not start the sign-in to ${connection.name}: ${failureReason(error, secrets)}`,
+          `aina could not start the sign-in to ${connection.name}: ${failureReason(error, secrets)}`,
         );
       }
 
@@ -660,7 +660,7 @@ export function createOAuthManager(options: OAuthManagerOptions): OAuthManager {
       ) {
         throw new SignInError(
           "failed",
-          `bb could not start the sign-in to ${connection.name}`,
+          `aina could not start the sign-in to ${connection.name}`,
         );
       }
       await guard.check(authorizationUrl);
@@ -764,7 +764,7 @@ export function createOAuthManager(options: OAuthManagerOptions): OAuthManager {
     if (connection === null || connection.url !== secrets.serverUrl) {
       throw new SignInError(
         "bad_callback",
-        "The connection changed while you were signing in. Start the sign-in again from bb.",
+        "The connection changed while you were signing in. Start the sign-in again from aina.",
       );
     }
     const iss = query.get("iss") ?? undefined;
@@ -780,7 +780,7 @@ export function createOAuthManager(options: OAuthManagerOptions): OAuthManager {
       log("oauth-issuer-mismatch", { slug: connection.slug });
       throw new SignInError(
         "issuer_mismatch",
-        `The answer did not come from ${connection.name}'s authorization server, so bb ignored it. Start the sign-in again from bb.`,
+        `The answer did not come from ${connection.name}'s authorization server, so aina ignored it. Start the sign-in again from aina.`,
       );
     }
     const refusal = query.get("error");

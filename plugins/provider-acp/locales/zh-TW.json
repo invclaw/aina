@@ -1,7 +1,7 @@
 {
   "manifest": {
     "name": "ACP 供應商",
-    "description": "使用相容 ACP 協定的代理程式執行 bb 對話（支援 Grok Build、opencode、omp 等）。"
+    "description": "使用相容 ACP 協定的代理程式執行 aina 對話（支援 Grok Build、opencode、omp 等）。"
   },
   "settings": {
     "preferBundledAgy": {

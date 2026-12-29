@@ -262,6 +262,7 @@ describe("bb-app artifact service (desktop packaging)", () => {
     const readmePath = join(test.packageRoot, "README.md");
     await rm(readmePath);
     await mkdir(readmePath);
+    await writeFile(join(readmePath, "entry"), "");
     const service = createBbAppArtifactService({
       dataDir: join(test.root, "data"),
       serverEntryUrl: pathToFileURL(test.serverEntry).href,

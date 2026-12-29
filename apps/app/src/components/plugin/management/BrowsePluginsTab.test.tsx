@@ -183,7 +183,7 @@ describe("BrowsePluginsTab", () => {
       "Tasks & Workflows",
     ]);
     expect(screen.getAllByText("Memory")).toHaveLength(2);
-    expect(screen.queryByText("BB Official plugins")).toBeNull();
+    expect(screen.queryByText("aina Official plugins")).toBeNull();
   });
 
   it("keeps the shelves mounted while a search is active", async () => {

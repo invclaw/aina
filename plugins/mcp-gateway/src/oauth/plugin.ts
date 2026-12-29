@@ -92,7 +92,7 @@ export function setUpSignIn(
         return callbackPage({
           ok: true,
           title: `Signed in to ${connection.name}`,
-          detail: "You can close this tab and go back to bb.",
+          detail: "You can close this tab and go back to aina.",
         });
       } catch (error) {
         if (!(error instanceof SignInError)) {
@@ -106,7 +106,7 @@ export function setUpSignIn(
           detail:
             error instanceof SignInError
               ? error.message
-              : "Something went wrong in bb. Start the sign-in again.",
+              : "Something went wrong in aina. Start the sign-in again.",
         });
       }
     },

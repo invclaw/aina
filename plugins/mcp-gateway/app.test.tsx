@@ -342,7 +342,7 @@ describe("Settings: signing in", () => {
     fireEvent.click(await slot.findByRole("button", { name: "Open Notes" }));
     await slot.findByText("Needs sign-in");
     slot.getByText("The server asks you to sign in.");
-    slot.getByText("bb signs in and keeps the token. Agents never see it.");
+    slot.getByText("aina signs in and keeps the token. Agents never see it.");
 
     fireEvent.click(slot.getByRole("button", { name: "Sign in to Notes" }));
     await slot.findByText("Finish signing in in the tab that opened.");
@@ -451,7 +451,7 @@ describe("Settings: signing in", () => {
     fireEvent.click(
       await slot.findByRole("button", { name: "Sign in to Notes" }),
     );
-    fireEvent.click(await slot.findByText("It did not come back to bb"));
+    fireEvent.click(await slot.findByText("It did not come back to aina"));
     fireEvent.change(
       slot.getByLabelText("Paste the address the browser ended on"),
       { target: { value: "http://127.0.0.1:4000/cb?code=c&state=s" } },
@@ -810,7 +810,7 @@ describe("the card for a key", () => {
       {
         name: "Authorization",
         description: null,
-        placeholder: "Paste the key; bb sends it as Bearer",
+        placeholder: "Paste the key; aina sends it as Bearer",
       },
     ],
     saveLabel: "Save",

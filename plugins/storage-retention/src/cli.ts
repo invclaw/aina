@@ -231,7 +231,7 @@ export function registerCli(
         }),
         "cold-store": cliCommand({
           summary:
-            "Move an archived thread to cold storage: write it to a file and remove it from bb's database",
+            "Move an archived thread to cold storage: write it to a file and remove it from aina's database",
           options: {
             thread: { type: "string", description: "Thread ID" },
             yes: YES,
@@ -240,7 +240,7 @@ export function registerCli(
             output(async () => {
               if (!input.options.yes)
                 throw new Error(
-                  "Pass --yes to remove the thread from bb's database once its file is written.",
+                  "Pass --yes to remove the thread from aina's database once its file is written.",
                 );
               const threadId = required(input.options.thread, "thread");
               const threads = await readThreads(bb);
@@ -299,7 +299,7 @@ export function registerCli(
             }),
         }),
         restore: cliCommand({
-          summary: "Bring a thread in cold storage back into bb",
+          summary: "Bring a thread in cold storage back into aina",
           options: { thread: { type: "string", description: "Thread ID" } },
           run: (input) =>
             output(() =>
@@ -399,13 +399,13 @@ export function registerCli(
         }),
         "remove-external-worktrees": cliCommand({
           summary:
-            "Remove git worktrees of project repositories that BB did not create, keeping branches and skipping worktrees with uncommitted changes, locked worktrees, or commits on no branch",
+            "Remove git worktrees of project repositories that aina did not create, keeping branches and skipping worktrees with uncommitted changes, locked worktrees, or commits on no branch",
           options: {
             machine: MACHINE,
             path: {
               type: "string",
               description:
-                "Remove only this worktree path from the last scan (default: every worktree created outside BB)",
+                "Remove only this worktree path from the last scan (default: every worktree created outside aina)",
             },
             force: {
               type: "boolean",

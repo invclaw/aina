@@ -48,7 +48,7 @@ export class ShareHostResolver {
     const primaryHostId = await this.primaryHostId();
     if (primaryHostId !== null) return primaryHostId;
     throw new Error(
-      "this bb has no server machine yet — connect a machine before sharing ports",
+      "this aina has no server machine yet — connect a machine before sharing ports",
     );
   }
 

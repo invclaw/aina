@@ -74,7 +74,7 @@ const PROJECT_OPTION = {
   type: "string",
   placeholder: "prefix-or-id",
   description:
-    "Tracker project prefix or id such as ABC, never a bb project id (proj_...); run bb tasks project list",
+    "Tracker project prefix or id such as ABC, never an aina project id (proj_...); run bb tasks project list",
 } as const;
 
 const REQUIRED_PROJECT_OPTION = {
@@ -281,9 +281,9 @@ function bbProjectIdHint(
   );
   const first = linked[0];
   if (linked.length === 1 && first) {
-    return `${address} is a bb project id; its tracker project is ${first.prefix} — re-run with --project ${first.prefix}`;
+    return `${address} is an aina project id; its tracker project is ${first.prefix} — re-run with --project ${first.prefix}`;
   }
-  return `${address} is a bb project id, but --project takes a tracker project prefix or id; run bb tasks project list`;
+  return `${address} is an aina project id, but --project takes a tracker project prefix or id; run bb tasks project list`;
 }
 
 async function resolveProject(
@@ -316,7 +316,7 @@ async function defaultProject(
   if (!ctx.projectId) {
     if (required) {
       throw new CliError(
-        "missing --project and no BB project context is available",
+        "missing --project and no aina project context is available",
         { code: "missing_required" },
       );
     }
@@ -327,13 +327,13 @@ async function defaultProject(
   );
   if (matches.length === 0) {
     throw new CliError(
-      `no tracker project is linked to BB project ${ctx.projectId}; pass --project or link one with bb tasks project update`,
+      `no tracker project is linked to aina project ${ctx.projectId}; pass --project or link one with bb tasks project update`,
       { code: "project_not_linked" },
     );
   }
   if (matches.length > 1) {
     throw new CliError(
-      `multiple tracker projects are linked to BB project ${ctx.projectId}; pass --project explicitly`,
+      `multiple tracker projects are linked to aina project ${ctx.projectId}; pass --project explicitly`,
       { code: "project_ambiguous" },
     );
   }
@@ -366,7 +366,7 @@ async function requiredProject(
   throw new CliError("missing required option --project", {
     code: "missing_required",
     hint: suggestion
-      ? `this thread's bb project ${ctx.projectId} is linked to tracker project ${suggestion.prefix}; re-run with --project ${suggestion.prefix}`
+      ? `this thread's aina project ${ctx.projectId} is linked to tracker project ${suggestion.prefix}; re-run with --project ${suggestion.prefix}`
       : "pass a tracker project prefix or id; run bb tasks project list to see them",
   });
 }
@@ -599,7 +599,7 @@ function projectTable(
     folders.map((folder) => [folder.id, folder.name]),
   );
   return table(
-    ["PREFIX", "NAME", "FOLDER", "BB PROJECT", "ID"],
+    ["PREFIX", "NAME", "FOLDER", "aina PROJECT", "ID"],
     projects.map((project) => [
       project.prefix,
       project.name,
@@ -689,7 +689,7 @@ export function registerTasksCli(
       summary:
         "Create and manage task-tracker projects, tasks, labels, and comments",
       description:
-        "Tasks are addressed by key (ABC-12) or ULID. --project takes a tracker project prefix or id, never a bb project id (proj_...).",
+        "Tasks are addressed by key (ABC-12) or ULID. --project takes a tracker project prefix or id, never an aina project id (proj_...).",
       commands: {
         status: cliCommand({
           summary: "Show the Tasks plugin name and version",
@@ -740,7 +740,7 @@ export function registerTasksCli(
               placeholder: "proj_id",
               aliases: ["bb-project", "link-project"],
               description:
-                "bb project id (proj_...) whose threads track this tracker project",
+                "aina project id (proj_...) whose threads track this tracker project",
             },
             color: {
               type: "string",
@@ -822,7 +822,7 @@ export function registerTasksCli(
                 ["ID", project.id],
                 ["Color", project.color],
                 ["Folder", folder?.name ?? "-"],
-                ["BB project", project.linkedBbProjectId ?? "-"],
+                ["aina project", project.linkedBbProjectId ?? "-"],
                 ["Next task", `${project.prefix}-${project.nextTaskNumber}`],
                 ["Created", project.createdAt],
               ]);
@@ -854,11 +854,11 @@ export function registerTasksCli(
               type: "string",
               placeholder: "proj_id",
               aliases: ["bb-project", "link-project"],
-              description: "bb project id (proj_...) to link",
+              description: "aina project id (proj_...) to link",
             },
             "unlink-bb-project": {
               type: "boolean",
-              description: "Remove the bb project link",
+              description: "Remove the aina project link",
             },
             "rename-prefix": {
               type: "string",
@@ -2766,7 +2766,7 @@ export function registerTasksCli(
                     ["Labels", result.labelsCreated],
                     ["Tasks", result.tasksCreated],
                     ["Comments", result.commentsCreated],
-                    ["BB project", result.linkedBbProjectId ?? "-"],
+                    ["aina project", result.linkedBbProjectId ?? "-"],
                   ]);
             });
           },

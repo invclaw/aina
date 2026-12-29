@@ -1,7 +1,7 @@
 {
   "manifest": {
     "name": "文件编辑器",
-    "description": "使用 Monaco 编辑器在 BB 内直接编辑文件，替代只读预览。"
+    "description": "使用 Monaco 编辑器在 aina 内直接编辑文件，替代只读预览。"
   },
   "commands": {
     "fold-level-1": {

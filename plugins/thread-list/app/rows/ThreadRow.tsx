@@ -1,4 +1,3 @@
-import { ActivityMotion } from "@/components/ui/activity-motion";
 import { useUnreadSideChats } from "../model/side-chats.js";
 import { SidebarDay, AutomationRows } from "./sidebar-day.js";
 import {
@@ -95,8 +94,6 @@ import {
   SIDEBAR_ROW_OPEN_IN_SPLIT_STATE_CLASS,
   SIDEBAR_ROW_SELECTED_STATE_CLASS,
   SIDEBAR_STATUS_GLYPH_BOX_CLASS,
-  SIDEBAR_STATUS_ICON_CLASS,
-  SIDEBAR_WORKING_STATUS_COLOR_CLASS,
   getSidebarThreadGroupLineLeft,
   getSidebarThreadRowPaddingLeft,
 } from "@/components/ui/sidebar-row-classes";
@@ -268,54 +265,6 @@ function renderThreadRowContainer({
     <div ref={containerRef} {...containerProps}>
       {children}
     </div>
-  );
-}
-
-function UnreadWorkingGlyph({ label }: { label: string }) {
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      className="relative inline-flex size-4 items-center justify-center text-muted-foreground"
-    >
-      <ActivityMotion
-        motion="spin"
-        className="absolute inset-0 inline-flex items-center justify-center"
-        aria-hidden
-      >
-        <svg
-          viewBox="0 0 20 20"
-          className="size-full"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-        >
-          <circle
-            cx="10"
-            cy="10"
-            r="8"
-            strokeDasharray="32 18"
-            opacity="0.65"
-          />
-        </svg>
-      </ActivityMotion>
-      <svg
-        viewBox="0 0 20 20"
-        className="relative size-full"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <rect x="5" y="6.5" width="10" height="7" rx="1" />
-        <path d="m5.5 7 4.5 3.5 4.5-3.5" />
-      </svg>
-    </span>
   );
 }
 
@@ -553,30 +502,6 @@ function ThreadRowComponent({
     !resolved.rowStatus
       ? { ...resolved, indicator: "unread-success", label: "Unread side chat" }
       : resolved;
-  const working =
-    trailingStatus.isWorking &&
-    !trailingStatus.rowStatus &&
-    ![
-      "unread-error",
-      "waiting-for-input",
-      "working-draft",
-      "queued-failed",
-    ].includes(trailingStatus.indicator);
-  const childOnly =
-    working &&
-    hasHiddenChildren &&
-    !experimental_resolveThreadStatus({
-      thread,
-      hiddenThreads: NO_HIDDEN_THREADS,
-      hasUnsubmittedDraft: false,
-      rowStatus: pluginThreadRowStatus,
-    }).isWorking;
-  const workingIndicatorLabel =
-    working && unread
-      ? "Thread working with unread replies"
-      : childOnly
-        ? "Child threads working"
-        : null;
   const splitIndicatorLabel = trailingStatus.label
     ? t("openInSplitWithStatus", {
         title: labelTitle,
@@ -1032,40 +957,12 @@ function ThreadRowComponent({
                   "absolute inset-0 flex items-center justify-center",
                 )}
               >
-                {workingIndicatorLabel ? (
-                  <span
-                    data-sidebar-thread-trailing-indicator=""
-                    className={cn(
-                      SIDEBAR_ROW_GLYPH_SLOT_CLASS,
-                      SIDEBAR_STATUS_GLYPH_BOX_CLASS,
-                    )}
-                  >
-                    {unread ? (
-                      <UnreadWorkingGlyph label={workingIndicatorLabel} />
-                    ) : (
-                      <span
-                        role="img"
-                        aria-label={workingIndicatorLabel}
-                        className="inline-flex size-4 items-center justify-center"
-                      >
-                        <ActivityMotion
-                          motion="shine"
-                          icon="ChildThread"
-                          className={cn(
-                            SIDEBAR_STATUS_ICON_CLASS,
-                            SIDEBAR_WORKING_STATUS_COLOR_CLASS,
-                          )}
-                          aria-hidden
-                        />
-                      </span>
-                    )}
-                  </span>
-                ) : miniMap &&
-                  !(
-                    unread &&
-                    trailingStatus.indicator === "unread-success" &&
-                    !trailingStatus.rowStatus
-                  ) ? (
+                {miniMap &&
+                !(
+                  unread &&
+                  trailingStatus.indicator === "unread-success" &&
+                  !trailingStatus.rowStatus
+                ) ? (
                   <span
                     data-sidebar-thread-trailing-indicator=""
                     className={cn(

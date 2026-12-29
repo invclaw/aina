@@ -364,7 +364,7 @@ function WorktreesSegmentView({
       </ul>
       {paused.length === 0 ? null : (
         <p className="px-4 pb-2 text-2xs text-muted-foreground">
-          The total counts the worktrees bb can read now. A paused machine is
+          The total counts the worktrees aina can read now. A paused machine is
           listed, not counted.
         </p>
       )}

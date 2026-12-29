@@ -15,7 +15,7 @@ import { MachineCodeError, type MachineCode } from "./machine-code.js";
 
 export class NotSignedInError extends Error {
   constructor() {
-    super("this bb isn't signed in to a bb account");
+    super("this aina isn't signed in to a bb account");
     this.name = "NotSignedInError";
   }
 }
@@ -235,7 +235,7 @@ export class HostedConnectApi {
       ) {
         throw new ConnectListError(
           "not_paired",
-          "this bb isn't signed in to a bb account — run `bb account login`",
+          "this aina isn't signed in to a bb account — run `bb account login`",
         );
       }
       throw new ConnectListError(

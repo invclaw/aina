@@ -1,16 +1,16 @@
 {
   "name": "bb-plugin-bb--mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "Control bb from ChatGPT, Claude and other MCP clients.",
+  "description": "Control aina from ChatGPT, Claude and other MCP clients.",
   "engines": {
     "bb": ">=0.0",
     "bbPluginSdk": ">=0.6.161"
   },
   "bb": {
     "name": "MCP server",
-    "description": "Control bb from ChatGPT, Claude and other MCP clients.",
+    "description": "Control aina from ChatGPT, Claude and other MCP clients.",
     "branding": {
       "icon": "Cloud"
     },

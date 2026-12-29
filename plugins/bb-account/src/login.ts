@@ -86,7 +86,7 @@ export class LinkLogins {
     try {
       return await this.options.account.redeemCode(code, baseUrl);
     } finally {
-      this.cancelSuperseded("A pairing code signed this bb in instead.");
+      this.cancelSuperseded("A pairing code signed this aina in instead.");
     }
   }
 

@@ -5,7 +5,7 @@ export default async function plugin(bb: BbPluginApi) {
   const settings = bb.settings.define({
     introduction: {
       type: "boolean",
-      label: "Send BB introduction",
+      label: "Send aina introduction",
       description:
         "Tell agents about the BB CLI, threads, and clickable links. Applies to new agent sessions.",
       default: true,
@@ -13,31 +13,31 @@ export default async function plugin(bb: BbPluginApi) {
     skills: {
       type: "boolean",
       label: "Enable bundled skills",
-      description: "Make the selected BB guide skills available to agents.",
+      description: "Make the selected aina guide skills available to agents.",
       default: true,
     },
     bbCli: {
       type: "boolean",
       label: "BB CLI skill",
-      description: "Inspect and manage BB through the CLI.",
+      description: "Inspect and manage aina through the CLI.",
       default: true,
     },
     pluginAuthoring: {
       type: "boolean",
       label: "Plugin authoring skill",
-      description: "Create and change BB plugins and SDK extensions.",
+      description: "Create and change aina plugins and SDK extensions.",
       default: true,
     },
     skillCreator: {
       type: "boolean",
       label: "Skill creator skill",
-      description: "Create and improve BB skills.",
+      description: "Create and improve aina skills.",
       default: true,
     },
     submitPlugin: {
       type: "boolean",
       label: "Plugin publishing skill",
-      description: "List a BB plugin on the public marketplace.",
+      description: "List an aina plugin on the public marketplace.",
       default: true,
     },
   });

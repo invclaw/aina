@@ -1,16 +1,16 @@
 {
   "name": "bb-plugin-bb--mcp-gateway",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "Connect MCP servers to bb once and use them from every agent.",
+  "description": "Connect MCP servers to aina once and use them from every agent.",
   "engines": {
     "bb": ">=0.0",
     "bbPluginSdk": ">=0.6.237"
   },
   "bb": {
     "name": "MCP connections [Early access]",
-    "description": "Connect MCP servers to bb once and use them from every agent.",
+    "description": "Connect MCP servers to aina once and use them from every agent.",
     "branding": {
       "icon": "Plug02"
     },

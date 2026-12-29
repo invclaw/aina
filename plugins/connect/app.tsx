@@ -24,7 +24,7 @@ export default definePluginApp((app) => {
   app.slots.settingsSection({
     id: "remote-access",
     description:
-      "Use this bb from any device, anywhere — powered by getbb.app.",
+      "Use this aina from any device, anywhere — powered by getbb.app.",
     component: ConnectSettingsSection,
   });
   app.slots.settingsSection({

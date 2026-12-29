@@ -131,14 +131,14 @@ const PAIR_ERROR_COPY: Record<ConnectPairErrorCode, PairErrorCopy> = {
     tail: " and try again.",
   },
   profile_unavailable: {
-    lead: "This bb saved the pairing, but getbb.app hasn't returned your account yet.",
+    lead: "This aina saved the pairing, but getbb.app hasn't returned your account yet.",
     linkLabel: "Open the dashboard",
-    tail: " — bb keeps retrying, and remote access starts once it does.",
+    tail: " — aina keeps retrying, and remote access starts once it does.",
   },
   superseded: {
     lead: "Another sign-in or a sign-out replaced this one.",
     linkLabel: "Open the dashboard",
-    tail: " — check which account this bb uses under bb account.",
+    tail: " — check which account this aina uses under bb account.",
   },
   account_unavailable: {
     lead: "The bb account plugin is off.",
@@ -828,7 +828,7 @@ function AddMobileDeviceSection({ dashboardUrl }: { dashboardUrl: string }) {
               in the dashboard, then try again.
             </>
           ) : errorCode === "not_paired" ? (
-            "This bb is signed out. Open Manage to sign in, then try again."
+            "This aina is signed out. Open Manage to sign in, then try again."
           ) : (
             "Couldn't reach the Connect service to create a code — check your connection, then try again."
           )}
@@ -1161,7 +1161,7 @@ function TurnOffDialog({
             <p className="text-sm text-muted-foreground">
               <span className="font-medium text-foreground">{host}</span> will
               stop working on all devices until you turn remote access back on.
-              This bb stays signed in to your bb account.
+              This aina stays signed in to your bb account.
             </p>
             <DialogFooter>
               <Button
@@ -1428,7 +1428,7 @@ function NotPairedContent({
   return (
     <div className="@container/connect-controls space-y-4">
       <p className="text-sm text-muted-foreground">
-        Remote access uses your bb account. Once you sign in, this bb gets a
+        Remote access uses your bb account. Once you sign in, this aina gets a
         private URL like{" "}
         <span className="rounded bg-surface-recessed px-1.5 py-0.5 font-mono text-xs text-foreground">
           you.{dashboardHost}
@@ -1457,7 +1457,7 @@ function NotPairedContent({
       ) : null}
 
       <p className="text-xs text-subtle-foreground">
-        Only your {dashboardHost} account can open this bb. Manage the account
+        Only your {dashboardHost} account can open this aina. Manage the account
         under Plugins → bb account.
       </p>
     </div>
@@ -1497,7 +1497,7 @@ function TurnOffControls({
     );
   }, [rpc, onChanged, onTurnedOff]);
 
-  const host = status.url !== null ? hostOf(status.url) : "this bb";
+  const host = status.url !== null ? hostOf(status.url) : "this aina";
 
   return (
     <>
@@ -1557,7 +1557,7 @@ function ConnectedContent({
 
       <TurnOffControls
         status={status}
-        note="Turning off keeps this bb signed in to your bb account."
+        note="Turning off keeps this aina signed in to your bb account."
         onChanged={onChanged}
         onTurnedOff={onTurnedOff}
       />
@@ -1595,7 +1595,7 @@ function ReconnectingContent({
 
       <div className="space-y-2 pointer-events-none opacity-60 saturate-[0.85]">
         <p className="text-sm text-muted-foreground">
-          Your bb will be reachable again at:
+          Your aina will be reachable again at:
         </p>
         {status.url !== null ? (
           <UrlHero url={status.url} showOpen={false} />
@@ -1606,7 +1606,7 @@ function ReconnectingContent({
 
       <TurnOffControls
         status={status}
-        note="Remote devices can't reach this bb right now. Local access is unaffected."
+        note="Remote devices can't reach this aina right now. Local access is unaffected."
         onChanged={onChanged}
         onTurnedOff={onTurnedOff}
       />
@@ -1658,7 +1658,7 @@ function OffContent({
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
-        This bb stays signed in to your bb account. Turn remote access on to
+        This aina stays signed in to your bb account. Turn remote access on to
         reach it again
         {status.url !== null ? ` at ${hostOf(status.url)}` : ""}.
       </p>
@@ -1887,9 +1887,9 @@ function machineCodeErrorText(
     case "machine_limit":
       return `Your ${dashboardHost} account has reached its device limit. Revoke a device you no longer use in the dashboard to pair this phone.`;
     case "not_paired":
-      return "This bb is signed out of your bb account, so it can't pair a phone.";
+      return "This aina is signed out of your bb account, so it can't pair a phone.";
     case "network":
-      return "Couldn't reach getbb.app for a pairing code. bb keeps trying.";
+      return "Couldn't reach getbb.app for a pairing code. aina keeps trying.";
   }
 }
 

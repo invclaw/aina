@@ -12,7 +12,7 @@ import type { LinkLogins } from "./login.js";
 import { resolveBaseUrl, type BaseUrlPolicy } from "./rpc.js";
 
 const DESCRIPTION = [
-  "Sign this bb in to your getbb.app account. bb account holds the server",
+  "Sign this aina in to your getbb.app account. bb account holds the server",
   "credential that remote access (bb connect) and hosted services use.",
   "",
   "  bb account login          Print a getbb.app link and code to approve",
@@ -50,7 +50,7 @@ function asJson(value: unknown): string {
 function formatAccount(status: AccountStatus): string {
   if (status.state === "profile-pending") {
     return [
-      "Paired with getbb.app, but bb hasn't loaded the account yet; it keeps retrying.",
+      "Paired with getbb.app, but aina hasn't loaded the account yet; it keeps retrying.",
       "Remote access and hosted services start once it does. Check this machine's",
       "connection, or run `bb account logout` to sign out and start over.",
     ].join("\n");
@@ -74,11 +74,11 @@ function formatPendingLogin(view: LoginView): string {
     Math.round((view.expiresAt - Date.now()) / 60_000),
   );
   return [
-    "To sign in this bb, open:",
+    "To sign in this aina, open:",
     `  ${view.verificationUrl}`,
     `and confirm the code ${view.userCode}. It expires in about ${minutes} min.`,
     "",
-    "bb finishes signing in on its own once you approve. To wait here for the",
+    "aina finishes signing in on its own once you approve. To wait here for the",
     "result, run:",
     "  bb account login --wait",
   ].join("\n");
@@ -92,7 +92,7 @@ function formatSignOut(result: SignOutResult): string {
       return "Signed out. Remote access and hosted services stop until you sign in again.";
     case "failed":
       return [
-        "Signed out on this bb, but getbb.app didn't confirm it revoked this server",
+        "Signed out on this aina, but getbb.app didn't confirm it revoked this server",
         `(${result.message}). Remove the server at ${result.dashboardUrl}.`,
       ].join("\n");
   }
@@ -147,7 +147,7 @@ export function registerAccountCli(args: {
   bb.cli.register(
     defineCli({
       name: "account",
-      summary: "Sign this bb in to your getbb.app account",
+      summary: "Sign this aina in to your getbb.app account",
       description: DESCRIPTION,
       root: cliCommand({
         summary: "Show how to sign in",
@@ -155,7 +155,7 @@ export function registerAccountCli(args: {
       }),
       commands: {
         status: cliCommand({
-          summary: "Show which getbb.app account this bb is signed in to",
+          summary: "Show which getbb.app account this aina is signed in to",
           options: { json: JSON_OPTION },
           run: (input) => {
             const status = account.status();
@@ -176,7 +176,7 @@ export function registerAccountCli(args: {
         login: cliCommand({
           summary: "Sign in with a getbb.app link, or pair with a code",
           description:
-            "Without --code, prints a getbb.app link and a code to approve in any browser, then returns; bb keeps checking and signs in once you approve. --wait waits for that sign-in to finish. Signing in replaces the account this bb is signed in to.",
+            "Without --code, prints a getbb.app link and a code to approve in any browser, then returns; aina keeps checking and signs in once you approve. --wait waits for that sign-in to finish. Signing in replaces the account this aina is signed in to.",
           options: {
             code: {
               type: "string",
@@ -251,9 +251,9 @@ export function registerAccountCli(args: {
             }),
         }),
         logout: cliCommand({
-          summary: "Sign out and forget this bb's getbb.app pairing",
+          summary: "Sign out and forget this aina's getbb.app pairing",
           description:
-            "Revokes the server credential on getbb.app and forgets it here, and cancels a sign-in that is waiting for approval. Remote access and hosted services stop until you sign in again. If getbb.app can't be reached, bb still signs out here and says so; remove the server from the getbb.app dashboard.",
+            "Revokes the server credential on getbb.app and forgets it here, and cancels a sign-in that is waiting for approval. Remote access and hosted services stop until you sign in again. If getbb.app can't be reached, aina still signs out here and says so; remove the server from the getbb.app dashboard.",
           options: { json: JSON_OPTION },
           run: (input) =>
             attempt(async () => {

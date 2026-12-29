@@ -11,7 +11,7 @@ export default definePluginApp((app) => {
     id: "sign-ins",
     title: "Model sign-ins",
     description:
-      "The models this agent can use. One set for the whole bb server: every thread of bb harness uses them, whoever starts it.",
+      "The models this agent can use. One set for the whole aina server: every thread of bb harness uses them, whoever starts it.",
     component: ModelSignIns,
   });
 });

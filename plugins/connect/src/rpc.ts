@@ -155,7 +155,7 @@ export function createRpcHandlers(args: {
     if (current === null) {
       throw new ConnectListError(
         "not_paired",
-        "this bb isn't signed in to a bb account — run `bb account login`",
+        "this aina isn't signed in to a bb account — run `bb account login`",
       );
     }
     return current;

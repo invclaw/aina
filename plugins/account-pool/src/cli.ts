@@ -39,7 +39,7 @@ import type { CodexDeviceLogin } from "./codex-device-login.js";
 const DESCRIPTION = [
   "accountSelection decides where new conversations and failovers go. stay (the default) keeps the current account until it nears the switch threshold or fails, then moves down the list in priority order and does not go back when earlier accounts recover. first always starts on the first eligible account in priority order. spread starts on the eligible account with the fewest conversations from the last hour, then the most weekly quota left relative to the time until it resets. expiring-first starts on the eligible account whose longest limit window resets soonest; unknown resets sort last. Ties keep the list order. Except with stay, an account that just failed with a server error or connection failure goes last for one minute. Active marks the account new conversations start on; with spread, every account they are spread across.",
   "switchThreshold is a preference, not a cutoff: new conversations go to accounts below it first, existing conversations keep their account past it, and accounts at or above it keep serving until the provider refuses them. Status shows exhausted only for an account the provider refused.",
-  "When this bb server runs inside another bb server's thread, parent proxy routes its pooled traffic through that parent; isolate neutralises the inherited routing.",
+  "When this aina server runs inside another aina server's thread, parent proxy routes its pooled traffic through that parent; isolate neutralises the inherited routing.",
   "Reorder includes every account for the provider and changes the next failover sequence; existing conversations stay pinned.",
 ].join("\n");
 
@@ -193,7 +193,7 @@ function formatConfig(config: AccountPoolConfig): string {
 
 function formatParent(parent: PoolStatus["parent"]): string {
   if (parent === null) {
-    return "No parent bb server Account Pooler was detected for this instance.";
+    return "No parent aina server Account Pooler was detected for this instance.";
   }
   return [
     `parent: ${parent.baseUrl}`,
@@ -295,7 +295,7 @@ export function registerPoolCli(
           summary:
             "Sign in to a Claude or Codex account, or add an Anthropic API key",
           description:
-            "--login prints the browser or device step and exits; finish it with `bb pool account login-complete` (Claude) or `bb pool account login-poll` (Codex).\n--import reads the provider's existing login on this bb server host (~/.claude or ~/.codex). Codex --auth-file overrides the server-side auth.json path and follows symlinks.",
+            "--login prints the browser or device step and exits; finish it with `bb pool account login-complete` (Claude) or `bb pool account login-poll` (Codex).\n--import reads the provider's existing login on this aina server host (~/.claude or ~/.codex). Codex --auth-file overrides the server-side auth.json path and follows symlinks.",
           unexpectedPositionalHint:
             "the provider belongs in --provider <claude|codex>, not a bare argument",
           options: {
@@ -310,13 +310,13 @@ export function registerPoolCli(
               type: "boolean",
               aliases: ["import-local", "local"],
               description:
-                "Import the provider's existing login from this bb server host",
+                "Import the provider's existing login from this aina server host",
             },
             "auth-file": {
               type: "string",
               placeholder: "path",
               description:
-                "Codex auth.json on the bb server host: absolute path or ~/ path; requires --import and follows symlinks",
+                "Codex auth.json on the aina server host: absolute path or ~/ path; requires --import and follows symlinks",
             },
             "api-key": {
               type: "string",
@@ -781,7 +781,7 @@ export function registerPoolCli(
         }),
         parent: cliCommand({
           summary:
-            "Show or set how this instance uses a parent bb server's Account Pooler",
+            "Show or set how this instance uses a parent aina server's Account Pooler",
           positionals: [
             {
               name: "mode",
