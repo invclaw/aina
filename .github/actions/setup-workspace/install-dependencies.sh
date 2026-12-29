@@ -16,6 +16,12 @@ if [[ "${TURBO_CACHE_RESTORE_OUTCOME:-success}" != "success" && "${TURBO_CACHE_R
 fi
 
 started=$SECONDS
+# Concurrent Roka installs share a proxy. Bound connections and native builds
+# per runner so cold installs leave room for sibling jobs and heartbeats.
+if [[ "${RUNNER_ENVIRONMENT:-}" == self-hosted && "${RUNNER_OS:-}" == Linux ]]; then
+  export pnpm_config_network_concurrency=6
+  export pnpm_config_child_concurrency=2
+fi
 # pnpm 12 has no --fetch-retries* flags; --config.<setting> sets them for this command.
 pnpm install --frozen-lockfile --prefer-offline --fetch-timeout=30000 \
   --config.fetch-retries=2 --config.fetch-retry-mintimeout=1000 \

@@ -26,6 +26,19 @@ Selection fails when a changed path is unclassified or its evidence is unusable.
 Follow [CI selector maintenance](ci-selector-guidelines.md) to resolve it. PR
 quick checks, pre-push and local CI all apply this check.
 
+### Roka execution in Actions
+
+In `ci.yml`, Linux jobs on `roka-ci` run shared checks directly in the
+disposable instance with `--roka`. This target requires a non-root self-hosted
+Linux Actions runner and verifies the Node and pnpm versions against
+`docker/local-ci/image.json`. The two-worker limit applies per job. The
+workflow still runs the selected shards and aggregates their results.
+Browser and desktop checks require display libraries, and the AppImage
+lifecycle check requires FUSE. Missing prerequisites fail the job.
+
+The Roka results cover the runner environment only. Local CI still uses
+the Docker image by default. A Docker failure never triggers native execution.
+
 ### Advisory coverage
 
 Run `node scripts/local-ci.mjs --docker --stage fast --report-file report.json`

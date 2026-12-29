@@ -96,7 +96,14 @@ await test("changing scope, environment or a gate fails parity even with runner 
       "fromJSON(needs.plan.outputs.selection).staticNeeded }}",
       "false }}",
     ],
-    ["ci", "--check static --container", "--check static"],
+    ["ci", "--check static --roka", "--check static"],
+    ["ci", "--check static --roka", "--check static --container"],
+    ["ci", 'PNPM_VERSION: "12.26.0"', 'PNPM_VERSION: "11.0.0"'],
+    [
+      "ci",
+      "runs-on: roka-ci\n    timeout-minutes: 20",
+      "runs-on: ubuntu-24.04\n    timeout-minutes: 20",
+    ],
     [
       "ci",
       "--check actions-cache-usage --force",
