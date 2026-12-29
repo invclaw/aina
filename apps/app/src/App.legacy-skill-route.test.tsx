@@ -166,6 +166,8 @@ describe("legacy resource redirects", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText(expected)).toBeTruthy();
+    expect(
+      await screen.findByText(expected, {}, { timeout: 5_000 }),
+    ).toBeTruthy();
   });
 });

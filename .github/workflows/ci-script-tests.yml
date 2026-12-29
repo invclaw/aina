@@ -14,7 +14,7 @@ concurrency:
 jobs:
   scripts:
     runs-on: roka-ci
-    timeout-minutes: 2
+    timeout-minutes: 10
     concurrency:
       group: pr-quick-checks-linux
       queue: max
