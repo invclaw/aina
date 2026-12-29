@@ -1,7 +1,31 @@
-# Release bb from main
+# Release from main
 
-This runbook describes the `invclaw/bb` release workflow. In `invclaw/aina`,
-the hosted release workflow is disabled. For pull requests follow
+## Aina Linux Nightly
+
+[Linux Nightly](../.github/workflows/linux-nightly.yml) runs on GitHub-hosted
+Linux x64 at 18:00 UTC (02:00 the next day in Beijing). To run it on demand,
+use `gh workflow run linux-nightly.yml -R invclaw/aina --ref main`.
+The workflow pins the event commit, skips an unchanged last Nightly, and
+runs the Linux release checks without the SDK or a service install. To test
+locally, fetch origin and run `node scripts/local-release.mjs --no-sdk`.
+
+Find **Linux Nightly** under [Releases](https://github.com/invclaw/aina/releases).
+Download the Linux x64 archive and matching checksum, run
+`sha256sum -c <archive>.sha256`, and extract the archive in a fresh directory.
+Follow README.txt in the extracted directory. Preview builds can migrate data,
+so use a separate test profile. The Linux fork updater uses this repository
+and skips pre-releases. There is no channel switch.
+
+Only the publish job has write access. It checks the archive again, reserves
+a fresh dated tag and publishes a pre-release without changing Latest.
+A successful publication keeps the newest 14 automated Nightly releases and
+leaves Git tags intact. Inspect failed steps in Actions. A rerun after a tag
+collision needs a fresh build to allocate the next revision.
+
+## Legacy full-platform workflow
+
+The following runbook describes the `invclaw/bb` release workflow. In `invclaw/aina`,
+the full-platform workflow is disabled. For pull requests follow
 [Aina PR verification](ci-performance.md#aina-pr-verification). For an
 explicitly requested local build use [local release](../.bb/skills/local-release/SKILL.md).
 
