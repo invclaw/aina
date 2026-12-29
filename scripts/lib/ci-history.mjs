@@ -32,6 +32,12 @@ function reportFields(report) {
       reused: Boolean(entry.reused),
       durationMs: entry.durationMs ?? 0,
       retries: entry.firstAttempt ? 1 : 0,
+      ...(entry.serverTestScope
+        ? { serverTestScope: entry.serverTestScope }
+        : {}),
+      ...(entry.cacheSummary?.length
+        ? { cacheSummary: entry.cacheSummary }
+        : {}),
     })),
     unverified: report.coverage.unverified.map((entry) => entry.id),
     unverifiedPlatforms: report.unverifiedPlatforms,

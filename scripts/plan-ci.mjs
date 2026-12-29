@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { posix } from "node:path";
 import { parseArgs } from "node:util";
 import { scheduleStatus } from "./ci-schedule.mjs";
 import { resolveCiStage } from "./lib/ci-stage.mjs";
@@ -216,6 +217,16 @@ function manifestOf(dir) {
   return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
 }
 
+function touchesPluginRuntime(dir, manifest, paths) {
+  return (
+    dir.startsWith("plugins/") &&
+    [manifest?.bb?.server, manifest?.bb?.host].some(
+      (entry) =>
+        typeof entry === "string" && paths.includes(posix.join(dir, entry)),
+    )
+  );
+}
+
 function select() {
   if (values.full && !values.base) return full;
   const entries = checkMappings({ base: values.base, head: "HEAD" });
@@ -260,6 +271,11 @@ function select() {
       throw new Error("Invalid affected task");
     return { name: item.name, package: item.package.name };
   });
+  const serverTasks = new Map(
+    items
+      .filter((item) => item.package.name === "@bb/server")
+      .map((item) => [item.name, item.reason?.__typename]),
+  );
   const isStandaloneTest = (path) =>
     /^(?:apps|packages|plugins)\/[^/]+\/.+\.test\.[cm]?[jt]sx?$/u.test(path) &&
     !/(?:^|\/)(?:helpers|fixtures|__fixtures__|test-helpers|drizzle|plugin-sdk|desktop|db)(?:\/|$)/u.test(
@@ -304,8 +320,14 @@ function select() {
       if (!tasks.some((task) => task.package === name && task.name === "test"))
         throw missingCheck(`Turbo selected no test task for owner ${name}`);
     }
+    const keepServer =
+      !standalone &&
+      (serverTasks.has("test:harness") ||
+        dirs.some((dir, i) => touchesPluginRuntime(dir, manifests[i], paths)));
     tasks = tasks.filter(
-      (task) => owners.has(task.package) && task.name !== "build",
+      (task) =>
+        (owners.has(task.package) && task.name !== "build") ||
+        (keepServer && task.package === "@bb/server" && task.name === "test"),
     );
     if (dirs.length === 1 && manifests[0].scripts.test.includes("vitest run")) {
       const relPaths = [
@@ -416,6 +438,25 @@ function select() {
   const propagated = [...tests].filter((name) => !owners.has(name)).sort();
   if (propagated.length)
     notes.push(`Dependency propagation tests ${propagated.join(", ")}`);
+  let skipServerHarness = false;
+  if (
+    fast &&
+    tests.has("@bb/server") &&
+    !standalone &&
+    !repositoryPaths.length &&
+    serverTasks.get("test") === "TaskFileChanged" &&
+    serverTasks.get("test:inputs") === "TaskAllChanged" &&
+    !serverTasks.has("test:harness") &&
+    !hasDeleteOrRename(values.base, paths)
+  ) {
+    const schedule = readScheduleFileSelection(values["schedule-state"]);
+    skipServerHarness = schedule.allowed;
+    notes.push(
+      skipServerHarness
+        ? "Running regular server tests including cross-plugin tools; Turbo reports no harness impact"
+        : `Running all server tests (${schedule.reason})`,
+    );
+  }
   for (const name of contractTests) tests.add(name);
   const packagesFor = (names) =>
     [
@@ -446,6 +487,7 @@ function select() {
     ),
   );
   return {
+    ...(skipServerHarness ? { skipServerHarness } : {}),
     tests: testMatrix(
       shards.tests,
       tests,

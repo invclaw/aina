@@ -1,0 +1,6 @@
+interface:
+  display_name: "Aina CI Retrospective"
+  short_description: "Review the CI cost and coverage of an Aina PR"
+  default_prompt: "Use $ci-retro to review the CI evidence for this Aina PR and identify the most useful change, if any."
+policy:
+  allow_implicit_invocation: false

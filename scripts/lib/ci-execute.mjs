@@ -142,6 +142,9 @@ export async function executeChecks({
       title: check.title,
       gate: check.gate,
       status: outcome.status,
+      ...(check.serverTestScope
+        ? { serverTestScope: check.serverTestScope }
+        : {}),
       exitCode: outcome.exitCode ?? null,
       durationMs: (outcome.durationMs ?? 0) + (firstAttempt?.durationMs ?? 0),
       cacheSummary: outcome.cacheSummary ?? [],
