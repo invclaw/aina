@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { mkdir, realpath, rm } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const pluginRoot = path.resolve(import.meta.dirname, "..");
 const repoRoot = path.resolve(pluginRoot, "../..");
@@ -15,7 +16,7 @@ const esbuild = createRequire(path.join(buildToolsRoot, "package.json"))(
   "esbuild",
 );
 const { buildAntigravityAcp } = await import(
-  path.join(adapterRoot, "scripts/build.mjs")
+  pathToFileURL(path.join(adapterRoot, "scripts/build.mjs")).href
 );
 
 await rm(outDir, { recursive: true, force: true });

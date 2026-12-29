@@ -56,8 +56,8 @@ else
   download="${archive}.download"
   trap 'rm -f "${download}"' EXIT
   curl --fail --silent --show-error --location \
-    --retry 2 --retry-all-errors --retry-delay 2 --retry-max-time 120 \
-    --connect-timeout 10 --max-time 60 \
+    --retry 3 --retry-all-errors --retry-delay 2 \
+    --connect-timeout 30 --speed-limit 1 --speed-time 60 \
     --output "${download}" "${url}"
   actual="$(checksum "${download}")"
   if [[ "${actual}" != "${expected}" ]]; then

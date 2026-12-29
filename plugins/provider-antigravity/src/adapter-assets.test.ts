@@ -107,7 +107,7 @@ describe("Antigravity adapter assets", () => {
     expect(assets?.pluginDir).toBeNull();
   });
 
-  it("materializes embedded host assets once on a real filesystem path", async () => {
+  it("materializes embedded host assets and only reuses a private cache", async () => {
     const files = {
       "agy-entry.mjs": Buffer.from("// entry\n").toString("base64"),
       "usage.mjs": Buffer.from("// usage\n").toString("base64"),
@@ -118,13 +118,22 @@ describe("Antigravity adapter assets", () => {
     };
     const first = materializeEmbeddedAdapterAssets(files);
     const second = materializeEmbeddedAdapterAssets(files);
-    expect(first).not.toBeNull();
-    expect(second?.entry).toBe(first?.entry);
-    expect(first?.entry).toContain("bb-agy-adapter-");
-    expect(readFileSync(first!.entry, "utf8")).toBe("// entry\n");
-    expect(resolveAdapterAssets(join(root, "missing"), files)?.pluginDir).toBe(
-      first?.pluginDir,
-    );
+    const resolved = resolveAdapterAssets(join(root, "missing"), files);
+    for (const assets of [first, second, resolved]) {
+      expect(assets?.entry).toContain("bb-agy-adapter-");
+      expect(readFileSync(assets!.entry, "utf8")).toBe("// entry\n");
+      expect(
+        readFileSync(join(assets!.pluginDir!, "steer-hook.mjs"), "utf8"),
+      ).toBe("// hook\n");
+    }
+
+    if (process.platform === "win32") {
+      expect(second?.entry).not.toBe(first?.entry);
+      expect(resolved?.pluginDir).not.toBe(first?.pluginDir);
+    } else {
+      expect(second?.entry).toBe(first?.entry);
+      expect(resolved?.pluginDir).toBe(first?.pluginDir);
+    }
   });
 
   it("rejects embedded assets that escape the staging directory", () => {

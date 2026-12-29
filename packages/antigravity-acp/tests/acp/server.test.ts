@@ -1,3 +1,4 @@
+import { fakeAgy } from "../agy-test-support";
 import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -17,22 +18,12 @@ describe("runAcp over real stdio", () => {
     const built = await buildAntigravityAcp({
       outDir: path.join(stateDir, "dist"),
     });
-    const fakeAgy = path.join(
-      stateDir,
-      process.platform === "win32" ? "agy.cmd" : "agy",
-    );
-    fs.writeFileSync(
-      fakeAgy,
-      process.platform === "win32"
-        ? "@echo 1.5.28\r\n"
-        : '#!/bin/sh\ncase "$1" in\n  --version) echo 1.5.28;;\n  models) echo "model-1 Model 1";;\n  plugin) echo "[]";;\n  acp)\n    read -r _line\n    printf \'{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"1.5.28"},"agentCapabilities":{"sessionCapabilities":{"fork":{}}}}}\\n\';;\n  *) exit 1;;\nesac\n',
-      { mode: 0o755 },
-    );
+    const binary = await fakeAgy(stateDir);
     proc = spawn(process.execPath, [built.entry], {
       stdio: ["pipe", "pipe", "inherit"],
       env: {
         ...process.env,
-        AGY_BIN: fakeAgy,
+        AGY_BIN: binary,
         AGY_ACP_STATE_DIR: stateDir,
       },
     });

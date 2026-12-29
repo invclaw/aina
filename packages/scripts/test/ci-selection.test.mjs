@@ -477,6 +477,28 @@ it("keeps the same affected checks when adding a GitHub template to an app chang
   expect(f.plan("apps/app/src/index.ts")).toEqual(appOnly);
 }, 30_000);
 
+it("gives cold CI dependency installs the full job budget", () => {
+  const { jobs } = parse(
+    readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"),
+  );
+  const installs = Object.entries(jobs).flatMap(([id, job]) =>
+    job.steps
+      .filter(
+        (step) =>
+          step.run?.includes("install-dependencies.sh") ||
+          step.run?.includes("--check dependencies-frozen"),
+      )
+      .map((step) => ({ id, step, job })),
+  );
+  expect(installs.map(({ id }) => id)).toEqual(
+    expect.arrayContaining(["dependencies", "static-checks", "tests"]),
+  );
+  for (const { id, step, job } of installs) {
+    expect(job["timeout-minutes"], id).toBeGreaterThan(5);
+    expect(step["timeout-minutes"], id).toBeUndefined();
+  }
+});
+
 it.each([".github/workflows/ci.yml", "scripts/plan-ci.mjs"])(
   "retains full Linux coverage for %s alongside a GitHub template",
   (path) => {
@@ -972,7 +994,16 @@ it("tracks A/B/C/D dependency changes for fast and incremental and catches indir
     Object.entries(process.env).filter(([key]) => !key.startsWith("TURBO_")),
   );
   const turboBin = join(root, "node_modules/turbo/bin/turbo");
-  const pnpmVersion = execFileSync("pnpm", ["--version"], {
+
+  const pnpm =
+    process.platform === "win32"
+      ? (process.env.npm_execpath ?? "pnpm.exe")
+      : "pnpm";
+  const runPnpm = (args, options) =>
+    /\.[cm]?js$/i.test(pnpm)
+      ? execFileSync(process.execPath, [pnpm, ...args], options)
+      : execFileSync(pnpm, args, options);
+  const pnpmVersion = runPnpm(["--version"], {
     cwd: root,
     encoding: "utf8",
   }).trim();
@@ -1077,8 +1108,7 @@ it("tracks A/B/C/D dependency changes for fast and incremental and catches indir
             : 'assert.equal(typeof value, "number");\n'),
       );
     }
-    execFileSync(
-      "pnpm",
+    runPnpm(
       ["install", "--offline", "--ignore-scripts", "--no-frozen-lockfile"],
       { cwd, env, encoding: "utf8", timeout: 60_000 },
     );

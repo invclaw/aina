@@ -152,7 +152,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.dependencies == 'true' }}
     runs-on: roka-ci
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -161,8 +161,9 @@ jobs:
         with:
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
           pnpm-version: ${{ env.PNPM_VERSION }}
+      # Cold installs share the job budget. A separate deadline can interrupt
+      # a progressing download before the registry retries complete.
       - name: Validate frozen dependency installation
-        timeout-minutes: 5
         run: node scripts/ci-check-runner.mjs --check dependencies-frozen --force --roka
       - name: Audit dependency vulnerabilities
         timeout-minutes: 2
@@ -199,7 +200,6 @@ jobs:
           'P:\pnpm-cli' >> $env:GITHUB_PATH
       - name: Populate dependency image
         if: steps.dependencies.outputs.active == 'true'
-        timeout-minutes: 10
         shell: bash
         run: bash .github/actions/setup-workspace/install-dependencies.sh --ignore-scripts --filter '!@bb/mobile'
       - name: Detach populated dependency image
@@ -208,7 +208,6 @@ jobs:
         run: ./.github/actions/windows-dependency-cache/disk.ps1 detach
       - name: Save dependency image before builds modify it
         if: steps.dependencies.outputs.active == 'true'
-        timeout-minutes: 1
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/bb-dependencies.vhdx
@@ -255,7 +254,6 @@ jobs:
           turbo-cache-max-size-mb: "256"
 
       - name: Install foundation dependencies
-        timeout-minutes: 5
         shell: bash
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
@@ -342,7 +340,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         shell: bash
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
@@ -431,7 +428,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         shell: bash
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
@@ -509,7 +505,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         shell: bash
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
@@ -636,7 +631,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -702,7 +696,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -788,7 +781,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -912,7 +904,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -1030,7 +1021,6 @@ jobs:
 
       - name: Install dependencies
         if: steps.selection.outputs.count != '0'
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -1070,7 +1060,7 @@ jobs:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).mcpGateway }}
     runs-on: roka-ci
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -1085,7 +1075,6 @@ jobs:
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
         # Root prepare generates the app theme and the bb-guide API index.
@@ -1134,7 +1123,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -1209,7 +1197,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -1263,7 +1250,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -1327,7 +1313,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
