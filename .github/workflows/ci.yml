@@ -1088,7 +1088,11 @@ jobs:
         timeout-minutes: 5
         env:
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
-        run: bash .github/actions/setup-workspace/install-dependencies.sh --filter . --filter 'bb-plugin-bb--mcp-gateway...' --filter '@bb/server...'
+        # Root prepare generates the app theme and the bb-guide API index.
+        run: >-
+          bash .github/actions/setup-workspace/install-dependencies.sh
+          --filter . --filter 'bb-plugin-bb--mcp-gateway...' --filter '@bb/server...'
+          --filter '@bb/app' --filter 'bb-plugin-bb-guide...'
       - name: Run server and client conformance
         run: node scripts/ci-check-runner.mjs --check mcp-gateway --force --roka
 
