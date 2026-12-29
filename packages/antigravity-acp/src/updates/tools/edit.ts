@@ -32,7 +32,7 @@ export function editUpdate(
   const targetFile = fsPath(asStr(pick(rawInput, "TargetFile", "targetFile")));
   const shown = targetFile ? toDisplayPath(targetFile, displayCwd) : "";
   const title = isPlanFile(targetFile || "")
-    ? (shown.split("/").pop() ?? "Implementation Plan")
+    ? (shown.split(/[\\/]/).pop() ?? "Implementation Plan")
     : shown
       ? `Edit ${shown}`
       : "Edit";

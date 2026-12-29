@@ -66,13 +66,16 @@ function normalizeOwnedFile(pkgDir, filePath, { label, owner }) {
 }
 
 function findVitestInvocation(repoRoot, pkgDir) {
-  const binName = process.platform === "win32" ? "vitest.cmd" : "vitest";
-  const localPkgBin = join(pkgDir, "node_modules", ".bin", binName);
-  if (existsSync(localPkgBin)) return { cmd: localPkgBin, prefixArgs: [] };
-  const rootBin = join(repoRoot, "node_modules", ".bin", binName);
-  if (existsSync(rootBin)) return { cmd: rootBin, prefixArgs: [] };
+  for (const dir of [pkgDir, repoRoot]) {
+    const entry = join(dir, "node_modules", "vitest", "vitest.mjs");
+    if (existsSync(entry))
+      return { cmd: process.execPath, prefixArgs: [entry] };
+    const bin = join(dir, "node_modules", ".bin", "vitest");
+    if (process.platform !== "win32" && existsSync(bin))
+      return { cmd: bin, prefixArgs: [] };
+  }
   return {
-    cmd: process.platform === "win32" ? "pnpm.cmd" : "pnpm",
+    cmd: process.platform === "win32" ? "pnpm.exe" : "pnpm",
     prefixArgs: ["exec", "vitest"],
   };
 }

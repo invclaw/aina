@@ -1,7 +1,9 @@
+import { fakeAgy } from "./agy-test-support";
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { buildAntigravityAcp } from "../scripts/build.mjs";
 
@@ -45,7 +47,7 @@ describe("Root index.ts (CLI args & main logic)", () => {
     );
     const res = spawnSync(
       process.execPath,
-      ["--import", preload, entryPath, "--version"],
+      ["--import", pathToFileURL(preload).href, entryPath, "--version"],
       {
         encoding: "utf8",
         env: { ...process.env, PATH: "/nonexistent" },
@@ -102,9 +104,7 @@ describe("Root index.ts (CLI args & main logic)", () => {
   test("logs unhandled rejections from the running entrypoint", async () => {
     const binDir = path.join(workDir, "bin");
     fs.mkdirSync(binDir, { recursive: true });
-    fs.writeFileSync(path.join(binDir, "agy"), "#!/bin/sh\nexit 0\n", {
-      mode: 0o755,
-    });
+    const binary = await fakeAgy(binDir);
     const preload = path.join(workDir, "reject-preload.mjs");
     fs.writeFileSync(
       preload,
@@ -112,12 +112,13 @@ describe("Root index.ts (CLI args & main logic)", () => {
     );
     const child = spawn(
       process.execPath,
-      ["--import", "tsx", "--import", preload, "index.ts"],
+      ["--import", "tsx", "--import", pathToFileURL(preload).href, "index.ts"],
       {
         cwd: path.resolve(import.meta.dirname, ".."),
         env: {
           HOME: workDir,
           PATH: binDir,
+          AGY_BIN: binary,
         },
         stdio: ["pipe", "ignore", "pipe"],
       },

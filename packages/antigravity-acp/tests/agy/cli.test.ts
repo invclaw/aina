@@ -1,3 +1,4 @@
+import { fakeAgy } from "../agy-test-support";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -119,10 +120,7 @@ describe("AGY version parsing and baseline comparison", () => {
     const home = path.join(dir, "home");
     fs.mkdirSync(home, { recursive: true });
     const envLogFile = path.join(dir, "env.log");
-    const binary = writeExecutable(
-      path.join(dir, "agy"),
-      fakeAgyScript({ version: "1.6.1", envLogFile }),
-    );
+    const binary = await fakeAgy(dir, envLogFile);
 
     await probeAgyCli({
       env: {
@@ -142,7 +140,7 @@ describe("AGY version parsing and baseline comparison", () => {
     for (const [seenHome, seenAgyBin, electron, bbNode] of rows) {
       expect(seenHome).toBe(home);
       expect(seenAgyBin).toBe(binary);
-      expect(electron).toBe("");
+      expect(electron).toBe(process.platform === "win32" ? "1" : "");
       expect(bbNode).toBe("");
     }
   });
