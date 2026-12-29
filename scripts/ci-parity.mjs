@@ -191,6 +191,8 @@ export function verifyParity({
     );
     if (!ci.includes(`PRIMARY_NODE_VERSION: "${image.nodeVersion}"`))
       errors.push("Primary Node version differs from the CI image");
+    if (!ci.includes(`PNPM_VERSION: "${image.pnpmVersion}"`))
+      errors.push("pnpm version differs from the CI image");
     const guards = {
       dependencies: "needs.plan.outputs.dependencies == 'true'",
       "static-checks": "staticNeeded",
@@ -235,8 +237,10 @@ export function verifyParity({
               line.includes("ci-check-runner.mjs") &&
               !line.includes("--check actions-cache-usage"),
           )) {
-          if (!line.includes("--container"))
-            errors.push(`${job}: Linux check bypasses the shared image`);
+          const roka = /^    runs-on: roka-ci$/mu.test(block);
+          const target = roka ? "--roka" : "--container";
+          if (!line.trimEnd().endsWith(` ${target}`))
+            errors.push(`${job}: Linux check must use ${target}`);
         }
       }
     }

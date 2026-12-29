@@ -83,13 +83,12 @@ jobs:
           echo "$selection" >> "$GITHUB_STEP_SUMMARY"
           echo "Comparison base: $BASE_SHA" >> "$GITHUB_STEP_SUMMARY"
 
+      # The i18n guardrails load TypeScript in every plan, including integration.
       - uses: ./.github/actions/setup-workspace-tools
-        if: ${{ fromJSON(steps.select.outputs.selection).lightweight }}
         with:
           pnpm-version: ${{ env.PNPM_VERSION }}
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
-      - name: Install lightweight workspace dependencies
-        if: ${{ fromJSON(steps.select.outputs.selection).lightweight }}
+      - name: Install root dependencies for CI checks
         run: pnpm --filter . install --frozen-lockfile --ignore-scripts
       - name: Check standalone scripts and documentation
         if: ${{ fromJSON(steps.select.outputs.selection).lightweight }}
@@ -164,10 +163,10 @@ jobs:
           pnpm-version: ${{ env.PNPM_VERSION }}
       - name: Validate frozen dependency installation
         timeout-minutes: 5
-        run: node scripts/ci-check-runner.mjs --check dependencies-frozen --force --container
+        run: node scripts/ci-check-runner.mjs --check dependencies-frozen --force --roka
       - name: Audit dependency vulnerabilities
         timeout-minutes: 2
-        run: node scripts/ci-check-runner.mjs --check dependencies-audit --force --container
+        run: node scripts/ci-check-runner.mjs --check dependencies-audit --force --roka
 
   windows-dependency-cache:
     name: Warm Windows dependencies
@@ -646,12 +645,12 @@ jobs:
       - name: Check formatting
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check format --container
+        run: node scripts/ci-check-runner.mjs --check format --roka
 
       - name: Lint and typecheck
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check static --container
+        run: node scripts/ci-check-runner.mjs --check static --roka
 
       - name: Bound saved Turbo cache
         run: node scripts/prune-turbo-cache.mjs --dir .turbo/cache --max-size-mb 1024 --keep-run-summaries .turbo/runs
@@ -709,20 +708,16 @@ jobs:
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
         run: bash .github/actions/setup-workspace/install-dependencies.sh
 
-      # Four tasks for four vCPUs: TypeScript 7 and esbuild are multi-threaded,
-      # so turbo's default of ten concurrent tasks only adds contention here.
-      # Measured pinned to 4 CPUs, two rounds each: 96 s / 110 s at the
-      # default vs 90 s / 58 s at four.
       - name: Build plugin SDK and check its npm version
         if: ${{ fromJSON(needs.plan.outputs.selection).sdkBuild }}
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check sdk-build --container
+        run: node scripts/ci-check-runner.mjs --check sdk-build --roka
 
       - name: Build
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check build --container
+        run: node scripts/ci-check-runner.mjs --check build --roka
 
       # Guards the JavaScript that blocks first paint in the web app, and the
       # thread route's static closure that blocks first thread paint. Heavy
@@ -732,7 +727,7 @@ jobs:
         if: ${{ fromJSON(needs.plan.outputs.selection).appBuild }}
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check bundle-budget --container
+        run: node scripts/ci-check-runner.mjs --check bundle-budget --roka
 
       # Exceeding the Actions cache quota is silent: GitHub evicts entries
       # without failing or warning anything, so the only symptom is caches
@@ -835,9 +830,9 @@ jobs:
           BB_CI_TEST_SHARD: ${{ matrix.vitestShard }}
           BB_QUERY_PLAN_EXECUTED: .query-plan/executed.jsonl
           BB_TEST_DURATIONS_DIR: ${{ github.workspace }}/.test-durations
-          VITEST_MAX_WORKERS: ${{ (startsWith(matrix.shard, 'server-') || matrix.shard == 'integration') && '4' || '2' }}
+          VITEST_MAX_WORKERS: "2"
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check "test:${{ matrix.shard }}" --container
+        run: node scripts/ci-check-runner.mjs --check "test:${{ matrix.shard }}" --roka
 
       - name: List query functions
         if: ${{ needs.plan.outputs.query-functions == 'true' && contains(matrix.filter, '--filter=@bb/db') }}
@@ -923,6 +918,9 @@ jobs:
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
         run: bash .github/actions/setup-workspace/install-dependencies.sh --filter '!@bb/mobile'
 
+      - name: Install display and browser libraries
+        run: bash .github/actions/setup-workspace/install-electron-libraries.sh
+
       - name: Restore Chromium
         id: chromium-cache
         timeout-minutes: 1
@@ -933,7 +931,7 @@ jobs:
           key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/render-invariants/package.json') }}
 
       - name: Check render invariants
-        run: node scripts/ci-check-runner.mjs --check render-invariants --force --container
+        run: node scripts/ci-check-runner.mjs --check render-invariants --force --roka
 
       - name: Bound saved Turbo cache
         run: node scripts/prune-turbo-cache.mjs --dir .turbo/cache --max-size-mb 1024
@@ -947,6 +945,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup workspace tools
+        uses: ./.github/actions/setup-workspace-tools
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          pnpm-version: ${{ env.PNPM_VERSION }}
 
       - name: Fetch comparison base
         env:
@@ -963,7 +967,7 @@ jobs:
       - name: Check query functions in changed files
         env:
           BASE_SHA: ${{ needs.plan.outputs.base }}
-        run: node scripts/ci-check-runner.mjs --check query-functions --base-sha "$BASE_SHA" --force --container
+        run: node scripts/ci-check-runner.mjs --check query-functions --base-sha "$BASE_SHA" --force --roka
 
   # Every other suite mocks the Agent SDK, so an upstream CLI release that
   # breaks the model probe passes CI silently. This runs it against a real,
@@ -1044,7 +1048,7 @@ jobs:
         env:
           VITEST_MAX_WORKERS: "2"
           BASE_SHA: ${{ github.event_name == 'pull_request' && needs.plan.outputs.base || '' }}
-        run: node scripts/ci-check-runner.mjs --check "plugin-forks:${{ matrix.shard }}" --base-sha "$BASE_SHA" --force --container
+        run: node scripts/ci-check-runner.mjs --check "plugin-forks:${{ matrix.shard }}" --base-sha "$BASE_SHA" --force --roka
 
       - name: Upload fork dependency evidence
         if: ${{ !cancelled() && steps.selection.outputs.count != '0' }}
@@ -1084,9 +1088,15 @@ jobs:
         timeout-minutes: 5
         env:
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
-        run: bash .github/actions/setup-workspace/install-dependencies.sh --filter '!@bb/mobile'
+        # Root prepare generates the app theme and the bb-guide API index.
+        run: >-
+          bash .github/actions/setup-workspace/install-dependencies.sh
+          --filter . --filter 'bb-plugin-bb--mcp-gateway...' --filter '@bb/server...'
+          --filter '@bb/app' --filter 'bb-plugin-bb-guide...'
       - name: Run server and client conformance
-        run: node scripts/ci-check-runner.mjs --check mcp-gateway --force --container
+        env:
+          BB_MCP_CONFORMANCE_LOCK: ${{ runner.temp }}/mcp-client.lock
+        run: node scripts/ci-check-runner.mjs --check mcp-gateway --force --roka
 
   provider-model-listing:
     needs: plan
@@ -1204,6 +1214,9 @@ jobs:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
         run: bash .github/actions/setup-workspace/install-dependencies.sh --filter '!@bb/mobile'
+
+      - name: Install display and browser libraries
+        run: bash .github/actions/setup-workspace/install-electron-libraries.sh
 
       - name: Package Linux artifacts and smoke their lifecycle
         run: node scripts/ci-check-runner.mjs --check package-smoke --force
