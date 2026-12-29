@@ -90,6 +90,9 @@ import {
   useCancelScheduledAppUpdate,
   useSetAutoAppUpdate,
 } from "@/hooks/mutations/app-update-mutations";
+import { useUpdateGeneralSettings } from "@/hooks/mutations/settings-mutations";
+import { invalidateAppUpdateStatus } from "@/hooks/cache-owners/app-update-cache-owner";
+import { invalidateSystemVersion } from "@/hooks/cache-owners/system-version-cache-owner";
 import { useAppUpdateStatus } from "@/hooks/queries/app-update-queries";
 import { useRetryHostUpdate } from "@/hooks/mutations/host-mutations";
 import { useStartPluginUpdates } from "@/hooks/useStartPluginUpdates";
@@ -139,6 +142,9 @@ const updatesSettingsI18n = createAppI18n(
   {
     en: {
       updatePreferencesTitle: "Update preferences",
+      nightlyLabel: "Use the Nightly update channel",
+      nightlyDesc:
+        "Off uses Stable. Nightly previews may be unstable. Switching back waits for Stable to catch up.",
       autoUpdateDesc:
         "Checks every hour and restarts aina into a new version once no thread has run for 15 minutes.",
       showProviderClisLabel: "Show provider CLI updates in the sidebar",
@@ -1660,10 +1666,16 @@ const SHOW_PROVIDER_CLI_UPDATES_LABEL =
 
 export function UpdatePreferencesSection({
   autoAppUpdate,
+  nightly,
   showProviderCliUpdates,
   onShowProviderCliUpdatesChange,
 }: {
   autoAppUpdate: AutoAppUpdatePreference | null;
+  nightly?: {
+    checked: boolean;
+    disabled: boolean;
+    onCheckedChange: (enabled: boolean) => void;
+  } | null;
   showProviderCliUpdates: boolean;
   onShowProviderCliUpdatesChange: (show: boolean) => void;
 }) {
@@ -1675,6 +1687,14 @@ export function UpdatePreferencesSection({
       title={t("updatePreferencesTitle")}
     >
       <div className="space-y-5">
+        {nightly && (
+          <SettingsWithControl
+            label={t("nightlyLabel")}
+            description={t("nightlyDesc")}
+          >
+            <Switch {...nightly} aria-label={t("nightlyLabel")} />
+          </SettingsWithControl>
+        )}
         {autoAppUpdate === null ? null : (
           <SettingsWithControl
             label={autoAppUpdate.label}
@@ -2333,7 +2353,9 @@ export function UpdatesSettingsSection() {
   const queryClient = useQueryClient();
   const inventory = useUpdateInventory();
   const { localDaemonHostId } = useHostDaemon();
-  const serverPrimaryHostId = useSystemConfig().data?.primaryHostId ?? null;
+  const config = useSystemConfig().data;
+  const serverPrimaryHostId = config?.primaryHostId ?? null;
+  const settingsMutation = useUpdateGeneralSettings();
   const { desktopApi, desktopInfo, isDesktop } = useDesktopUpdateInfo();
   const retryHostUpdate = useRetryHostUpdate();
   const isChecking = useSyncExternalStore(
@@ -2624,6 +2646,30 @@ export function UpdatesSettingsSection() {
         />
       )}
       <UpdatePreferencesSection
+        nightly={
+          appUpdate?.support.kind === "supported" &&
+          appUpdate.support.mode === "fork" &&
+          config
+            ? {
+                checked:
+                  config.generalSettings.linuxUpdateChannel === "nightly",
+                disabled:
+                  settingsMutation.isPending ||
+                  appUpdate.scheduled != null ||
+                  appUpdate.activity.phase !== "idle",
+                onCheckedChange: (enabled) =>
+                  settingsMutation.mutate(
+                    { linuxUpdateChannel: enabled ? "nightly" : "stable" },
+                    {
+                      onSuccess: () => {
+                        invalidateAppUpdateStatus({ queryClient });
+                        invalidateSystemVersion({ queryClient });
+                      },
+                    },
+                  ),
+              }
+            : null
+        }
         autoAppUpdate={
           appUpdate !== undefined &&
           (appUpdate.support.kind === "supported" ||

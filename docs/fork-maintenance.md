@@ -14,7 +14,14 @@ Download the Linux x64 archive and matching checksum, run
 `sha256sum -c <archive>.sha256`, and extract the archive in a fresh directory.
 Follow README.txt in the extracted directory. Preview builds can migrate data,
 so use a separate test profile. The Linux fork updater uses this repository
-and skips pre-releases. There is no channel switch.
+and defaults to Stable. In Settings → Updates, enable the Nightly switch
+or run `bb settings general linuxUpdateChannel nightly`. Use `stable` to switch
+back without downgrading. The SDK accepts `linuxUpdateChannel` in
+`system.updateGeneralSettings` alongside the other general settings.
+The choice applies to manual and automatic updates. Nightly currently
+publishes x64 only. If GitHub limits anonymous API calls, the updater tries
+`gh api` as the service user. Sign in with `gh auth login` as that user or
+wait for the limit to reset. No token is stored in application settings.
 
 Only the publish job has write access. It checks the archive again, reserves
 a fresh dated tag and publishes a pre-release without changing Latest.

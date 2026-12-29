@@ -353,6 +353,8 @@ export function registerSystemRoutes(
         settings.confirmThreadArchive ?? current.confirmThreadArchive,
       confirmDesktopQuit:
         settings.confirmDesktopQuit ?? current.confirmDesktopQuit,
+      linuxUpdateChannel:
+        settings.linuxUpdateChannel ?? current.linuxUpdateChannel,
       earlyAdopter: settings.earlyAdopter ?? current.earlyAdopter,
       locale: settings.locale ?? current.locale,
       onboardingCompletedAt:
@@ -371,6 +373,9 @@ export function registerSystemRoutes(
     );
     if (current.telemetryEnabled && !updatedSettings.telemetryEnabled) {
       deps.telemetry.capture({ name: "telemetry_disabled" });
+    }
+    if (updatedSettings.linuxUpdateChannel !== current.linuxUpdateChannel) {
+      deps.hub.notifySystem(["app-update-changed"]);
     }
     deps.telemetry.setEnabled(updatedSettings.telemetryEnabled);
     await pluginService.experimentsChanged();

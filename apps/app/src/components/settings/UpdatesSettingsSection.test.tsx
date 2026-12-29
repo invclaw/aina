@@ -37,6 +37,7 @@ import { appToast } from "@/components/ui/app-toast";
 import { makePluginShellSummary } from "@/test/fixtures/plugins";
 import { makeSystemConfig } from "@/test/fixtures/system-config";
 import { buildUpdateInventoryPlugins } from "@/hooks/useUpdateInventory";
+import { setPreferredLocale } from "@/hooks/useAppLocale";
 import { sdk } from "@/lib/sdk";
 import { useDesktopUpdateInfo } from "@/hooks/useDesktopUpdateInfo";
 import {
@@ -76,6 +77,7 @@ vi.mock("@/lib/sdk", async () => {
         acknowledgeAppUpdate: vi.fn(),
         appUpdate: vi.fn(),
         applyAppUpdate: vi.fn(),
+        updateGeneralSettings: vi.fn(),
         experimental_cancelScheduledAppUpdate: vi.fn(),
         experimental_setAppUpdateAuto: vi.fn(),
         version: vi.fn(),
@@ -1834,6 +1836,47 @@ The published lede.
         confirmInterruptingThreads: true,
       });
     });
+  });
+
+  it("shows the Simplified Chinese channel preference in an English browser", async () => {
+    useWebApp();
+    vi.mocked(sdk.system.appUpdate).mockResolvedValue(
+      makeAppUpdateStatus({ support: { kind: "supported", mode: "fork" } }),
+    );
+    try {
+      expect(navigator.language).toMatch(/^en/u);
+      setPreferredLocale("zh-CN");
+      renderSection();
+      expect(
+        await screen.findByRole("switch", { name: "使用 Nightly 更新通道" }),
+      ).toBeDefined();
+    } finally {
+      cleanup();
+      setPreferredLocale("system");
+    }
+  });
+  it("opts a Linux fork into Nightly without applying an update", async () => {
+    useWebApp();
+    vi.mocked(sdk.system.appUpdate).mockResolvedValue(
+      makeAppUpdateStatus({
+        support: { kind: "supported", mode: "fork" },
+      }),
+    );
+    vi.mocked(sdk.system.updateGeneralSettings).mockResolvedValue(
+      makeSystemConfig({}).generalSettings,
+    );
+    renderSection();
+    const control = await screen.findByRole("switch", {
+      name: "Use the Nightly update channel",
+    });
+    expect(control.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(control);
+    await waitFor(() =>
+      expect(sdk.system.updateGeneralSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ linuxUpdateChannel: "nightly" }),
+      ),
+    );
+    expect(sdk.system.applyAppUpdate).not.toHaveBeenCalled();
   });
 
   it("turns on automatic updates and shows the update waiting for threads", async () => {

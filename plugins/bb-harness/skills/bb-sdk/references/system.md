@@ -532,6 +532,7 @@ Returns: `{ compactExpiredCache: boolean; serverMove: boolean; performanceDiagno
   hiddenProviders?: string[];
   idleProviderSessionTimeoutMinutes?: 0 | 10 | 30 | 5 | 60;
   keepHistoryAfterContextClear?: boolean;
+  linuxUpdateChannel?: "nightly" | "stable";
   localNetworkEnabled: boolean;
   locale?: "en" | "system" | "zh-CN" | "zh-TW";
   machineGitCredentialsEnabled: boolean;
@@ -559,6 +560,7 @@ Returns: `{ compactExpiredCache: boolean; serverMove: boolean; performanceDiagno
   hiddenProviders?: string[];
   idleProviderSessionTimeoutMinutes?: 0 | 10 | 30 | 5 | 60;
   keepHistoryAfterContextClear?: boolean;
+  linuxUpdateChannel?: "nightly" | "stable";
   localNetworkEnabled: boolean;
   locale?: "en" | "system" | "zh-CN" | "zh-TW";
   machineGitCredentialsEnabled: boolean;
@@ -579,7 +581,7 @@ Returns: `{ compactExpiredCache: boolean; serverMove: boolean; performanceDiagno
 }
 ```
 
-Returns: `{ showKeyboardHints: boolean; steerActiveThreadOnEnter: boolean; terminalCopyOnSelect: boolean; confirmThreadArchive: boolean; confirmDesktopQuit: boolean; showDiagnosticEvents: boolean; keepHistoryAfterContextClear: boolean; summarizeShellCommands: boolean; resumeThreadsAfterRestart: boolean; prov…`
+Returns: `{ showKeyboardHints: boolean; steerActiveThreadOnEnter: boolean; terminalCopyOnSelect: boolean; confirmThreadArchive: boolean; confirmDesktopQuit: boolean; showDiagnosticEvents: boolean; keepHistoryAfterContextClear: boolean; summarizeShellCommands: boolean; linuxUpdateChannel: "stable" | "nightly"…`
 
 ## system.updateKeyboardSettings
 
@@ -626,7 +628,7 @@ Returns: `{ [x: string]: { [x: string]: unknown; status: "ok"; accountEmail: str
 }
 ```
 
-Returns: `{ currentCommit: string | null; installKind: "source" | "fork" | "desktop" | "npm" | null; currentVersion: string; latestVersion: string | null; source: "npm" | "github"; updateAvailable: boolean; isDevelopment: boolean; upgradeCommand: string; forkRelease?: { tag: string; notes: string; } | undefi…`
+Returns: `{ currentCommit: string | null; installKind: "source" | "fork" | "desktop" | "npm" | null; currentVersion: string; latestVersion: string | null; source: "npm" | "github"; updateAvailable: boolean; isDevelopment: boolean; upgradeCommand: string; forkRelease?: { tag: string; notes: string; channel?: …`
 
 ## Types named above
 

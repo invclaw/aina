@@ -2,7 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { parseLinuxRelease, readLinuxFork } from "../src/linux-fork.js";
+import {
+  readForkMetadata,
+  parseLinuxRelease,
+  readLinuxFork,
+} from "../src/linux-fork.js";
 
 it("distinguishes a tag, a published update and the installed runtime", () => {
   const tag = "fork-v1.0.0-20261217.1";
@@ -47,5 +51,51 @@ it("distinguishes a tag, a published update and the installed runtime", () => {
     expect(readLinuxFork(root)?.source).toBe(source);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("uses the signed-in GitHub CLI only for rate limits on the fork feed", async () => {
+  if (process.platform === "win32") return;
+  const dir = mkdtempSync(join(tmpdir(), "fork-gh-"));
+  const path = process.env.PATH;
+  try {
+    writeFileSync(
+      join(dir, "gh"),
+      `#!/bin/sh
+printf '"%s"' "$*"
+`,
+      {
+        mode: 0o755,
+      },
+    );
+    process.env.PATH = dir;
+    const fetchLimited = async () =>
+      new Response(null, {
+        status: 403,
+        headers: { "x-ratelimit-remaining": "0" },
+      });
+    const signal = AbortSignal.timeout(5000);
+    await expect(readForkMetadata(null, fetchLimited, signal)).resolves.toBe(
+      "api --hostname github.com /repos/invclaw/aina/releases?per_page=30",
+    );
+    await expect(
+      readForkMetadata("fork-v1.0.0-20261217.1", fetchLimited, signal),
+    ).resolves.toBe(
+      "api --hostname github.com /repos/invclaw/aina/releases/tags/fork-v1.0.0-20261217.1",
+    );
+    await expect(
+      readForkMetadata(
+        null,
+        async () => new Response(null, { status: 403 }),
+        signal,
+      ),
+    ).rejects.toThrow("HTTP 403");
+    await expect(
+      readForkMetadata("../private", fetchLimited, signal),
+    ).rejects.toThrow("Invalid release tag");
+  } finally {
+    if (path === undefined) delete process.env.PATH;
+    else process.env.PATH = path;
+    rmSync(dir, { recursive: true, force: true });
   }
 });

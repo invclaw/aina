@@ -8,6 +8,7 @@ export {
   runningLinuxFork,
   readLinuxFork,
   parseLinuxRelease,
+  readForkMetadata,
   forkReleasesApi,
 } from "./linux-fork.js";
 
@@ -34,6 +35,7 @@ export const npmAppRevisionSchema = z
   .object({
     kind: z.literal("npm"),
     packageRoot: z.string().min(1),
+    forkSource: gitCommitSchema.optional(),
     version: z.string().min(1),
   })
   .passthrough();
@@ -182,7 +184,16 @@ export function isNightlyAppVersion(version: string): boolean {
 }
 
 export const appUpdateTargetSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("npm"), version: z.string().min(1) }),
+  z.object({
+    kind: z.literal("npm"),
+    version: z.string().min(1),
+    fork: z
+      .object({
+        channel: z.enum(["stable", "nightly"]),
+        source: gitCommitSchema.nullable(),
+      })
+      .optional(),
+  }),
   z.object({ commit: gitCommitSchema, kind: z.literal("source") }),
 ]);
 export type AppUpdateTarget = z.infer<typeof appUpdateTargetSchema>;

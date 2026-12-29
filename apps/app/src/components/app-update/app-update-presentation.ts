@@ -16,6 +16,8 @@ export interface AppUpdateResultPresentation {
 export function formatAppUpdateRevision(
   revision: SystemAppUpdateRevision,
 ): string {
+  if (revision.commit && revision.version.includes("-fork."))
+    return `${revision.version} (${revision.commit.slice(0, 7)})`;
   return revision.commit === null
     ? revision.version
     : revision.commit.slice(0, 7);
@@ -25,6 +27,8 @@ export function formatAppUpdateTarget(
   available: SystemAppUpdateAvailable,
 ): string {
   if (available.commit === null) return available.version;
+  if (available.channel !== "main")
+    return `${available.version} (${available.commit.slice(0, 7)})`;
   const count = available.commitCount ?? 0;
   return `${available.commit.slice(0, 7)} (+${String(count)} commit${count === 1 ? "" : "s"})`;
 }
