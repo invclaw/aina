@@ -104,11 +104,14 @@ async function serverLeg(output: string) {
 const output = await mkdtemp(join(tmpdir(), "bb-mcp-conformance-"));
 try {
   await serverLeg(output);
+  const client = "node --import tsx src/testing/conformance-client.ts";
   await suite(
     "client",
     [
       "--command",
-      "node --import tsx src/testing/conformance-client.ts",
+      process.env.BB_MCP_CONFORMANCE_LOCK
+        ? `flock -o "$BB_MCP_CONFORMANCE_LOCK" ${client}`
+        : client,
       "--timeout",
       "120000",
     ],

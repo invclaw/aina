@@ -1094,6 +1094,8 @@ jobs:
           --filter . --filter 'bb-plugin-bb--mcp-gateway...' --filter '@bb/server...'
           --filter '@bb/app' --filter 'bb-plugin-bb-guide...'
       - name: Run server and client conformance
+        env:
+          BB_MCP_CONFORMANCE_LOCK: ${{ runner.temp }}/mcp-client.lock
         run: node scripts/ci-check-runner.mjs --check mcp-gateway --force --roka
 
   provider-model-listing:
