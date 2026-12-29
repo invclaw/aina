@@ -7,6 +7,9 @@ import { whenCriticalLoadsSettled } from "./lib/split-prefetch";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { AppRoutes } from "./App";
 
+vi.mock("./components/ScreenPaintSignal", () => ({
+  ScreenPaintSignal: () => null,
+}));
 vi.mock("./components/layout/AppLayout", () => ({
   AppLayout: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
@@ -166,8 +169,6 @@ describe("legacy resource redirects", () => {
       </MemoryRouter>,
     );
 
-    expect(
-      await screen.findByText(expected, {}, { timeout: 5_000 }),
-    ).toBeTruthy();
+    expect(await screen.findByText(expected)).toBeTruthy();
   });
 });

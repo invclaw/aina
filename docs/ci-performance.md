@@ -7,7 +7,7 @@ use the following split until a self-managed verification server takes over
 individual checks.
 
 - **GitHub Actions** runs [PR quick checks](../.github/workflows/ci-script-tests.yml)
-  on the proposed merge. Use one Linux job with a two-minute timeout, queue
+  on the proposed merge. Use one Linux job with a ten-minute timeout, queue
   PRs serially and cancel superseded runs of the same PR. Keep the repository
   checks and CI script tests dependency-free. Reuse the runner's Node tool
   cache and the job's temporary compile cache. Keep workspace installs, remote
@@ -25,6 +25,11 @@ individual checks.
 Selection fails when a changed path is unclassified or its evidence is unusable.
 Follow [CI selector maintenance](ci-selector-guidelines.md) to resolve it. PR
 quick checks, pre-push and local CI all apply this check.
+
+The CI matrix saves pnpm stores separately for full workspace, desktop
+(without mobile), app, demo and MCP installs. A filtered install can seed
+a larger install through a restore key, but cannot claim an exact cache hit
+for that larger selection. Dependency installs share the job deadline.
 
 ### Roka execution in Actions
 

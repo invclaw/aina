@@ -477,6 +477,29 @@ it("keeps the same affected checks when adding a GitHub template to an app chang
   expect(f.plan("apps/app/src/index.ts")).toEqual(appOnly);
 }, 30_000);
 
+it("separates pnpm cache writes by workspace selection", () => {
+  const { jobs } = parse(
+    readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"),
+  );
+  const action = parse(
+    readFileSync(join(root, ".github/actions/cache-pnpm/action.yml"), "utf8"),
+  );
+  const scope = (id) =>
+    jobs[id].steps.find((step) => step.uses === "./.github/actions/cache-pnpm")
+      .with.scope;
+  const cache = action.runs.steps.find((step) =>
+    step.uses?.startsWith("actions/cache@"),
+  ).with;
+  expect(cache.key).toContain("inputs.scope");
+  expect(cache["restore-keys"]).toContain("inputs.scope");
+  expect(scope("plugin-forks")).toBe("workspace");
+  expect(scope("checks")).toBe(scope("plugin-forks"));
+  expect(scope("mcp-gateway-conformance")).toBe("mcp");
+  expect(scope("render-invariants")).toBe("desktop");
+  expect(scope("tests")).toContain("matrix.shard");
+  expect(scope("tests")).toContain("matrix.mobile");
+});
+
 it("gives cold CI dependency installs the full job budget", () => {
   const { jobs } = parse(
     readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"),

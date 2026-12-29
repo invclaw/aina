@@ -629,6 +629,8 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: workspace
 
       - name: Install dependencies
         env:
@@ -694,6 +696,8 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: workspace
 
       - name: Install dependencies
         env:
@@ -779,6 +783,8 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: ${{ startsWith(matrix.shard, 'app-') && 'app' || matrix.filter == '--filter=@bb/demo-server' && 'demo' || matrix.mobile && 'workspace' || 'desktop' }}
 
       - name: Install dependencies
         env:
@@ -902,6 +908,8 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: desktop
 
       - name: Install dependencies
         env:
@@ -1018,6 +1026,8 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: workspace
 
       - name: Install dependencies
         if: steps.selection.outputs.count != '0'
@@ -1074,6 +1084,8 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: mcp
       - name: Install dependencies
         env:
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -1121,6 +1133,8 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: workspace
 
       - name: Install dependencies
         env:
@@ -1195,6 +1209,8 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: desktop
 
       - name: Install dependencies
         env:
@@ -1248,6 +1264,8 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: desktop
 
       - name: Install dependencies
         env:
@@ -1311,6 +1329,8 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: desktop
 
       - name: Install dependencies
         env:
