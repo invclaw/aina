@@ -10,7 +10,16 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { preloadSidebarMobile } from "@/components/ui/sidebar";
 import { AppLayout } from "./AppLayout";
 import { APP_OVERLAY_LAYER } from "@/components/ui/app-overlay-layers";
 import {
@@ -243,6 +252,10 @@ function isHiddenByCompactShelf(element: HTMLElement): boolean {
 }
 
 describe("AppLayout plugin panel header", () => {
+  beforeAll(async () => {
+    await preloadSidebarMobile();
+  });
+
   beforeEach(() => {
     viewportState.compact = false;
     viewportState.macosChrome = false;

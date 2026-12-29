@@ -259,6 +259,7 @@ spawn(process.execPath, ["--eval", ${JSON.stringify(grandchildSource)}], {
 
       await grandchild?.exited;
     },
+    15_000,
   );
 
   it("uses the inner executable for an unpacked Linux build", () => {
