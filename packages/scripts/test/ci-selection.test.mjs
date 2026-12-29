@@ -714,6 +714,9 @@ it("compares a refreshed PR merge against its actual base without treating unrel
   expect(resolveBase(f.base, head)).toBe(currentBase);
   expect(resolveBase(f.base, "0".repeat(40))).toBe(f.base);
   expect(resolveBase(f.base, "")).toBe(f.base);
+  expect(resolveBase("", head)).toBe(currentBase);
+  expect(resolveBase("", "0".repeat(40))).toBe("");
+  expect(resolveBase("", "")).toBe("");
   const plan = (base) => {
     f.put(
       "affected.json",
