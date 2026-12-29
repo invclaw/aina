@@ -83,13 +83,12 @@ jobs:
           echo "$selection" >> "$GITHUB_STEP_SUMMARY"
           echo "Comparison base: $BASE_SHA" >> "$GITHUB_STEP_SUMMARY"
 
+      # The i18n guardrails load TypeScript in every plan, including integration.
       - uses: ./.github/actions/setup-workspace-tools
-        if: ${{ fromJSON(steps.select.outputs.selection).lightweight }}
         with:
           pnpm-version: ${{ env.PNPM_VERSION }}
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
-      - name: Install lightweight workspace dependencies
-        if: ${{ fromJSON(steps.select.outputs.selection).lightweight }}
+      - name: Install root dependencies for CI checks
         run: pnpm --filter . install --frozen-lockfile --ignore-scripts
       - name: Check standalone scripts and documentation
         if: ${{ fromJSON(steps.select.outputs.selection).lightweight }}

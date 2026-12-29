@@ -158,6 +158,23 @@ it.skipIf(process.platform === "win32")(
   },
 );
 
+it("installs root dependencies before i18n even without lightweight checks", () => {
+  const steps = ci.jobs.plan.steps.filter((step) => step.if === undefined);
+  const setup = steps.findIndex(
+    (step) => step.uses === "./.github/actions/setup-workspace-tools",
+  );
+  const install = steps.findIndex(
+    (step) =>
+      step.run === "pnpm --filter . install --frozen-lockfile --ignore-scripts",
+  );
+  const i18n = steps.findIndex((step) =>
+    step.run?.includes("--check i18n-guardrails"),
+  );
+  expect(setup).toBeGreaterThanOrEqual(0);
+  expect(install).toBeGreaterThan(setup);
+  expect(i18n).toBeGreaterThan(install);
+});
+
 it("runs required workflows for every pull request", () => {
   for (const name of ["ci", "bb-box", "version-lockstep", "safari-compat"]) {
     expect(workflow(name).on.pull_request).toBeNull();
@@ -202,7 +219,7 @@ it("does not publish packages on a push to main", () => {
   expect(workflow("bb-box").jobs.required.name).toBe("bb box");
   expect(workflow("bb-box").jobs.check.if).toContain("unchanged != 'true'");
   expect(workflow("ci-health").jobs.report.if).toBeUndefined();
-  expect(workflow("ci-health").jobs.report["runs-on"]).toBe("ubuntu-24.04");
+  expect(workflow("ci-health").jobs.report["runs-on"]).toBe("roka-ci");
   expect(workflow("deploy-telemetry").jobs.deploy.if).toBe(
     "github.repository == 'get-bb/bb'",
   );
