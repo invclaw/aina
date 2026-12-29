@@ -517,7 +517,14 @@ it("gives cold CI dependency installs the full job budget", () => {
     expect.arrayContaining(["dependencies", "static-checks", "tests"]),
   );
   for (const { id, step, job } of installs) {
-    expect(job["timeout-minutes"], id).toBeGreaterThan(5);
+    const budget = job["timeout-minutes"];
+    if (id === "tests") {
+      expect(budget).toBe(
+        "${{ startsWith(matrix.shard, 'server-') && 60 || 30 }}",
+      );
+    } else {
+      expect(budget, id).toBeGreaterThan(5);
+    }
     expect(step["timeout-minutes"], id).toBeUndefined();
   }
 });

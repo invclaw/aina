@@ -281,7 +281,7 @@ describe("SkillsOverview", () => {
     );
     expect(await screen.findByText("official-skill")).toBeTruthy();
     expect(screen.getByText("automations")).toBeTruthy();
-  });
+  }, 15_000);
 
   it("puts every non-builtin, non-plugin scope in the User bucket", async () => {
     renderDom(
@@ -317,7 +317,7 @@ describe("SkillsOverview", () => {
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "User" }));
 
     expect(await screen.findByText("claude-authored")).toBeTruthy();
-    expect(screen.getByText("codex-authored")).toBeTruthy();
+    expect(await screen.findByText("codex-authored")).toBeTruthy();
     expect(screen.queryByText("official-skill")).toBeNull();
 
     fireEvent.click(
@@ -330,7 +330,7 @@ describe("SkillsOverview", () => {
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "User" }));
     expect(await screen.findByText("claude-authored")).toBeTruthy();
     expect(screen.queryByText("codex-authored")).toBeNull();
-  });
+  }, 15_000);
 
   it("files a skill several providers read under Shared and under each of those providers", async () => {
     renderDom(

@@ -1,5 +1,6 @@
 import { agyLauncher } from "../agy-test-support";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -8,9 +9,14 @@ import { AgyAcpAgent } from "../../src/acp/agent";
 import { StepPayload } from "../../src/gen/steps";
 
 const roots: string[] = [];
-afterEach(() => {
+afterEach(async () => {
   for (const dir of roots.splice(0))
-    rmSync(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 6,
+      retryDelay: 100,
+    });
 });
 const id = "2ad0eec1-d880-4ce0-af40-7985b888b652";
 const sessionId = `native:${id}`;
