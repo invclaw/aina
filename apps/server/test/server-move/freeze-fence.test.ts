@@ -768,15 +768,18 @@ describe("the server move snapshot fence", () => {
 
   it("lifts the snapshot fence as soon as a move is cancelled after the export", () =>
     withTestHarness(async (harness) => {
+      const preparing = createDeferredPromise<void>();
       const prepareReply = createDeferredPromise<FakeDaemonReply>();
-      const move = snapshotFenceMove(harness, () => prepareReply.promise);
+      const move = snapshotFenceMove(harness, () => {
+        preparing.resolve();
+        return prepareReply.promise;
+      });
 
       await move.start();
-      await expect
-        .poll(() =>
-          move.events.includes(`${MOVE_TARGET_HOST_ID}:server_move.prepare`),
-        )
-        .toBe(true);
+      await preparing.promise;
+      expect(move.events).toContain(
+        `${MOVE_TARGET_HOST_ID}:server_move.prepare`,
+      );
       expect(isServerMoveSnapshotFenced(harness.db)).toBe(true);
 
       move.coordinator.cancel();
