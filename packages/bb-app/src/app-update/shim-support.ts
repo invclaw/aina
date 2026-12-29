@@ -198,6 +198,7 @@ export function installedNpmRevision(
   return {
     kind: "npm",
     nodeAbi,
+    ...(revision.forkSource ? { forkSource: revision.forkSource } : {}),
     packageRoot: revision.packageRoot,
     version: revision.version,
   };

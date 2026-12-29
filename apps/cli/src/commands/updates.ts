@@ -182,6 +182,8 @@ function printUpdatesTable(args: {
 }
 
 function formatRevision(revision: SystemAppUpdateRevision): string {
+  if (revision.commit && revision.version.includes("-fork."))
+    return `${revision.version} (${revision.commit.slice(0, 10)})`;
   return revision.commit === null
     ? revision.version
     : `source checkout ${revision.commit.slice(0, 10)}`;
@@ -191,6 +193,8 @@ function formatAvailableTarget(status: SystemAppUpdateStatus): string | null {
   const available = status.available;
   if (available === null) return null;
   if (available.commit === null) return available.version;
+  if (available.channel !== "main")
+    return `${available.version} (${available.commit.slice(0, 10)})`;
   const count = available.commitCount ?? 0;
   return `${available.commit.slice(0, 10)} (+${String(count)} commit${count === 1 ? "" : "s"})`;
 }

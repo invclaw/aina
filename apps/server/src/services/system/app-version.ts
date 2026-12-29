@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   isNightlyAppVersion,
   runningLinuxFork,
-  forkReleasesApi,
+  readForkMetadata,
   parseLinuxRelease,
 } from "@bb/config/app-update";
 import type { SystemVersionResponse } from "@bb/server-contract";
@@ -50,12 +50,13 @@ interface CreateAppVersionServiceArgs {
   cacheTtlMs?: number;
   now?: () => number;
   fork?: typeof runningLinuxFork;
+  getLinuxChannel?: () => "stable" | "nightly";
 }
 
 type NpmDistTag = "latest" | "nightly";
 
 interface LatestRelease {
-  forkRelease?: { tag: string; notes: string };
+  forkRelease?: SystemVersionResponse["forkRelease"];
   distTag: NpmDistTag;
   version: string;
 }
@@ -83,16 +84,16 @@ export function createAppVersionService(
 
   async function fetchForkLatest(
     current: NonNullable<typeof runningLinuxFork>,
+    channel: "stable" | "nightly",
   ): Promise<LatestRelease | null> {
     try {
-      const response = await fetchImpl(forkReleasesApi + "?per_page=30", {
-        headers: { accept: "application/vnd.github+json" },
-        signal: AbortSignal.timeout(LATEST_TIMEOUT_MS),
-      });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const releases = z.array(z.unknown()).parse(await response.json());
+      const releases = z
+        .array(z.unknown())
+        .parse(
+          await readForkMetadata(null, fetchImpl, AbortSignal.timeout(15000)),
+        );
       const latest = releases
-        .map((release) => parseLinuxRelease(release, current.arch))
+        .map((release) => parseLinuxRelease(release, current.arch, channel))
         .filter((r) => r !== null)
         .filter((r) => semver.valid(r.version) !== null)
         .sort((a, b) => semver.rcompare(a.version, b.version))[0];
@@ -102,13 +103,23 @@ export function createAppVersionService(
         return {
           distTag: "latest",
           version: current.updateVersion,
-          forkRelease: { tag: current.tag, notes: "" },
+          forkRelease: {
+            tag: current.tag,
+            notes: "",
+            channel,
+            source: current.source,
+          },
         };
       }
       return {
         distTag: "latest",
         version: latest.version,
-        forkRelease: { tag: latest.tag, notes: latest.notes },
+        forkRelease: {
+          tag: latest.tag,
+          notes: latest.notes,
+          channel,
+          source: latest.source,
+        },
       };
     } catch (error) {
       logger.warn({ error: String(error) }, "BB fork release lookup failed");
@@ -116,6 +127,8 @@ export function createAppVersionService(
     }
   }
 
+  let selectedChannel: "stable" | "nightly" = "stable";
+  let retryAfter = 0;
   let cache: LatestCacheEntry | null = null;
   let inflight: Promise<LatestRelease | null> | null = null;
 
@@ -181,10 +194,19 @@ export function createAppVersionService(
     return nightly === null ? null : { distTag: "nightly", version: nightly };
   }
 
+  const getLinuxChannel = () => args.getLinuxChannel?.() ?? "stable";
   async function getLatestVersion(args?: {
     forceRefresh?: boolean;
   }): Promise<LatestRelease | null> {
+    const channel = fork ? getLinuxChannel() : "stable";
+    if (channel !== selectedChannel) {
+      selectedChannel = channel;
+      cache = null;
+      inflight = null;
+      retryAfter = 0;
+    }
     const currentTime = now();
+    if (fork && currentTime < retryAfter && !args?.forceRefresh) return null;
     if (
       args?.forceRefresh !== true &&
       cache !== null &&
@@ -197,8 +219,10 @@ export function createAppVersionService(
     }
     const requestPromise = (async () => {
       const result = fork
-        ? await fetchForkLatest(fork)
+        ? await fetchForkLatest(fork, channel)
         : await fetchNpmLatest();
+      if (fork && channel !== getLinuxChannel()) return null;
+      if (fork) retryAfter = result === null ? now() + 60000 : 0;
       if (result !== null) {
         cache = { ...result, cachedAt: now() };
       }
@@ -274,7 +298,12 @@ export function createAppVersionService(
 
       return {
         ...releaseResponse,
-        updateAvailable: semver.gt(parsedLatest, parsedCurrent),
+        updateAvailable:
+          semver.gt(parsedLatest, parsedCurrent) ||
+          (fork !== null &&
+            latestVersion === fork.updateVersion &&
+            release.forkRelease?.source != null &&
+            release.forkRelease.source !== fork.source),
       };
     },
   };

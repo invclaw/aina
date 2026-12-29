@@ -1067,6 +1067,8 @@
   "components-settings-updates-settings-section": {
     "allMachinesOffline": "全部 {count} 台机器均处于离线状态。",
     "autoUpdateBbLabel": "自动重启并更新 aina",
+    "nightlyLabel": "使用 Nightly 更新通道",
+    "nightlyDesc": "关闭时使用稳定版（Stable）。Nightly 预览版可能不稳定，切回后会等待稳定版追上当前版本。",
     "autoUpdateDesc": "每小时自动检查一次，并在没有任何会话运行满 15 分钟后自动重启更新到新版本。",
     "autoUpdateServerLabel": "自动重启并更新服务端",
     "blockedLabel": "受阻",

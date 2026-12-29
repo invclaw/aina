@@ -85,7 +85,7 @@ interface CreateAppUpdateServiceArgs {
 
 function toPublicRevision(revision: AppRevision): SystemAppUpdateRevision {
   return revision.kind === "npm"
-    ? { commit: null, version: revision.version }
+    ? { commit: revision.forkSource ?? null, version: revision.version }
     : { commit: revision.commit, version: revision.version };
 }
 
@@ -316,10 +316,12 @@ export function createAppUpdateService(
       return {
         available: {
           behindSince: null,
-          channel: isNightlyAppVersion(version.latestVersion)
-            ? "nightly"
-            : "latest",
-          commit: null,
+          channel:
+            version.forkRelease?.channel === "nightly" ||
+            isNightlyAppVersion(version.latestVersion)
+              ? "nightly"
+              : "latest",
+          commit: version.forkRelease?.source ?? null,
           commitCount: null,
           subjects: [],
           version: version.latestVersion,
@@ -450,7 +452,19 @@ export function createAppUpdateService(
       }
       const target: AppUpdateTarget | null =
         status.support.kind === "supported" && status.support.mode !== "source"
-          ? { kind: "npm", version: available.version }
+          ? {
+              kind: "npm",
+              version: available.version,
+              ...(status.support.mode === "fork"
+                ? {
+                    fork: {
+                      channel:
+                        available.channel === "nightly" ? "nightly" : "stable",
+                      source: available.commit,
+                    },
+                  }
+                : {}),
+            }
           : available.commit === null
             ? null
             : { commit: available.commit, kind: "source" };

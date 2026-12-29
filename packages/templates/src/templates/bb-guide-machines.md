@@ -182,6 +182,8 @@ CLI counterpart of Settings → Updates.
                                           one at a time
     --machine <id-or-name>                Limit to one machine
     --json                                Print per-target results as JSON
+  bb settings general linuxUpdateChannel nightly   Opt a Linux fork into Nightly previews
+  bb settings general linuxUpdateChannel stable    Return to Stable without downgrading
   bb updates app [status]                 Show whether bb can update itself, the available
                                           version, how long a source checkout has been
                                           behind origin/main, and the last result
