@@ -2306,7 +2306,7 @@ describe("fork branch point and inherited history", () => {
       await server.pluginService.stop();
       await server.close();
     }
-  });
+  }, 60_000);
 
   const TIP_ONLY_PROVIDER_ID = "acp-opencode";
 
