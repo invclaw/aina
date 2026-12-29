@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3037,
+  "total": 3035,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -3665,9 +3665,7 @@
       "[jsx-text] Your system also requests reduced motion, so these effects stay off even when this switch is off."
     ],
     "plugins/thread-list/app/rows/ThreadRow.tsx": [
-      "[jsx-attr:title] Project: {}",
-      "[label] Child threads working",
-      "[label] Thread working with unread replies"
+      "[jsx-attr:title] Project: {}"
     ],
     "plugins/workflows/src/app.tsx": [
       "[date-locale] toLocaleTimeString: default",
