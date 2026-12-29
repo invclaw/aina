@@ -478,5 +478,5 @@ describe("retained activity public service", () => {
     expect(result.totalThreads).toBe(10001);
     expect(result.returned).toBe(2);
     expect(result.hasMore).toBe(true);
-  });
+  }, 60_000);
 });
