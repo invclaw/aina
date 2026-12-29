@@ -501,7 +501,11 @@ describe("useMobileVisualViewportHeight", () => {
       },
       async () =>
         withFakeVisualViewport(visualViewport, async () => {
-          render(<VisualViewportShell />);
+          render(
+            <VisualViewportShell
+              restoreImmediatelyOnKeyboardDismissal={false}
+            />,
+          );
           const shell = screen.getByTestId("shell");
           expect(shell.style.height).toBe("500px");
           const readsAfterMount = containingBlockReads;
@@ -659,5 +663,95 @@ describe("useMobileVisualViewportHeight", () => {
           );
         }),
     );
+  });
+
+  describe("when iOS keeps reporting the keyboard's height", () => {
+    async function withOpenKeyboard(
+      run: (context: {
+        editor: HTMLElement;
+        shell: HTMLElement;
+        visualViewport: FakeVisualViewport;
+      }) => Promise<void>,
+    ) {
+      const visualViewport = new FakeVisualViewport();
+      visualViewport.offsetTop = 0;
+      visualViewport.height = 874;
+      await withElementClientHeight(
+        document.body,
+        () => 874,
+        async () =>
+          withFakeVisualViewport(visualViewport, async () => {
+            render(<VisualViewportShell />);
+            const shell = screen.getByTestId("shell");
+            const editor = screen.getByTestId("editor");
+            act(() => {
+              editor.focus();
+              visualViewport.height = 487;
+              visualViewport.dispatchEvent(new Event("resize"));
+            });
+            expect(shell.style.height).toBe("487px");
+            await run({ editor, shell, visualViewport });
+          }),
+      );
+    }
+
+    it.each(["window", "visual viewport"])(
+      "stays full height after a late %s resize follows blur",
+      async (source) => {
+        await withOpenKeyboard(async ({ editor, shell, visualViewport }) => {
+          act(() => editor.blur());
+          act(() => {
+            const target = source === "window" ? window : visualViewport;
+            target.dispatchEvent(new Event("resize"));
+          });
+          await flushScheduledViewportPass();
+          expect(shell.style.height).toBe("");
+          expect(
+            document.body.style.getPropertyValue("--bb-shell-height"),
+          ).toBe("");
+        });
+      },
+    );
+
+    it("rechecks the height when the app resumes with the editor still focused", async () => {
+      await withOpenKeyboard(async ({ shell, visualViewport }) => {
+        visualViewport.height = 874;
+        act(() => {
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await flushScheduledViewportPass();
+        expect(shell.style.height).toBe("");
+      });
+    });
+
+    it("rechecks again when the height settles only after resuming", async () => {
+      await withOpenKeyboard(async ({ shell, visualViewport }) => {
+        act(() => {
+          window.dispatchEvent(new Event("pageshow"));
+        });
+        await flushScheduledViewportPass();
+        expect(shell.style.height).toBe("487px");
+        visualViewport.height = 874;
+        await waitFor(() => expect(shell.style.height).toBe(""));
+      });
+    });
+
+    it("keeps fitting the keyboard when a frame owns the focus", async () => {
+      await withOpenKeyboard(async ({ editor, shell, visualViewport }) => {
+        const frame = document.createElement("iframe");
+        document.body.append(frame);
+        try {
+          act(() => editor.blur());
+          act(() => {
+            frame.focus();
+            visualViewport.dispatchEvent(new Event("resize"));
+          });
+          expect(document.activeElement).toBe(frame);
+          expect(shell.style.height).toBe("487px");
+        } finally {
+          frame.remove();
+        }
+      });
+    });
   });
 });

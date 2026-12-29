@@ -8,6 +8,8 @@ export const SHELL_TOP_PROPERTY = "--bb-shell-top";
 
 export const KEYBOARD_OPEN_MIN_SHRINK_PX = 80;
 
+const RESUME_SETTLE_MS = 500;
+
 function getVisualViewportPageTop(visualViewport: VisualViewport) {
   return Math.round(window.scrollY + visualViewport.offsetTop);
 }
@@ -22,6 +24,14 @@ export function isKeyboardFocusTarget(target: EventTarget | null): boolean {
   );
 }
 
+function mayOwnKeyboard(element: Element | null): boolean {
+  let focused = element;
+  while (focused?.shadowRoot?.activeElement) {
+    focused = focused.shadowRoot.activeElement;
+  }
+  return focused instanceof HTMLIFrameElement || isKeyboardFocusTarget(focused);
+}
+
 function attachMobileVisualViewportHeight(
   shell: AppShellElement,
   restoreImmediatelyOnKeyboardDismissal: boolean,
@@ -31,6 +41,7 @@ function attachMobileVisualViewportHeight(
   const viewportStyleRoot = shell.ownerDocument.body;
 
   let animationFrame: number | null = null;
+  let resumeSettleTimer: number | null = null;
   let appliedOverride: { top: number; height: number } | null = null;
   let shellContainingBlockHeight = 0;
   let shellContainingBlockHeightStale = true;
@@ -84,6 +95,16 @@ function attachMobileVisualViewportHeight(
     }
     const hasVisualViewportPan =
       visualViewport.offsetTop > 1 || window.scrollY > 0;
+    const isStaleKeyboardHeight =
+      restoreImmediatelyOnKeyboardDismissal &&
+      shellContainingBlockHeight - visualViewportHeight >=
+        KEYBOARD_OPEN_MIN_SHRINK_PX &&
+      !mayOwnKeyboard(document.activeElement);
+    if (isStaleKeyboardHeight) {
+      if (hasVisualViewportPan) window.scrollTo(0, 0);
+      clearViewportOverride();
+      return;
+    }
     if (
       Math.abs(shellContainingBlockHeight - visualViewportHeight) <= 1 &&
       !hasVisualViewportPan
@@ -138,6 +159,15 @@ function attachMobileVisualViewportHeight(
     shellContainingBlockHeightStale = true;
     scheduleUpdate();
   };
+  const handleResume = () => {
+    if (document.visibilityState !== "visible") return;
+    scheduleContainingBlockUpdate();
+    if (resumeSettleTimer !== null) window.clearTimeout(resumeSettleTimer);
+    resumeSettleTimer = window.setTimeout(() => {
+      resumeSettleTimer = null;
+      scheduleContainingBlockUpdate();
+    }, RESUME_SETTLE_MS);
+  };
   const handleViewportPanEvent = () => {
     if (
       appliedOverride === null &&
@@ -177,6 +207,8 @@ function attachMobileVisualViewportHeight(
   window.addEventListener("orientationchange", scheduleContainingBlockUpdate);
   document.addEventListener("focusout", handleFocusOut);
   document.addEventListener("focusin", handleFocusIn);
+  document.addEventListener("visibilitychange", handleResume);
+  window.addEventListener("pageshow", handleResume);
 
   return () => {
     visualViewport.removeEventListener("resize", syncViewportImmediately);
@@ -189,6 +221,9 @@ function attachMobileVisualViewportHeight(
     );
     document.removeEventListener("focusout", handleFocusOut);
     document.removeEventListener("focusin", handleFocusIn);
+    document.removeEventListener("visibilitychange", handleResume);
+    window.removeEventListener("pageshow", handleResume);
+    if (resumeSettleTimer !== null) window.clearTimeout(resumeSettleTimer);
     if (animationFrame !== null) {
       window.cancelAnimationFrame(animationFrame);
     }
