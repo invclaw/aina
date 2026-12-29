@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import {
+import fs, {
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -198,6 +198,61 @@ await test("bounded cache cleanup removes old entries and enforces a size cap", 
     });
     assert.ok(capped.removed >= 1);
     assert.ok(capped.freedBytes > 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+await test("cache scan skips entries that disappear after listing and still prunes aged files", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-cache-prune-race-"));
+  try {
+    const expired = join(root, "expired");
+    const fresh = join(root, "fresh");
+    const vanishedFile = join(root, "vanished-file");
+    const vanishedDir = join(root, "vanished-dir");
+    writeFileSync(expired, "old");
+    writeFileSync(fresh, "new");
+    writeFileSync(vanishedFile, "tmp");
+    mkdirSync(vanishedDir);
+    writeFileSync(join(vanishedDir, "entry"), "tmp");
+    const old = new Date(Date.now() - 60 * 24 * 60 * 60_000);
+    utimesSync(expired, old, old);
+
+    const realReaddirSync = fs.readdirSync;
+    let vanished = false;
+    t.mock.method(fs, "readdirSync", (target, options) => {
+      const entries = realReaddirSync(target, options);
+      if (target === root && !vanished) {
+        vanished = true;
+        rmSync(vanishedFile, { force: true });
+        rmSync(vanishedDir, { recursive: true, force: true });
+      }
+      return entries;
+    });
+
+    const result = pruneCacheDir({
+      dir: root,
+      maxAgeMs: 30 * 24 * 60 * 60_000,
+      maxBytes: GiB,
+    });
+    assert.equal(vanished, true);
+    assert.equal(result.removed, 1);
+    assert.equal(existsSync(expired), false);
+    assert.equal(existsSync(fresh), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+await test("cache scan preserves non-ENOENT filesystem errors", () => {
+  const root = mkdtempSync(join(tmpdir(), "ci-cache-prune-err-"));
+  try {
+    const file = join(root, "not-a-dir");
+    writeFileSync(file, "x");
+    assert.throws(
+      () => pruneCacheDir({ dir: file }),
+      (error) => error?.code === "ENOTDIR",
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

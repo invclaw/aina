@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import {
+import fs, {
   chmodSync,
   chownSync,
   closeSync,
@@ -566,11 +566,19 @@ export function pruneCacheDir({
   if (!dir || !existsSync(dir)) return { removed: 0, freedBytes: 0 };
   const files = [];
   const walk = (current) => {
-    for (const name of readdirSync(current, { withFileTypes: true })) {
+    let entries;
+    try {
+      entries = fs.readdirSync(current, { withFileTypes: true });
+    } catch (error) {
+      if (error?.code === "ENOENT") return;
+      throw error;
+    }
+    for (const name of entries) {
       const path = join(current, name.name);
       if (name.isDirectory()) walk(path);
       else if (name.isFile()) {
-        const stat = statSync(path);
+        const stat = statSync(path, { throwIfNoEntry: false });
+        if (!stat) continue;
         files.push({ path, size: stat.size, mtimeMs: stat.mtimeMs });
       }
     }
