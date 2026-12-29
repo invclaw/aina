@@ -42,7 +42,7 @@ overrides:
   "@expo/rudder-sdk-node>uuid": ^11.1.1
   "@expo/bunyan>uuid": ^11.1.1
   xcode>uuid: ^11.1.1
-  node-forge@^1: ^1.4.4
+  node-forge@^1: ^1.5.0
   tar@^7: 8.1.3
   "@modelcontextprotocol/sdk@>=1 <1.32.2": 1.32.2
   glob@<13: 14.0.7
@@ -61,6 +61,17 @@ overrides:
   glob@^13: ^14.0.7
   minimatch@^11: ^11.0.10
   katex: ^0.19.1
+  # koa 2.16.4 is the last 2.x release and stays affected by GHSA-hmmp-q352-cg4j
+  # (Host header validation bypass); 3.3.1 is the first patched release. Only
+  # @ladle/react uses koa, and it only touches the stable app/ctx API.
+  koa@^2: ^3.3.1
+  # css-select 5.2.2 and htmlparser2 10.1.0 stay on domutils 3, which
+  # GHSA-42h4-gpjh-8xhf and five more advisories affect. Their domutils 4
+  # releases (css-select 7, htmlparser2 12) keep the adapter API both callers
+  # use: react-native-svg supplies its own adapter and cf-workers-og only
+  # calls parseDocument.
+  react-native-svg>css-select: ^7.0.0
+  cf-workers-og>htmlparser2: ^12.0.0
 patchedDependencies:
   "@electron/asar@3.4.1": patches/@electron__asar@3.4.1.patch
   rimraf@2.4.5: patches/rimraf@2.4.5.patch
