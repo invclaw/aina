@@ -1,3 +1,4 @@
+import { formatDiffCount } from "@bb/text-utils";
 import { formatTimelineDuration } from "./timeline-text.js";
 
 export function getMessageStartedAt(message: {
@@ -51,11 +52,7 @@ export function messageId(threadId: string, kind: string, key: string): string {
   return `${threadId}:${kind}:${key}`;
 }
 
-const DIFF_COUNT_FORMATTER = new Intl.NumberFormat("en-US");
-
-export function formatDiffCount(value: number): string {
-  return DIFF_COUNT_FORMATTER.format(value);
-}
+export { formatDiffCount };
 
 export function formatDiffStatsText(input: {
   added: number;

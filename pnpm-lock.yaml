@@ -3366,9 +3366,9 @@ importers:
       '@bb/fuzzy-match':
         specifier: workspace:*
         version: link:../fuzzy-match
-      '@bb/thread-view':
+      '@bb/text-utils':
         specifier: workspace:*
-        version: link:../thread-view
+        version: link:../text-utils
       '@get-bb/plugin-sdk':
         specifier: workspace:*
         version: link:../plugin-sdk
