@@ -1,5 +1,9 @@
 {
-  "maintenance": ["scripts/lib/ci-history.mjs", "scripts/lib/ci-shadow.mjs"],
+  "maintenance": [
+    ".github/workflows/linux-nightly.yml",
+    "scripts/lib/ci-history.mjs",
+    "scripts/lib/ci-shadow.mjs"
+  ],
   "docs": [
     "LICENSE",
     "SECURITY.md",
