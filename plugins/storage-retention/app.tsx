@@ -1107,7 +1107,7 @@ function StoragePage({
                     <CleanupRow
                       title="Orphaned storage"
                       size={report.orphanBytes}
-                      description="Files left behind by deleted threads. BB cleans these up automatically while idle."
+                      description="Files left behind by deleted threads. aina cleans these up automatically while idle."
                       action="Remove orphans"
                       busy={cleanupBusy("orphans")}
                       disabled={locked || report.orphanCount === 0}
@@ -1138,7 +1138,7 @@ function StoragePage({
                     <CleanupRow
                       title="Leftover worktrees"
                       size={report.leftoverWorktreeBytes}
-                      description="Checkouts of archived threads that BB hasn’t removed yet. BB keeps retrying, and removes interrupted ones once nothing is running in them and they have no uncommitted changes."
+                      description="Checkouts of archived threads that aina hasn’t removed yet. aina keeps retrying, and removes interrupted ones once nothing is running in them and they have no uncommitted changes."
                       action="Clean up"
                       busy={cleanupBusy("worktrees")}
                       disabled={locked || report.leftoverWorktrees.length === 0}
@@ -1213,9 +1213,9 @@ function StoragePage({
                       )}
                     </CleanupRow>
                     <CleanupRow
-                      title="Worktrees created outside BB"
+                      title="Worktrees created outside aina"
                       size={externalBytes}
-                      description="Git worktrees of your projects that BB didn’t create, such as ones agents added with git worktree add. Removing them keeps their branches."
+                      description="Git worktrees of your projects that aina didn’t create, such as ones agents added with git worktree add. Removing them keeps their branches."
                       action="Remove worktrees"
                       busy={cleanupBusy("externalWorktrees")}
                       disabled={
@@ -1622,7 +1622,7 @@ function StoragePage({
                               action: "Stop and remove",
                               title: `Stop and remove “${label}” (${bytes(entry.sizeBytes)})?`,
                               detail:
-                                "Its dev server is running. BB will stop it, then delete its database, logs, and thread files. The source checkout is kept. This can’t be undone.",
+                                "Its dev server is running. aina will stop it, then delete its database, logs, and thread files. The source checkout is kept. This can’t be undone.",
                               run: async () => {
                                 const stopped = await removeDevelopment({
                                   hostId: report.hostId,
@@ -1805,7 +1805,7 @@ function StoragePage({
                   />
                   <RetentionField
                     label="Move archived threads to cold storage"
-                    description="After this long in the archive, move them out of bb's database into files kept by this plugin. Restore them from Cold storage above."
+                    description="After this long in the archive, move them out of aina's database into files kept by this plugin. Restore them from Cold storage above."
                     presets={COLD_STORE_PRESETS}
                     value={policy.coldStoreAfterDays}
                     disabled={savingSetting}
@@ -1945,10 +1945,10 @@ function ColdStorageSummary({
         <Icon name="Info" className="mt-px size-3.5 shrink-0" />
         <p>
           <span className="text-foreground">
-            Cold storage moves archived threads out of bb’s database into
+            Cold storage moves archived threads out of aina’s database into
             compressed files.
           </span>{" "}
-          That keeps bb fast as your history grows. Moved threads leave your
+          That keeps aina fast as your history grows. Moved threads leave your
           archive and search; restoring one brings it back with its full
           history.
         </p>
@@ -2166,7 +2166,7 @@ function ColdStoragePage() {
                 </Pill>
               </div>
               <p className="mt-0.5 text-xs leading-snug text-subtle-foreground/75">
-                Archived threads moved out of bb’s database into files.
+                Archived threads moved out of aina’s database into files.
                 Restoring one brings it back to the archive with its full
                 history.
               </p>
@@ -2615,7 +2615,7 @@ function ProjectWorktrees({
     <section className="space-y-3">
       <SectionHeading
         title="Worktrees by project"
-        description="BB worktrees are the managed checkouts BB tracks. Other worktrees were added to the same repositories outside BB, for example by agents running git worktree add. Projects with a source here are included even when they have no worktrees. These counts are separate from thread files."
+        description="aina worktrees are the managed checkouts aina tracks. Other worktrees were added to the same repositories outside aina, for example by agents running git worktree add. Projects with a source here are included even when they have no worktrees. These counts are separate from thread files."
       />
       <div className="overflow-x-auto rounded-lg border border-border bg-card px-4 py-2">
         {report.projectWorktrees.length === 0 ? (
@@ -2639,7 +2639,7 @@ function ProjectWorktrees({
                   scope="col"
                   className="py-2 pl-3 text-right align-bottom font-normal sm:whitespace-nowrap sm:pl-6"
                 >
-                  BB worktrees
+                  aina worktrees
                 </th>
                 <th
                   scope="col"
@@ -2705,7 +2705,7 @@ const EXTERNAL_WORKTREE_SKIP_REASONS = {
   locked: "The worktree is locked",
   uncommittedChanges: "The worktree has uncommitted changes",
   unsavedCommits: "The worktree has commits that are not on any branch",
-  inUseByBb: "A BB environment now uses this worktree",
+  inUseByBb: "An aina environment now uses this worktree",
 } as const;
 
 const EXTERNAL_WORKTREE_FORCE_WARNINGS = {
@@ -2797,7 +2797,9 @@ function ExternalWorktrees({
                       </p>
                       <p className="break-all">{worktree.path}</p>
                       {worktree.origin === "removedEnvironment" && (
-                        <p>Left over from a BB environment that was removed</p>
+                        <p>
+                          Left over from an aina environment that was removed
+                        </p>
                       )}
                       {warnings.length > 0 && (
                         <p className="text-foreground">
@@ -3055,7 +3057,7 @@ function DeveloperStorage({
     },
     {
       title: "Other instances",
-      description: "No matching thread in this BB",
+      description: "No matching thread in this aina",
       entries: filtered.filter(
         (entry) => entry.sourcePath !== null && entry.threads.length === 0,
       ),
@@ -3085,7 +3087,7 @@ function DeveloperStorage({
   return (
     <section className="space-y-3">
       <SectionHeading
-        title="BB development storage"
+        title="aina development storage"
         description="Databases, logs, and thread files from local development instances in ~/.bb-dev."
       />
       <div className="space-y-3 rounded-lg border border-border bg-card px-4 py-3.5">
@@ -3275,7 +3277,7 @@ function DeveloperStorage({
                               )}
                             {entry.current ? (
                               <p className="text-xs text-muted-foreground">
-                                This BB is running from this instance
+                                This aina is running from this instance
                               </p>
                             ) : (
                               entry.running &&
@@ -3422,7 +3424,7 @@ function categories(report: NonNullable<HostReport["report"]>) {
     ...(report.developerStorage
       ? [
           {
-            label: "BB development",
+            label: "aina development",
             value: report.developerStorage.sizeBytes,
             count: report.developerStorage.entries.length,
           },

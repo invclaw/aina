@@ -175,13 +175,13 @@ export function SkillDetailStates() {
       </State>
 
       <State
-        name="BB Official"
-        note="A skill that ships with bb uses the same publisher badge as a BB Official plugin. Its read-only behavior remains a separate permission fact."
+        name="aina Official"
+        note="A skill that ships with aina uses the same publisher badge as an aina Official plugin. Its read-only behavior remains a separate permission fact."
       >
         <Skill
           titleBadge={{
-            label: "BB Official",
-            tooltip: "Ships with bb",
+            label: "aina Official",
+            tooltip: "Ships with aina",
           }}
         />
       </State>
@@ -388,9 +388,9 @@ export function SkillControlStates() {
         description="Badges appear only when provenance changes how the resource should be understood. Ordinary owned resources stay unlabelled in their detail-page stories."
       >
         <ControlRow
-          state="Skill · BB Official"
+          state="Skill · aina Official"
           control={
-            <ProvenancePill label="BB Official" tooltip="Ships with bb" />
+            <ProvenancePill label="aina Official" tooltip="Ships with aina" />
           }
           meaning="A skill that ships with bb."
         />
@@ -459,7 +459,7 @@ export function SkillControlStates() {
         <ControlRow
           state="Read-only actions"
           control={<NoControl>No ownership menu</NoControl>}
-          meaning="BB Official, Included, and Imported skills expose provenance without pretending they are mutable."
+          meaning="aina Official, Included, and Imported skills expose provenance without pretending they are mutable."
         />
       </ControlTable>
     </main>

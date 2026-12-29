@@ -1,16 +1,16 @@
 {
   "name": "bb-plugin-keep-awake",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "Keeps selected macOS and Windows hosts awake while bb is running.",
+  "description": "Keeps selected macOS and Windows hosts awake while aina is running.",
   "engines": {
     "bb": ">=0.0",
     "bbPluginSdk": ">=0.6.86"
   },
   "bb": {
     "name": "Keep Awake",
-    "description": "Keeps selected macOS and Windows hosts awake while bb is running.",
+    "description": "Keeps selected macOS and Windows hosts awake while aina is running.",
     "branding": {
       "icon": "Coffee"
     },

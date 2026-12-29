@@ -32,7 +32,7 @@ export function importCommand(
 ) {
   return cliCommand({
     summary:
-      "List servers in your agents’ settings or copy selected definitions to bb",
+      "List servers in your agents’ settings or copy selected definitions to aina",
     positionals: [
       {
         name: "keys",

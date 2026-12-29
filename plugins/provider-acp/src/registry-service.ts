@@ -204,7 +204,7 @@ export function registerAcpRegistry(deps: AcpRegistryServiceDeps): void {
       );
     }
     if ((await deps.reservedProviderIds()).has(`acp-${id}`)) {
-      throw new Error(`${agent.name} is already built into bb.`);
+      throw new Error(`${agent.name} is already built into aina.`);
     }
     await deps.writeCustomAgents(
       settingWithRegistryAgent(await deps.readCustomAgents(), agent),
@@ -250,10 +250,11 @@ export function registerAcpRegistry(deps: AcpRegistryServiceDeps): void {
       name: "acp",
       summary: "Add ACP agents from the official registry",
       description:
-        "Lists the agents in the Agent Client Protocol registry and adds them to bb as providers. Added agents run through npx or uvx on the machine that hosts the thread.",
+        "Lists the agents in the Agent Client Protocol registry and adds them to aina as providers. Added agents run through npx or uvx on the machine that hosts the thread.",
       commands: {
         registry: cliCommand({
-          summary: "List the registry's agents and whether each is added to bb",
+          summary:
+            "List the registry's agents and whether each is added to aina",
           options: {
             refresh: {
               type: "boolean",
@@ -274,7 +275,7 @@ export function registerAcpRegistry(deps: AcpRegistryServiceDeps): void {
         }),
         add: cliCommand({
           summary:
-            "Add a registry agent as a bb provider, or move an added one to the registry's current version",
+            "Add a registry agent as an aina provider, or move an added one to the registry's current version",
           positionals: [
             {
               name: "agent-id",

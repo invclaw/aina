@@ -283,7 +283,7 @@ change the host-daemon protocol.
 | `BB_ACCOUNT_POOL_PARENT_URL`   | Set automatically by a parent aina server          | Nested aina servers     | Account Pooler hub of the aina server whose thread launched this one. When present the Account Pooler plugin is enabled on first run and proxies to that parent; `bb pool parent isolate` opts out. Not a `bb-app config` key.                                                                                                                                                     |
 | `BB_ACCOUNT_POOL_PARENT_TOKEN` | Set automatically by a parent aina server          | Nested aina servers     | Machine token this nested server presents to the parent hub. Both parent variables must be well formed or proxying stays off.                                                                                                                                                                                                                                                      |
 
-BB accepts request hosts that are `localhost`, IP addresses (including LAN and
+aina accepts request hosts that are `localhost`, IP addresses (including LAN and
 Tailscale IPs), the address of an available machine access provider (such as
 the Tailscale plugin's `https://<machine>.<tailnet>.ts.net` once Serve is set
 up), or the hostname in `BB_APP_URL`. For a custom DNS name or
@@ -1446,7 +1446,7 @@ identity, branding, entry points, or engine ranges. Select an entry with
 
 ### BB guide
 
-BB guide is installed and enabled by default. Its boolean settings, all
+aina guide is installed and enabled by default. Its boolean settings, all
 default `true`, are `introduction` (the aina introduction), `skills` (all four
 bundled skills), and `bbCli`, `pluginAuthoring`, `skillCreator`, and
 `submitPlugin` (individual skills; `submitPlugin` controls `publish-a-plugin`

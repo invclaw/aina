@@ -416,7 +416,7 @@ describe("keeping a sign-in alive", () => {
     const down = await made
       .echo("down")
       .catch((error: unknown) => String(error));
-    expect(down).toContain("bb could not renew the sign-in for Notes");
+    expect(down).toContain("aina could not renew the sign-in for Notes");
     expect(made.manager.summaries().size).toBe(1);
 
     made.auth.failTokenRequests(null);

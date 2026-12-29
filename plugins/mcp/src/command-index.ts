@@ -37,7 +37,7 @@ export interface CommandSearchMatch {
 export class CommandIndexUnavailableError extends Error {
   constructor() {
     super(
-      "The bb CLI on this bb server did not return its command index (`bb guide commands --json`), so the `read` and `search` tools are unavailable. Update bb on that machine.",
+      "The bb CLI on this aina server did not return its command index (`bb guide commands --json`), so the `read` and `search` tools are unavailable. Update aina on that machine.",
     );
     this.name = "CommandIndexUnavailableError";
   }

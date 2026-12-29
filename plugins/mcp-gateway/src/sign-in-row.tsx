@@ -214,7 +214,7 @@ export function SignInRow({
               className="underline underline-offset-2"
               onClick={() => setPasting((current) => !current)}
             >
-              It did not come back to bb
+              It did not come back to aina
             </button>
           </p>
           {pasting ? (
@@ -297,7 +297,7 @@ export function SignInRow({
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Sealed on this bb server. Never shown again and never sent to an
+              Sealed on this aina server. Never shown again and never sent to an
               agent.
             </p>
           </CollapsibleContent>

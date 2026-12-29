@@ -85,11 +85,11 @@ describe("workflows CLI argument validation", () => {
       ok: false,
       error: {
         code: "command_failed",
-        message: "This command must run inside a BB project thread",
+        message: "This command must run inside an aina project thread",
       },
     });
     expect(result.stderr).toBe(
-      "This command must run inside a BB project thread\n",
+      "This command must run inside an aina project thread\n",
     );
   });
 

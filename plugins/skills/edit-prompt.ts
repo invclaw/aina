@@ -11,7 +11,7 @@ export function buildSkillEditThreadPrompt({
   path: string;
 }): ComposerInsertPart[] {
   return [
-    `Edit the bb skill ${JSON.stringify(name)} (ID ${id}) at `,
+    `Edit the aina skill ${JSON.stringify(name)} (ID ${id}) at `,
     {
       from: 0,
       to: 0,

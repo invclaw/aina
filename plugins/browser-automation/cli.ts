@@ -63,7 +63,7 @@ function resolveThreadId(
 ): string {
   const threadId = option ?? ctx.threadId;
   if (threadId === undefined || threadId === "") {
-    throw new PluginCliError("Run from a BB thread or pass --thread <id>", {
+    throw new PluginCliError("Run from an aina thread or pass --thread <id>", {
       code: "thread_required",
     });
   }

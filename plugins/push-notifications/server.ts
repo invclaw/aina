@@ -145,7 +145,7 @@ export function createPushNotificationsPlugin(
         type: "boolean",
         label: "Web notifications",
         description:
-          "Show system notifications while bb is open in a browser. Each browser needs notification permission.",
+          "Show system notifications while aina is open in a browser. Each browser needs notification permission.",
         default: true,
       },
       desktopEnabled: {
@@ -159,7 +159,7 @@ export function createPushNotificationsPlugin(
         type: "boolean",
         label: "Notify the device you're using first",
         description:
-          "While you're using bb on a phone, browser, or the desktop app, that kind of device is notified right away and the others 90 seconds later, only if the thread is still unread.",
+          "While you're using aina on a phone, browser, or the desktop app, that kind of device is notified right away and the others 90 seconds later, only if the thread is still unread.",
         default: false,
       },
       defaultLevel: {
@@ -271,7 +271,7 @@ export function createPushNotificationsPlugin(
       }
       bb.realtime.publish(CLIENT_NOTIFICATION_CHANNEL, {
         id: randomUUID(),
-        title: "bb notifications are working",
+        title: "aina notifications are working",
         body: "You’ll be notified when a thread needs your attention.",
         threadId: null,
         channels: [channel],
@@ -290,7 +290,7 @@ export function createPushNotificationsPlugin(
       {
         experimental_discoverable: true,
         experimental_description:
-          "Notifications on bb's mobile, web and desktop channels.",
+          "Notifications on aina's mobile, web and desktop channels.",
       },
     );
 
@@ -379,7 +379,7 @@ export function createPushNotificationsPlugin(
           }),
           send: cliCommand({
             summary: "Send a notification to every enabled channel",
-            description: `Uses the same delivery as thread notifications: connected web and desktop clients with permission, and every registered mobile device. The title is cut to ${NOTIFICATION_TITLE_MAX_LENGTH} characters and the body to ${NOTIFICATION_BODY_MAX_LENGTH}. With --thread, a click opens that thread; otherwise it opens bb.`,
+            description: `Uses the same delivery as thread notifications: connected web and desktop clients with permission, and every registered mobile device. The title is cut to ${NOTIFICATION_TITLE_MAX_LENGTH} characters and the body to ${NOTIFICATION_BODY_MAX_LENGTH}. With --thread, a click opens that thread; otherwise it opens aina.`,
             options: {
               title: {
                 type: "string",

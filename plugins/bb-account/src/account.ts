@@ -304,7 +304,7 @@ export class AccountService {
         this.wakeProfileRefresh?.();
         throw new AccountError(
           "profile_unavailable",
-          `bb saved the new pairing, but getbb.app didn't return the account profile (${errorMessage(error)}). bb keeps retrying.`,
+          `aina saved the new pairing, but getbb.app didn't return the account profile (${errorMessage(error)}). aina keeps retrying.`,
         );
       }
       throw new AccountError("network", errorMessage(error));

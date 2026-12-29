@@ -40,14 +40,14 @@ export function createConnectPlugin(options: ConnectPluginOptions = {}) {
         type: "boolean",
         label: "Remote access",
         description:
-          "Keep this bb reachable at its getbb.app address while it is signed in to your bb account. Turning it off keeps the account signed in.",
+          "Keep this aina reachable at its getbb.app address while it is signed in to your bb account. Turning it off keeps the account signed in.",
         default: true,
       },
       sendRemoteInstructions: {
         type: "boolean",
         label: "Tell agents about remote access",
         description:
-          "When you use BB remotely, tell agents to share servers through Connect. Applies to new agent sessions.",
+          "When you use aina remotely, tell agents to share servers through Connect. Applies to new agent sessions.",
         default: true,
       },
     });

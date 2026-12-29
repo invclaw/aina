@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-automations",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Schedule recurring and one-shot agent or script work.",
   "private": true,
   "type": "module",

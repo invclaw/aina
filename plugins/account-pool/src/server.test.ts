@@ -2173,7 +2173,7 @@ describe("Account Pool plugin", () => {
         name: "ANTHROPIC_CUSTOM_HEADERS",
         value: `x-bb-account-pool-token: ${fixture.key}`,
         reason:
-          "A remote machine's bb proxy replaces Authorization with its host key, so the hub reads this machine's token from its own header",
+          "A remote machine's aina proxy replaces Authorization with its host key, so the hub reads this machine's token from its own header",
       },
       {
         name: "CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST",
@@ -2202,13 +2202,13 @@ describe("Account Pool plugin", () => {
           serverPath: "/api/v1/plugins/account-pool/http/claude/v1/models",
         },
         reason:
-          "Claude Code lists only its cached models behind a custom base URL; bb lists the pooled accounts' models from the hub",
+          "Claude Code lists only its cached models behind a custom base URL; aina lists the pooled accounts' models from the hub",
         recordValue: true,
       },
       {
         name: "BB_ACCOUNT_POOL_PARENT_URL",
         value: { serverPath: "/api/v1/plugins/account-pool/http" },
-        reason: "Account Pooler hub for nested bb servers on this machine",
+        reason: "Account Pooler hub for nested aina servers on this machine",
         recordValue: true,
       },
       {
@@ -9030,7 +9030,7 @@ describe("Account Pool nested proxy", () => {
       name,
       value: "",
       reason:
-        "Account Pooler is isolated from the parent bb server's pool on this instance",
+        "Account Pooler is isolated from the parent aina server's pool on this instance",
       recordValue: true,
     }));
 

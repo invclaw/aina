@@ -1302,7 +1302,7 @@ describe("pairings without a profile, and replaced servers", () => {
       stub.apexUrl,
     ]);
     expect(cli.exitCode).toBe(1);
-    expect(cli.stderr).toContain("bb saved the new pairing");
+    expect(cli.stderr).toContain("aina saved the new pairing");
 
     expect(await status(host)).toMatchObject({
       state: "profile-pending",

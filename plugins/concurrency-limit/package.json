@@ -1,16 +1,16 @@
 {
   "name": "bb-plugin-concurrency-limit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "Control the number of concurrent threads that are running in bb",
+  "description": "Control the number of concurrent threads that are running in aina",
   "engines": {
     "bb": ">=0.0",
     "bbPluginSdk": ">=0.6.161"
   },
   "bb": {
     "name": "Concurrency limit",
-    "description": "Control the number of concurrent threads that are running in bb",
+    "description": "Control the number of concurrent threads that are running in aina",
     "branding": {
       "icon": "Limitation"
     },

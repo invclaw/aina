@@ -59,6 +59,7 @@ import { ComposerTestProviders } from "@/test/fixtures/composer-test-providers";
 import { ThreadTitleMentionResourcesProvider } from "@/components/thread/ThreadTitleMentions";
 import { ThreadContextWindowIndicator } from "@/components/thread/timeline/ThreadContextWindowIndicator";
 import {
+  CREATE_PLUGIN_PROMPT,
   appendQuoteToDraftText,
   emptyPromptDraftState,
   promptInputToDraft,
@@ -5595,13 +5596,25 @@ describe("ComposerBox prompt actions", () => {
 
     await selectPromptAction("Plugin");
     await waitFor(() =>
-      expect(latestValue(changes)).toBe("Create a new bb plugin that wraps CI"),
+      expect(latestValue(changes)).toBe(
+        "Create a new aina plugin that wraps CI",
+      ),
     );
     expect(latestChange(changes)?.mentions).toEqual([]);
 
     await selectPromptAction("Plugin");
 
-    expect(latestValue(changes)).toBe("Create a new bb plugin that wraps CI");
+    expect(latestValue(changes)).toBe("Create a new aina plugin that wraps CI");
+  });
+
+  it("does not repeat the plugin prompt in a draft seeded by the app", async () => {
+    const seeded = `${CREATE_PLUGIN_PROMPT}wraps CI`;
+    const { promptBoxRef } = renderPromptBox(seeded);
+
+    await focusPromptEnd(promptBoxRef);
+    await selectPromptAction("Plugin");
+
+    expect(getPromptEditorElement().textContent).toBe(seeded);
   });
 
   it("pastes prompt action command tokens as plan and goal pills", async () => {

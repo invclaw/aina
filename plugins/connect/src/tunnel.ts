@@ -265,7 +265,7 @@ export class ConnectTunnel {
     this.remoteClients = 0;
     const tunnel = this.tunnel;
     if (tunnel !== undefined && tunnel.readyState === NodeWebSocket.OPEN) {
-      tunnel.close(TUNNEL_CLEAN_CLOSE_CODE, "tunnel closed by bb");
+      tunnel.close(TUNNEL_CLEAN_CLOSE_CODE, "tunnel closed by aina");
       setTimeout(() => tunnel.terminate(), TUNNEL_CLOSE_GRACE_MS).unref?.();
     } else {
       tunnel?.terminate();
@@ -394,7 +394,7 @@ export class ConnectTunnel {
       shared = await this.options.readCredential();
     } catch (error) {
       if (!this.isCurrentDial(epoch)) return;
-      this.lastError = `can't read this bb's server credential — ${
+      this.lastError = `can't read this aina's server credential — ${
         error instanceof Error ? error.message : String(error)
       }`;
       this.scheduleRetry(epoch, this.lastError, 0);
@@ -420,7 +420,7 @@ export class ConnectTunnel {
 
   private signedOut(): void {
     this.lastError =
-      "this bb isn't signed in to a bb account — sign in to turn remote access back on";
+      "this aina isn't signed in to a bb account — sign in to turn remote access back on";
     this.options.log.warn(this.lastError);
     this.publish();
   }
@@ -530,7 +530,7 @@ export class ConnectTunnel {
       const statusCode = res.statusCode ?? 0;
       const refused = statusCode === 401 || statusCode === 403;
       this.lastError = refused
-        ? `the gate refused this bb's server credential (HTTP ${statusCode})`
+        ? `the gate refused this aina's server credential (HTTP ${statusCode})`
         : `tunnel rejected: HTTP ${statusCode}`;
       if (refused) this.confirmRefused(credential);
       retry(this.lastError);
@@ -570,7 +570,7 @@ export class ConnectTunnel {
         reason.toString() === TUNNEL_REPLACED_CLOSE_REASON
       ) {
         this.lastError =
-          "another bb connected with this server's identity and took over bb connect";
+          "another aina connected with this server's identity and took over bb connect";
         retry(`${detail}; ${this.lastError}`, TUNNEL_REPLACED_RETRY_MS);
         return;
       }

@@ -227,6 +227,6 @@ export function readSelfEmbeddedAdapterAssets(
 }
 
 export const ADAPTER_MISSING_REASON =
-  "The bundled Antigravity adapter is missing from this BB installation.";
+  "The bundled Antigravity adapter is missing from this aina installation.";
 export const ADAPTER_MISSING_FIX =
-  "Reinstall BB. Source checkouts can rebuild the embedded adapter with pnpm exec turbo run prepare:bundled --filter=bb-plugin-bb--provider-antigravity, then restart BB.";
+  "Reinstall aina. Source checkouts can rebuild the embedded adapter with pnpm exec turbo run prepare:bundled --filter=bb-plugin-bb--provider-antigravity, then restart aina.";
