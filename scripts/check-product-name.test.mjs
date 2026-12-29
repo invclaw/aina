@@ -98,6 +98,21 @@ await test("plugin manifests change only their display text", () => {
   );
 });
 
+await test("agent instructions keep bb while settings beside them are renamed", () => {
+  const source = [
+    'const label = "Use BB remotely";',
+    "bb.agents.contributeInstructions(() => {",
+    "  return `Viewing this bb at ${url}. ` + 'Open BB chat.';",
+    "});",
+    'bb.agents.configure(() => ({ instructions: "Shown in BB chat." }));',
+    "",
+  ].join("\n");
+  assert.equal(
+    rewriteFile("plugins/x/server.ts", source, commands).text,
+    source.replace("Use BB remotely", "Use aina remotely"),
+  );
+});
+
 await test("agent prompts, tests and persisted values are out of scope", () => {
   for (const rel of [
     "apps/app/src/a.tsx",

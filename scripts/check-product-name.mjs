@@ -165,6 +165,19 @@ function isLogCall(node) {
   return false;
 }
 
+function isAgentInstruction(node) {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (
+      ts.isCallExpression(parent) &&
+      /\.agents\.(?:contributeInstructions|configure)$/u.test(
+        parent.expression.getText(),
+      )
+    )
+      return true;
+  }
+  return false;
+}
+
 function isIdentifierPosition(node) {
   const parent = node.parent;
   return (
@@ -219,7 +232,8 @@ export function segments(rel, text) {
     rel.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
   const consoleIsOutput = rel.startsWith("apps/cli/src/");
-  const isLog = (node) => !consoleIsOutput && isLogCall(node);
+  const isSkipped = (node) =>
+    (!consoleIsOutput && isLogCall(node)) || isAgentInstruction(node);
   const found = [];
   const visit = (node) => {
     if (ts.isJsxText(node)) {
@@ -230,14 +244,14 @@ export function segments(rel, text) {
     } else if (
       (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
       !isIdentifierPosition(node) &&
-      !isLog(node)
+      !isSkipped(node)
     ) {
       found.push({
         start: node.getStart() + 1,
         end: node.end - 1,
         kind: "text",
       });
-    } else if (ts.isTemplateExpression(node) && !isLog(node)) {
+    } else if (ts.isTemplateExpression(node) && !isSkipped(node)) {
       const { head, templateSpans } = node;
       found.push({
         start: head.getStart() + 1,
