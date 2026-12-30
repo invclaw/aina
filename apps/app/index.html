@@ -47,6 +47,20 @@
     />
     <script>
       (function () {
+        // iOS 27.3 started honoring resizes-content, but mis-sizes the page
+        // (https://webkit.org/b/332686). useMobileVisualViewportHeight.ts fits
+        // the shell to the keyboard there. Mirrors isIOSWebKit in ios-webkit.ts.
+        if (
+          /\bAppleWebKit\//.test(navigator.userAgent) &&
+          (/\b(iPad|iPhone|iPod)\b/.test(navigator.userAgent) ||
+            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))
+        ) {
+          var viewport = document.querySelector('meta[name="viewport"]');
+          viewport.content = viewport.content.replace(
+            "resizes-content",
+            "resizes-visual",
+          );
+        }
         var dev = "%MODE%" === "development";
         function setFavicon(dark) {
           var s = dev ? "-dev" : dark ? "-dark" : "";
