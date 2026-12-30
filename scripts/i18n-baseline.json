@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3035,
+  "total": 3034,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -3637,9 +3637,6 @@
       "[jsx-text] ~/Code/bb",
       "[jsx-text] “Endless theme family — blacklight pass” moves to the archive. You can restore it from search at any time.",
       "[toast] Reference sheet updated"
-    ],
-    "plugins/thread-list/app/list/AutomationThreadsSection.tsx": [
-      "[jsx-attr:label] Automations"
     ],
     "plugins/thread-list/app/list/ProjectList.tsx": ["[jsx-attr:label] Groups"],
     "plugins/thread-list/app/list/ThreadListVisibility.tsx": [

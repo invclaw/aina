@@ -110,6 +110,7 @@ export const localeCatalogs = {
     today: "今天",
     yesterday: "昨天",
     previous30Days: "过去 30 天",
+    automations: "自动化",
     separateAutomationThreads: "将自动化会话单独分组",
     checkingThreadAncestry: "正在检查会话层级…",
     groupingUnavailableShowingCustom:
@@ -229,6 +230,7 @@ export const localeCatalogs = {
     today: "今天",
     yesterday: "昨天",
     previous30Days: "過去 30 天",
+    automations: "自動化",
     separateAutomationThreads: "將自動化對話單獨分組",
     checkingThreadAncestry: "正在檢查對話層級…",
     groupingUnavailableShowingCustom:
