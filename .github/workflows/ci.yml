@@ -744,7 +744,7 @@ jobs:
     name: Tests (${{ matrix.shard }}, ubuntu-latest, Node 22.x)
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection)['tests'].include[0] != null }}
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: ${{ startsWith(matrix.shard, 'server-') && 60 || 30 }}
 
     strategy:
