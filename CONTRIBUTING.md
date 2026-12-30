@@ -112,8 +112,12 @@ results, and note any gaps in coverage.
 
 Maintainers check the evidence against the PR head and follow up on gaps.
 Maintainers apply the same verification policy to owners and automation.
-Check the hosted result and the matching local evidence before merging.
-Aina currently has no branch rule that enforces these checks automatically.
+Check the Actions results and matching local evidence before merging.
+For [confirmed platform failures](docs/ci-performance.md#when-to-stop-retrying-ci),
+link the failed job and include the passing equivalent local result for the
+same head under **How you verified**. Explain why the failure is unrelated
+to the change and stop retrying that job. Platform maintainers handle the
+repair separately.
 
 Maintainers handle the separate [plugin compatibility trial](docs/plugin-compatibility-trial.md).
 Its hosted job is disabled in Aina. A confirmed break of the

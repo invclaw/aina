@@ -198,18 +198,16 @@ rebuild the native dependency, for example `npm rebuild better-sqlite3`.
 ## CI And Validation
 
 Follow [Aina PR verification](ci-performance.md#aina-pr-verification).
-The hosted Linux job covers quick checks. Run selected builds, suites and
-packaging locally. Record actual native coverage for each platform.
+Check both **PR quick checks** and **CI** in Actions. Run selected builds,
+suites and packaging locally. Record actual native coverage for each platform.
 
-### Disabled hosted platform checks
+### Platform checks in Actions
 
-The retained full workflows define Ubuntu build and package checks,
-macOS tarball smoke tests, Node compatibility tests and the
-[Windows matrix](windows-ci.md). These jobs do not currently run on Aina PRs.
+CI selects Linux build and package checks and [Windows jobs](windows-ci.md)
+from the PR diff. Full runs also include macOS tarball smoke tests and Node
+compatibility tests. Check the run summary for the jobs that actually ran.
 
-- In the disabled workflows, `apps/mobile` typecheck, lint, and unit tests run inside the Ubuntu
-  `Checks` and the `Tests (packages-*)` jobs like every other workspace package. The
-  iOS simulator Maestro flows run in `Mobile E2E`
-  (`.github/workflows/mobile-e2e.yml`) on the macOS runner only when a pull
-  request carries the `mobile-e2e` label, nightly on `main`, or on manual
-  dispatch; they are not a required check.
+CI selects type checks, lint and unit tests for `apps/mobile` as it does for
+other packages. Aina disables the separate [Mobile E2E](../.github/workflows/mobile-e2e.yml)
+workflow. When enabled, its optional iOS simulator tests run on macOS for PRs
+with the `mobile-e2e` label, nightly on `main` or on manual dispatch.
