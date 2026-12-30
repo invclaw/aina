@@ -54,7 +54,7 @@ export interface UsePromptModelReasoningOptions {
   newThreadSelection?: boolean;
   initialModel?: string;
   initialServiceTier?: ServiceTier;
-  shareServiceTier?: boolean;
+  threadId?: string;
   initialReasoningLevel?: ReasoningLevel;
   initialPermissionMode?: PermissionMode;
   initialEnvironmentSelectionValue?: string;
@@ -93,6 +93,7 @@ interface EffectiveCreateExecutionValues {
 interface BuildExecutionInputSourcesArgs {
   effectiveValues: EffectiveCreateExecutionValues;
   forceExplicitModel?: boolean;
+  forceExplicitServiceTier?: boolean;
   initialProviderSource?: ExecutionInputFieldSource;
   scope: ThreadCreationOptionsScope;
   storedValues: StoredCreateExecutionValues;
@@ -234,6 +235,7 @@ export function updateThreadPromptSelections({
 export function buildExecutionInputSources({
   effectiveValues,
   forceExplicitModel = false,
+  forceExplicitServiceTier = false,
   initialProviderSource,
   scope,
   storedValues,
@@ -278,7 +280,10 @@ export function buildExecutionInputSources({
       storedValues.serviceTier !== "" &&
       storedValues.serviceTier === effectiveValues.serviceTier,
     hasValue: effectiveValues.serviceTier !== undefined,
-    touched: forcesExplicitExecutionFields || touchedFields.has("serviceTier"),
+    touched:
+      forceExplicitServiceTier ||
+      forcesExplicitExecutionFields ||
+      touchedFields.has("serviceTier"),
   });
   const reasoningLevelSource = resolveCreateExecutionInputSource({
     hasStoredValue: usesStoredValues && storedValues.reasoningLevel !== "",

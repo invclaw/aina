@@ -59,10 +59,12 @@ tiers per model, in which case the model accepts every tier the provider
 lists). Pass a tier id to `--service-tier`; a tier the provider does not list
 is rejected.
 
-The main composer remembers your last tier choice per provider in this
-browser, including switching back to standard. It applies to new and existing
-threads across tabs. An unsupported model uses standard without clearing the
-preference. CLI and SDK requests use their own execution settings.
+Choosing a speed in the main composer sets it for the current thread and
+saves a default for new threads in this browser. New threads use the last
+choice for that provider and model, falling back to the provider's last
+choice. Choosing Standard also saves a preference. Other existing threads
+keep their own speed. An unsupported model runs at standard speed without
+erasing the saved choice. CLI and SDK requests do not read browser preferences.
 
 Model lists answer from the machine's last stored list. A request for a list
 more than a minute old starts a background refresh, and open model pickers

@@ -61,7 +61,10 @@ function renderSelections(projectId = "project-a") {
         provider,
         model: usePromptBoxModelPreference(provider.value),
         reasoning: usePromptBoxReasoningLevelPreference(provider.value),
-        serviceTier: usePromptBoxServiceTierPreference(provider.value),
+        serviceTier: usePromptBoxServiceTierPreference({
+          providerId: provider.value,
+          model: "model-a",
+        }),
         permission: usePromptBoxPermissionModePreference(),
         environment: usePromptBoxEnvironmentPreference(projectId),
         machine: usePromptBoxMachinePreference(projectId),
