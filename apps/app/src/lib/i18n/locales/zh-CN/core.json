@@ -547,7 +547,7 @@
     "conversationCountOne": "1 个会话",
     "createdProjectsManySuffix": " · 自动新建了 {count} 个项目",
     "createdProjectsOneSuffix": " · 自动新建了 1 个项目",
-    "dialogDescription": "将本地 CLI Agent 的历史会话导入 bb。系统会按工作目录自动匹配或创建项目，导入后可无缝继续对话。",
+    "dialogDescription": "将本地 CLI Agent 的历史会话导入 aina。系统会按工作目录自动匹配或创建项目，导入后可无缝继续对话。",
     "dialogTitle": "导入本地 Agent 会话",
     "emptyBadge": "空",
     "failedRetrySuffix": " · {count} 个失败（已保留勾选方便重试）",

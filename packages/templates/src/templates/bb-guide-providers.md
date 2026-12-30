@@ -261,7 +261,7 @@ reasoning out of the provider request and the agent keeps its own setting.
 Importing local agent conversations
 
 Providers that declare `experimental_supportsSessionImport` can import existing
-conversations from local native CLI histories into BB without modifying the
+conversations from local native CLI histories into aina without modifying the
 native files on disk.
 
   bb provider import providers [--machine <id-or-name>] [--json]
@@ -286,7 +286,7 @@ turns continue the conversation seamlessly. SDK: `experimental_sessionImport.pro
 Sync applies only to imported threads. To sync them automatically while you
 keep working in the agent's own app, turn on Session auto-sync in Settings →
 Experiments or run `bb settings experiment sessionAutoSync on`. It is off by
-default, including for early adopters. While it is off, bb does not watch the
+default, including for early adopters. While it is off, aina does not watch the
 agents' conversation folders, and the thread header and `bb provider import
 sync` remain available. The SDK equivalent is
 `system.updateExperiments({ sessionAutoSync: true })`.

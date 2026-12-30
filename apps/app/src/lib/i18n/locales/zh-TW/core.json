@@ -547,7 +547,7 @@
     "conversationCountOne": "1 則對話",
     "createdProjectsManySuffix": " · 自動建立了 {count} 個專案",
     "createdProjectsOneSuffix": " · 自動建立了 1 個專案",
-    "dialogDescription": "將本機 CLI Agent 的歷史對話匯入 bb。系統會依工作目錄自動比對或建立專案，匯入後可無縫接續對話。",
+    "dialogDescription": "將本機 CLI Agent 的歷史對話匯入 aina。系統會依工作目錄自動比對或建立專案，匯入後可無縫接續對話。",
     "dialogTitle": "匯入本機 Agent 對話",
     "emptyBadge": "空",
     "failedRetrySuffix": " · {count} 則失敗（已保留勾選以便重試）",

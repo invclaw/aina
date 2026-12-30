@@ -4,7 +4,7 @@ export const sessionImportI18n = createAppI18n("components-session-import", {
   en: {
     dialogTitle: "Import agent conversations",
     dialogDescription:
-      "Bring existing conversations from local CLI agents into bb. Projects are matched or created automatically by working directory, and you can continue any imported thread seamlessly.",
+      "Bring existing conversations from local CLI agents into aina. Projects are matched or created automatically by working directory, and you can continue any imported thread seamlessly.",
     loadingAgent: "Loading agent…",
     localAgents: "Local agents",
     backToAgents: "Agents",

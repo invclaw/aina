@@ -447,7 +447,7 @@ function registerProviderImportCommands(
   importCmd
     .command("sync <threadId>")
     .description(
-      "Incrementally sync new messages from the native agent session into an existing bb thread",
+      "Incrementally sync new messages from the native agent session into an existing aina thread",
     )
     .option("--json", "Print machine-readable JSON output")
     .action(
