@@ -1,4 +1,9 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { systemConfigQueryKey } from "@/hooks/queries/query-keys";
+import { makeSystemConfig } from "@/test/fixtures/system-config";
+import { getLocalePreference, setPreferredLocale } from "@/hooks/useAppLocale";
+import { usePromptVoice } from "./usePromptVoice";
 import { createPortal } from "react-dom";
 import { buildMessageClipboardHtml } from "@/lib/message-clipboard";
 
@@ -3382,6 +3387,63 @@ describe("ComposerBox compact layout", () => {
       restoreMatchMedia();
     }
   });
+
+  it.each([true, false])(
+    "hides the microphone beside Stop when voice transcription is turned off (compact: %s)",
+    async (compact) => {
+      const client = new QueryClient();
+      const setVoice = (enabled: boolean) =>
+        client.setQueryData(
+          systemConfigQueryKey(),
+          makeSystemConfig({ voiceTranscriptionEnabled: enabled }),
+        );
+      const previousLocale = getLocalePreference();
+      setPreferredLocale("zh-CN");
+      setVoice(true);
+      vi.stubGlobal("MediaRecorder", class {});
+      vi.stubGlobal("navigator", {
+        languages: ["en-US"],
+        language: "en-US",
+        userAgent: navigator.userAgent,
+        mediaDevices: { getUserMedia: vi.fn() },
+      });
+      onTestFinished(() => {
+        setPreferredLocale(previousLocale);
+        vi.unstubAllGlobals();
+        client.clear();
+      });
+      function FollowUp() {
+        const voice = usePromptVoice(
+          useRef<PromptBoxHandle>(null),
+          undefined,
+          null,
+        );
+        return (
+          <ControlledComposerBox
+            {...createPromptBoxProps({
+              submission: { isRunning: true, onStop: vi.fn() },
+              compact: compact
+                ? { when: "always", placeholder: "Ask a follow-up" }
+                : undefined,
+              voice,
+            })}
+          />
+        );
+      }
+      render(
+        <QueryClientProvider client={client}>
+          <FollowUp />
+        </QueryClientProvider>,
+      );
+      const mic = () => screen.queryByRole("button", { name: "开始语音输入" });
+      expect(mic()).toBeTruthy();
+      setVoice(false);
+      await waitFor(() => expect(mic()).toBeNull());
+      expect(screen.getByRole("button", { name: "停止运行" })).toBeTruthy();
+      setVoice(true);
+      await waitFor(() => expect(mic()).toBeTruthy());
+    },
+  );
 
   it.each([false, true])(
     "keeps voice input available beside stop while running (compact: %s)",
