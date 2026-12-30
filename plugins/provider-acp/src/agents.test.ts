@@ -353,11 +353,7 @@ describe("acpProviderDeclaration", () => {
     expect(
       byId.get("acp-opencode")?.capabilities.supportsManualCompaction,
     ).toBe(true);
-    expect(byId.get("acp-cursor")?.maintenance).toEqual({
-      health: true,
-      usage: false,
-      installation: false,
-    });
+    expect(byId.has("acp-cursor")).toBe(false);
     expect(byId.get("acp-dsh")?.icon).toBe("provider-acp/dsh");
     expect(byId.get("acp-fx")?.capabilities.supportsManualCompaction).toBe(
       false,

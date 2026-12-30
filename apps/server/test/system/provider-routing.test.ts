@@ -348,7 +348,6 @@ const interleavedProviderOrder = [
   "acp-opencode",
   "codex",
   "pi",
-  "acp-cursor",
   "acp-grok",
 ];
 
@@ -457,7 +456,7 @@ describe("persisted provider ordering", () => {
         await providerIds(
           await harness.app.request("/api/v1/system/providers"),
         ),
-      ).toEqual(["claude-code", "codex", "pi", "acp-cursor", "acp-grok"]);
+      ).toEqual(["claude-code", "codex", "pi", "acp-grok"]);
     });
   });
 
