@@ -1,3 +1,4 @@
+import { useSystemConfig } from "@/hooks/queries/system-queries";
 import { createMicrophoneRecordingStream } from "@/lib/microphone-recording-stream";
 import {
   useCallback,
@@ -229,6 +230,7 @@ async function runVoiceTranscription(
 }
 
 export function useVoiceInput(options: UseVoiceInputOptions) {
+  const enabled = useSystemConfig().data?.voiceTranscriptionEnabled === true;
   const preferredAudioInputDeviceId = useAudioInputDevicePreferenceValue();
   const {
     devices,
@@ -537,6 +539,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
   );
 
   const start = useCallback(async () => {
+    if (!enabled) return;
     if (!isSupported) {
       showError(voiceUnsupportedMessage(unsupportedReason));
       return;
@@ -689,6 +692,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
         startingRef.current = false;
       });
   }, [
+    enabled,
     isSupported,
     options,
     unsupportedReason,
@@ -766,8 +770,10 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     }
   }, [state]);
 
+  const isListening = state === "recording" || state === "transcribing";
   return {
     state,
+    showControls: enabled || isListening,
     microphoneWarning:
       captureError ??
       (state === "recording" && silent
@@ -782,7 +788,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     levels,
     isRecording: state === "recording",
     isProcessing: state === "transcribing",
-    isListening: state === "recording" || state === "transcribing",
+    isListening,
     delivery,
     failedRecordings,
     start,
