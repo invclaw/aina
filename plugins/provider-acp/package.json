@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-provider-acp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "Run aina threads with ACP agents (supports Grok Build, opencode, omp and more).",

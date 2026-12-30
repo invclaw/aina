@@ -905,13 +905,18 @@ it("omits legacy built-in Cursor while keeping Grok probe preferences", async ()
   });
 });
 
-it("allows configuring a custom cursor agent now that built-in acp-cursor is removed", async () => {
+it("registers the legacy Cursor ID with explicitly configured skill directories", async () => {
+  const nativeSkillRoots = {
+    user: [{ path: ".cursor/skills", recursive: true }],
+    project: [{ path: ".cursor/skills", recursive: true, ancestors: true }],
+  };
   const host = await loadPlugin({
     customAgents: customAgents({
       id: "cursor",
       displayName: "Cursor CLI",
       command: "cursor-agent",
       args: ["acp"],
+      nativeSkillRoots,
     }),
   });
   expect(registeredIds(host)).toContain("acp-cursor");
@@ -922,6 +927,7 @@ it("allows configuring a custom cursor agent now that built-in acp-cursor is rem
   ).toMatchObject({
     id: "acp-cursor",
     displayName: "Cursor CLI",
+    experimental_nativeSkillRoots: nativeSkillRoots,
     experimental_bridgeOptions: {
       acpLaunchSpec: {
         command: "cursor-agent",
