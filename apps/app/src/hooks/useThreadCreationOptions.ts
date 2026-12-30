@@ -267,6 +267,7 @@ export function useThreadCreationOptions(
     resolveProviderRouting,
     resetKey,
     scope = "new-thread",
+    shareServiceTier = scope === "new-thread",
     sessionOptionSelections: sessionOptionSelectionsOverride,
   } = options ?? NO_PROMPT_MODEL_REASONING_OPTIONS;
   const { setValue: setStoredProviderId, value: storedProviderId } =
@@ -538,7 +539,9 @@ export function useThreadCreationOptions(
   const { setValue: setStoredSelectedModel, value: storedSelectedModel } =
     usePromptBoxModelPreference(effectiveProviderId);
   const { setValue: setStoredServiceTier, value: storedServiceTier } =
-    usePromptBoxServiceTierPreference(effectiveProviderId);
+    usePromptBoxServiceTierPreference(
+      shareServiceTier ? effectiveProviderId : "",
+    );
   const { setValue: setStoredReasoningLevel, value: storedReasoningLevel } =
     usePromptBoxReasoningLevelPreference(effectiveProviderId);
   const {
@@ -568,7 +571,7 @@ export function useThreadCreationOptions(
         ? renderedThreadSelections.selectedModel
         : "")
     : renderedThreadSelections.selectedModel;
-  const rawServiceTier = usesStoredCreateSelections
+  const rawServiceTier = shareServiceTier
     ? storedServiceTier ||
       (effectiveProviderMatchesInitialProvider
         ? renderedThreadSelections.serviceTier
@@ -1134,7 +1137,7 @@ export function useThreadCreationOptions(
       setTouchedThreadFields((current) =>
         addTouchedThreadFields(current, ["serviceTier"]),
       );
-      if (usesStoredCreateSelections) {
+      if (shareServiceTier) {
         setStoredServiceTier(value ?? "");
         return;
       }
@@ -1146,7 +1149,7 @@ export function useThreadCreationOptions(
         }),
       );
     },
-    [setStoredServiceTier, usesStoredCreateSelections],
+    [setStoredServiceTier, shareServiceTier],
   );
   const setReasoningLevel = useCallback(
     (value: ReasoningLevel) => {

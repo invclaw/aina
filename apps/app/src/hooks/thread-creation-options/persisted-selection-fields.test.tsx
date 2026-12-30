@@ -97,12 +97,6 @@ const selections = [
     remote: "low",
   },
   {
-    field: "serviceTier",
-    key: "bb.promptbox.service-tier-codex-1",
-    initial: "fast",
-    remote: "default",
-  },
-  {
     field: "permission",
     key: "bb.promptbox.permission-mode",
     initial: "auto",
@@ -117,10 +111,32 @@ const selections = [
 ] as const;
 
 function seedSelections() {
+  window.localStorage.setItem("bb.promptbox.service-tier-codex-1", "fast");
   for (const { key, initial } of selections) {
     window.localStorage.setItem(key, initial);
   }
 }
+
+it("follows service tier changes in another tab even after reload", () => {
+  const key = "bb.promptbox.service-tier-codex-1";
+  seedSelections();
+  window.sessionStorage.setItem(key, "fast");
+  const first = renderSelections();
+  expect(first.result.current.serviceTier.value).toBe("fast");
+  act(() => {
+    window.localStorage.setItem(key, "default");
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key,
+        newValue: "default",
+        storageArea: window.localStorage,
+      }),
+    );
+  });
+  expect(first.result.current.serviceTier.value).toBe("default");
+  first.unmount();
+  expect(renderSelections().result.current.serviceTier.value).toBe("default");
+});
 
 describe("tab-local composer selections", () => {
   it.each(selections)(

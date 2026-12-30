@@ -54,6 +54,7 @@ export interface UsePromptModelReasoningOptions {
   newThreadSelection?: boolean;
   initialModel?: string;
   initialServiceTier?: ServiceTier;
+  shareServiceTier?: boolean;
   initialReasoningLevel?: ReasoningLevel;
   initialPermissionMode?: PermissionMode;
   initialEnvironmentSelectionValue?: string;
@@ -274,7 +275,6 @@ export function buildExecutionInputSources({
   });
   const serviceTierSource = resolveCreateExecutionInputSource({
     hasStoredValue:
-      usesStoredValues &&
       storedValues.serviceTier !== "" &&
       storedValues.serviceTier === effectiveValues.serviceTier,
     hasValue: effectiveValues.serviceTier !== undefined,

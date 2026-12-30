@@ -9,7 +9,10 @@ import {
   type ServiceTier,
   type SessionOptionSelections,
 } from "@bb/domain";
-import { createTabScopedStorage } from "@/lib/browser-storage";
+import {
+  createTabScopedStorage,
+  rawStringLocalStorage,
+} from "@/lib/browser-storage";
 import { getProjectScopedStorageKey } from "@/lib/project-scoped-storage";
 
 const MODEL_STORAGE_KEY = "bb.promptbox.model";
@@ -115,18 +118,11 @@ const modelAtomFamily = atomFamily((providerId: string) =>
     { getOnInit: true },
   ),
 );
-const providerServiceTierStorage = createTabScopedStorage<StoredServiceTier>(
-  {
-    parse: (value, initialValue) => value ?? initialValue,
-    serialize: (value) => value,
-  },
-  { persistInitialValue: true },
-);
 const serviceTierAtomFamily = atomFamily((providerId: string) =>
   atomWithStorage<StoredServiceTier>(
     getProviderSelectionStorageKey(SERVICE_TIER_STORAGE_KEY, providerId),
     "",
-    providerServiceTierStorage,
+    rawStringLocalStorage,
     { getOnInit: true },
   ),
 );

@@ -853,6 +853,48 @@ describe("useThreadCreationOptions", () => {
     expect(result.current.serviceTier).toBe("default");
   });
 
+  it("shares the last tier choice across follow-ups and new threads, including explicit off", async () => {
+    const { wrapper } = createQueryClientTestHarness();
+    const useFollowUp = (tier: string) =>
+      useThreadCreationOptions({
+        scope: "component-local",
+        shareServiceTier: true,
+        initialProviderId: GLOBAL_PROVIDER_ID,
+        initialModel: "global-model",
+        initialServiceTier: tier,
+      });
+    const first = renderHook(() => useFollowUp("default"), { wrapper });
+    await waitFor(() =>
+      expect(first.result.current.supportsServiceTier).toBe(true),
+    );
+    act(() => first.result.current.setServiceTier("fast"));
+    first.unmount();
+
+    const { result, unmount } = renderHook(
+      () => ({
+        next: useFollowUp("default"),
+        create: useThreadCreationOptions({
+          scope: "new-thread",
+          initialProviderId: GLOBAL_PROVIDER_ID,
+        }),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.next.serviceTier).toBe("fast");
+      expect(result.current.create.serviceTier).toBe("fast");
+    });
+    expect(result.current.next.executionInputSources.serviceTier).toBe(
+      "client-preference",
+    );
+    act(() => result.current.create.setServiceTier("default"));
+    expect(result.current.next.serviceTier).toBe("default");
+    unmount();
+
+    const old = renderHook(() => useFollowUp("fast"), { wrapper });
+    await waitFor(() => expect(old.result.current.serviceTier).toBe("default"));
+  });
+
   it("remembers the new-thread service tier per provider", async () => {
     window.localStorage.setItem("bb.promptbox.provider", GLOBAL_PROVIDER_ID);
     vi.mocked(sdk.system.executionOptions).mockImplementation(async (args) =>

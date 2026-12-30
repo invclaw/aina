@@ -59,6 +59,11 @@ tiers per model, in which case the model accepts every tier the provider
 lists). Pass a tier id to `--service-tier`; a tier the provider does not list
 is rejected.
 
+The main composer remembers your last tier choice per provider in this
+browser, including switching back to standard. It applies to new and existing
+threads across tabs. An unsupported model uses standard without clearing the
+preference. CLI and SDK requests use their own execution settings.
+
 Model lists answer from the machine's last stored list. A request for a list
 more than a minute old starts a background refresh, and open model pickers
 update when it changes the list. The first request after a quiet period can
