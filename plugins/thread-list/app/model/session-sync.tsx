@@ -8,7 +8,6 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { threadListI18n } from "../i18n.js";
 
-const INITIAL_CHECK_DELAY_MS = 1_200;
 const POLL_INTERVAL_MS = 20_000;
 const FOCUS_MIN_INTERVAL_MS = 4_000;
 const SYNCED_EVENT_NAME = "bb:session-import-synced";
@@ -59,11 +58,12 @@ function startSessionSyncMonitor(sdk: PluginBrowserBbSdk, store: Store) {
   const controller = new AbortController();
   let inFlight = false;
   let lastGlobalCheckAt = 0;
-  let initialTimer: number | undefined;
+  let autoSyncEnabled = false;
   let pollInterval: number | undefined;
 
   const checkAll = async () => {
     if (
+      !autoSyncEnabled ||
       inFlight ||
       controller.signal.aborted ||
       document.visibilityState === "hidden"
@@ -161,13 +161,36 @@ function startSessionSyncMonitor(sdk: PluginBrowserBbSdk, store: Store) {
         })
       : () => undefined;
 
-  initialTimer = window.setTimeout(() => {
-    initialTimer = undefined;
-    void checkAll();
-  }, INITIAL_CHECK_DELAY_MS);
-  pollInterval = window.setInterval(() => {
-    void checkAll();
-  }, POLL_INTERVAL_MS);
+  const refreshAutoSync = async () => {
+    try {
+      const config = await sdk.system.config({ signal: controller.signal });
+      autoSyncEnabled = config.experiments.sessionAutoSync;
+    } catch {
+      return;
+    }
+    if (controller.signal.aborted) return;
+    if (!autoSyncEnabled) {
+      if (pollInterval !== undefined) window.clearInterval(pollInterval);
+      pollInterval = undefined;
+      return;
+    }
+    if (pollInterval === undefined) {
+      pollInterval = window.setInterval(() => {
+        void checkAll();
+      }, POLL_INTERVAL_MS);
+      void checkAll();
+    }
+  };
+  const unsubscribeConfigChanges =
+    typeof sdk.subscribe === "function"
+      ? sdk.subscribe({
+          event: "system:config-changed",
+          callback: () => {
+            void refreshAutoSync();
+          },
+        })
+      : () => undefined;
+  void refreshAutoSync();
 
   window.addEventListener("focus", onFocusOrVisible);
   document.addEventListener("visibilitychange", onFocusOrVisible);
@@ -177,7 +200,7 @@ function startSessionSyncMonitor(sdk: PluginBrowserBbSdk, store: Store) {
     stop: () => {
       controller.abort();
       unsubscribeThreadChanges();
-      if (initialTimer !== undefined) window.clearTimeout(initialTimer);
+      unsubscribeConfigChanges();
       if (pollInterval !== undefined) window.clearInterval(pollInterval);
       window.removeEventListener("focus", onFocusOrVisible);
       document.removeEventListener("visibilitychange", onFocusOrVisible);

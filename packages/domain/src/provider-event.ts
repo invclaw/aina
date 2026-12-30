@@ -11,7 +11,6 @@ import {
   systemUserQuestionLifecycleEventDataSchema,
   systemThreadInterruptedEventDataSchema,
   clientTurnLifecycleEventDataSchema,
-  threadTurnInitiatorSchema,
   turnRequestEventDataSchema,
   turnRequestRejectedEventDataSchema,
 } from "./thread-events.js";
@@ -405,6 +404,18 @@ export type ThreadEventBackgroundTaskItem = z.infer<
   typeof threadEventBackgroundTaskItemSchema
 >;
 
+const IMPORTED_USER_MESSAGE_ITEM_ID_PREFIX = "imported-user:";
+
+export function importedUserMessageItemId(nativeItemId: string): string {
+  return isImportedUserMessageItemId(nativeItemId)
+    ? nativeItemId
+    : `${IMPORTED_USER_MESSAGE_ITEM_ID_PREFIX}${nativeItemId}`;
+}
+
+export function isImportedUserMessageItemId(itemId: string): boolean {
+  return itemId.startsWith(IMPORTED_USER_MESSAGE_ITEM_ID_PREFIX);
+}
+
 export const threadEventItemSchema = z.discriminatedUnion("type", [
   z
     .object({
@@ -412,7 +423,6 @@ export const threadEventItemSchema = z.discriminatedUnion("type", [
       id: z.string(),
       content: z.array(threadEventUserContentSchema),
       clientRequestId: clientTurnRequestIdSchema.optional(),
-      initiator: threadTurnInitiatorSchema.optional(),
       parentToolCallId: z.string().optional(),
     })
     .strict(),

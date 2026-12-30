@@ -1,4 +1,5 @@
 import {
+  isImportedUserMessageItemId,
   type PromptInput,
   type PromptTextMention,
   type ThreadEvent,
@@ -515,7 +516,9 @@ export function parseProviderUserMessage(
   if (text.length === 0 && webImages === 0 && localImages === 0) {
     return null;
   }
-  const initiator = decoded.item.initiator ?? "system";
+  const initiator = isImportedUserMessageItemId(decoded.item.id)
+    ? "user"
+    : "system";
   const isHumanUser = initiator === "user";
   return {
     kind: "user",

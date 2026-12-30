@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { turnScope, type PromptTextMention } from "@bb/domain";
+import {
+  importedUserMessageItemId,
+  turnScope,
+  type PromptTextMention,
+} from "@bb/domain";
 import {
   createTimelineEventFactory,
   decodeThreadEventRow,
@@ -9,6 +13,7 @@ import type { BuildEventProjectionMessagesOptions } from "../src/event-projectio
 import type { AcceptedClientRequest } from "../src/accepted-client-request-context.js";
 import {
   parsePromptInput,
+  parseProviderUserMessage,
   parseAcceptedSteersFromClientRequest,
   parsePendingSteersFromClientRequest,
   parseUsersFromClientRequest,
@@ -584,6 +589,36 @@ describe("user message parsing", () => {
       kind: "user",
       text: "Fallback message",
       turnRequest: { isGrouped: false, kind: "message", status: "pending" },
+    });
+  });
+});
+
+describe("parseProviderUserMessage", () => {
+  it.each([
+    {
+      name: "a prompt imported from a native session as the user's own message",
+      itemId: importedUserMessageItemId("native-user-1"),
+      initiator: "user",
+      kind: "message",
+    },
+    {
+      name: "input the provider injected as a system steer",
+      itemId: "provider-input-1",
+      initiator: "system",
+      kind: "steer",
+    },
+  ])("shows $name", ({ itemId, initiator, kind }) => {
+    const event = createTimelineEventFactory({ threadId: "thread-1" });
+    const decoded = decodeThreadEventRow(
+      event.providerUserMessage({ turnId: "turn-1", itemId, text: "Hello" }),
+    );
+
+    const message = parseProviderUserMessage(decoded.event, decoded.meta);
+
+    expect(message).toMatchObject({
+      initiator,
+      text: "Hello",
+      turnRequest: { kind },
     });
   });
 });

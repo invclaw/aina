@@ -1,6 +1,9 @@
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import {
+  importedUserMessageItemId,
+  threadEventItemSchema,
   threadScope,
+  turnRequestEventDataSchema,
   turnScope,
   type ThreadEventItem,
   type ThreadEventTurnStatus,
@@ -11,7 +14,14 @@ import type {
 } from "../connection.js";
 import type { DbNotifier } from "../notifier.js";
 import { createThreadId } from "../ids.js";
-import { environments, events, projects, threads } from "../schema.js";
+import {
+  environments,
+  events,
+  projects,
+  sessionImportThreads,
+  sessionImportTurnLinks,
+  threads,
+} from "../schema.js";
 import {
   appendStoredThreadEventsInTransaction,
   type AppendStoredThreadEventArgs,
@@ -20,11 +30,8 @@ import { queryInSqliteVariableBatches } from "./sqlite-variable-batches.js";
 import { upsertThreadTitleSearchSegments } from "./threads.js";
 
 function normalizeImportedEventItem(item: ThreadEventItem): ThreadEventItem {
-  if (item.type === "userMessage" && item.initiator === undefined) {
-    return {
-      ...item,
-      initiator: "user",
-    };
+  if (item.type === "userMessage") {
+    return { ...item, id: importedUserMessageItemId(item.id) };
   }
   return item;
 }
@@ -198,6 +205,16 @@ export function createImportedThreadWithEvents(
         titleFallback: input.titleFallback,
         updatedAt,
       });
+
+      tx.insert(sessionImportThreads)
+        .values({
+          threadId,
+          hostId: input.hostId,
+          providerId: input.providerId,
+          providerThreadId: input.providerThreadId,
+          importedAt: now,
+        })
+        .run();
 
       const eventInputs: AppendStoredThreadEventArgs[] = [
         {
@@ -428,6 +445,10 @@ export function listSyncCandidateThreads(
             updatedAt: threads.updatedAt,
           })
           .from(threads)
+          .innerJoin(
+            sessionImportThreads,
+            eq(sessionImportThreads.threadId, threads.id),
+          )
           .innerJoin(projects, eq(projects.id, threads.projectId))
           .innerJoin(environments, eq(environments.id, threads.environmentId))
           .where(
@@ -462,28 +483,28 @@ export function listSyncCandidateThreads(
       titleFallback: threads.titleFallback,
       updatedAt: threads.updatedAt,
     })
-    .from(threads)
+    .from(sessionImportThreads)
+    .innerJoin(threads, eq(threads.id, sessionImportThreads.threadId))
     .innerJoin(projects, eq(projects.id, threads.projectId))
     .innerJoin(environments, eq(environments.id, threads.environmentId))
     .where(
       and(
         isNull(threads.archivedAt),
         inArray(threads.status, [...allowedStatuses]),
+        inArray(threads.providerId, [...providerSet]),
+        inArray(environments.hostId, [...hostSet]),
         isNull(threads.deletedAt),
         isNull(projects.deletedAt),
       ),
     )
+    .orderBy(desc(threads.updatedAt))
+    .limit(limit)
     .all();
 
-  const eligible = rows
-    .filter(
-      (row): row is typeof row & { environmentId: string } =>
-        row.environmentId !== null &&
-        providerSet.has(row.providerId) &&
-        hostSet.has(row.hostId),
-    )
-    .sort((left, right) => right.updatedAt - left.updatedAt)
-    .slice(0, limit);
+  const eligible = rows.filter(
+    (row): row is typeof row & { environmentId: string } =>
+      row.environmentId !== null,
+  );
 
   return attachLatestProviderThreadIds(db, eligible);
 }
@@ -506,6 +527,10 @@ export function getThreadSyncCandidate(
       updatedAt: threads.updatedAt,
     })
     .from(threads)
+    .innerJoin(
+      sessionImportThreads,
+      eq(sessionImportThreads.threadId, threads.id),
+    )
     .innerJoin(projects, eq(projects.id, threads.projectId))
     .innerJoin(environments, eq(environments.id, threads.environmentId))
     .where(
@@ -559,56 +584,126 @@ function normalizeFingerprintText(value: string): string | null {
   return normalized.slice(0, 512);
 }
 
-function extractItemFingerprint(item: ThreadEventItem): {
-  kind: "user" | "agent";
-  text: string;
-} | null {
+interface TurnTexts {
+  user: Set<string>;
+  agent: Set<string>;
+}
+
+function addItemText(texts: TurnTexts, item: ThreadEventItem): void {
   if (item.type === "userMessage") {
-    const combined = item.content
-      .filter(
-        (part): part is Extract<typeof part, { type: "text" }> =>
-          part.type === "text",
-      )
-      .map((part) => part.text)
-      .join(" ");
-    const normalized = normalizeFingerprintText(combined);
-    return normalized === null ? null : { kind: "user", text: normalized };
+    const normalized = normalizeFingerprintText(
+      item.content
+        .flatMap((part) => (part.type === "text" ? [part.text] : []))
+        .join(" "),
+    );
+    if (normalized !== null) texts.user.add(normalized);
+    return;
   }
   if (item.type === "agentMessage") {
     const normalized = normalizeFingerprintText(item.text);
-    return normalized === null ? null : { kind: "agent", text: normalized };
+    if (normalized !== null) texts.agent.add(normalized);
   }
-  return null;
 }
 
-function extractStoredItemFingerprint(rawData: string): {
-  kind: "user" | "agent";
-  text: string;
-} | null {
+function parseStoredItem(rawData: string): ThreadEventItem | null {
+  let parsed: unknown;
   try {
-    const parsed = JSON.parse(rawData) as { item?: ThreadEventItem };
-    if (parsed.item === undefined) {
-      return null;
-    }
-    return extractItemFingerprint(parsed.item);
+    parsed = JSON.parse(rawData);
   } catch {
     return null;
   }
+  if (typeof parsed !== "object" || parsed === null || !("item" in parsed)) {
+    return null;
+  }
+  const result = threadEventItemSchema.safeParse(parsed.item);
+  return result.success ? result.data : null;
 }
 
-function fingerprintOfImportedTurn(turn: ImportedTurnRecord): string | null {
-  let agentFallback: string | null = null;
-  for (const item of turn.items) {
-    const extracted = extractItemFingerprint(item);
-    if (extracted === null) continue;
-    if (extracted.kind === "user") {
-      return `u:${extracted.text}`;
-    }
-    if (agentFallback === null) {
-      agentFallback = `a:${extracted.text}`;
-    }
+function parseStoredTurnRequest(
+  rawData: string,
+): { steers: boolean; text: string | null } | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawData);
+  } catch {
+    return null;
   }
-  return agentFallback;
+  const result = turnRequestEventDataSchema.safeParse(parsed);
+  if (!result.success) return null;
+  return {
+    steers: result.data.target.kind === "steer",
+    text: normalizeFingerprintText(
+      result.data.input
+        .flatMap((part) => (part.type === "text" ? [part.text] : []))
+        .join(" "),
+    ),
+  };
+}
+
+function sharesText(left: Set<string>, right: Set<string>): boolean {
+  for (const value of left) {
+    if (right.has(value)) return true;
+  }
+  return false;
+}
+
+interface ExistingTurn extends TurnTexts {
+  id: string;
+  startSequence: number | null;
+  itemIds: Set<string>;
+  hasUserMessage: boolean;
+}
+
+function linkNativeTurnsToExistingTurns(
+  nativeTurns: readonly TurnTexts[],
+  existingTurns: readonly TurnTexts[],
+): (number | null)[] {
+  const links: (number | null)[] = nativeTurns.map(() => null);
+  const taken = existingTurns.map(() => false);
+
+  let cursor = 0;
+  nativeTurns.forEach((nativeTurn, nativeIndex) => {
+    for (let index = cursor; index < existingTurns.length; index += 1) {
+      const existing = existingTurns[index];
+      if (existing !== undefined && sharesText(nativeTurn.agent, existing.agent)) {
+        links[nativeIndex] = index;
+        taken[index] = true;
+        cursor = index + 1;
+        return;
+      }
+    }
+  });
+
+  const nextLinked: number[] = [];
+  let upper = existingTurns.length;
+  for (let nativeIndex = nativeTurns.length - 1; nativeIndex >= 0; nativeIndex -= 1) {
+    nextLinked[nativeIndex] = upper;
+    upper = links[nativeIndex] ?? upper;
+  }
+  let lower = -1;
+  nativeTurns.forEach((nativeTurn, nativeIndex) => {
+    const linked = links[nativeIndex];
+    if (linked !== null && linked !== undefined) {
+      lower = linked;
+      return;
+    }
+    const limit = nextLinked[nativeIndex] ?? existingTurns.length;
+    for (let index = lower + 1; index < limit; index += 1) {
+      const existing = existingTurns[index];
+      if (
+        existing !== undefined &&
+        taken[index] !== true &&
+        sharesText(nativeTurn.user, existing.user)
+      ) {
+        links[nativeIndex] = index;
+        taken[index] = true;
+        lower = index;
+        return;
+      }
+    }
+  });
+
+  return links;
 }
 
 export interface SyncImportedThreadEventsInput {
@@ -673,6 +768,7 @@ export function syncImportedThreadEvents(
         .select({
           turnId: events.turnId,
           parentToolCallId: events.parentToolCallId,
+          sequence: events.sequence,
         })
         .from(events)
         .where(
@@ -702,94 +798,153 @@ export function syncImportedThreadEvents(
         .orderBy(asc(events.sequence))
         .all();
 
-      const existingTurnIds = new Set<string>();
-      const orderedTurnIds: string[] = [];
-      const registerTurnId = (turnId: string) => {
-        if (!existingTurnIds.has(turnId)) {
-          existingTurnIds.add(turnId);
-          orderedTurnIds.push(turnId);
+      const requestRows = tx
+        .select({ sequence: events.sequence, data: events.data })
+        .from(events)
+        .where(
+          and(
+            eq(events.threadId, input.threadId),
+            eq(events.type, "client/turn/requested"),
+          ),
+        )
+        .orderBy(asc(events.sequence))
+        .all();
+
+      const linkedTurnIdByNativeTurnId = new Map(
+        tx
+          .select({
+            nativeTurnId: sessionImportTurnLinks.nativeTurnId,
+            turnId: sessionImportTurnLinks.turnId,
+          })
+          .from(sessionImportTurnLinks)
+          .where(eq(sessionImportTurnLinks.threadId, input.threadId))
+          .all()
+          .map((row) => [row.nativeTurnId, row.turnId]),
+      );
+
+      const existingTurns = new Map<string, ExistingTurn>();
+      const existingTurn = (
+        turnId: string,
+        startSequence: number | null,
+      ): ExistingTurn => {
+        let turn = existingTurns.get(turnId);
+        if (turn === undefined) {
+          turn = {
+            id: turnId,
+            startSequence,
+            itemIds: new Set(),
+            hasUserMessage: false,
+            user: new Set(),
+            agent: new Set(),
+          };
+          existingTurns.set(turnId, turn);
         }
+        return turn;
       };
 
       for (const row of startedRows) {
         if (row.turnId !== null && row.parentToolCallId === null) {
-          registerTurnId(row.turnId);
+          existingTurn(row.turnId, row.sequence);
         }
       }
-
-      const existingItemIdsByTurn = new Map<string, Set<string>>();
-      const turnsWithUserMessage = new Set<string>();
-      const userFpByTurn = new Map<string, string>();
-      const agentFpByTurn = new Map<string, string>();
 
       for (const row of completedItemRows) {
         if (row.turnId === null || row.parentToolCallId !== null) {
           continue;
         }
-        registerTurnId(row.turnId);
+        const turn = existingTurn(row.turnId, null);
         if (row.itemId !== null) {
-          let set = existingItemIdsByTurn.get(row.turnId);
-          if (set === undefined) {
-            set = new Set<string>();
-            existingItemIdsByTurn.set(row.turnId, set);
-          }
-          set.add(row.itemId);
+          turn.itemIds.add(row.itemId);
         }
         if (row.itemKind === "userMessage") {
-          turnsWithUserMessage.add(row.turnId);
+          turn.hasUserMessage = true;
         }
         if (
           row.itemKind === "userMessage" ||
           row.itemKind === "agentMessage"
         ) {
-          const extracted = extractStoredItemFingerprint(row.data);
-          if (extracted !== null) {
-            if (extracted.kind === "user" && !userFpByTurn.has(row.turnId)) {
-              userFpByTurn.set(row.turnId, `u:${extracted.text}`);
-            } else if (
-              extracted.kind === "agent" &&
-              !agentFpByTurn.has(row.turnId)
-            ) {
-              agentFpByTurn.set(row.turnId, `a:${extracted.text}`);
-            }
-          }
+          const item = parseStoredItem(row.data);
+          if (item !== null) addItemText(turn, item);
         }
       }
 
-      const existingTurnFingerprints = orderedTurnIds.map(
-        (turnId) => userFpByTurn.get(turnId) ?? agentFpByTurn.get(turnId) ?? null,
+      const startedTurns = [...existingTurns.values()].filter(
+        (turn): turn is ExistingTurn & { startSequence: number } =>
+          turn.startSequence !== null,
       );
+      let nextStartedIndex = 0;
+      for (const row of requestRows) {
+        const request = parseStoredTurnRequest(row.data);
+        while (
+          nextStartedIndex < startedTurns.length &&
+          (startedTurns[nextStartedIndex]?.startSequence ?? 0) < row.sequence
+        ) {
+          nextStartedIndex += 1;
+        }
+        if (request === null || request.text === null) continue;
+        const turn = request.steers
+          ? startedTurns[nextStartedIndex - 1]
+          : startedTurns[nextStartedIndex];
+        turn?.user.add(request.text);
+      }
 
-      let fingerprintCursor = 0;
+      const nativeTurnIds = new Set(input.turns.map((turn) => turn.id));
+      const linkedTurnIds = new Set(linkedTurnIdByNativeTurnId.values());
+      const unlinkedExistingTurns = [...existingTurns.values()].filter(
+        (turn) => !nativeTurnIds.has(turn.id) && !linkedTurnIds.has(turn.id),
+      );
+      const unknownNativeTurns = input.turns.filter(
+        (turn) =>
+          !existingTurns.has(turn.id) &&
+          !linkedTurnIdByNativeTurnId.has(turn.id),
+      );
+      const linkedIndexes = linkNativeTurnsToExistingTurns(
+        unknownNativeTurns.map((turn) => {
+          const texts: TurnTexts = { user: new Set(), agent: new Set() };
+          for (const item of turn.items) addItemText(texts, item);
+          return texts;
+        }),
+        unlinkedExistingTurns,
+      );
+      const newLinks: { nativeTurnId: string; turnId: string }[] = [];
+      unknownNativeTurns.forEach((turn, index) => {
+        const linkedIndex = linkedIndexes[index];
+        const linked =
+          linkedIndex === null || linkedIndex === undefined
+            ? undefined
+            : unlinkedExistingTurns[linkedIndex];
+        if (linked !== undefined) {
+          linkedTurnIdByNativeTurnId.set(turn.id, linked.id);
+          newLinks.push({ nativeTurnId: turn.id, turnId: linked.id });
+        }
+      });
+      if (newLinks.length > 0) {
+        tx.insert(sessionImportTurnLinks)
+          .values(
+            newLinks.map((link) => ({ threadId: input.threadId, ...link })),
+          )
+          .onConflictDoNothing()
+          .run();
+      }
+
       let addedTurns = 0;
       let addedItems = 0;
       const eventInputs: AppendStoredThreadEventArgs[] = [];
 
       for (const turn of input.turns) {
-        const turnFingerprint = fingerprintOfImportedTurn(turn);
+        const scope = turnScope(turn.id);
+        const items = turn.items.map(normalizeImportedEventItem);
+        const existing = existingTurns.get(turn.id);
 
-        if (existingTurnIds.has(turn.id)) {
-          if (turnFingerprint !== null) {
-            const matchIdx = existingTurnFingerprints.indexOf(
-              turnFingerprint,
-              fingerprintCursor,
-            );
-            if (matchIdx >= 0) {
-              fingerprintCursor = matchIdx + 1;
-            }
-          }
-          const knownItemIds =
-            existingItemIdsByTurn.get(turn.id) ?? new Set<string>();
-          const hasUserAlready = turnsWithUserMessage.has(turn.id);
-          const missingItems = turn.items.filter(
+        if (existing !== undefined) {
+          const missingItems = items.filter(
             (item) =>
-              !knownItemIds.has(item.id) &&
-              !(item.type === "userMessage" && hasUserAlready),
+              !existing.itemIds.has(item.id) &&
+              !(item.type === "userMessage" && existing.hasUserMessage),
           );
           if (missingItems.length > 0) {
-            const scope = turnScope(turn.id);
             for (const item of missingItems) {
-              knownItemIds.add(item.id);
+              existing.itemIds.add(item.id);
               eventInputs.push({
                 threadId: input.threadId,
                 environmentId: input.environmentId,
@@ -798,7 +953,7 @@ export function syncImportedThreadEvents(
                 type: "item/completed",
                 data: {
                   providerThreadId: input.providerThreadId,
-                  item: normalizeImportedEventItem(item),
+                  item,
                 },
               });
             }
@@ -818,19 +973,10 @@ export function syncImportedThreadEvents(
           continue;
         }
 
-        if (turnFingerprint !== null) {
-          const matchIdx = existingTurnFingerprints.indexOf(
-            turnFingerprint,
-            fingerprintCursor,
-          );
-          if (matchIdx >= 0) {
-            fingerprintCursor = matchIdx + 1;
-            continue;
-          }
+        if (linkedTurnIdByNativeTurnId.has(turn.id)) {
+          continue;
         }
 
-        existingTurnIds.add(turn.id);
-        const scope = turnScope(turn.id);
         eventInputs.push({
           threadId: input.threadId,
           environmentId: input.environmentId,
@@ -841,7 +987,7 @@ export function syncImportedThreadEvents(
             providerThreadId: input.providerThreadId,
           },
         });
-        for (const item of turn.items) {
+        for (const item of items) {
           eventInputs.push({
             threadId: input.threadId,
             environmentId: input.environmentId,
@@ -850,7 +996,7 @@ export function syncImportedThreadEvents(
             type: "item/completed",
             data: {
               providerThreadId: input.providerThreadId,
-              item: normalizeImportedEventItem(item),
+              item,
             },
           });
         }
@@ -866,7 +1012,7 @@ export function syncImportedThreadEvents(
           },
         });
         addedTurns += 1;
-        addedItems += turn.items.length;
+        addedItems += items.length;
       }
 
       const sequences =

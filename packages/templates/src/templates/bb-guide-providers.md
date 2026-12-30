@@ -273,8 +273,20 @@ native files on disk.
                          [--source <sourceId>]
                          [--session <sessionId> ... | --all] [--json]
                                           Import selected or all unimported conversations
+  bb provider import sync <threadId> [--json]
+                                          Append turns added to the native conversation
+                                          since the import or the last sync
 
 Projects are matched or created automatically by each conversation's working
 directory, and imported threads keep their provider session ID so follow-up
 turns continue the conversation seamlessly. SDK: `experimental_sessionImport.providers()`,
-`experimental_sessionImport.sessions()`, and `experimental_sessionImport.commit()`.
+`experimental_sessionImport.sessions()`, `experimental_sessionImport.commit()`,
+`experimental_sessionImport.syncStatus()`, and `experimental_sessionImport.sync()`.
+
+Sync applies only to imported threads. To sync them automatically while you
+keep working in the agent's own app, turn on Session auto-sync in Settings →
+Experiments or run `bb settings experiment sessionAutoSync on`. It is off by
+default, including for early adopters. While it is off, bb does not watch the
+agents' conversation folders, and the thread header and `bb provider import
+sync` remain available. The SDK equivalent is
+`system.updateExperiments({ sessionAutoSync: true })`.

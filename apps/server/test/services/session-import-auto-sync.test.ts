@@ -1,4 +1,4 @@
-import { events, threads } from "@bb/db";
+import { events, setExperiments, threads } from "@bb/db";
 import type { JsonValue } from "@bb/domain";
 import type {
   HostDaemonOnlineRpcResult,
@@ -89,6 +89,7 @@ describe("NativeSessionAutoSyncCoordinator", () => {
   it("falls back to watching sources[].path for generic providers and auto-syncs fast follow-up turns", async () => {
     await withTestHarness(async (harness) => {
       harness.nativeSessionAutoSync.dispose();
+      setExperiments(harness.db, { sessionAutoSync: true });
       const { host, session } = seedHostSession(harness);
       registerImportableProvider(harness, "generic-agent", "Generic Agent");
 
@@ -326,6 +327,7 @@ describe("NativeSessionAutoSyncCoordinator", () => {
   it("uses narrow watchTargets, skips active BB threads, and stops watching once deleted", async () => {
     await withTestHarness(async (harness) => {
       harness.nativeSessionAutoSync.dispose();
+      setExperiments(harness.db, { sessionAutoSync: true });
       const { host, session } = seedHostSession(harness);
       registerImportableProvider(harness, "scoped-agent", "Scoped Agent");
 
@@ -500,6 +502,142 @@ describe("NativeSessionAutoSyncCoordinator", () => {
         await waitForCondition(
           () => watchMessages.at(-1)?.nativeSessionTargets.length === 0,
         );
+      } finally {
+        coordinator.dispose();
+      }
+    });
+  });
+  it("leaves imported threads alone until the session auto-sync experiment is on", async () => {
+    await withTestHarness(async (harness) => {
+      harness.nativeSessionAutoSync.dispose();
+      const { host, session } = seedHostSession(harness);
+      registerImportableProvider(harness, "generic-agent", "Generic Agent");
+
+      const workspacePath = "/Users/dev/work/switch-repo";
+      const sessionId = "019b0000-0000-7000-8000-0000000000cc";
+      let readCount = 0;
+      const summary = {
+        sessionId,
+        cwd: workspacePath,
+        title: "Switch",
+        createdAt: "2026-04-02T11:55:00.000Z",
+        updatedAt: new Date(Date.now() + 60_000).toISOString(),
+      };
+      const watchMessages: HostDaemonWatchSetReplaceMessage[] = [];
+      registerHostRpcResponder(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        onWatchSetReplace: (message) => {
+          watchMessages.push(message);
+        },
+        handle: (request) => {
+          if (request.command.type === "provider.list_models") {
+            return {
+              ok: true,
+              result: {
+                models: [],
+                selectedOnlyModels: [],
+              } as HostDaemonOnlineRpcResult<"provider.list_models">,
+            };
+          }
+          if (request.command.type !== "plugin.host.call") {
+            return {
+              ok: false,
+              errorCode: "unexpected",
+              errorMessage: `Unexpected ${request.command.type}`,
+            };
+          }
+          if (request.command.method === "nativeSessionImport.sources") {
+            return okOutput({
+              supported: true,
+              sources: [
+                {
+                  id: "default",
+                  path: "/Users/dev/.generic-agent/sessions",
+                  configured: true,
+                  hasNames: true,
+                },
+              ],
+            });
+          }
+          if (request.command.method === "nativeSessionImport.list") {
+            return okOutput({
+              available: true,
+              nextCursor: null,
+              sessions: [{ ...summary, nativeProject: null }],
+            });
+          }
+          readCount += 1;
+          return okOutput({
+            ...summary,
+            turns: [
+              {
+                id: "turn_1",
+                status: "completed",
+                startedAtMs: 1775131200000,
+                completedAtMs: 1775131200000,
+                items: [
+                  {
+                    type: "agentMessage",
+                    id: "a_1",
+                    text: `Reply as of read ${readCount}`,
+                  },
+                ],
+              },
+            ],
+          });
+        },
+      });
+
+      const importRes = await harness.app.request(
+        `${API}/session-import/import`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            hostId: host.id,
+            providerId: "generic-agent",
+            sessions: [{ sessionId, cwd: workspacePath }],
+          }),
+        },
+      );
+      expect(importRes.status).toBe(200);
+      readCount = 0;
+
+      const coordinator = createNativeSessionAutoSyncCoordinator(harness.deps, {
+        reconcileDebounceMs: 10,
+        syncCooldownMs: 25,
+        initialDriftToleranceMs: 0,
+      });
+      const watchesSessions = () =>
+        watchMessages.at(-1)?.nativeSessionTargets.length === 1;
+      const change = {
+        hostId: host.id,
+        providerId: "generic-agent",
+        rootPath: "/Users/dev/.generic-agent/sessions",
+      };
+
+      try {
+        coordinator.reconcileHost(host.id);
+        coordinator.handleNativeSessionChange(change);
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        expect(
+          watchMessages.some((m) => m.nativeSessionTargets.length > 0),
+        ).toBe(false);
+        expect(readCount).toBe(0);
+
+        setExperiments(harness.db, { sessionAutoSync: true });
+        harness.hub.notifySystem(["config-changed"]);
+        await waitForCondition(watchesSessions);
+        coordinator.handleNativeSessionChange(change);
+        await waitForCondition(() => readCount === 1);
+
+        setExperiments(harness.db, { sessionAutoSync: false });
+        harness.hub.notifySystem(["config-changed"]);
+        await waitForCondition(() => !watchesSessions());
+        coordinator.handleNativeSessionChange(change);
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        expect(readCount).toBe(1);
       } finally {
         coordinator.dispose();
       }

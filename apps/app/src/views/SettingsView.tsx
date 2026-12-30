@@ -1438,6 +1438,11 @@ const EXPERIMENT_DEFINITIONS: Record<
     description:
       "Load the Custom thread list in pages on desktop and mobile when using default sorting and grouping. Pinned threads are always shown.",
   },
+  sessionAutoSync: {
+    label: "Session auto-sync",
+    description:
+      "Keep imported conversations up to date while you continue them in the agent's own app. aina watches the agent's conversation folders and appends new turns to the imported thread. When off, sync an imported thread from its header or with bb provider import sync.",
+  },
   serverMove: {
     label: "Server move",
     description:

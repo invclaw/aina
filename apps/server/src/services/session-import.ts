@@ -336,7 +336,6 @@ function toThreadEventItem(item: NativeSessionItem): ThreadEventItem {
         type: "userMessage",
         id: item.id,
         content: item.content,
-        initiator: "user",
       };
     case "agentMessage":
       return {

@@ -8,7 +8,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PluginThreadListProps } from "@get-bb/plugin-sdk/app";
+import type {
+  PluginBrowserBbSdk,
+  PluginThreadListProps,
+} from "@get-bb/plugin-sdk/app";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { makePluginProject, makeSidebarThread } from "./fixtures.js";
 import {
@@ -240,4 +243,78 @@ describe("sidebar session sync button", () => {
       ).toBeNull();
     });
   });
+  it.each([
+    { sessionAutoSync: false, checksEveryThread: false },
+    { sessionAutoSync: true, checksEveryThread: true },
+  ])(
+    "checks every thread for outside updates only with session auto-sync $sessionAutoSync",
+    async ({ sessionAutoSync, checksEveryThread }) => {
+      setPreferencesMirrorStorageForTest(null);
+      const syncStatus = vi.fn(async (_input?: { threadIds?: string[] }) => ({
+        threads: [],
+      }));
+      const config = vi.fn(
+        async () =>
+          ({ experiments: { sessionAutoSync } }) as Awaited<
+            ReturnType<PluginBrowserBbSdk["system"]["config"]>
+          >,
+      );
+
+      await act(async () => {
+        renderSlot(
+          registration,
+          {
+            activeThreadId: "thr_open_1",
+            activeProjectId: "proj_1",
+            isCompactViewport: false,
+            experimental_scrollElement: scrollElement,
+            onNavigate: () => undefined,
+          },
+          {
+            sdk: {
+              subscribe: () => () => {},
+              threads: { list: async () => [] },
+              system: { config },
+              experimental_sessionImport: { syncStatus, sync: vi.fn() },
+            },
+            sidebarThreads: {
+              projects: [makePluginProject({ id: "proj_1", name: "yuehuali" })],
+              sections: [],
+              threads: [
+                makeSidebarThread({
+                  id: "thr_open_1",
+                  projectId: "proj_1",
+                  title: "Open Chat",
+                }),
+              ],
+            },
+            rpc: {
+              listPreferences: () => ({
+                preferences: {
+                  ...defaultPreferences(),
+                  organizationMode: "chronological",
+                },
+              }),
+              setPreference: (input: unknown) => input,
+            },
+          },
+        );
+      });
+
+      await waitFor(() => {
+        expect(config).toHaveBeenCalled();
+        expect(
+          syncStatus.mock.calls.some(
+            ([input]) => input?.threadIds?.[0] === "thr_open_1",
+          ),
+        ).toBe(true);
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(
+        syncStatus.mock.calls.some(([input]) => input?.threadIds === undefined),
+      ).toBe(checksEveryThread);
+    },
+  );
 });

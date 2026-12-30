@@ -1,3 +1,4 @@
+import { ActivityMotion } from "@/components/ui/activity-motion";
 import { useUnreadSideChats } from "../model/side-chats.js";
 import {
   useSyncThreadAction,

@@ -1,4 +1,5 @@
 import {
+  getExperiments,
   listPublicHosts,
   listSyncCandidateThreads,
   type SyncCandidateThread,
@@ -73,6 +74,9 @@ export function createNativeSessionAutoSyncCoordinator(
   const lastProcessedNativeMsByThread = new Map<string, number>();
   let reconcileAllTimer: ReturnType<typeof setTimeout> | null = null;
 
+  const isEnabled = (): boolean => getExperiments(deps.db).sessionAutoSync;
+  let wasEnabled = isEnabled();
+
   const listImportableProviderIds = (): string[] => {
     const disabled = deps.providerRegistry.disabledProviderIds();
     const ids: string[] = [];
@@ -110,8 +114,16 @@ export function createNativeSessionAutoSyncCoordinator(
     if (disposed || !deps.hub.hasDaemonForHost(hostId)) {
       return;
     }
+    if (!isEnabled()) {
+      deps.watchInterests.setNativeSessionTargetsForHost(hostId, []);
+      return;
+    }
     await deps.providerRegistry.whenRegistrationsSettled();
     if (disposed || !deps.hub.hasDaemonForHost(hostId)) {
+      return;
+    }
+    if (!isEnabled()) {
+      deps.watchInterests.setNativeSessionTargetsForHost(hostId, []);
       return;
     }
 
@@ -240,6 +252,7 @@ export function createNativeSessionAutoSyncCoordinator(
   ): Promise<void> => {
     if (
       disposed ||
+      !isEnabled() ||
       !deps.hub.hasDaemonForHost(hostId) ||
       isServerMoveSnapshotFenced(deps.db)
     ) {
@@ -247,7 +260,7 @@ export function createNativeSessionAutoSyncCoordinator(
     }
 
     await deps.providerRegistry.whenRegistrationsSettled();
-    if (disposed || !deps.hub.hasDaemonForHost(hostId)) {
+    if (disposed || !isEnabled() || !deps.hub.hasDaemonForHost(hostId)) {
       return;
     }
 
@@ -323,6 +336,7 @@ export function createNativeSessionAutoSyncCoordinator(
     for (const entry of outdated.slice(0, MAX_THREADS_SYNCED_PER_PASS)) {
       if (
         disposed ||
+        !isEnabled() ||
         !deps.hub.hasDaemonForHost(hostId) ||
         isServerMoveSnapshotFenced(deps.db)
       ) {
@@ -454,6 +468,17 @@ export function createNativeSessionAutoSyncCoordinator(
     if (message.entity === "host") {
       if (!deps.hub.hasDaemonForHost(message.id)) {
         forgetHost(message.id);
+      }
+      return;
+    }
+    if (
+      message.entity === "system" &&
+      message.changes.includes("config-changed")
+    ) {
+      const enabled = isEnabled();
+      if (enabled !== wasEnabled) {
+        wasEnabled = enabled;
+        scheduleReconcileAll();
       }
     }
   });
