@@ -41,3 +41,10 @@ The first local window starts at the merge of [#61](https://github.com/invclaw/a
 
 - [#113](https://github.com/invclaw/aina/pull/113) (`e10ceee970`, run `20261230T052629060Z-583c3630`) spent 643s on the full local server check. [Actions](https://github.com/invclaw/aina/actions/runs/52686721256/attempts/1) ran all 21 Harness files and the cross-plugin suite. The guide alone selected 16 shards and 42 plugin forks. The app alone selected eight shards and no forks. Keep full coverage for shared inputs ([#96](https://github.com/invclaw/aina/pull/96)).
 - The host skill test failed under umask 077 and passed under 022 on the base. Setting exact fixture modes passed both locally and still caught a lost executable bit. Check the next hosted run for the same catalog mismatch.
+
+## 2026-12-30 · One HTML edit widened a small app fix
+
+- [#106](https://github.com/invclaw/aina/pull/106) (`94eed66a21`, run `20261229T161853964Z-05ab5f99`) passed all required local code checks in 11m 20s with no queue. Render invariants took 282s, app tests 183s and builds 90s. No server suite ran, so it gives no evidence on the Harness split.
+- Plan previews traced the width to `apps/app/index.html`. The HTML and its test selected all eight app shards, builds and render invariants. The hook and its test selected static checks and `app-1`. Keep the HTML rule because it changes startup for every page.
+- Hosted run [52562124037](https://github.com/invclaw/aina/actions/runs/52562124037) failed twice on pnpm store imports and a sidebar test that also failed on [#105](https://github.com/invclaw/aina/pull/105). [#107](https://github.com/invclaw/aina/pull/107) changed both areas. The sidebar shard then passed in full runs 52580759391 and 52586121684.
+- Keep the selection policy. Before rerunning a failed hosted job, look for the same failure on other PRs and a pending fix. Next, check main run [52662590630](https://github.com/invclaw/aina/actions/runs/52662590630) for failures missed locally.
