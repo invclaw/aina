@@ -177,7 +177,7 @@ test("parses --app-data-dir, resolves Desktop store conversationsDir, forwards -
     }).slice(0, 4),
   ).toEqual(["--app_data_dir", "antigravity", "--add-dir", "/tmp/work"]);
 
-  const { dir, history, seed } = fixture();
+  const { dir, history, seed } = await fixture();
   seed();
   const capturedArgsFile = join(dir, "captured-args.json");
   const binary = join(dir, "agy-desktop");
@@ -265,7 +265,7 @@ db.close();`,
 });
 
 test("resumes cleanly closed WAL-mode conversations when -shm and -wal sidecars are absent", async () => {
-  const { agent, dir, history } = fixture();
+  const { agent, dir, history } = await fixture();
   const db = new DatabaseSync(history);
   db.exec("PRAGMA journal_mode=WAL");
   db.exec(
