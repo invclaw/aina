@@ -72,12 +72,6 @@ export function acpProviderDeclaration(
       ...(agent.steeringMode === undefined
         ? {}
         : { acpSteeringMode: agent.steeringMode }),
-      ...(agent.parameterizedModelPicker === true
-        ? { parameterizedModelPicker: true }
-        : {}),
-      ...(agent.primaryModels === undefined
-        ? {}
-        : { primaryModels: [...agent.primaryModels] }),
       ...(agent.reasoningProbePriorityModelIds === undefined
         ? {}
         : {

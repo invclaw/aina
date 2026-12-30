@@ -1,6 +1,7 @@
 import { discoverSkills } from "./command-discovery.js";
 import {
   access,
+  chmod,
   lstat,
   mkdir,
   readFile,
@@ -219,6 +220,7 @@ async function seedStoredTree(
       const destinationPath = path.join(contentRootPath, file.path);
       await mkdir(path.dirname(destinationPath), { recursive: true });
       await writeFile(destinationPath, file.content, { mode: file.mode });
+      if (process.platform !== "win32") await chmod(destinationPath, file.mode);
     }),
   );
   await Promise.all([

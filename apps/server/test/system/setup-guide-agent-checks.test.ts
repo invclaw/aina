@@ -97,7 +97,6 @@ describe("setup guide agent checks", () => {
         "codex",
         "claude-code",
         "pi",
-        "acp-cursor",
         "acp-grok",
         "acp-hermes-agent",
       ]);
