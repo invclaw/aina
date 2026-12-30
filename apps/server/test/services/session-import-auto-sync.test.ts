@@ -521,7 +521,7 @@ describe("NativeSessionAutoSyncCoordinator", () => {
         cwd: workspacePath,
         title: "Switch",
         createdAt: "2026-04-02T11:55:00.000Z",
-        updatedAt: new Date(Date.now() + 60_000).toISOString(),
+        updatedAt: "2026-04-02T12:00:00.000Z",
       };
       const watchMessages: HostDaemonWatchSetReplaceMessage[] = [];
       registerHostRpcResponder(harness, {
@@ -603,6 +603,7 @@ describe("NativeSessionAutoSyncCoordinator", () => {
       );
       expect(importRes.status).toBe(200);
       readCount = 0;
+      summary.updatedAt = "2026-04-02T12:00:10.000Z";
 
       const coordinator = createNativeSessionAutoSyncCoordinator(harness.deps, {
         reconcileDebounceMs: 10,

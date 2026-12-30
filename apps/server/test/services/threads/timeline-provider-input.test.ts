@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  importedUserMessageItemId,
   encodeClientTurnRequestIdNumber,
   threadScope,
   turnScope,
@@ -225,8 +226,7 @@ describe("timeline pages with provider-recorded input", () => {
           providerThreadId,
           item: {
             type: "userMessage",
-            id: "turn_1:user:0",
-            initiator: "user",
+            id: importedUserMessageItemId("turn_1:user:0"),
             content: [
               { type: "text", text: "Highlight all KPI numbers" },
               { type: "localImage", path: "/tmp/mockup.png" },
