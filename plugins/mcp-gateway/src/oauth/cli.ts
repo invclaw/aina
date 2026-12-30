@@ -27,7 +27,7 @@ function refuse(error: unknown): never {
       code: `sign_in_${error.code}`,
       hint:
         error.code === "bad_origin"
-          ? "Pass --origin with the address you open bb at."
+          ? "Pass --origin with the address you open aina at."
           : "Run `bb mcp-gateway sign-in <connection>` to start again.",
     });
   }
@@ -44,12 +44,12 @@ export function signInCommands(signIn: SignInService) {
         origin: {
           type: "string",
           description:
-            "The address you open bb at, where the sign-in comes back to, such as https://you.getbb.app. Defaults to bb's public address, or this machine",
+            "The address you open aina at, where the sign-in comes back to, such as https://you.getbb.app. Defaults to aina's public address, or this machine",
         },
         "client-id": {
           type: "string",
           description:
-            "The client ID of an OAuth app you registered with the server's sign-in service, for services that do not let bb register itself",
+            "The client ID of an OAuth app you registered with the server's sign-in service, for services that do not let aina register itself",
         },
         "client-secret": {
           type: "string",
@@ -98,8 +98,8 @@ export function signInCommands(signIn: SignInService) {
             stdout: [
               "Open this address in a browser to sign in:",
               started.authorizationUrl,
-              `It works for ${minutes} minutes. bb keeps the token; it is never printed.`,
-              "If the browser cannot reach bb afterwards, copy the address it ends on and run `bb mcp-gateway finish-sign-in <address>`.",
+              `It works for ${minutes} minutes. aina keeps the token; it is never printed.`,
+              "If the browser cannot reach aina afterwards, copy the address it ends on and run `bb mcp-gateway finish-sign-in <address>`.",
             ].join("\n"),
           };
         } catch (error) {
@@ -109,7 +109,7 @@ export function signInCommands(signIn: SignInService) {
     }),
     "finish-sign-in": cliCommand({
       summary:
-        "Finish a sign-in from the address the browser ended on, when the browser could not reach bb",
+        "Finish a sign-in from the address the browser ended on, when the browser could not reach aina",
       positionals: [
         {
           name: "callback-url",
@@ -170,10 +170,10 @@ export function signInCommands(signIn: SignInService) {
           return {
             exitCode: 0,
             stdout: !result.wasSignedIn
-              ? "bb was not signed in to this connection."
+              ? "aina was not signed in to this connection."
               : result.revoked
                 ? "Signed out. The server's sign-in service withdrew the token."
-                : "Signed out. bb deleted the token.",
+                : "Signed out. aina deleted the token.",
           };
         } catch (error) {
           return refuse(error);

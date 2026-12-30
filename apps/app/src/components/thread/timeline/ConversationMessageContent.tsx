@@ -347,7 +347,7 @@ function UserConversationMessage({
       : initiator === "system"
         ? {
             sourceKind: "system" as const,
-            sourceName: "BB",
+            sourceName: "aina",
             sourceProjectId: null,
             sourceThreadId: null,
             sourceIsPluginSideChat: false,

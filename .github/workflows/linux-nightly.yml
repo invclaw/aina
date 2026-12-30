@@ -1,0 +1,121 @@
+name: Linux Nightly
+
+on:
+  schedule:
+    - cron: "0 18 * * *" # 02:00 Asia/Shanghai
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aina-linux-nightly
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'invclaw/aina' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    outputs:
+      tag: ${{ steps.build.outputs.tag }}
+      previous: ${{ steps.plan.outputs.previous }}
+      expired: ${{ steps.plan.outputs.expired }}
+    steps:
+      - name: Find last successful Linux Nightly
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          history=$(gh api 'repos/{owner}/{repo}/releases?per_page=100' | jq -c '
+            map(select(.prerelease and (.draft | not) and .author.login == "github-actions[bot]"
+              and .name == ("Linux Nightly " + .tag_name)))
+            | sort_by(.published_at) | reverse')
+          tag=$(jq -r '.[0].tag_name // ""' <<< "$history")
+          previous=""
+          if [[ -n "$tag" ]]; then
+            previous=$(gh api "repos/{owner}/{repo}/git/ref/tags/$tag" --jq '.object.sha')
+            [[ "$previous" =~ ^[a-f0-9]{40}$ ]]
+          fi
+          echo "expired=$(jq -c '.[13:] | map(.id)' <<< "$history")" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          if [[ "$previous" == "$GITHUB_SHA" ]]; then
+            echo "Already published $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.plan.outputs.previous != github.sha
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace-tools
+        if: steps.plan.outputs.previous != github.sha
+        with:
+          pnpm-version: "12.26.0"
+          node-version: 24.15.0
+      - name: Prepare user systemd
+        if: steps.plan.outputs.previous != github.sha
+        run: bash scripts/fork-release/prepare-user-systemd.sh
+      - name: Build and smoke-test the Linux x64 runtime
+        id: build
+        if: steps.plan.outputs.previous != github.sha
+        run: |
+          set -euo pipefail
+          node scripts/local-release.mjs --ref "$GITHUB_SHA" --no-sdk --output "$RUNNER_TEMP/runtime" --json > "$RUNNER_TEMP/report.json" || {
+            cat "$RUNNER_TEMP/report.json"
+            exit 1
+          }
+          jq -e --arg sha "$GITHUB_SHA" '.ok and .sourceSha == $sha and .hostTarget.label == "linux-x64"' "$RUNNER_TEMP/report.json"
+          jq -r '"tag=" + .tag' "$RUNNER_TEMP/report.json" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: steps.build.outputs.tag != ''
+        with:
+          name: nightly-linux-x64
+          path: ${{ runner.temp }}/runtime/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: needs.build.outputs.tag != ''
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: nightly-linux-x64
+      - name: Publish verified pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          PREVIOUS: ${{ needs.build.outputs.previous }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^fork-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]{8}\.[1-9][0-9]*$ ]]
+          archive="bb-$TAG-linux-x64.tar.gz"
+          sha256sum "$archive" | diff - "$archive.sha256"
+          notes="Linux x64 preview from $GITHUB_SHA. Download manually and verify the SHA-256 checksum. Stable updates skip this build."
+          if [[ -n "$PREVIOUS" ]]; then
+            notes+=$'\n\n'"[Changes since last Nightly]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$PREVIOUS...$GITHUB_SHA)"
+          fi
+          gh api 'repos/{owner}/{repo}/git/refs' -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
+          gh release create "$TAG" "$archive" "$archive.sha256" --verify-tag --target "$GITHUB_SHA" \
+            --title "Linux Nightly $TAG" --notes "$notes" --prerelease --latest=false
+      - name: Keep the newest 14 Nightly releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EXPIRED: ${{ needs.build.outputs.expired }}
+        run: |
+          set -euo pipefail
+          for id in $(jq -r '.[]' <<< "$EXPIRED"); do
+            release="repos/{owner}/{repo}/releases/$id"
+            gh api "$release" | jq -e '.prerelease and (.draft | not) and .author.login == "github-actions[bot]" and .name == ("Linux Nightly " + .tag_name)'
+            gh api -X DELETE "$release"
+          done

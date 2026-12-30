@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve, matchesGlob } from "node:path";
+import { isBbBoxPath, isWorkspaceSource } from "./ci-paths.mjs";
+import { affectedPluginForks } from "./ci-plugin-forks.mjs";
 
 export const FORK_MAINTENANCE_PATTERNS = [
   "scripts/**",
   ".github/workflows/fork-*.yml",
   ".github/actions/**",
-  ".bb/skills/local-aggregate-deploy/**",
   "apps/desktop/**",
   "packages/bb-app/**",
   "packages/plugin-sdk/**",
@@ -14,11 +15,6 @@ export const FORK_MAINTENANCE_PATTERNS = [
   "pnpm-*.yaml",
   "turbo.json",
 ];
-
-const BB_BOX_PATTERN = /^(?:bb-box\/|\.github\/workflows\/bb-box\.yml$)/u;
-
-const PROSE_PATTERN =
-  /^(?:README|CONTRIBUTING|GLOSSARY|AGENTS|CLAUDE|scripts\/safari\/README|docs\/(?:adr\/[^/]+|migration\/[^/]+|plugin-compatibility[^/]*|ROADMAP|VISION|DEVELOPMENT|ci-performance|windows-ci|debugging-and-qa|filing-issues|feature-index|fork-maintenance|cli-guide-and-skill))\.md$/u;
 
 export const REQUIRED_ACTIONS_JOBS = [
   "plan",
@@ -89,7 +85,7 @@ export function dedupeTestShards(entries) {
 }
 
 export function touchesBbBox(changedFiles) {
-  return changedFiles.some((file) => BB_BOX_PATTERN.test(file));
+  return changedFiles.some(isBbBoxPath);
 }
 
 export function touchesForkMaintenance(changedFiles) {
@@ -98,29 +94,16 @@ export function touchesForkMaintenance(changedFiles) {
   );
 }
 
-export function isProseOnly(changedFiles) {
-  const workspace = changedFiles.filter((file) => !BB_BOX_PATTERN.test(file));
-  return (
-    workspace.length > 0 &&
-    workspace.every(
-      (file) =>
-        PROSE_PATTERN.test(file) ||
-        file.startsWith(".bb/skills/") ||
-        file.startsWith("scripts/daily-security") ||
-        file.startsWith("scripts/upstream-review") ||
-        file.startsWith("scripts/ci-status") ||
-        file.startsWith("scripts/local-ci") ||
-        file.startsWith("scripts/local-release") ||
-        file.startsWith("scripts/fork-cutover") ||
-        file === "scripts/run-resource-isolated",
-    )
-  );
-}
-
 export function loadShards(repoRoot) {
   return JSON.parse(
     readFileSync(join(repoRoot, "scripts/ci-test-shards.json"), "utf8"),
   );
+}
+
+function loadForkablePlugins(repoRoot) {
+  const path = join(repoRoot, "scripts/forkable-plugins.json");
+  if (!existsSync(path)) return null;
+  return JSON.parse(readFileSync(path, "utf8")).plugins;
 }
 
 export function shellQuote(value) {
@@ -172,7 +155,7 @@ function staticConcurrency(ctx) {
 
 function testShardEnv(ctx, shard, includeShard = false) {
   const env = {};
-  if (shard.testFiles?.length) {
+  if (shard.testFiles?.length || shard.vitestSelection) {
     env.BB_CI_TEST_SHARD = "";
   } else if (includeShard && shard.vitestShard) {
     env.BB_CI_TEST_SHARD = shard.vitestShard;
@@ -213,6 +196,20 @@ function testCommand(ctx, shard, includeShard) {
     `--concurrency=${concurrency(ctx, ["packages-host", "packages-other"].includes(shard.shard) ? 2 : 4)}`,
     ...(shard.testFiles?.length ? ["--", ...shard.testFiles] : []),
   ];
+  let serverTestScope;
+  if (shard.filter === "--filter=@bb/server") {
+    if (shard.testFiles?.length || shard.vitestSelection) {
+      serverTestScope = "files";
+    } else if (
+      ctx.selection.skipServerHarness === true &&
+      !ctx.selection.queryFunctions
+    ) {
+      args.push("--", "--project=!@bb/server:harness*");
+      serverTestScope = "regular";
+    } else {
+      serverTestScope = "full";
+    }
+  }
   const env = testShardEnv(ctx, shard, includeShard);
   if (ctx.mode === "local" && ctx.selection.queryFunctions) {
     env.BB_QUERY_PLAN_EXECUTED = join(
@@ -224,9 +221,31 @@ function testCommand(ctx, shard, includeShard) {
     "--filter=@bb/desktop",
   );
   const useXvfb = includesDesktop && ctx.hasXvfb;
-  const primary = useXvfb
-    ? { command: "xvfb-run", args: ["-a", "pnpm", ...args], env }
-    : pnpm(args, env);
+  const primary = shard.vitestSelection
+    ? node(
+        [
+          "scripts/resolve-vitest-tests.mjs",
+          "--dir",
+          shard.vitestSelection.dir,
+          "--owner",
+          shard.vitestSelection.owner,
+          "--base",
+          shard.vitestSelection.baseSha,
+          ...(shard.vitestSelection.directTests ?? []).flatMap((file) => [
+            "--direct",
+            file,
+          ]),
+          "--",
+          ...(useXvfb
+            ? ["xvfb-run", "-a", "pnpm", ...args]
+            : ["pnpm", ...args]),
+        ],
+        env,
+      )
+    : useXvfb
+      ? { command: "xvfb-run", args: ["-a", "pnpm", ...args], env }
+      : pnpm(args, env);
+  if (serverTestScope) return { ...primary, serverTestScope };
   if (!includesDesktop) return primary;
   const browserArgs = [
     "pnpm",
@@ -266,6 +285,31 @@ export BB_BOX_ENGINES=chromium GIT_CONFIG_COUNT=4 GIT_CONFIG_KEY_0=safe.director
     cwd: join(ctx.repoRoot, "bb-box"),
     ...command,
   };
+}
+
+function maintenanceFixtures({ changedFiles, fullRun }) {
+  const workspaceOnly =
+    !fullRun &&
+    changedFiles.length > 0 &&
+    changedFiles.every(isWorkspaceSource);
+  return [
+    "scripts/upstream-review.test.mjs",
+    "scripts/daily-security.test.mjs",
+    "scripts/ci-status.test.mjs",
+    ...(workspaceOnly ? [] : ["scripts/local-ci.test.mjs"]),
+    "scripts/ci-stage.test.mjs",
+    "scripts/local-release.test.mjs",
+    "scripts/ci-checks.test.mjs",
+    "scripts/ci-parity.test.mjs",
+    "scripts/ci-queue.test.mjs",
+    "scripts/ci-receipts.test.mjs",
+    "scripts/ci-check-runner.test.mjs",
+    "scripts/ci-docker.test.mjs",
+    "scripts/resource-runtime.test.mjs",
+    "scripts/check-i18n.test.mjs",
+    "scripts/check-product-name.test.mjs",
+    "scripts/ci-mappings.test.mjs",
+  ];
 }
 
 function semanticCheck(entry) {
@@ -508,6 +552,21 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       semantic: semanticCheck({ scripts: ["scripts/check-i18n.mjs"] }),
     }),
     definition({
+      id: "product-name",
+      title: "Check product name",
+      gate: "Required PR checks",
+      actions: {
+        workflow: ".github/workflows/ci.yml",
+        job: "plan",
+        step: "Check product name",
+        mode: "check",
+      },
+      when: () => true,
+      reason: () => "required on every change",
+      resolve: () => node(["scripts/check-product-name.mjs"]),
+      semantic: semanticCheck({ scripts: ["scripts/check-product-name.mjs"] }),
+    }),
+    definition({
       id: "test-process-identity",
       title: "Check tests observe processes by handle",
       gate: "Required PR checks",
@@ -536,44 +595,8 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       },
       when: () => true,
       reason: () => "required on every change",
-      resolve: () =>
-        node([
-          "--test",
-          "scripts/upstream-review.test.mjs",
-          ".bb/skills/local-aggregate-deploy/scripts/verify-package-source.test.mjs",
-          "scripts/daily-security.test.mjs",
-          "scripts/ci-status.test.mjs",
-          "scripts/local-ci.test.mjs",
-          "scripts/ci-stage.test.mjs",
-          "scripts/local-release.test.mjs",
-          "scripts/ci-checks.test.mjs",
-          "scripts/ci-parity.test.mjs",
-          "scripts/ci-queue.test.mjs",
-          "scripts/ci-receipts.test.mjs",
-          "scripts/ci-check-runner.test.mjs",
-          "scripts/ci-docker.test.mjs",
-          "scripts/resource-runtime.test.mjs",
-          "scripts/check-i18n.test.mjs",
-        ]),
-      semantic: semanticCheck({
-        scripts: [
-          "scripts/upstream-review.test.mjs",
-          ".bb/skills/local-aggregate-deploy/scripts/verify-package-source.test.mjs",
-          "scripts/daily-security.test.mjs",
-          "scripts/ci-status.test.mjs",
-          "scripts/local-ci.test.mjs",
-          "scripts/ci-stage.test.mjs",
-          "scripts/local-release.test.mjs",
-          "scripts/ci-checks.test.mjs",
-          "scripts/ci-parity.test.mjs",
-          "scripts/ci-queue.test.mjs",
-          "scripts/ci-receipts.test.mjs",
-          "scripts/ci-check-runner.test.mjs",
-          "scripts/ci-docker.test.mjs",
-          "scripts/resource-runtime.test.mjs",
-          "scripts/check-i18n.test.mjs",
-        ],
-      }),
+      resolve: (ctx) => node(["--test", ...maintenanceFixtures(ctx)]),
+      semantic: (ctx) => semanticCheck({ scripts: maintenanceFixtures(ctx) }),
     }),
     definition({
       id: "branch-ref-owner",
@@ -629,8 +652,14 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       when: (ctx) => ctx.depsChanged,
       skipReason: () => "dependency inputs unchanged",
       reason: () => "dependency inputs changed",
-      resolve: () => pnpm(["audit", "--audit-level", "moderate"]),
-      semantic: semanticCheck({ scripts: ["pnpm audit"] }),
+      resolve: (ctx) =>
+        node([
+          "scripts/check-dependencies-audit.mjs",
+          ...(ctx.baseSha ? ["--base", ctx.baseSha] : []),
+        ]),
+      semantic: semanticCheck({
+        scripts: ["scripts/check-dependencies-audit.mjs"],
+      }),
     }),
     definition({
       id: "format",
@@ -667,7 +696,7 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
           [
             "node scripts/check-format.mjs",
             "bash -n scripts/daily-security",
-            "pnpm exec oxlint scripts/daily-security.test.mjs scripts/upstream-review{,.test}.mjs scripts/ci-status{,.test}.mjs scripts/local-ci{,.test}.mjs scripts/local-release{,.test}.mjs scripts/ci-checks{,.test}.mjs scripts/ci-parity{,.test}.mjs scripts/ci-queue{,.test}.mjs scripts/ci-receipts{,.test}.mjs scripts/ci-check-runner{,.test}.mjs scripts/ci-docker{,.test}.mjs scripts/ci-image.mjs scripts/check-i18n{,.test}.mjs",
+            "pnpm exec oxlint scripts/daily-security.test.mjs scripts/upstream-review{,.test}.mjs scripts/ci-status{,.test}.mjs scripts/local-ci{,.test}.mjs scripts/local-release{,.test}.mjs scripts/ci-checks{,.test}.mjs scripts/ci-parity{,.test}.mjs scripts/ci-queue{,.test}.mjs scripts/ci-receipts{,.test}.mjs scripts/ci-check-runner{,.test}.mjs scripts/ci-docker{,.test}.mjs scripts/ci-image.mjs scripts/check-i18n{,.test}.mjs scripts/check-ci-mappings.mjs scripts/lib/ci-paths.mjs scripts/ci-mappings.test.mjs",
           ].join(" && "),
         ),
       semantic: semanticCheck({ scripts: ["standalone scripts lint"] }),
@@ -842,7 +871,15 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       gate: "Required PR checks",
       dependencyScope: "workspace",
       resumable: false,
-      profile: "package",
+      profile: (ctx) => {
+        if (ctx.fullRun || !ctx.baseSha) return "package";
+        const forkable = loadForkablePlugins(ctx.repoRoot);
+        if (!forkable) return "package";
+        return affectedPluginForks(ctx.repoRoot, ctx.baseSha, forkable)
+          .length <= 4
+          ? "verification"
+          : "package";
+      },
       localOnly: true,
       actions: {
         workflow: ".github/workflows/ci.yml",
@@ -1342,11 +1379,13 @@ export function localTestChecks(ctx, definitions) {
     coverage: group.shards,
     reason: () => `selected test shards ${group.shards.join(", ")}`,
     resolve: (innerCtx) => {
+      const entry = innerCtx.selection.tests.include.find(
+        (item) => item.shard === group.shards[0],
+      );
       const shard = {
         shard: group.label,
-        testFiles: innerCtx.selection.tests.include.find(
-          (item) => item.shard === group.shards[0],
-        )?.testFiles,
+        testFiles: entry?.testFiles,
+        vitestSelection: entry?.vitestSelection,
         filter: group.filterArgs.join(" "),
         mobile: group.mobile,
       };
@@ -1484,16 +1523,24 @@ export function selectCiChecks({
       }
       const resolved = check.resolve(ctx);
       const commands = resolved.sequence ?? [resolved];
+      const profile =
+        typeof check.profile === "function"
+          ? check.profile(ctx)
+          : check.profile;
       selected.push({
         ...check,
+        profile,
         nativeIsolation: Boolean(
-          check.dependencyScope !== "none" || check.profile === "package",
+          check.dependencyScope !== "none" || profile === "package",
         ),
         semantic:
           typeof check.semantic === "function"
             ? check.semantic(ctx)
             : check.semantic,
         reason: check.reason(ctx),
+        ...(resolved.serverTestScope
+          ? { serverTestScope: resolved.serverTestScope }
+          : {}),
         commands: commands.map((command) => ({
           command: command.command,
           args: command.args ?? [],

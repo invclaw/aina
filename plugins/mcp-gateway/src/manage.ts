@@ -791,7 +791,7 @@ export function createManage(deps: ManageDependencies): Manage {
         ? signInAnswer === "declined"
           ? "It needs a sign-in, which the person declined. They can sign in later under Settings → MCP connections."
           : "It needs a sign-in. Ask the person to sign in with bb_mcp_sign_in, or under Settings → MCP connections."
-        : `bb could not reach it: ${current.error}`;
+        : `aina could not reach it: ${current.error}`;
     return {
       status: "applied",
       message: `${lead} ${next}`,
@@ -987,7 +987,7 @@ export function createManage(deps: ManageDependencies): Manage {
 
     async importConnections(context, request) {
       if (deps.imports === null) {
-        return refused("Importing is not available in this version of bb.");
+        return refused("Importing is not available in this version of aina.");
       }
       const imports = deps.imports;
       const threadPlace =
@@ -1070,7 +1070,7 @@ export function createManage(deps: ManageDependencies): Manage {
         if (server === undefined) continue;
         if (!server.importable) {
           return refused(
-            `"${server.name}" cannot be imported: ${server.reason ?? "bb does not support it yet"}.`,
+            `"${server.name}" cannot be imported: ${server.reason ?? "aina does not support it yet"}.`,
           );
         }
         if (server.existing !== null) {
@@ -1202,7 +1202,7 @@ export function createManage(deps: ManageDependencies): Manage {
             await service.remove(added.connection.id).catch(() => undefined);
           }
           return refused(
-            "What bb imported did not match what the person approved, so it was removed again. Ask again.",
+            "What aina imported did not match what the person approved, so it was removed again. Ask again.",
           );
         }
         if (proposal.threadId !== null) {
@@ -1673,7 +1673,7 @@ export function createManage(deps: ManageDependencies): Manage {
       if (connection === null) return notFound(request.connection);
       if (deps.signInPrompt === null) {
         return refused(
-          `bb cannot show a sign-in card here yet. Ask the person to sign in to ${connection.name} under Settings → MCP connections, or run \`bb mcp-gateway sign-in ${connection.slug}\` and give them the address it prints.`,
+          `aina cannot show a sign-in card here yet. Ask the person to sign in to ${connection.name} under Settings → MCP connections, or run \`bb mcp-gateway sign-in ${connection.slug}\` and give them the address it prints.`,
         );
       }
       if (connection.signIn !== null && !connection.signIn.needsMoreAccess) {

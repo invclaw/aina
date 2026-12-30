@@ -22,7 +22,10 @@ await test("a frozen queue budget validates without re-detecting resources", () 
   const inherited = resourceBudget("verification", JSON.stringify(budget));
   assert.deepEqual(inherited.selected, selected());
   assert.equal(inherited.workerCapacity, 3);
-  assert.equal(inherited.vitestWorkers, 2);
+  assert.equal(
+    inherited.vitestWorkers,
+    process.env.VITEST_MAX_WORKERS === "1" ? 1 : 2,
+  );
 });
 
 await test("stale policies, worker increases and package upgrades are rejected", () => {

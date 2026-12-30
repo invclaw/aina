@@ -284,7 +284,8 @@ export function registerStatusCommand(
                 ].filter((part): part is string => part !== null);
                 const suffix =
                   details.length > 0 ? ` (${details.join(", ")})` : "";
-                console.log(`Server: ${payload.appVersion}${suffix}`);
+                const product = payload.installKind === "fork" ? "aina " : "";
+                console.log(`Server: ${product}${payload.appVersion}${suffix}`);
               }
               if (payload.dataDir) {
                 console.log(`Data dir: ${payload.dataDir}`);
@@ -314,7 +315,7 @@ export function registerStatusCommand(
           failure:
             serverError !== null
               ? {
-                  message: `The bb server at ${getUrl()} did not answer: ${serverError}`,
+                  message: `The aina server at ${getUrl()} did not answer: ${serverError}`,
                   code: "server_unreachable",
                   hint: null,
                 }

@@ -65,3 +65,50 @@ await test("evaluates exact SHA required checks, keeping latest run per name and
   assert.equal(snapshot.requiredComplete, false);
   assert.equal(snapshot.requiredPassed, false);
 });
+
+await test("shadow keeps legacy skipped and neutral passes separate from coverage", () => {
+  const sha = "a".repeat(40);
+  for (const conclusion of [
+    "neutral",
+    "skipped",
+    "cancelled",
+    "success",
+    "failure",
+  ]) {
+    const run = {
+      id: 1,
+      name: "build",
+      head_sha: sha,
+      status: "completed",
+      conclusion,
+      app: { slug: "github-actions" },
+    };
+    const input = { sha, requiredContexts: ["build"], checkRuns: [run] };
+    const result = evaluateShaChecks(input);
+    assert.equal(
+      result.requiredPassed,
+      ["neutral", "skipped", "success"].includes(conclusion),
+    );
+    assert.equal(result.shadow.verdict, "unverified");
+    assert.equal(result.shadow.checks[0].state, "unverified");
+    assert.equal(
+      result.shadow.checks[0].reason,
+      conclusion === "success"
+        ? "unverified workflow origin and candidate tree"
+        : conclusion,
+    );
+    assert.equal(
+      evaluateShaChecks({ ...input, pr: { headRefOid: "b".repeat(40) } }).shadow
+        .checks[0].reason,
+      "wrong SHA",
+    );
+    assert.equal(
+      evaluateShaChecks({ ...input, checkRuns: [{ ...run, head_sha: "old" }] })
+        .shadow.checks[0].reason,
+      "wrong SHA",
+    );
+  }
+  const empty = evaluateShaChecks({ sha, requiredContexts: [], checkRuns: [] });
+  assert.equal(empty.requiredPassed, true);
+  assert.equal(empty.shadow.verdict, "unverified");
+});

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "message-time-locales",
+  "type": "registry:ui",
+  "title": "message-time-locales",
+  "description": "BB ui \"message-time-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/message-time-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": { todayAt: \"今天 {time}\" },\n  \"zh-TW\": { todayAt: \"今天 {time}\" },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/message-time-locales.ts"
+    }
+  ]
+}

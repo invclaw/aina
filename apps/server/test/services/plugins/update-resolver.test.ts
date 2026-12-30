@@ -639,7 +639,7 @@ describe("git semver tag resolution", () => {
                   engine: "bb",
                   required: ">=99.0.0",
                   actual: "1.0.0",
-                  message: "requires bb >=99.0.0, running bb is 1.0.0",
+                  message: "requires bb >=99.0.0, running aina is 1.0.0",
                 },
               ],
             }
@@ -685,7 +685,7 @@ describe("git semver tag resolution", () => {
               engine: "bb",
               required: ">=99.0.0",
               actual: "1.0.0",
-              message: "requires bb >=99.0.0, running bb is 1.0.0",
+              message: "requires bb >=99.0.0, running aina is 1.0.0",
             },
           ],
         }),
@@ -776,7 +776,7 @@ describe("git semver tag resolution", () => {
                 engine: "bb",
                 required: ">=99.0.0",
                 actual: "1.0.0",
-                message: "requires bb >=99.0.0, running bb is 1.0.0",
+                message: "requires bb >=99.0.0, running aina is 1.0.0",
               },
             ],
           }

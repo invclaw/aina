@@ -1,9 +1,11 @@
+import { providerCliUpdateTargetKey } from "@bb/domain/update-state";
 import type { ProviderCliKey } from "@bb/host-daemon-contract";
 import type { PluginUpdateJob } from "@bb/server-contract";
 import {
   hasProviderCliAction,
   isProviderCliUpdateIssue,
   type ProviderCliActionableIssue,
+  type ProviderCliIssue,
 } from "@/components/provider-cli/provider-cli-install";
 import {
   providerCliJobKey,
@@ -88,39 +90,64 @@ function providerRows(
     visible.filter((machine) => machine.issues.some(isProviderCliUpdateIssue))
       .length > 1;
   return visible.flatMap((machine) =>
-    machine.issues.filter(isProviderCliUpdateIssue).map((issue) => {
-      const jobKey = providerCliJobKey(machine.host.id, issue.provider);
-      const failure = jobs.failuresByJobKey.get(jobKey);
-      const state: SidebarUpdateRowState =
-        jobs.runningJobKey === jobKey || jobs.queuedJobKeys.has(jobKey)
+    sharedUpdateGroups(machine.issues.filter(isProviderCliUpdateIssue)).map(
+      (group) => {
+        const issue = group[0];
+        const jobKey = providerCliJobKey(machine.host.id, issue.provider);
+        const memberJobKeys = group.map((member) =>
+          providerCliJobKey(machine.host.id, member.provider),
+        );
+        const failed = group.some(
+          (member) =>
+            jobs.failuresByJobKey.get(
+              providerCliJobKey(machine.host.id, member.provider),
+            )?.issueFingerprint === member.fingerprint,
+        );
+        const state: SidebarUpdateRowState = memberJobKeys.some(
+          (key) => jobs.runningJobKey === key || jobs.queuedJobKeys.has(key),
+        )
           ? "updating"
-          : failure?.issueFingerprint === issue.fingerprint
+          : failed
             ? "failed"
             : "available";
-      const { currentVersion, latestVersion } = issue.status;
-      const versions =
-        latestVersion === null
-          ? (currentVersion ?? "")
-          : currentVersion === null
-            ? latestVersion
-            : `${currentVersion} → ${latestVersion}`;
-      return {
-        kind: "provider" as const,
-        key: jobKey,
-        fingerprint: `provider:${machine.host.id}:${issue.fingerprint}`,
-        provider: issue.provider,
-        label: issue.status.displayName,
-        detail: multipleMachines
-          ? `${machine.host.name} · ${versions}`
-          : versions,
-        state,
-        start:
-          state !== "updating" && hasProviderCliAction(issue)
-            ? { hostId: machine.host.id, issue }
-            : null,
-      };
-    }),
+        const { currentVersion, latestVersion } = issue.status;
+        const versions =
+          latestVersion === null
+            ? (currentVersion ?? "")
+            : currentVersion === null
+              ? latestVersion
+              : `${currentVersion} → ${latestVersion}`;
+        return {
+          kind: "provider" as const,
+          key: jobKey,
+          fingerprint: `provider:${machine.host.id}:${issue.fingerprint}`,
+          provider: issue.provider,
+          label: issue.status.displayName,
+          detail: multipleMachines
+            ? `${machine.host.name} · ${versions}`
+            : versions,
+          state,
+          start:
+            state !== "updating" && hasProviderCliAction(issue)
+              ? { hostId: machine.host.id, issue }
+              : null,
+        };
+      },
+    ),
   );
+}
+
+function sharedUpdateGroups(
+  issues: readonly ProviderCliIssue[],
+): [ProviderCliIssue, ...ProviderCliIssue[]][] {
+  const groups = new Map<string, [ProviderCliIssue, ...ProviderCliIssue[]]>();
+  for (const issue of issues) {
+    const key = providerCliUpdateTargetKey(issue.provider, issue.status);
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [issue]);
+    else group.push(issue);
+  }
+  return [...groups.values()];
 }
 
 function pluginRows(

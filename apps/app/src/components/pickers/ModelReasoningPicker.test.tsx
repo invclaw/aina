@@ -27,12 +27,18 @@ import type {
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { systemExecutionOptionsQueryKey } from "@/hooks/queries/query-keys";
 import { useSystemExecutionOptions } from "@/hooks/queries/system-queries";
+import { getLocalePreference, setPreferredLocale } from "@/hooks/useAppLocale";
+import { loadCoreLocaleBundle } from "@/lib/i18n/i18next";
+import { settleLazyModules } from "@/test/lazy-modules";
 import { sdk } from "@/lib/sdk";
 import { createQueryClientTestHarness } from "@/test/queryClientTestHarness";
 import { registerActiveComposerCandidate } from "@/lib/active-composer";
 import { expectNonmodalPicker } from "@/test/nonmodal-picker";
 import { CompactViewportOverrideProvider } from "@bb/shared-ui/hooks/use-compact-viewport";
 import { setPluginAssetIcons } from "@bb/shared-ui/icon-registry";
+import { getDefaultStore } from "jotai";
+import { ProviderIcon } from "@/components/plugin/ProviderIcon";
+import { providerIconColorAtom } from "@/lib/provider-icon-color-preference";
 import {
   PaneContext,
   type PaneContextValue,
@@ -332,7 +338,7 @@ await ModelReasoningMenu.preload();
 
 describe("ModelReasoningPicker", () => {
   it.each([false, true])(
-    "renders icon-only provider tabs with full hover titles and profile tints when icons are present (compact=%s)",
+    "shows profile badges and full hover titles without labeling single icons (compact=%s)",
     async (compact) => {
       const SampleIcon = ({ className }: { className?: string }) => (
         <svg data-testid="provider-tab-svg" className={className} />
@@ -370,14 +376,14 @@ describe("ModelReasoningPicker", () => {
                 label: "Codex · Work",
                 pluginId: "provider-codex",
                 icon: SampleIcon,
-                profileHue: 120,
+                profileBadge: { text: "W", hue: 120 },
               },
               {
                 value: "codex-personal",
                 label: "Codex · Personal",
                 pluginId: "provider-codex",
                 icon: SampleIcon,
-                profileHue: 260,
+                profileBadge: { text: "P", hue: 260 },
               },
             ],
           });
@@ -400,29 +406,12 @@ describe("ModelReasoningPicker", () => {
           });
 
           expect(agyTab.textContent).toBe("");
-          expect(workTab.textContent).toBe("");
-          expect(personalTab.textContent).toBe("");
+          expect(workTab.textContent).toBe("W");
+          expect(personalTab.textContent).toBe("P");
           expect(agyTab.querySelector('[title="Antigravity"]')).not.toBeNull();
           expect(
-            agyTab.querySelector("[data-provider-profile-hue]"),
-          ).toBeNull();
-
-          const workTint = workTab.querySelector(
-            '[data-provider-profile-hue="120"]',
-          ) as HTMLElement | null;
-          const personalTint = personalTab.querySelector(
-            '[data-provider-profile-hue="260"]',
-          ) as HTMLElement | null;
-          expect(workTint?.classList.contains("bb-tint")).toBe(true);
-          expect(workTint?.style.getPropertyValue("--bb-tint-light")).toBe(
-            "oklch(0.48 0.17 120)",
-          );
-          expect(workTint?.style.getPropertyValue("--bb-tint-dark")).toBe(
-            "oklch(0.78 0.14 120)",
-          );
-          expect(personalTint?.style.getPropertyValue("--bb-tint-light")).toBe(
-            "oklch(0.48 0.17 260)",
-          );
+            workTab.querySelector('[title="Codex · Work"]'),
+          ).not.toBeNull();
 
           fireEvent.click(workTab);
           expect(onSelectedProviderChange).toHaveBeenCalledWith("codex-work");
@@ -557,6 +546,27 @@ describe("ModelReasoningPicker", () => {
     fireEvent.keyDown(search, { key: "ArrowRight" });
     expect(onReasoningChange).toHaveBeenCalledTimes(1);
     expect(onModelChange).not.toHaveBeenCalled();
+  });
+
+  it("shows the Chinese Persistent label and sends the original effort", async () => {
+    const previous = getLocalePreference();
+    onTestFinished(() => {
+      setPreferredLocale(previous);
+    });
+    setPreferredLocale("zh-CN");
+    await settleLazyModules(loadCoreLocaleBundle("zh-CN"));
+    const { onReasoningChange } = renderPicker({
+      pickerReasoningOptions: [
+        { value: "medium", label: "Medium" },
+        { value: "persistent", label: "Persistent" },
+      ],
+      reasoningValue: "medium",
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "提供商、模型与推理强度" }),
+    );
+    fireEvent.click(screen.getByText("恒思"));
+    expect(onReasoningChange).toHaveBeenCalledExactlyOnceWith("persistent");
   });
 
   it("adjusts reasoning from a model row without changing the model", () => {
@@ -1660,6 +1670,32 @@ describe("ModelReasoningPicker service tiers", () => {
     );
   }
 
+  it("keeps the profile visible in both trigger layouts with fast mode enabled", () => {
+    renderPicker({
+      serviceTierOptions: [fast],
+      serviceTierValue: "fast",
+      pickerProviderOptions: [
+        {
+          value: "codex",
+          label: "Codex · 工作",
+          icon: () => <svg />,
+          profileBadge: { text: "工", hue: 120 },
+        },
+      ],
+    });
+    const trigger = screen.getByRole("button", {
+      name: "Provider, model and reasoning",
+    });
+    expect(trigger.querySelector("[data-model-picker-icon]")?.textContent).toBe(
+      "工",
+    );
+    expect(
+      trigger.querySelector(":scope > [title]:not([data-model-picker-icon])")
+        ?.textContent,
+    ).toContain("工");
+    expect(trigger.querySelector('[data-icon="Zap"]')).not.toBeNull();
+  });
+
   it("turns a single selected tier back to default", () => {
     const { onServiceTierChange } = renderPicker({
       serviceTierOptions: [fast],
@@ -1898,5 +1934,99 @@ describe("ModelReasoningPicker service tiers", () => {
     expect(onSelectedProviderChange).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).not.toBeNull();
     expect(document.activeElement).toBe(search);
+  });
+
+  it("forces provider icons in both trigger layouts and picker tabs to monochrome even in color mode", () => {
+    const store = getDefaultStore();
+    const previousMode = store.get(providerIconColorAtom);
+    const previousAttr = document.documentElement.getAttribute(
+      "data-provider-icon-color",
+    );
+    store.set(providerIconColorAtom, "color");
+    onTestFinished(() => {
+      store.set(providerIconColorAtom, previousMode);
+      if (previousAttr === null) {
+        document.documentElement.removeAttribute("data-provider-icon-color");
+      } else {
+        document.documentElement.setAttribute(
+          "data-provider-icon-color",
+          previousAttr,
+        );
+      }
+      window.localStorage.removeItem("bb.providerIconColor");
+    });
+
+    function MulticolorProviderMark({ className }: { className?: string }) {
+      return (
+        <ProviderIcon
+          providerKind="agent"
+          provider={{
+            id: "acp-agy",
+            logoUrl: "/agy.svg",
+            strings: { iconTint: { light: "#3186FF", dark: "#60A5FA" } },
+          }}
+          className={className}
+        />
+      );
+    }
+
+    function RawMulticolorSvg({ className }: { className?: string }) {
+      return (
+        <svg className={className} data-raw-multicolor="">
+          <g className="bb-provider-multicolor-art" />
+          <path className="bb-provider-monochrome-art" />
+        </svg>
+      );
+    }
+
+    renderPicker({
+      selectedProviderId: "acp-agy",
+      pickerProviderOptions: [
+        {
+          value: "acp-agy",
+          label: "Antigravity",
+          icon: MulticolorProviderMark,
+        },
+        {
+          value: "codex",
+          label: "Codex",
+          icon: RawMulticolorSvg,
+          profileBadge: { text: "M", hue: 200 },
+        },
+      ],
+    });
+
+    const trigger = screen.getByRole("button", {
+      name: "Provider, model and reasoning",
+    });
+    const triggerProviderIcons = Array.from(
+      trigger.querySelectorAll<HTMLElement>("[data-provider-logo]"),
+    );
+    expect(triggerProviderIcons).toHaveLength(2);
+    for (const logo of triggerProviderIcons) {
+      const iconRoot = logo.closest<HTMLElement>("[data-provider-icon-color]");
+      expect(iconRoot?.dataset.providerIconColor).toBe("monochrome");
+      expect(iconRoot?.className).not.toContain("bb-provider-tint");
+    }
+
+    fireEvent.click(trigger);
+
+    const agyTab = screen.getByRole("button", { name: "Antigravity" });
+    const agyTabIcon = agyTab
+      .querySelector<HTMLElement>("[data-provider-logo]")
+      ?.closest<HTMLElement>("[data-provider-icon-color]");
+    expect(agyTabIcon?.dataset.providerIconColor).toBe("monochrome");
+    expect(agyTabIcon?.className).not.toContain("bb-provider-tint");
+
+    const codexTab = screen.getByRole("button", { name: "Codex" });
+    const rawSvg = codexTab.querySelector<SVGSVGElement>(
+      "[data-raw-multicolor]",
+    );
+    expect(rawSvg).not.toBeNull();
+    expect(
+      rawSvg?.closest<HTMLElement>("[data-provider-icon-color]")?.dataset
+        .providerIconColor,
+    ).toBe("monochrome");
+    expect(codexTab.textContent).toContain("M");
   });
 });

@@ -574,7 +574,7 @@ describe("core environment orchestration", () => {
         );
         const installed = await harness.pluginService.installPath(pluginDir);
         expect(installed.sourceNotice).toBe(
-          `Installed from a bb-managed folder. When bb removes that folder, it copies this plugin to ${preserved} and runs it from there.`,
+          `Installed from a bb-managed folder. When aina removes that folder, it copies this plugin to ${preserved} and runs it from there.`,
         );
 
         await sweepProviderEnvironment(harness.deps, environmentId);

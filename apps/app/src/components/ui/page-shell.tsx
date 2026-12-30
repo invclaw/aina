@@ -10,6 +10,7 @@ interface PageShellBaseProps {
   children: ReactNode;
   footer?: ReactNode;
   scrollOverlay?: ReactNode;
+  scrollOverlayClassName?: string;
   shellClassName?: string;
   scrollAreaClassName?: string;
   contentClassName?: string;
@@ -71,6 +72,7 @@ export function PageShell({
   children,
   footer,
   scrollOverlay,
+  scrollOverlayClassName,
   shellClassName,
   scrollAreaClassName,
   contentClassName,
@@ -94,6 +96,7 @@ export function PageShell({
           maxWidthClassName={maxWidthClassName}
           footer={staticFooter}
           scrollOverlay={scrollOverlay}
+          scrollOverlayClassName={scrollOverlayClassName}
           scrollAnchorThreadId={scrollAnchorThreadId}
           contentCenteredMinWidthPx={scrollContentCenteredMinWidthPx}
         >

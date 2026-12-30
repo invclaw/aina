@@ -296,8 +296,9 @@ describe("resolveMarkdownPieces", () => {
     expect(recorded).toEqual(["Para three. More"]);
   });
 
-  it("parses a streamed message as one document no more than a settled document plus a live tail would", () => {
-    for (const { name, text } of STREAMING_MARKDOWN_FIXTURES) {
+  it.each(STREAMING_MARKDOWN_FIXTURES)(
+    "parses the streamed $name fixture as one document no more than a settled document plus a live tail would",
+    ({ name, text }) => {
       const oneDocument: string[] = [];
       const oneDocumentConfig = createRecordingConfig(oneDocument);
       const oneDocumentCache = createMarkdownPieceCache();
@@ -334,8 +335,9 @@ describe("resolveMarkdownPieces", () => {
       expect(parsedLength(oneDocument), name).toBeLessThanOrEqual(
         parsedLength(twoDocuments) + text.length,
       );
-    }
-  }, 60_000);
+    },
+    60_000,
+  );
 
   it("keeps settled pieces' elements and directive mounts by identity when the body grows", () => {
     const linkConfig: MarkdownPieceRenderConfig = {

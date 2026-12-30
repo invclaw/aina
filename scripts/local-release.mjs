@@ -16,6 +16,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { desktopVersion } from "./fork-release/windows-desktop.mjs";
 
+const PROGRESS_STDIO = ["inherit", 2, 2];
 const TAG_PATTERN =
   /^fork-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-([1-9][0-9]{7})\.([1-9][0-9]*)$/u;
 
@@ -557,7 +558,7 @@ function collectProducedAssets({
     execFileSync(
       process.execPath,
       ["scripts/fork-release/verify-sdk.mjs", outputDir, tag, sourceSha],
-      { cwd: worktreeDir, stdio: "inherit" },
+      { cwd: worktreeDir, stdio: PROGRESS_STDIO },
     );
     const stem = `bb-plugin-sdk-${tag}`;
     assets.push(
@@ -588,7 +589,7 @@ function publishToGitHub({
       GITHUB_SHA: sourceSha,
       RELEASE_TAG: tag,
     },
-    stdio: "inherit",
+    stdio: PROGRESS_STDIO,
   });
   const notesPath = join(outputDir, "release-notes.md");
   writeFileSync(
@@ -629,13 +630,13 @@ function publishToGitHub({
         "--notes-file",
         notesPath,
       ],
-      { stdio: "inherit" },
+      { stdio: PROGRESS_STDIO },
     );
   }
   execFileSync(
     "gh",
     ["release", "upload", tag, "-R", repoSlug, ...assets, "--clobber"],
-    { stdio: "inherit" },
+    { stdio: PROGRESS_STDIO },
   );
   if (!draft) {
     execFileSync(
@@ -649,7 +650,7 @@ function publishToGitHub({
         "--draft=false",
         "--latest=false",
       ],
-      { stdio: "inherit" },
+      { stdio: PROGRESS_STDIO },
     );
   }
   if (hostTarget.kind === "windows-desktop" && !draft) {
@@ -664,7 +665,7 @@ function publishToGitHub({
       {
         cwd: repoRoot,
         env: { ...process.env, GH_REPO: repoSlug },
-        stdio: "inherit",
+        stdio: PROGRESS_STDIO,
       },
     );
   }
@@ -675,51 +676,46 @@ function publishToGitHub({
   ).trim();
 }
 
-function scheduleLinuxInstall({
-  repoRoot,
-  outputDir,
-  installBaseDir,
-  configPath,
-  tag,
-  sourceSha,
-  arch,
-}) {
-  const archive = join(outputDir, `bb-${tag}-linux-${arch}.tar.gz`);
-  const targetDir = join(installBaseDir, `bb-${tag}-linux-${arch}`);
-  const expectedVer = desktopVersion(tag);
-  mkdirSync(installBaseDir, { recursive: true });
-  rmSync(targetDir, { recursive: true, force: true });
-  execFileSync("tar", ["-xzf", archive, "-C", installBaseDir], {
-    stdio: "inherit",
-  });
-  execFileSync(
-    process.execPath,
-    ["scripts/fork-cutover.mjs", configPath, targetDir, sourceSha],
-    { cwd: repoRoot, stdio: "inherit" },
+function installedSource(installDir) {
+  try {
+    return JSON.parse(readFileSync(join(installDir, "release.json"), "utf8"))
+      .source;
+  } catch {
+    return null;
+  }
+}
+
+export function databaseMigrationsChanged(repoRoot, fromSha, toSha) {
+  if (!fromSha) return true;
+  return (
+    spawnSync(
+      "git",
+      ["diff", "--quiet", fromSha, toSha, "--", "packages/db/drizzle"],
+      { cwd: repoRoot, stdio: "ignore" },
+    ).status !== 0
   );
-  const cliNode = join(targetDir, "bin/node");
-  const cliScript = resolve(repoRoot, "scripts/fork-machine-cli.mjs");
-  execFileSync(cliNode, [cliScript, "check", configPath, targetDir], {
-    stdio: "inherit",
-  });
+}
 
-  const cfg = JSON.parse(readFileSync(configPath, "utf8"));
-  const unit = cfg.service.systemdUnit;
-  const dropInPath = cfg.service.systemdDropInPath;
-  const serverPort = cfg.service.serverPort;
-  const daemonPort = cfg.service.hostDaemonPort;
-  const bindHost = cfg.service.bindHost || "127.0.0.1";
-  const dataDir = cfg.service.dataDir;
-  const cliHome = cfg.machineCli?.home || homedir();
-  const safeTag = tag.replace(/[^a-zA-Z0-9]+/gu, "-");
-  const cutoverId = `${safeTag}-${Date.now()}`;
-  const cutoverScript = join(installBaseDir, `cutover-${cutoverId}.sh`);
-  const resultFile = join(installBaseDir, `cutover-${cutoverId}.result.json`);
-  const logFile = join(installBaseDir, `cutover-${cutoverId}.log`);
-  const cliBackup = join(installBaseDir, "rollback", `cli-backup-${cutoverId}`);
-  const unitName = `bb-cutover-${cutoverId}`;
-
-  const scriptBody = `#!/usr/bin/env bash
+export function buildCutoverScript({
+  unit,
+  dropInPath,
+  configPath,
+  cliScript,
+  targetDir,
+  sourceSha,
+  expectedVer,
+  cliBackup,
+  resultFile,
+  logFile,
+  cliHome,
+  dataDir,
+  bindHost,
+  serverPort,
+  daemonPort,
+  cutoverId,
+  backupDatabase,
+}) {
+  return `#!/usr/bin/env bash
 set -euo pipefail
 UNIT=${shellQuote(unit)}
 DROPIN=${shellQuote(dropInPath)}
@@ -732,6 +728,12 @@ CLI_BACKUP=${shellQuote(cliBackup)}
 RESULT_FILE=${shellQuote(resultFile)}
 LOG_FILE=${shellQuote(logFile)}
 CLI_HOME=${shellQuote(cliHome)}
+DATA_DIR=${shellQuote(dataDir)}
+DB_BACKUPS=${shellQuote(join(dataDir, "db-backups"))}
+DB_BACKUP=${shellQuote(join(dataDir, "db-backups", cutoverId))}
+BACKUP_DATABASE=${backupDatabase ? 1 : 0}
+DB_BACKED_UP=0
+NEW_SERVICE_STARTED=0
 
 exec > >(tee -a "$LOG_FILE") 2>&1
 UNIT_CGROUP="$(systemctl show "$UNIT" -p ControlGroup --value)"
@@ -749,6 +751,37 @@ ExecStart=${targetDir}/bin/bb-app --data-dir ${dataDir} --server-bind-host ${bin
 OOMPolicy=continue
 "
 
+backup_database() {
+  mkdir -p "$DB_BACKUPS" && chmod 700 "$DB_BACKUPS" && mkdir "$DB_BACKUP" || return 1
+  local file
+  for file in bb.db bb.db-wal; do
+    if [ "$file" = bb.db ] || [ -e "$DATA_DIR/$file" ]; then
+      cp --reflink=auto --preserve=all "$DATA_DIR/$file" "$DB_BACKUP/$file" || return 1
+    fi
+  done
+  DB_BACKED_UP=1
+}
+
+restore_database() {
+  mkdir "$DB_BACKUP/failed-upgrade" || return 1
+  local file
+  for file in bb.db-shm bb.db-wal bb.db; do
+    if [ -e "$DATA_DIR/$file" ]; then
+      mv "$DATA_DIR/$file" "$DB_BACKUP/failed-upgrade/$file" || return 1
+    fi
+  done
+  for file in bb.db-wal bb.db; do
+    if [ -e "$DB_BACKUP/$file" ]; then
+      mv "$DB_BACKUP/$file" "$DATA_DIR/$file" || return 1
+    fi
+  done
+}
+
+prune_database_backups() {
+  [ -d "$DB_BACKUPS" ] || return 0
+  find "$DB_BACKUPS" -mindepth 1 -maxdepth 1 ! -name "$(basename "$DB_BACKUP")" -exec rm -rf {} + || echo "Could not remove older database backups in $DB_BACKUPS"
+}
+
 rollback() {
   local reason="$1"
   systemctl stop "$UNIT" || true
@@ -758,20 +791,34 @@ rollback() {
   fi
   printf '%s\\n' "$OLD_DROPIN" > "$DROPIN"
   systemctl daemon-reload
-  systemctl start "$UNIT" || true
+  local db_restore="not_needed"
+  if [ "$DB_BACKED_UP" -eq 1 ] && [ "$NEW_SERVICE_STARTED" -eq 1 ]; then
+    db_restore="ok"
+    restore_database || db_restore="failed"
+  elif [ "$BACKUP_DATABASE" -eq 1 ]; then
+    rm -rf "$DB_BACKUP" || true
+  fi
+  if [ "$db_restore" != "failed" ]; then
+    systemctl start "$UNIT" || true
+  fi
   sleep 5
   local old_active
   old_active="$(systemctl is-active "$UNIT" || true)"
-  printf '{"status":"rolled_back","reason":"%s","cliRestore":"%s","oldServiceState":"%s"}\\n' "$reason" "$cli_restore" "$old_active" > "$RESULT_FILE"
+  printf '{"status":"rolled_back","reason":"%s","cliRestore":"%s","databaseRestore":"%s","oldServiceState":"%s"}\\n' "$reason" "$cli_restore" "$db_restore" "$old_active" > "$RESULT_FILE"
   exit 1
 }
 
 mkdir -p "$(dirname "$CLI_BACKUP")"
 rm -rf "$CLI_BACKUP"
 systemctl stop "$UNIT"
+if [ "$BACKUP_DATABASE" -eq 1 ]; then
+  backup_database || rollback "database_backup_failed"
+  prune_database_backups
+fi
 "${targetDir}/bin/node" "$CLI_SCRIPT" install "$CONFIG" "$NEW_DIR" "$CLI_BACKUP" || rollback "machine_cli_install_failed"
 printf '%s\\n' "$NEW_DROPIN" > "$DROPIN"
 systemctl daemon-reload
+NEW_SERVICE_STARTED=1
 systemctl start "$UNIT" || rollback "systemd_start_failed"
 
 HEALTH_OK=0
@@ -797,8 +844,79 @@ WORKDIR="$(systemctl show "$UNIT" -p WorkingDirectory --value)"
 [ "$ACTIVE_STATE" = "active" ] && [ "$NRESTARTS" = "0" ] && [ "$WORKDIR" = "$NEW_DIR" ] || rollback "systemd_post_gate_failed"
 
 "${targetDir}/bin/node" -e 'const fs=require("node:fs"); const p=process.argv[1]; const c=JSON.parse(fs.readFileSync(p,"utf8")); c.service.repoPath=process.argv[2]; fs.writeFileSync(p,JSON.stringify(c,null,2)+"\\n");' "$CONFIG" "$NEW_DIR"
-printf '{"status":"succeeded","targetDir":"%s","expectedSha":"%s","expectedVersion":"%s","cleanCliVersion":"%s"}\\n' "$NEW_DIR" "$EXPECTED_SHA" "$EXPECTED_VER" "$CLEAN_CLI_VER" > "$RESULT_FILE"
+prune_database_backups
+[ "$DB_BACKED_UP" -eq 1 ] || DB_BACKUP=""
+printf '{"status":"succeeded","targetDir":"%s","expectedSha":"%s","expectedVersion":"%s","cleanCliVersion":"%s","databaseBackup":"%s"}\\n' "$NEW_DIR" "$EXPECTED_SHA" "$EXPECTED_VER" "$CLEAN_CLI_VER" "$DB_BACKUP" > "$RESULT_FILE"
 `;
+}
+
+function scheduleLinuxInstall({
+  repoRoot,
+  outputDir,
+  installBaseDir,
+  configPath,
+  tag,
+  sourceSha,
+  arch,
+}) {
+  const archive = join(outputDir, `bb-${tag}-linux-${arch}.tar.gz`);
+  const targetDir = join(installBaseDir, `bb-${tag}-linux-${arch}`);
+  const expectedVer = desktopVersion(tag);
+  mkdirSync(installBaseDir, { recursive: true });
+  rmSync(targetDir, { recursive: true, force: true });
+  execFileSync("tar", ["-xzf", archive, "-C", installBaseDir], {
+    stdio: PROGRESS_STDIO,
+  });
+  execFileSync(
+    process.execPath,
+    ["scripts/fork-cutover.mjs", configPath, targetDir, sourceSha],
+    { cwd: repoRoot, stdio: PROGRESS_STDIO },
+  );
+  const cliNode = join(targetDir, "bin/node");
+  const cliScript = resolve(repoRoot, "scripts/fork-machine-cli.mjs");
+  execFileSync(cliNode, [cliScript, "check", configPath, targetDir], {
+    stdio: PROGRESS_STDIO,
+  });
+
+  const cfg = JSON.parse(readFileSync(configPath, "utf8"));
+  const unit = cfg.service.systemdUnit;
+  const dropInPath = cfg.service.systemdDropInPath;
+  const serverPort = cfg.service.serverPort;
+  const daemonPort = cfg.service.hostDaemonPort;
+  const bindHost = cfg.service.bindHost || "127.0.0.1";
+  const dataDir = cfg.service.dataDir;
+  const cliHome = cfg.machineCli?.home || homedir();
+  const safeTag = tag.replace(/[^a-zA-Z0-9]+/gu, "-");
+  const cutoverId = `${safeTag}-${Date.now()}`;
+  const cutoverScript = join(installBaseDir, `cutover-${cutoverId}.sh`);
+  const resultFile = join(installBaseDir, `cutover-${cutoverId}.result.json`);
+  const logFile = join(installBaseDir, `cutover-${cutoverId}.log`);
+  const cliBackup = join(installBaseDir, "rollback", `cli-backup-${cutoverId}`);
+  const unitName = `bb-cutover-${cutoverId}`;
+
+  const scriptBody = buildCutoverScript({
+    unit,
+    dropInPath,
+    configPath,
+    cliScript,
+    targetDir,
+    sourceSha,
+    expectedVer,
+    cliBackup,
+    resultFile,
+    logFile,
+    cliHome,
+    dataDir,
+    bindHost,
+    serverPort,
+    daemonPort,
+    cutoverId,
+    backupDatabase: databaseMigrationsChanged(
+      repoRoot,
+      installedSource(cfg.service.repoPath),
+      sourceSha,
+    ),
+  });
 
   writeFileSync(cutoverScript, scriptBody);
   chmodSync(cutoverScript, 0o755);
@@ -812,7 +930,7 @@ printf '{"status":"succeeded","targetDir":"%s","expectedSha":"%s","expectedVersi
       "/bin/bash",
       cutoverScript,
     ],
-    { stdio: "inherit" },
+    { stdio: PROGRESS_STDIO },
   );
   return {
     unitName,
@@ -950,7 +1068,7 @@ function main() {
     execFileSync(
       "git",
       ["worktree", "add", "--detach", worktreeDir, sourceSha],
-      { cwd: repoRoot, stdio: "inherit" },
+      { cwd: repoRoot, stdio: PROGRESS_STDIO },
     );
     const useIsolated =
       process.platform === "linux" &&

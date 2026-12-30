@@ -1,4 +1,5 @@
 import type {
+  EventProjectionAssistantTextMessage,
   EventProjectionMessage,
   EventProjectionTurn,
 } from "./event-projection-types.js";
@@ -142,9 +143,104 @@ function splitCompletedTurnMessages(
   };
 }
 
+const CJK_CHAR_PATTERN =
+  /[\u3400-\u9FFF\uF900-\uFAFF\u3040-\u30FF\uAC00-\uD7AF]/;
+const FENCED_CODE_BLOCK_PATTERN = /^\s*(?:```|~~~)/m;
+const MARKDOWN_HEADING_PATTERN = /^\s*#{1,6}\s+\S/m;
+const MARKDOWN_TABLE_SEPARATOR_PATTERN =
+  /^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/;
+const MARKDOWN_LIST_ITEM_PATTERN = /^\s*(?:[-*+]|\d+[.)])\s+\S/;
+const SUBSTANTIVE_HEADING_MIN_WEIGHT = 80;
+const SUBSTANTIVE_LIST_MIN_ITEMS = 3;
+const SUBSTANTIVE_THREE_ITEM_LIST_MIN_WEIGHT = 80;
+const SUBSTANTIVE_TWO_ITEM_LIST_MIN_WEIGHT = 140;
+const SUBSTANTIVE_MULTI_PARAGRAPH_MIN_WEIGHT = 140;
+const SUBSTANTIVE_SINGLE_PARAGRAPH_MIN_WEIGHT = 280;
+
+function weightedVisibleTextLength(text: string): number {
+  const normalized = text.trim().replace(/\s+/g, " ");
+  let weight = 0;
+  for (const character of normalized) {
+    weight += CJK_CHAR_PATTERN.test(character) ? 2 : 1;
+  }
+  return weight;
+}
+
+function hasMarkdownTable(lines: readonly string[]): boolean {
+  for (let index = 1; index < lines.length; index += 1) {
+    const previous = lines[index - 1];
+    const current = lines[index];
+    if (
+      previous !== undefined &&
+      current !== undefined &&
+      previous.includes("|") &&
+      MARKDOWN_TABLE_SEPARATOR_PATTERN.test(current)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function countMarkdownListItems(lines: readonly string[]): number {
+  let count = 0;
+  for (const line of lines) {
+    if (MARKDOWN_LIST_ITEM_PATTERN.test(line)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function countTextParagraphs(text: string): number {
+  let count = 0;
+  for (const part of text.split(/\r?\n\s*\r?\n/)) {
+    if (part.trim().length > 0) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function isSubstantiveAssistantResponseText(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) {
+    return false;
+  }
+  if (FENCED_CODE_BLOCK_PATTERN.test(trimmed)) {
+    return true;
+  }
+  const lines = trimmed.split(/\r?\n/);
+  if (hasMarkdownTable(lines)) {
+    return true;
+  }
+  const weight = weightedVisibleTextLength(trimmed);
+  if (weight >= SUBSTANTIVE_SINGLE_PARAGRAPH_MIN_WEIGHT) {
+    return true;
+  }
+  if (
+    weight >= SUBSTANTIVE_HEADING_MIN_WEIGHT &&
+    MARKDOWN_HEADING_PATTERN.test(trimmed)
+  ) {
+    return true;
+  }
+  const listItemCount = countMarkdownListItems(lines);
+  if (
+    (listItemCount >= SUBSTANTIVE_LIST_MIN_ITEMS &&
+      weight >= SUBSTANTIVE_THREE_ITEM_LIST_MIN_WEIGHT) ||
+    (listItemCount >= 2 && weight >= SUBSTANTIVE_TWO_ITEM_LIST_MIN_WEIGHT)
+  ) {
+    return true;
+  }
+  return (
+    weight >= SUBSTANTIVE_MULTI_PARAGRAPH_MIN_WEIGHT &&
+    countTextParagraphs(trimmed) >= 2
+  );
+}
+
 function isAssistantResponseMessage(
   message: EventProjectionMessage | undefined,
-): boolean {
+): message is EventProjectionAssistantTextMessage {
   return (
     message?.kind === "assistant-text" && message.isLegacyUserMessage !== true
   );
@@ -187,6 +283,10 @@ function findVisibleResponseMessageIds(
   for (let index = 0; index < summaryMessages.length; index += 1) {
     const message = summaryMessages[index];
     if (!isAssistantResponseMessage(message)) {
+      continue;
+    }
+    if (isSubstantiveAssistantResponseText(message.text)) {
+      visibleIds.add(message.id);
       continue;
     }
     const nextMessage = nextVisibleTriggerMessage(

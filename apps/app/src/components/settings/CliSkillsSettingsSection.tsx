@@ -33,7 +33,7 @@ const cliSkillsI18n = createAppI18n(
       sectionTitle: "Skills",
       label: "bb CLI skills",
       connectedDesc:
-        "Install them into ~/.agents/skills and ~/.claude/skills so agents outside bb can use the bb CLI.",
+        "Install them into ~/.agents/skills and ~/.claude/skills so agents outside aina can use the bb CLI.",
       disconnectedDesc:
         "Connect a machine to install them into ~/.agents/skills and ~/.claude/skills.",
       installed: "Installed",

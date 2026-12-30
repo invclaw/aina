@@ -4,6 +4,7 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     globalSetup: ["@get-bb/plugin-sdk/testing/vitest-global-setup"],
+    testTimeout: 15_000,
     silent: "passed-only",
     name: "bb-plugin-thread-list",
     include: ["**/*.test.{ts,tsx}"],

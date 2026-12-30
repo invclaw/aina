@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
 import {
+  localCandidate,
+  judgeLocal,
+  judgeCandidate,
+} from "./lib/ci-shadow.mjs";
+import { parseCliArgs } from "./local-ci.mjs";
+import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -398,4 +404,241 @@ await test("non-resumable checks are never read from or written to receipts", as
   } finally {
     ws.cleanup();
   }
+});
+
+await test("shadow reuse requires a formal, current receipt, and cold or invalid inputs execute again", async (t) => {
+  const ws = workspace();
+  t.after(ws.cleanup);
+  const original = process.env.TURBO_FORCE;
+  t.after(() => {
+    if (original === undefined) delete process.env.TURBO_FORCE;
+    else process.env.TURBO_FORCE = original;
+  });
+  delete process.env.TURBO_FORCE;
+  const { store, target } = writePassingReceipt(ws.root);
+  const context = ctx(ws.root);
+  let calls = 0;
+  async function run({
+    args = [],
+    imageId = "sha256:image",
+    task = target,
+  } = {}) {
+    const opts = parseCliArgs(args);
+    const candidate = localCandidate(
+      context,
+      opts,
+      { checks: [task], unverified: [], skipped: [] },
+      [],
+    );
+    const execution = await executeChecks({
+      candidate,
+      checks: [task],
+      ctx: context,
+      receipts: store,
+      imageId,
+      reuse: opts.resume,
+      execute: async () => {
+        calls++;
+        writeFileSync(join(ws.root, "out/result.txt"), "verified\n");
+        return { status: "passed" };
+      },
+    });
+    return judgeLocal(candidate, execution).checks[0].state;
+  }
+  assert.equal(await run(), "unverified");
+  assert.equal(calls, 0);
+  assert.equal(
+    await run({ args: ["--no-resume", "--no-queue"] }),
+    "unverified",
+  );
+  assert.equal(await run(), "unverified");
+  assert.equal(await run({ args: ["--no-resume"] }), "executed-pass");
+  assert.equal(await run(), "trusted-reuse");
+  const saved = store.read(target.id);
+  store.write({ ...saved, shadowPolicy: "old" });
+  assert.equal(await run(), "unverified");
+  store.write(saved);
+  process.env.TURBO_FORCE = "true";
+  assert.equal(await run(), "executed-pass");
+  delete process.env.TURBO_FORCE;
+  for (const invalidate of [
+    () => {
+      context.treeSha = "d".repeat(40);
+    },
+    () => {
+      context.baseSha = "e".repeat(40);
+    },
+    () => writeFileSync(store.pathFor(target.id), "{"),
+    () => rmSync(join(ws.root, "out/result.txt")),
+    () => writeFileSync(join(ws.root, "out/result.txt"), "tampered"),
+  ]) {
+    invalidate();
+    assert.equal(await run(), "executed-pass");
+  }
+  assert.equal(await run({ imageId: "new" }), "executed-pass");
+  const task = check({
+    commands: [{ command: "node", args: ["stage.mjs", "--new"] }],
+    outputs: [],
+  });
+  assert.equal(await run({ task, imageId: "new" }), "executed-pass");
+  const receipt = store.read(target.id);
+  store.write({ ...receipt, createdAt: Date.now() - receipt.ttlMs - 1 });
+  assert.equal(await run({ task, imageId: "new" }), "executed-pass");
+});
+
+await test("native supplement receipts earn trusted-reuse in combined shadow only when clean, formal, current and not cold-forced", async (t) => {
+  const ws = workspace();
+  t.after(ws.cleanup);
+  const original = process.env.TURBO_FORCE;
+  t.after(() => {
+    if (original === undefined) delete process.env.TURBO_FORCE;
+    else process.env.TURBO_FORCE = original;
+  });
+  delete process.env.TURBO_FORCE;
+  const store = new ReceiptStore({
+    dir: join(ws.root, ".receipts"),
+    cwd: ws.root,
+  });
+  const dockerCtx = ctx(ws.root, { executionMode: "docker" });
+  const nativeCtx = ctx(ws.root, { executionMode: "native" });
+  const forkTask = check({ id: "fork-maintenance", outputs: [] });
+  const dockerTask = check({ id: "alpha", outputs: [], resumable: false });
+
+  const dockerCand = localCandidate(
+    dockerCtx,
+    parseCliArgs(["--docker"]),
+    {
+      checks: [dockerTask],
+      skipped: [],
+      unverified: [
+        { id: "fork-maintenance", reason: "native only" },
+        { id: "actions-cache-usage", reason: "API unavailable" },
+      ],
+    },
+    [],
+  );
+  const dockerExec = await executeChecks({
+    candidate: dockerCand,
+    checks: [dockerTask],
+    ctx: dockerCtx,
+    imageId: "sha256:image",
+    receipts: store,
+    execute: async () => ({ status: "passed" }),
+  });
+  const dockerReport = {
+    schemaVersion: 2,
+    ok: true,
+    outcome: "incomplete",
+    headSha: dockerCtx.headSha,
+    treeSha: dockerCtx.treeSha,
+    baseSha: dockerCtx.baseSha,
+    dirty: false,
+    stage: "fast",
+    forced: false,
+    platform: "linux",
+    environment: { mode: "docker", diagnostics: false },
+    results: dockerExec.results,
+    coverage: {
+      passed: ["alpha"],
+      skipped: [],
+      unverified: [
+        { id: "fork-maintenance", reason: "native only" },
+        { id: "actions-cache-usage", reason: "API unavailable" },
+      ],
+    },
+    shadow: judgeLocal(dockerCand, dockerExec),
+  };
+
+  async function runNative(args) {
+    const opts = parseCliArgs(args);
+    const candidate = localCandidate(
+      nativeCtx,
+      opts,
+      { checks: [forkTask], skipped: [], unverified: [] },
+      [],
+    );
+    const execution = await executeChecks({
+      candidate,
+      checks: [forkTask],
+      ctx: nativeCtx,
+      imageId: null,
+      receipts: store,
+      reuse: opts.resume,
+      execute: async () => ({ status: "passed", durationMs: 250 }),
+    });
+    return {
+      schemaVersion: 2,
+      ok: !execution.failed,
+      outcome: "incomplete",
+      headSha: nativeCtx.headSha,
+      treeSha: nativeCtx.treeSha,
+      baseSha: nativeCtx.baseSha,
+      dirty: false,
+      stage: "fast",
+      forced: process.env.TURBO_FORCE === "true",
+      platform: "linux",
+      environment: {
+        mode: "native",
+        diagnostics: !opts.nativeSupplement,
+        ...(opts.nativeSupplement ? { supplement: true } : {}),
+      },
+      results: execution.results,
+      coverage: {
+        passed: execution.results
+          .filter((entry) => entry.status === "passed")
+          .map((entry) => entry.id),
+        skipped: [],
+        unverified: [],
+      },
+      shadow: judgeLocal(candidate, execution),
+    };
+  }
+
+  const diagFirst = await runNative([
+    "--native-diagnostics",
+    "--only",
+    "fork-maintenance",
+  ]);
+  assert.equal(judgeCandidate(dockerReport, [diagFirst]).verdict, "unverified");
+  assert.equal(store.read("fork-maintenance").shadowPolicy, undefined);
+
+  const formalExec = await runNative(["--native-supplement"]);
+  assert.equal(
+    formalExec.shadow.checks[0].state,
+    "unverified",
+    "reusing a diagnostic receipt without shadowPolicy stays unverified",
+  );
+  assert.equal(
+    judgeCandidate(dockerReport, [formalExec]).verdict,
+    "unverified",
+  );
+
+  const freshFormal = await runNative(["--native-supplement", "--no-resume"]);
+  assert.equal(freshFormal.shadow.checks[0].state, "executed-pass");
+  assert.equal(store.read("fork-maintenance").shadowPolicy, "local-v1");
+  assert.equal(judgeCandidate(dockerReport, [freshFormal]).verdict, "passed");
+
+  const reusedFormal = await runNative(["--native-supplement"]);
+  assert.equal(reusedFormal.shadow.checks[0].state, "trusted-reuse");
+  const combinedReused = judgeCandidate(dockerReport, [reusedFormal]);
+  assert.equal(combinedReused.verdict, "passed");
+  assert.equal(
+    combinedReused.checks.find((item) => item.id === "fork-maintenance").state,
+    "trusted-reuse",
+  );
+
+  const expiredAt =
+    store.read("fork-maintenance").createdAt +
+    store.read("fork-maintenance").ttlMs +
+    1;
+  assert.equal(
+    judgeCandidate(dockerReport, [reusedFormal], { now: expiredAt }).verdict,
+    "unverified",
+  );
+
+  process.env.TURBO_FORCE = "true";
+  const coldFormal = await runNative(["--native-supplement"]);
+  assert.equal(coldFormal.results[0].reused, false);
+  assert.equal(coldFormal.shadow.checks[0].state, "executed-pass");
+  assert.equal(judgeCandidate(dockerReport, [coldFormal]).verdict, "passed");
 });

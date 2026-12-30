@@ -128,7 +128,7 @@ function assertOwnerRequest(context: RequestAccessReader): void {
       "Machine credentials cannot sign devices in or out",
     );
   }
-  throw new ApiError(401, "unauthenticated", "Sign in to this bb first");
+  throw new ApiError(401, "unauthenticated", "Sign in to this aina first");
 }
 
 function setAccessCookie(
@@ -163,11 +163,11 @@ export function changeRequireSignIn(
     throw new ApiError(
       403,
       "machine_access_management_forbidden",
-      "Machine credentials cannot change whether bb requires sign-in",
+      "Machine credentials cannot change whether aina requires sign-in",
     );
   }
   if (access.kind !== "owner") {
-    throw new ApiError(401, "unauthenticated", "Sign in to this bb first");
+    throw new ApiError(401, "unauthenticated", "Sign in to this aina first");
   }
   if (enabled && !getExperiments(deps.db).serverRoutes) {
     throw new ApiError(

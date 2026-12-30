@@ -35,7 +35,7 @@ const LAN_OFF = provider({
   routeKind: "local-network",
   availability: {
     status: "setup-required",
-    message: "Add it to let devices on this network reach bb",
+    message: "Add it to let devices on this network reach aina",
   },
 });
 const RELAY_UNPAIRED = provider({

@@ -224,6 +224,20 @@ function windowAround(
   );
 }
 
+function earliestPresentWindowIndex(
+  keys: ReadonlySet<string>,
+  indexByKey: ReadonlyMap<string, number>,
+): number | undefined {
+  let earliest: number | undefined;
+  for (const key of keys) {
+    const index = indexByKey.get(key);
+    if (index !== undefined && (earliest === undefined || index < earliest)) {
+      earliest = index;
+    }
+  }
+  return earliest;
+}
+
 function rangeWindowKeys(
   state: WindowState,
   itemKeys: readonly string[],
@@ -231,11 +245,15 @@ function rangeWindowKeys(
 ): ReadonlySet<string> {
   const range = state.range;
   if (range === null) return state.keys;
-  const start = indexByKey.get(range.first);
+  const start =
+    indexByKey.get(range.first) ??
+    earliestPresentWindowIndex(state.keys, indexByKey);
   const end = range.throughEnd
     ? itemKeys.length - 1
     : indexByKey.get(range.last);
-  if (start === undefined || end === undefined) return state.keys;
+  if (start === undefined || end === undefined || start > end) {
+    return state.keys;
+  }
   let keys: Set<string> | null = null;
   for (let index = start; index <= end; index += 1) {
     const key = itemKeys[index];

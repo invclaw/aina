@@ -141,6 +141,7 @@ import { ComposerSendMenu } from "./ComposerSendMenu";
 import { isImeComposing, isNonImeKey } from "@/lib/ime-keyboard";
 
 const PROMPTBOX_MIN_HEIGHT = 68;
+const DRAFT_SHRINK_DELAY_MS = 300;
 const DEFAULT_MENTION_TRIGGER = "@";
 const PROMPTBOX_SELECTION_REVEAL_MARGIN = 12;
 const COMPACT_PROMPT_ACTION_BUTTON_CLASS =
@@ -1357,14 +1358,26 @@ export function PromptBoxInternal({
     voiceCompletionPromiseRef.current = transition;
     return transition;
   }, []);
+  const fitDraft = compactWhen === "single-line";
+  const [draftExpanded, setDraftExpanded] = useState(false);
+  const submittedDraft = useRef(false);
+  const inlineChromeWidth = useRef(0);
+  const singleLine =
+    fitDraft &&
+    mentionRanges.length === 0 &&
+    !value.includes("\n") &&
+    !attachments.length &&
+    !pendingUploads?.length &&
+    !attachmentError &&
+    !isAttaching;
   const showCompactLayout =
-    compact?.when === "always" &&
+    (compact?.when === "always" || (singleLine && !draftExpanded)) &&
     (!showVoiceActionGroup ||
       (value.trim().length === 0 &&
         attachments.length === 0 &&
         !pendingUploads?.length));
   const effectivePlaceholder = showCompactLayout
-    ? compact.placeholder
+    ? (compactPlaceholder ?? placeholder)
     : placeholder;
   const composerKey = composer.key;
   const composerInputLocked = renderer.inputLocked;
@@ -2236,6 +2249,99 @@ export function PromptBoxInternal({
   ]);
 
   useLayoutEffect(() => {
+    const sent = submittedDraft.current && !value;
+    submittedDraft.current = false;
+    if (!fitDraft || sent) {
+      setDraftExpanded(false);
+      return;
+    }
+    if (!singleLine) {
+      setDraftExpanded(true);
+      return;
+    }
+    const form = formRef.current;
+    if (!form || !editor || editor.isDestroyed || showVoiceActionGroup) return;
+    const root = editor.view.dom;
+    const measure = () => {
+      if (!root.clientWidth || !form.clientWidth) return false;
+      if (showCompactLayout) {
+        inlineChromeWidth.current = form.clientWidth - root.clientWidth;
+      }
+      if (!value) return false;
+      if (root.childElementCount > 1 || root.querySelector("blockquote"))
+        return true;
+      if (showCompactLayout) return root.scrollWidth > root.clientWidth;
+      const range = document.createRange();
+      range.selectNodeContents(root.firstElementChild ?? root);
+      const bounds = range.getBoundingClientRect();
+      return (
+        bounds.height > parseFloat(getComputedStyle(root).lineHeight) ||
+        Math.round(bounds.width) > form.clientWidth - inlineChromeWidth.current
+      );
+    };
+    let timer: number | undefined;
+    const update = (expanded: boolean) => {
+      if (expanded) {
+        window.clearTimeout(timer);
+        timer = undefined;
+        setDraftExpanded(true);
+      } else if (draftExpanded && timer === undefined) {
+        timer = window.setTimeout(
+          () => setDraftExpanded(false),
+          DRAFT_SHRINK_DELAY_MS,
+        );
+      }
+    };
+    update(measure());
+    const stop = observeSharedResize([form, root], {
+      read: measure,
+      write: update,
+    });
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+    };
+  }, [
+    editor,
+    fitDraft,
+    draftExpanded,
+    showCompactLayout,
+    showVoiceActionGroup,
+    singleLine,
+    value,
+  ]);
+
+  useLayoutEffect(() => {
+    if (!fitDraft || showCompactLayout || !editor || editor.isDestroyed) return;
+    const root = editor.view.dom;
+    const content = root.closest<HTMLElement>(
+      "[data-promptbox-editor-content]",
+    );
+    if (!content) return;
+    let held = 0;
+    let timer: number | undefined;
+    const hold = (height: number) => {
+      held = height;
+      content.style.minHeight = `min(${height}px, 6lh)`;
+    };
+    const stop = observeSharedResize(root, {
+      read: (entry) =>
+        entry?.contentRect.height ?? root.getBoundingClientRect().height,
+      write: (height) => {
+        window.clearTimeout(timer);
+        if (height >= held) hold(height);
+        else
+          timer = window.setTimeout(() => hold(height), DRAFT_SHRINK_DELAY_MS);
+      },
+    });
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+      content.style.removeProperty("min-height");
+    };
+  }, [editor, fitDraft, showCompactLayout]);
+
+  useLayoutEffect(() => {
     scheduleRevealEditorSelection();
   }, [minHeight, scheduleRevealEditorSelection]);
 
@@ -2287,6 +2393,7 @@ export function PromptBoxInternal({
   }, [activeHistoryIndex, history, recalledHistoryDraft, resetHistorySession]);
 
   useLayoutEffect(() => {
+    if (compactWhen === "single-line") return;
     const fromHeight = lastObservedHeightRef.current;
     const formElement = formRef.current;
     if (fromHeight === null || !formElement) return;
@@ -2983,6 +3090,7 @@ export function PromptBoxInternal({
     voice !== undefined && voice.isSupported && !isSubmitting;
   const showVoiceAsPrimaryAction =
     isPointerCoarse &&
+    !fitDraft &&
     !isAttaching &&
     !hasSubmittableInput &&
     canStartVoiceInput;
@@ -3024,6 +3132,7 @@ export function PromptBoxInternal({
 
   const dispatchSubmit = useCallback(() => {
     if (editorRef.current) cancelPromptThreadLinkPaste(editorRef.current);
+    submittedDraft.current = true;
     onSubmit?.();
   }, [onSubmit]);
 
@@ -3100,6 +3209,7 @@ export function PromptBoxInternal({
   const submitModifierPrompt = useCallback(() => {
     if (!canModifierSubmit || !onModifierSubmit) return;
     if (editorRef.current) cancelPromptThreadLinkPaste(editorRef.current);
+    submittedDraft.current = true;
     onModifierSubmit();
   }, [canModifierSubmit, onModifierSubmit]);
 
@@ -3341,7 +3451,25 @@ export function PromptBoxInternal({
 
       if (!isSubmitKey) return false;
       event.preventDefault();
+      const keepFocus =
+        surface === "thread" &&
+        !isPointerCoarse &&
+        canPrimarySubmit &&
+        currentEditor?.view.dom === document.activeElement;
       submitPrompt();
+      if (keepFocus && currentEditor) {
+        requestAnimationFrame(() => {
+          if (
+            document.activeElement === document.body &&
+            editorRef.current === currentEditor &&
+            !currentEditor.isDestroyed &&
+            currentEditor.isEditable &&
+            isPromptEditorFocusable(currentEditor.view.dom)
+          ) {
+            currentEditor.view.focus();
+          }
+        });
+      }
       return true;
     },
     [
@@ -3349,6 +3477,7 @@ export function PromptBoxInternal({
       activeSuggestions,
       applyHistoryDraft,
       applyTrigger,
+      canPrimarySubmit,
       chooseSuggestion,
       dispatchAppCommandKey,
       handleComposerMenuKeyDown,
@@ -3362,6 +3491,7 @@ export function PromptBoxInternal({
       showTypeaheadMenu,
       submitModifierPrompt,
       submitPrompt,
+      surface,
       temporaryHistoryDraft,
     ],
   );
@@ -3382,12 +3512,28 @@ export function PromptBoxInternal({
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [cancelVoiceInput, showVoiceActionGroup, voice]);
 
+  const leadingControls = (
+    <>
+      <ComposerPlusMenuSlot
+        isAttaching={isAttaching}
+        actions={promptActions}
+        onAttach={
+          onAttachFiles ? () => attachmentInputRef.current?.click() : undefined
+        }
+        onAction={applyPromptAction}
+      />
+      {executionControls}
+    </>
+  );
+
   return (
     <form
       ref={formRef}
       data-promptbox=""
       data-promptbox-compact={showCompactLayout ? "" : undefined}
-      data-promptbox-collapsed={compact === undefined ? undefined : ""}
+      data-promptbox-collapsed={
+        compact === undefined || fitDraft ? undefined : ""
+      }
       data-promptbox-voice-active={showVoiceActionGroup ? "" : undefined}
       onSubmit={handleSubmit}
       onKeyDown={(event) => handleComposerMenuKeyDown(event.nativeEvent)}
@@ -3405,7 +3551,7 @@ export function PromptBoxInternal({
       }}
       className={cn(
         "group/promptbox relative w-full rounded-xl border border-border bg-background shadow-lift",
-        showCompactLayout && "overflow-hidden",
+        showCompactLayout && !composerMenuOpen && "overflow-hidden",
       )}
     >
       <input
@@ -3443,9 +3589,15 @@ export function PromptBoxInternal({
           className={cn(
             "min-h-0 overflow-hidden transition-opacity duration-[180ms] motion-reduce:transition-none",
             showCompactLayout && "relative flex h-12 items-center",
+            showCompactLayout && composerMenuOpen && "overflow-visible",
             showVoiceActionGroup && "pointer-events-none",
           )}
         >
+          {showCompactLayout && fitDraft && !showVoiceActionGroup ? (
+            <div className="flex shrink-0 items-center pl-2 max-md:pointer-coarse:pl-1">
+              {leadingControls}
+            </div>
+          ) : null}
           {showCompactLayout ? (
             <AttachmentPreview
               compact
@@ -3472,7 +3624,7 @@ export function PromptBoxInternal({
           >
             {!showCompactLayout ? (
               <>
-                <div data-promptbox-expanded-only="">
+                <div data-promptbox-expanded-only="" data-promptbox-shortcut="">
                   <AppCommandShortcutHint
                     shortcut={focusComposerShortcut}
                     className={cn(
@@ -3484,6 +3636,7 @@ export function PromptBoxInternal({
                 {onCollapse ? (
                   <div
                     data-promptbox-expanded-only=""
+                    data-promptbox-collapse=""
                     data-promptbox-standard-actions=""
                     inert={showVoiceActionGroup ? true : undefined}
                     className="absolute right-[13px] top-2 z-20 flex items-center"
@@ -3513,6 +3666,7 @@ export function PromptBoxInternal({
               editor={editor}
               scrollContainerRef={editorScrollContainerRef}
               inputLocked={composerInputLocked}
+              fitDraft={fitDraft}
               isCompactLayout={showCompactLayout}
               minHeight={minHeight}
               layout={surface === "new-thread" ? "root-compose" : "thread"}
@@ -3620,7 +3774,7 @@ export function PromptBoxInternal({
                   data-promptbox-expanded-only=""
                   data-promptbox-standard-actions=""
                   className={cn(
-                    "flex min-w-9 flex-1 flex-row items-center gap-1 transition-[opacity,transform] duration-[180ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+                    "flex min-w-9 flex-1 flex-row items-center transition-[opacity,transform] duration-[180ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
                     showVoiceActionGroup
                       ? "pointer-events-none translate-y-1 opacity-0"
                       : "translate-y-0 opacity-100",
@@ -3628,17 +3782,7 @@ export function PromptBoxInternal({
                   inert={showVoiceActionGroup ? true : undefined}
                   aria-live="polite"
                 >
-                  <ComposerPlusMenuSlot
-                    isAttaching={isAttaching}
-                    actions={promptActions}
-                    onAttach={
-                      onAttachFiles
-                        ? () => attachmentInputRef.current?.click()
-                        : undefined
-                    }
-                    onAction={applyPromptAction}
-                  />
-                  {executionControls}
+                  {leadingControls}
                 </div>
               ) : null}
               <div

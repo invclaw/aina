@@ -13,8 +13,8 @@ concurrency:
 
 jobs:
   scripts:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    runs-on: roka-ci
+    timeout-minutes: 10
     concurrency:
       group: pr-quick-checks-linux
       queue: max
@@ -29,11 +29,17 @@ jobs:
           package-manager-cache: false
       - name: Compare the PR merge tree with its base
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
+          BASE_SHA=$(node scripts/ci-comparison-base.mjs "" "$PR_HEAD_SHA")
+          if [[ -z "$BASE_SHA" ]]; then
+            echo "::error::Expected a merge commit for the current PR head"
+            exit 1
+          fi
           git update-ref "refs/remotes/origin/$GITHUB_BASE_REF" "$BASE_SHA"
           echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile" >> "$GITHUB_ENV"
+      - name: Check that every changed path is classified
+        run: node scripts/check-ci-mappings.mjs --base "origin/$GITHUB_BASE_REF" --head HEAD
       - name: Check versions, CI parity and repository rules
         run: >-
           node scripts/ci-check-runner.mjs --force
@@ -43,4 +49,5 @@ jobs:
           node --test --test-concurrency=1
           scripts/ci-checks.test.mjs
           scripts/ci-stage.test.mjs
+          scripts/ci-mappings.test.mjs
           scripts/resource-profile.test.mjs

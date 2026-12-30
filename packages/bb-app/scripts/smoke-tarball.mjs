@@ -945,6 +945,10 @@ async function smokeHelpCommands(binDir) {
     label: "bb cli help",
   });
   await runCommand({
+    ...createInstalledBinInvocation(binDir, "aina", ["--help"]),
+    label: "aina cli help",
+  });
+  await runCommand({
     ...createInstalledBinInvocation(binDir, "bb-server", ["--help"]),
     label: "bb-server help",
   });

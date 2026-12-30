@@ -59,7 +59,7 @@ vi.mock("./OnboardingFlow", async () => {
       }, []);
       return (
         <button type="button" onClick={() => onClose("devices")}>
-          Start using bb
+          Start using aina
         </button>
       );
     },
@@ -85,7 +85,7 @@ function settle(replies: Array<() => void> = []): Promise<void> {
 }
 
 function guideButton(): HTMLElement | null {
-  return screen.queryByRole("button", { name: "Start using bb" });
+  return screen.queryByRole("button", { name: "Start using aina" });
 }
 
 async function closeGuide(): Promise<void> {
@@ -185,7 +185,7 @@ describe("OnboardingGate completion against the settings cache", () => {
   it("keeps the guide closed when a config read from before the save lands while the save is in flight", async () => {
     const queryClient = createTestQueryClient();
     renderGate(queryClient);
-    await screen.findByText("Start using bb");
+    await screen.findByText("Start using aina");
     markSystemConfigStale(queryClient);
 
     await closeGuide();
@@ -212,7 +212,7 @@ describe("OnboardingGate completion against the settings cache", () => {
   it("shows the guide again when Settings clears the completion after a close in the same session", async () => {
     const queryClient = createTestQueryClient();
     renderGate(queryClient);
-    await screen.findByText("Start using bb");
+    await screen.findByText("Start using aina");
     await closeGuide();
     await settle(server.saveReplies);
     await settle(server.configReplies);
@@ -231,10 +231,10 @@ describe("OnboardingGate completion against the settings cache", () => {
     expect(guide.mounts).toBe(2);
   });
 
-  it("shows the guide again when its completion save fails, and Start using bb saves again", async () => {
+  it("shows the guide again when its completion save fails, and Start using aina saves again", async () => {
     const queryClient = createTestQueryClient();
     renderGate(queryClient);
-    await screen.findByText("Start using bb");
+    await screen.findByText("Start using aina");
     server.failSaves = true;
 
     await closeGuide();
@@ -261,7 +261,7 @@ describe("OnboardingGate completion against the settings cache", () => {
   it("records a failed completion save from the last step", async () => {
     const queryClient = createTestQueryClient();
     renderGate(queryClient);
-    await screen.findByText("Start using bb");
+    await screen.findByText("Start using aina");
     server.failSaves = true;
 
     await closeGuide();
@@ -290,7 +290,7 @@ describe("OnboardingGate completion against the settings cache", () => {
       }),
     );
     renderGate(queryClient);
-    await screen.findByText("Start using bb");
+    await screen.findByText("Start using aina");
 
     await closeGuide();
     expect(sdk.system.updateGeneralSettings).toHaveBeenCalledTimes(1);

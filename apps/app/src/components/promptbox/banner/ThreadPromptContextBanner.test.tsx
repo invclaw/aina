@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 
+import { getLocalePreference, setPreferredLocale } from "@/hooks/useAppLocale";
+import { settleLazyModules } from "@/test/lazy-modules";
+import { loadCoreLocaleBundle } from "@/lib/i18n/i18next";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -140,6 +143,60 @@ function parentLabels(): string[] {
 }
 
 describe("parent thread segment data", () => {
+  it("updates a fork's source label without changing its link", async () => {
+    const queryClient = new QueryClient();
+    seedRelatedThread(queryClient, {
+      threadId: "thr_1",
+      projectId: "proj_1",
+      related: {
+        id: "thr_original",
+        title: "Release notes",
+        relationship: "fork",
+      },
+    });
+    const original = getLocalePreference();
+    try {
+      setPreferredLocale("en");
+      render(
+        <MemoryRouter>
+          <Banner
+            queryClient={queryClient}
+            gitSection={null}
+            gitSectionPending={false}
+            archivedSection={null}
+            environmentGoneSection={null}
+            childThreadsSection={null}
+            expandedSection={null}
+            onToggleSection={noop}
+          />
+        </MemoryRouter>,
+      );
+      const link = await screen.findByRole("link", { name: "Release notes" });
+      expect(link.getAttribute("href")).toContain("thr_original");
+      expect(screen.getByTitle("Forked from Release notes").textContent).toBe(
+        "Forked from Release notes",
+      );
+      for (const [locale, label] of [
+        ["zh-CN", "复刻自 Release notes"],
+        ["zh-TW", "分支自 Release notes"],
+      ] as const) {
+        act(() => {
+          setPreferredLocale(locale);
+        });
+        await settleLazyModules(loadCoreLocaleBundle(locale));
+        const banner = screen.getByTitle(label);
+        expect(banner.textContent).toBe(label);
+        expect(banner.querySelector("a")?.getAttribute("href")).toBe(
+          link.getAttribute("href"),
+        );
+      }
+    } finally {
+      act(() => {
+        setPreferredLocale(original);
+      });
+    }
+  });
+
   it("shows nothing while a parent the sidebar lacks loads, and hides it once it reads as archived", async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },

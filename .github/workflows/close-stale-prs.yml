@@ -16,7 +16,7 @@ concurrency:
 jobs:
   cleanup:
     if: github.repository == 'get-bb/bb'
-    runs-on: ubuntu-latest
+    runs-on: roka-ci
     timeout-minutes: 15
     steps:
       - name: Close pull requests open for more than fourteen days

@@ -248,7 +248,7 @@ describe("bb command on PATH", () => {
 
     await expect(fixture.service.install()).rejects.toMatchObject({
       body: {
-        message: `The bb command launcher at ${fixture.launcherPath} is missing. Restart bb, then try again.`,
+        message: `The bb command launcher at ${fixture.launcherPath} is missing. Restart aina, then try again.`,
       },
     });
     expect(existsSync(join(fixture.localBin, "bb"))).toBe(false);

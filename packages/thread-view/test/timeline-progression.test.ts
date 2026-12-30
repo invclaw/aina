@@ -65,6 +65,7 @@ function assistantRow(text: string): TimelineConversationRow {
     ...conversationBase(`assistant-${text.slice(0, 8)}`),
     kind: "conversation",
     role: "assistant",
+    phase: "final",
     text,
     attachments: null,
     turnRequest: null,

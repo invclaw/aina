@@ -1,16 +1,16 @@
 {
   "name": "bb-plugin-bb--mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "Control bb from ChatGPT, Claude and other MCP clients.",
+  "description": "Control aina from ChatGPT, Claude and other MCP clients.",
   "engines": {
     "bb": ">=0.0",
     "bbPluginSdk": ">=0.6.161"
   },
   "bb": {
     "name": "MCP server",
-    "description": "Control bb from ChatGPT, Claude and other MCP clients.",
+    "description": "Control aina from ChatGPT, Claude and other MCP clients.",
     "branding": {
       "icon": "Cloud"
     },
@@ -43,7 +43,7 @@
     "@types/node": "^22.20.5",
     "better-sqlite3": "13.0.3",
     "cron-parser": "^5.10.7",
-    "hono": "4.13.23",
+    "hono": "4.13.28",
     "tsrs": "0.18.0-ts7.1.0-dev.20260929",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vite": "^8.4.1",

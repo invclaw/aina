@@ -20,7 +20,7 @@ import {
   stripModelBrandPrefix,
   type ProviderPickerOption,
 } from "./model-brand-prefix";
-import { createProviderProfileTintStyle } from "./provider-profile-tabs";
+import { ProfileIcon } from "./ProfileIcon";
 import { ProviderTabStrip } from "./ProviderTabStrip";
 import { Button } from "@bb/shared-ui/button";
 import { ActivityMotion } from "@bb/shared-ui/activity-motion";
@@ -48,6 +48,7 @@ import {
   reasoningLevelLabel,
 } from "@/lib/reasoning-labels";
 import { createAppI18n } from "@/lib/i18n/create-namespace";
+import { MonochromeProviderIconScope } from "@/lib/provider-icon-color-preference";
 import { useIsCompactViewport } from "@bb/shared-ui/hooks/use-compact-viewport";
 import {
   OPTION_BASE_CLASS_NAME,
@@ -1030,8 +1031,18 @@ export function ModelReasoningPicker({
     el?.scrollIntoView({ block: "nearest" });
   }, [highlightedIndex, navId]);
 
-  const TriggerIcon =
-    hasSelectedModel || modelIsLoading ? ProviderIcon : undefined;
+  const renderProviderIcon = (size: string) =>
+    ProviderIcon ? (
+      <ProfileIcon badge={selectedProvider?.profileBadge}>
+        <MonochromeProviderIconScope>
+          <ProviderIcon className={size} />
+        </MonochromeProviderIconScope>
+      </ProfileIcon>
+    ) : null;
+  const triggerIcon =
+    hasSelectedModel || modelIsLoading
+      ? renderProviderIcon("size-4 shrink-0")
+      : null;
   const triggerTitleModelLabel = showLoadingTrigger
     ? t("loadingModelsTrigger")
     : selectedModelLoadFailed
@@ -1056,6 +1067,7 @@ export function ModelReasoningPicker({
   const trigger = (
     <Button
       ref={triggerRef}
+      data-model-picker-trigger=""
       type="button"
       variant="ghost"
       size="sm"
@@ -1078,12 +1090,18 @@ export function ModelReasoningPicker({
         className,
       )}
     >
+      <span title={triggerTitle} data-model-picker-icon="" className="hidden">
+        {renderProviderIcon("!size-3.5 max-md:pointer-coarse:!size-4") ?? (
+          <Icon
+            name="MessageSquare"
+            className="!size-3.5 max-md:pointer-coarse:!size-4"
+          />
+        )}
+      </span>
       <span className={OPTION_TRIGGER_CONTENT_CLASS_NAME} title={triggerTitle}>
         {showLoadingTrigger ? (
           <>
-            {TriggerIcon ? (
-              <TriggerIcon className="size-4 shrink-0" />
-            ) : (
+            {triggerIcon ?? (
               <ActivityMotion
                 motion="spin"
                 icon="Spinner"
@@ -1105,13 +1123,16 @@ export function ModelReasoningPicker({
             />
           </>
         ) : selectedServiceTierOption ? (
-          <Icon
-            name={selectedServiceTierOption.icon ?? "Zap"}
-            className="size-3.5 shrink-0 fill-current text-subtle-foreground"
-          />
-        ) : TriggerIcon ? (
-          <TriggerIcon className="size-4 shrink-0" />
-        ) : null}
+          <>
+            {selectedProvider?.profileBadge && triggerIcon}
+            <Icon
+              name={selectedServiceTierOption.icon ?? "Zap"}
+              className="size-3.5 shrink-0 fill-current text-subtle-foreground"
+            />
+          </>
+        ) : (
+          triggerIcon
+        )}
         {showLoadingTrigger ? null : (
           <>
             <span
@@ -1212,9 +1233,6 @@ export function ModelReasoningPicker({
                 TabIcon === undefined &&
                 provider.pluginId !== undefined &&
                 (providerPluginCounts.get(provider.pluginId) ?? 0) > 1;
-              const profileTintStyle = createProviderProfileTintStyle(
-                provider.profileHue,
-              );
               const isActive = provider.value === activeProviderId;
               const isHandoffSource =
                 handoffMode &&
@@ -1242,6 +1260,7 @@ export function ModelReasoningPicker({
                     "flex shrink-0 items-center justify-center border-b-2 focus-visible:outline-none",
                     LIST_HOVER_TRANSITION,
                     COARSE_POINTER_PROVIDER_TAB_SIZE_CLASS,
+                    provider.profileBadge && "min-w-7",
                     showLabel && "w-auto min-w-max gap-1.5 px-1.5",
                     isActive
                       ? "border-foreground text-foreground"
@@ -1250,20 +1269,11 @@ export function ModelReasoningPicker({
                 >
                   <span className="contents" title={tabName}>
                     {TabIcon ? (
-                      <span
-                        data-provider-profile-hue={
-                          provider.profileHue === undefined
-                            ? undefined
-                            : String(provider.profileHue)
-                        }
-                        className={cn(
-                          "inline-flex min-h-0 min-w-0 shrink-0 items-center justify-center",
-                          profileTintStyle !== undefined && "bb-tint",
-                        )}
-                        style={profileTintStyle}
-                      >
-                        <TabIcon className={COARSE_POINTER_ICON_SIZE_CLASS} />
-                      </span>
+                      <ProfileIcon badge={provider.profileBadge}>
+                        <MonochromeProviderIconScope>
+                          <TabIcon className={COARSE_POINTER_ICON_SIZE_CLASS} />
+                        </MonochromeProviderIconScope>
+                      </ProfileIcon>
                     ) : showLabel ? null : (
                       <span
                         className={cn(

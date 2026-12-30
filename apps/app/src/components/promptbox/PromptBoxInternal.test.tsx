@@ -59,6 +59,7 @@ import { ComposerTestProviders } from "@/test/fixtures/composer-test-providers";
 import { ThreadTitleMentionResourcesProvider } from "@/components/thread/ThreadTitleMentions";
 import { ThreadContextWindowIndicator } from "@/components/thread/timeline/ThreadContextWindowIndicator";
 import {
+  CREATE_PLUGIN_PROMPT,
   appendQuoteToDraftText,
   emptyPromptDraftState,
   promptInputToDraft,
@@ -3215,6 +3216,132 @@ describe("ComposerBox attachment previews", () => {
 });
 
 describe("ComposerBox compact layout", () => {
+  it("opens the file picker from an empty compact draft", async () => {
+    const { promptBoxRef } = renderPromptBox("", {
+      onAttachFiles: async () => [],
+      props: { compact: { when: "single-line", placeholder: "Follow up" } },
+    });
+    await focusPromptEnd(promptBoxRef);
+    const input =
+      document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error("Missing file picker");
+    const open = vi.fn();
+    input.addEventListener("click", open);
+    await selectPromptAction("Attach files");
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it.each<PromptTextMention["resource"]>([
+    { kind: "thread", threadId: "thr_review", label: "Review" },
+    {
+      kind: "path",
+      source: "workspace",
+      entryKind: "file",
+      path: "app.ts",
+      label: "app.ts",
+    },
+  ])("expands for a $kind mention until it is removed", async (resource) => {
+    const token = serializedTextForPromptMentionResource(resource);
+    const { changes } = renderPromptBox(token + " review", {
+      initialMentionRanges: [{ start: 0, end: token.length, resource }],
+      props: { compact: { when: "single-line", placeholder: "Follow up" } },
+    });
+    const element = getPromptEditorElement() as TiptapEditorHTMLElement;
+    await waitFor(() => expect(element.textContent).toContain(resource.label));
+    expect(element.closest("[data-promptbox-compact]")).toBeNull();
+
+    const editor = element.editor;
+    if (!editor) throw new Error("Editor was not mounted");
+    act(() => {
+      editor.commands.deleteRange({ from: 1, to: 3 });
+    });
+    await waitFor(() =>
+      expect(element.closest("[data-promptbox-compact]")).not.toBeNull(),
+    );
+    expect(latestChange(changes)).toEqual({ value: "review", mentions: [] });
+  });
+
+  it("keeps a focused single line compact, expands for a newline and shrinks on deletion", async () => {
+    const props = createPromptBoxProps({
+      compact: { when: "single-line", placeholder: "Follow up" },
+      executionControls: <button type="button">Choose model</button>,
+    });
+    const box = (value: string) => (
+      <ControlledComposerBox {...props} value={value} />
+    );
+    const view = render(box("hello"));
+    const editor = getPromptEditorElement();
+    act(() => editor.focus());
+    expect(screen.getByText("Choose model")).toBeTruthy();
+    expect(editor.closest("[data-promptbox-compact]")).not.toBeNull();
+    view.rerender(box("hello\nworld"));
+    await waitFor(() =>
+      expect(editor.closest("[data-promptbox-compact]")).toBeNull(),
+    );
+    expect(getPromptEditorElement()).toBe(editor);
+    expect(screen.getByText("Choose model")).toBeTruthy();
+    view.rerender(box("hello"));
+    await waitFor(() =>
+      expect(editor.closest("[data-promptbox-compact]")).not.toBeNull(),
+    );
+    expect(getPromptEditorElement()).toBe(editor);
+  });
+
+  it("keeps the expanded editor through a dictation rewrite and shrinks only after a stable deletion", () => {
+    vi.useFakeTimers();
+    try {
+      const props = createPromptBoxProps({
+        compact: { when: "single-line", placeholder: "Follow up" },
+      });
+      const box = (value: string) => (
+        <ControlledComposerBox {...props} value={value} />
+      );
+      const view = render(box("first\nsecond"));
+      const editor = getPromptEditorElement();
+      act(() => editor.focus());
+      const compact = () => editor.closest("[data-promptbox-compact]");
+      view.rerender(box(""));
+      act(() => {
+        vi.advanceTimersByTime(34);
+      });
+      expect(editor.textContent).toBe("");
+      expect(compact()).toBeNull();
+      view.rerender(box("corrected\ntext"));
+      act(() => {
+        vi.advanceTimersByTime(350);
+      });
+      expect(compact()).toBeNull();
+      expect(document.activeElement).toBe(editor);
+      view.rerender(box("short"));
+      act(() => {
+        vi.advanceTimersByTime(299);
+      });
+      expect(compact()).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(compact()).not.toBeNull();
+      expect(editor.textContent).toBe("short");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("returns to compact immediately when sending clears the draft", () => {
+    const props = createPromptBoxProps({
+      compact: { when: "single-line", placeholder: "Follow up" },
+    });
+    const view = render(
+      <ControlledComposerBox {...props} value={"first\nsecond"} />,
+    );
+    const editor = getPromptEditorElement();
+    fireEvent.keyDown(editor, { key: "Enter" });
+    expect(props.onSubmit).toHaveBeenCalledOnce();
+    expect(editor.closest("[data-promptbox-compact]")).toBeNull();
+    view.rerender(<ControlledComposerBox {...props} value="" />);
+    expect(editor.closest("[data-promptbox-compact]")).not.toBeNull();
+  });
+
   it("uses voice as the primary action for an empty coarse-pointer prompt", () => {
     const restoreMatchMedia = mockPointerCoarse(true);
     try {
@@ -3688,6 +3815,41 @@ describe("ComposerBox compact layout", () => {
       });
       fireEvent.click(submit, { detail: 1 });
       expect(onSubmit).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["page", "other control"])(
+    "handles focus landing on the %s during an Enter submit",
+    async (target) => {
+      const onSubmit = vi.fn(() => {
+        if (target === "page") getPromptEditorElement().blur();
+        else screen.getByRole("searchbox").focus();
+      });
+      render(
+        <>
+          <input type="search" />
+          <ControlledComposerBox
+            {...createPromptBoxProps({
+              value: "Send this follow-up",
+              compact: { when: "single-line", placeholder: "Follow up" },
+              onSubmit,
+            })}
+          />
+        </>,
+      );
+      await waitForPromptFocus();
+      const editor = getPromptEditorElement();
+      fireEvent.keyDown(editor, { key: "Enter" });
+      expect(onSubmit).toHaveBeenCalledOnce();
+      await act(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          ),
+      );
+      expect(document.activeElement).toBe(
+        target === "page" ? editor : screen.getByRole("searchbox"),
+      );
     },
   );
 
@@ -5434,13 +5596,25 @@ describe("ComposerBox prompt actions", () => {
 
     await selectPromptAction("Plugin");
     await waitFor(() =>
-      expect(latestValue(changes)).toBe("Create a new bb plugin that wraps CI"),
+      expect(latestValue(changes)).toBe(
+        "Create a new aina plugin that wraps CI",
+      ),
     );
     expect(latestChange(changes)?.mentions).toEqual([]);
 
     await selectPromptAction("Plugin");
 
-    expect(latestValue(changes)).toBe("Create a new bb plugin that wraps CI");
+    expect(latestValue(changes)).toBe("Create a new aina plugin that wraps CI");
+  });
+
+  it("does not repeat the plugin prompt in a draft seeded by the app", async () => {
+    const seeded = `${CREATE_PLUGIN_PROMPT}wraps CI`;
+    const { promptBoxRef } = renderPromptBox(seeded);
+
+    await focusPromptEnd(promptBoxRef);
+    await selectPromptAction("Plugin");
+
+    expect(getPromptEditorElement().textContent).toBe(seeded);
   });
 
   it("pastes prompt action command tokens as plan and goal pills", async () => {

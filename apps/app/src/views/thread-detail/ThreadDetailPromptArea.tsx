@@ -260,7 +260,6 @@ interface InlineDraftComposerOptions {
   textEffects: FollowUpPromptBoxProps["textEffects"];
   threadRuntimeDisplayStatus: FollowUpComposerProps["threadRuntimeDisplayStatus"];
   typeahead: FollowUpPromptBoxProps["typeahead"];
-  collapseResetKey: string;
 }
 
 function buildInlineDraftComposer(options: InlineDraftComposerOptions) {
@@ -302,7 +301,6 @@ function buildInlineDraftComposer(options: InlineDraftComposerOptions) {
       permissionReadOnly={options.permissionReadOnly}
       typeahead={options.typeahead}
       promptActions={options.promptActions}
-      collapseResetKey={options.collapseResetKey}
       preferExpanded
       focusEndKey={`${options.focusSessionKey}:${options.editFocusNonce}`}
       isPrimaryComposer={false}
@@ -742,7 +740,6 @@ export function ThreadDetailPromptArea({
   const [handoffSourceSelection, setHandoffSourceSelection] = useState<{
     threadId: string;
     execution: ModelReasoningPickerHandoffSelection;
-    serviceTier: ServiceTier | undefined;
     permissionMode: PermissionMode;
     overriddenFallbackIdentity: string | null;
   } | null>(null);
@@ -811,12 +808,12 @@ export function ThreadDetailPromptArea({
     environmentId: thread.environmentId ?? undefined,
     environmentHostId,
     scope: "component-local",
-    resetKey: thread.id,
+    threadId: thread.id,
     sessionOptionSelections: liveSessionOptionSelections,
     initialProviderId: thread.providerId,
     initialModel:
       modelFallback?.fallbackModel ?? defaultExecutionOptions?.model,
-    initialServiceTier: defaultExecutionOptions?.serviceTier,
+    initialServiceTier: verifiedDefaultExecutionOptions?.serviceTier,
     initialReasoningLevel: defaultExecutionOptions?.reasoningLevel,
     initialPermissionMode: defaultExecutionOptions?.permissionMode,
     initialEnvironmentSelectionValue: thread.environmentId ?? undefined,
@@ -893,7 +890,6 @@ export function ThreadDetailPromptArea({
                 model: effectiveSelectedModel,
                 reasoningLevel,
               },
-              serviceTier,
               permissionMode,
               overriddenFallbackIdentity,
             },
@@ -914,7 +910,6 @@ export function ThreadDetailPromptArea({
       permissionMode,
       promptDraft,
       reasoningLevel,
-      serviceTier,
       thread.id,
       thread.providerId,
     ],
@@ -922,7 +917,6 @@ export function ThreadDetailPromptArea({
   const exitHandoff = useCallback(() => {
     if (handoffSourceSelection?.threadId !== thread.id) return;
     setProviderModelReasoning(handoffSourceSelection.execution);
-    setServiceTier(handoffSourceSelection.serviceTier);
     setPermissionMode(handoffSourceSelection.permissionMode);
     setOverriddenFallbackIdentity(
       handoffSourceSelection.overriddenFallbackIdentity,
@@ -941,7 +935,6 @@ export function ThreadDetailPromptArea({
     promptDraft,
     setPermissionMode,
     setProviderModelReasoning,
-    setServiceTier,
     thread.id,
   ]);
   const handleProviderChange = useCallback(
@@ -1000,7 +993,6 @@ export function ThreadDetailPromptArea({
   const restoreHandoffSourceSelection = useEffectEvent(
     (selection: NonNullable<typeof handoffSourceSelection>) => {
       setProviderModelReasoning(selection.execution);
-      setServiceTier(selection.serviceTier);
       setPermissionMode(selection.permissionMode);
     },
   );
@@ -2089,7 +2081,6 @@ export function ThreadDetailPromptArea({
         textEffects: queuedComposerTextEffects,
         threadRuntimeDisplayStatus: runtimeDisplayStatus,
         typeahead: inlineTypeaheadConfig,
-        collapseResetKey: `queued-message:${queuedMessageId}`,
       }),
     };
     return inlineEditor;
@@ -2234,7 +2225,6 @@ export function ThreadDetailPromptArea({
           textEffects: sentMessageComposerTextEffects,
           threadRuntimeDisplayStatus: runtimeDisplayStatus,
           typeahead: inlineTypeaheadConfig,
-          collapseResetKey: `sent-message:${operationId}`,
         })}
       </InlineMessageEditorFrame>,
       hostElement,
@@ -2496,7 +2486,6 @@ export function ThreadDetailPromptArea({
       voiceDraft={promptDraft}
       pluginComposerScope={normalPluginComposerHost.scope}
       textEffects={promptTextEffects}
-      collapseResetKey={thread.id}
       focusEndKey={bottomFocusEndKey}
       environmentSummary={environmentSummary}
       compactEnvironmentSummary={compactEnvironmentSummary}

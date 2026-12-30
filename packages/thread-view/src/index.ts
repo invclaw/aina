@@ -12,6 +12,16 @@ export {
   findActiveLatestBundleId,
   findTimelineFrontierRow,
 } from "./timeline-row-title.js";
+export {
+  EN_TIMELINE_TEXT,
+  formatTimelineDuration,
+  timelineStatusText,
+  timelineSummaryStatusText,
+} from "./timeline-text.js";
+export type {
+  TimelineTextKey,
+  TimelineTextTranslate,
+} from "./timeline-text.js";
 export { hasTimelineExplorationIntent } from "./timeline-activity-intents.js";
 export {
   activityIntentTitleGlyph,

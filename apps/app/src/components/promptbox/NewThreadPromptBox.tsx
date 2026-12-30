@@ -18,7 +18,11 @@ import type { ComposerView } from "@get-bb/plugin-sdk";
 import type { ComposerSubmitExtras } from "@get-bb/plugin-sdk/internal/composer-handle";
 import type { ComposerTextEffectSource } from "@/lib/composer-text-effects";
 import { ComposerBannersSlot } from "@/components/plugin/PluginComposerBanners";
-import { PROMPT_STACK_TRACK_CLASS } from "@/components/promptbox/banner/PromptStackCard";
+import {
+  PromptStackCard,
+  PROMPT_STACK_TRACK_CLASS,
+  PROMPT_STACK_INLAY_INSET_CLASS,
+} from "@/components/promptbox/banner/PromptStackCard";
 import {
   composerScopeIdentity,
   type ComposerDraftStore,
@@ -126,6 +130,7 @@ export interface NewThreadModeConfig {
 
 interface NewThreadPromptBoxUIProps {
   id?: string;
+  fitDraft?: boolean;
 
   draft: ComposerDraftStore;
   onSubmit: (extras?: ComposerSubmitExtras) => void | Promise<void>;
@@ -175,6 +180,7 @@ function getNewThreadPromptPlaceholder(
 
 export const NewThreadPromptBoxUI = memo(function NewThreadPromptBoxUI({
   id,
+  fitDraft,
   draft,
   onSubmit,
   focusRequest,
@@ -230,6 +236,8 @@ export const NewThreadPromptBoxUI = memo(function NewThreadPromptBoxUI({
       controller={controller}
       defaultRenderer={
         <DefaultNewThreadComposer
+          fitDraft={fitDraft}
+          layout={composerLayout}
           id={id}
           draft={draft}
           onSubmit={onSubmit}
@@ -262,6 +270,7 @@ interface DefaultNewThreadComposerProps extends Omit<
   "pluginComposerHost"
 > {
   promptBoxRef: RefObject<PromptBoxHandle | null>;
+  layout: ComposerView["layout"];
   voice: ReturnType<typeof usePromptVoice>;
   onComposerLayoutChange: (layout: ComposerView["layout"]) => void;
   onFocusCommand: () => void;
@@ -269,6 +278,7 @@ interface DefaultNewThreadComposerProps extends Omit<
 
 const DefaultNewThreadComposer = memo(function DefaultNewThreadComposer({
   id,
+  fitDraft,
   draft,
   onSubmit,
   promptBoxRef,
@@ -287,6 +297,7 @@ const DefaultNewThreadComposer = memo(function DefaultNewThreadComposer({
   project,
   execution,
   voice,
+  layout,
   onComposerLayoutChange,
   onFocusCommand,
 }: DefaultNewThreadComposerProps) {
@@ -319,6 +330,16 @@ const DefaultNewThreadComposer = memo(function DefaultNewThreadComposer({
       >
         <ComposerBannersSlot ownerPlacement="before">
           {modeConfig.banner}
+          {fitDraft && project ? (
+            <PromptStackCard
+              className={`${PROMPT_STACK_INLAY_INSET_CLASS} max-md:pointer-coarse:py-0.5`}
+            >
+              <ProjectSelector
+                {...project}
+                className="px-2 max-md:pointer-coarse:min-h-11"
+              />
+            </PromptStackCard>
+          ) : null}
         </ComposerBannersSlot>
       </div>
       <ComposerBox
@@ -343,29 +364,19 @@ const DefaultNewThreadComposer = memo(function DefaultNewThreadComposer({
         autoFocus={autoFocus}
         onFocusCommand={onFocusCommand}
         surface="new-thread"
-        minHeight={NEW_THREAD_PROMPT_BOX_MIN_HEIGHT}
+        minHeight={fitDraft ? 0 : NEW_THREAD_PROMPT_BOX_MIN_HEIGHT}
+        compact={fitDraft ? { when: "single-line", placeholder } : undefined}
         placeholder={placeholder}
         executionControls={<ExecutionControls {...execution} />}
       />
       <div
         data-new-thread-footer=""
+        hidden={fitDraft && layout === "compact"}
         className="mt-1 flex select-none items-center justify-between gap-2 px-3.5 max-md:mt-0 max-md:flex-wrap max-md:gap-1 max-md:px-1"
       >
         <div className="flex min-w-0 flex-1 items-center gap-1 max-md:min-w-[min(100%,11.5rem)]">
-          {project ? (
-            <ProjectSelector
-              projects={project.projects}
-              value={project.value}
-              onChange={project.onChange}
-              allowNoProject={project.allowNoProject ?? false}
-              noProjectLabel={project.noProjectLabel}
-              noProjectIcon={project.noProjectIcon}
-              createProject={project.createProject}
-              disabled={project.disabled}
-              isLoading={project.isLoading}
-              showChevronWhenDisabled={project.showChevronWhenDisabled}
-              className="shrink-0"
-            />
+          {!fitDraft && project ? (
+            <ProjectSelector {...project} className="shrink-0" />
           ) : null}
           {modeConfig.environment.hidden === true ? null : (
             <EnvironmentSlot

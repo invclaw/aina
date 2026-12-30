@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { FeatureFlags } from "@bb/domain";
 import type { AppInstallKind, AppSourceOrigin } from "./app-install.js";
 import type { AppSurface } from "./app-surface.js";
@@ -257,4 +259,11 @@ export function loadServerConfig(
   });
 
   return config;
+}
+
+export function resolveAppStaticDir(
+  serverModuleUrl: string,
+): string | undefined {
+  const dir = fileURLToPath(new URL("../../app/dist", serverModuleUrl));
+  return existsSync(dir) ? dir : undefined;
 }

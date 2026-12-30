@@ -37,6 +37,7 @@ import { appToast } from "@/components/ui/app-toast";
 import { makePluginShellSummary } from "@/test/fixtures/plugins";
 import { makeSystemConfig } from "@/test/fixtures/system-config";
 import { buildUpdateInventoryPlugins } from "@/hooks/useUpdateInventory";
+import { setPreferredLocale } from "@/hooks/useAppLocale";
 import { sdk } from "@/lib/sdk";
 import { useDesktopUpdateInfo } from "@/hooks/useDesktopUpdateInfo";
 import {
@@ -76,6 +77,7 @@ vi.mock("@/lib/sdk", async () => {
         acknowledgeAppUpdate: vi.fn(),
         appUpdate: vi.fn(),
         applyAppUpdate: vi.fn(),
+        updateGeneralSettings: vi.fn(),
         experimental_cancelScheduledAppUpdate: vi.fn(),
         experimental_setAppUpdateAuto: vi.fn(),
         version: vi.fn(),
@@ -426,7 +428,7 @@ describe("UpdatesSettingsSection", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     ).toBeDefined();
     expect(screen.queryByText(/updating shortly/i)).toBeNull();
@@ -481,13 +483,13 @@ describe("UpdatesSettingsSection", () => {
 
     function releaseNotesButton(version: string): HTMLElement {
       return screen.getByRole("button", {
-        name: `Changelog for bb ${version}`,
+        name: `Changelog for aina ${version}`,
       });
     }
 
     function releaseNotesPanel(version: string): HTMLElement | null {
       return screen.queryByRole("region", {
-        name: `bb ${version} changelog`,
+        name: `aina ${version} changelog`,
       });
     }
 
@@ -514,7 +516,7 @@ describe("UpdatesSettingsSection", () => {
       const panel = within(releaseNotesPanel(version)!);
       expect(panel.getByText("New Linux adapters")).toBeDefined();
       expect(panel.getByRole("link").getAttribute("href")).toBe(
-        "https://github.com/invclaw/bb/releases/tag/" + tag,
+        "https://github.com/invclaw/aina/releases/tag/" + tag,
       );
     });
 
@@ -539,7 +541,7 @@ describe("UpdatesSettingsSection", () => {
 
       const panel = releaseNotesPanel(nightly)!;
       expect(
-        within(panel).getByText("bb 0.48.0 · October 28, 2026"),
+        within(panel).getByText("aina 0.48.0 · October 28, 2026"),
       ).toBeDefined();
       expect(
         within(panel).getByText("This build includes changes since 0.48.0"),
@@ -614,7 +616,7 @@ The published lede.
         await within(panel).findByRole("heading", { name: "A tiny release" }),
       ).toBeDefined();
       expect(
-        within(panel).getByText("bb 0.0.5 · January 2, 2026"),
+        within(panel).getByText("aina 0.0.5 · January 2, 2026"),
       ).toBeDefined();
       expect(within(panel).getByText("A tiny lede.")).toBeDefined();
     });
@@ -857,7 +859,7 @@ The published lede.
     );
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByText("homelab")).toBeDefined();
-    expect(within(row as HTMLElement).getByText("Updating bb")).toBeDefined();
+    expect(within(row as HTMLElement).getByText("Updating aina")).toBeDefined();
     expect(
       row?.querySelector('[data-update-state="in-progress"]'),
     ).not.toBeNull();
@@ -1503,6 +1505,46 @@ The published lede.
     });
   });
 
+  it("updates provider profiles that share an executable once", () => {
+    useDesktopUpdateInfoMock.mockReturnValue({
+      desktopApi: null,
+      desktopInfo: null,
+      isDesktop: false,
+    });
+    const laptop = makeHost({ id: "host_1", name: "laptop" });
+    const codex = makeUpdateIssue({ provider: "codex" });
+    const work: ProviderCliActionableIssue = {
+      ...codex,
+      provider: "codex-work",
+      status: { ...codex.status, displayName: "Codex · Work" },
+      fingerprint: "codex-work:outdated",
+    };
+    const machine = makeMachine({ host: laptop, issues: [codex, work] });
+    useUpdateInventoryMock.mockReturnValue(
+      makeInventory({
+        machines: [
+          {
+            ...machine,
+            providerStatus: {
+              ...machine.providerStatus,
+              "codex-work": work.status,
+            },
+          },
+        ],
+        actionableCount: 2,
+        hasAttention: true,
+      }),
+    );
+
+    renderSection();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Update all 1 CLI tool" }),
+    );
+    expect(startInstallMock.mock.calls).toEqual([
+      [{ hostId: "host_1", issue: codex }],
+    ]);
+  });
+
   it("updates tracking plugins from the Plugins section and leaves blocked ones alone", async () => {
     useWebApp();
     startPluginUpdateMock.mockImplementation(async (pluginId: string) => ({
@@ -1753,7 +1795,7 @@ The published lede.
     renderSection();
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     );
 
@@ -1778,7 +1820,7 @@ The published lede.
     renderSection();
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     );
 
@@ -1794,6 +1836,47 @@ The published lede.
         confirmInterruptingThreads: true,
       });
     });
+  });
+
+  it("shows the Simplified Chinese channel preference in an English browser", async () => {
+    useWebApp();
+    vi.mocked(sdk.system.appUpdate).mockResolvedValue(
+      makeAppUpdateStatus({ support: { kind: "supported", mode: "fork" } }),
+    );
+    try {
+      expect(navigator.language).toMatch(/^en/u);
+      setPreferredLocale("zh-CN");
+      renderSection();
+      expect(
+        await screen.findByRole("switch", { name: "使用 Nightly 更新通道" }),
+      ).toBeDefined();
+    } finally {
+      cleanup();
+      setPreferredLocale("system");
+    }
+  });
+  it("opts a Linux fork into Nightly without applying an update", async () => {
+    useWebApp();
+    vi.mocked(sdk.system.appUpdate).mockResolvedValue(
+      makeAppUpdateStatus({
+        support: { kind: "supported", mode: "fork" },
+      }),
+    );
+    vi.mocked(sdk.system.updateGeneralSettings).mockResolvedValue(
+      makeSystemConfig({}).generalSettings,
+    );
+    renderSection();
+    const control = await screen.findByRole("switch", {
+      name: "Use the Nightly update channel",
+    });
+    expect(control.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(control);
+    await waitFor(() =>
+      expect(sdk.system.updateGeneralSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ linuxUpdateChannel: "nightly" }),
+      ),
+    );
+    expect(sdk.system.applyAppUpdate).not.toHaveBeenCalled();
   });
 
   it("turns on automatic updates and shows the update waiting for threads", async () => {
@@ -1815,7 +1898,7 @@ The published lede.
     renderSection();
     fireEvent.click(
       await screen.findByRole("switch", {
-        name: "Restart and update bb automatically",
+        name: "Restart and update aina automatically",
       }),
     );
 
@@ -1867,7 +1950,7 @@ The published lede.
     expect(sdk.system.experimental_cancelScheduledAppUpdate).toHaveBeenCalled();
     expect(
       screen.getByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     ).toBeDefined();
   });
@@ -1924,7 +2007,7 @@ The published lede.
     renderSection();
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     );
 
@@ -2138,7 +2221,7 @@ The published lede.
       expect(screen.getByText("Source checkout")).toBeDefined();
       expect(
         screen.queryByRole("button", {
-          name: "Update available · Download the update and restart bb",
+          name: "Update available · Download the update and restart aina",
         }),
       ).toBeNull();
     },
@@ -2200,7 +2283,7 @@ The published lede.
     if (bbCard === null) throw new Error("expected the bb card");
     fireEvent.click(
       await within(bbCard).findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       }),
     );
     expect(within(bbCard).getByText("Server")).toBeDefined();
@@ -2244,7 +2327,7 @@ The published lede.
 
       renderSection();
 
-      const bbCard = screen.getByRole("region", { name: "bb" });
+      const bbCard = screen.getByRole("region", { name: "aina" });
       await waitFor(() => expect(checkForUpdates).toHaveBeenCalledOnce());
       expect(within(bbCard).getByText("Server")).toBeDefined();
       expect(within(bbCard).getByText("0.0.4")).toBeDefined();
@@ -2274,7 +2357,7 @@ The published lede.
       vi.mocked(sdk.system.applyAppUpdate).mockResolvedValue(status);
       renderSection();
       const update = await screen.findByRole("button", {
-        name: "Update available · Download the update and restart bb",
+        name: "Update available · Download the update and restart aina",
       });
       expect(screen.getByText("Server")).toBeDefined();
       expect(screen.queryByText("Desktop")).toBeNull();

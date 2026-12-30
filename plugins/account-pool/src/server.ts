@@ -329,7 +329,7 @@ export function createAccountPoolPlugin(
       {
         experimental_discoverable: true,
         experimental_description:
-          "Account Pooler routes for plugins that call a provider's model API from inside the bb server.",
+          "Account Pooler routes for plugins that call a provider's model API from inside the aina server.",
       },
     );
     registerPoolAiService(bb, hub, hubTokens, () => canServe("codex"));
@@ -337,7 +337,7 @@ export function createAccountPoolPlugin(
       {
         name: PARENT_URL_ENV,
         value: { serverPath: HUB_BASE_PATH },
-        reason: "Account Pooler hub for nested bb servers on this machine",
+        reason: "Account Pooler hub for nested aina servers on this machine",
         recordValue: true,
       },
       {
@@ -351,7 +351,7 @@ export function createAccountPoolPlugin(
         name,
         value: "",
         reason:
-          "Account Pooler is isolated from the parent bb server's pool on this instance",
+          "Account Pooler is isolated from the parent aina server's pool on this instance",
         recordValue: true,
       }));
     const contributeFor =
@@ -398,7 +398,7 @@ export function createAccountPoolPlugin(
             statusMessage:
               proxyingParent() === null
                 ? "Credentials are provided by the Account Pooler hub."
-                : "Credentials are proxied to the parent bb server's Account Pooler.",
+                : "Credentials are proxied to the parent aina server's Account Pooler.",
           }
         : null;
     bb.providers.experimental_contributeEnv(
@@ -419,7 +419,7 @@ export function createAccountPoolPlugin(
           name: "ANTHROPIC_CUSTOM_HEADERS",
           value: `${HUB_TOKEN_HEADER}: ${token}`,
           reason:
-            "A remote machine's bb proxy replaces Authorization with its host key, so the hub reads this machine's token from its own header",
+            "A remote machine's aina proxy replaces Authorization with its host key, so the hub reads this machine's token from its own header",
         },
         {
           name: "CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST",
@@ -446,7 +446,7 @@ export function createAccountPoolPlugin(
           name: "BB_CLAUDE_MODELS_URL",
           value: { serverPath: `${HUB_BASE_PATH}${CLAUDE_MODELS_ROUTE}` },
           reason:
-            "Claude Code lists only its cached models behind a custom base URL; bb lists the pooled accounts' models from the hub",
+            "Claude Code lists only its cached models behind a custom base URL; aina lists the pooled accounts' models from the hub",
           recordValue: true,
         },
         ...(await subscriptionCacheEntries()),

@@ -116,14 +116,21 @@ export function applyProjectCreateResult({
         ? applyProjectToProjectList(currentProjects, project)
         : [project],
   );
-  patchCachedQueryData<SidebarBootstrapResponse>(
-    queryClient,
-    sidebarNavigationQueryKey(),
-    (currentNavigation) =>
-      currentNavigation
-        ? applyProjectToSidebarNavigation(currentNavigation, project)
-        : currentNavigation,
-  );
+  const sidebars = queryClient.getQueryCache().findAll({
+    queryKey: sidebarNavigationQueryKey(),
+    predicate: ({ queryKey }) =>
+      queryKey.length === 1 || queryKey[1] === "compact",
+  });
+  for (const { queryKey } of sidebars) {
+    patchCachedQueryData<SidebarBootstrapResponse>(
+      queryClient,
+      queryKey,
+      (currentNavigation) =>
+        currentNavigation
+          ? applyProjectToSidebarNavigation(currentNavigation, project)
+          : currentNavigation,
+    );
+  }
 }
 
 export function applyProjectUpdateResult({

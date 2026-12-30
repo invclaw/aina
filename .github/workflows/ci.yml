@@ -25,7 +25,7 @@ concurrency:
 jobs:
   plan:
     name: Select CI checks
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 10
     permissions:
       contents: read
@@ -63,27 +63,32 @@ jobs:
           BASE_SHA: ${{ steps.comparison.outputs.base }}
           MODE: ${{ steps.mode.outputs.mode }}
         run: |
-          selection=$(node scripts/plan-ci.mjs --full)
           if [[ "$MODE" == integration ]]; then
             selection=$(node scripts/plan-ci.mjs --integration)
-          elif [[ "$MODE" == affected && -n "$BASE_SHA" ]]; then
-            if git fetch --no-tags --depth=1 origin "$BASE_SHA" && npx --yes turbo@2.11.13 query affected --base "$BASE_SHA" --head HEAD > "$RUNNER_TEMP/ci-affected.json"; then
-              selection=$(node scripts/plan-ci.mjs --base "$BASE_SHA" --affected "$RUNNER_TEMP/ci-affected.json")
-            else
-              echo "::warning::Change detection failed; running full CI."
+          elif [[ "$MODE" == affected ]]; then
+            if [[ -z "$BASE_SHA" ]] || ! git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
+              echo "::error::CI_EVIDENCE_INVALID: the comparison base is unavailable"
+              exit 1
             fi
+            node scripts/check-ci-mappings.mjs --base "$BASE_SHA" --head HEAD
+            if ! npx --yes turbo@2.11.13 query affected --base "$BASE_SHA" --head HEAD > "$RUNNER_TEMP/ci-affected.json"; then
+              echo "::error::CI_EVIDENCE_INVALID: turbo query affected failed"
+              exit 1
+            fi
+            selection=$(node scripts/plan-ci.mjs --base "$BASE_SHA" --affected "$RUNNER_TEMP/ci-affected.json")
+          else
+            selection=$(node scripts/plan-ci.mjs --full)
           fi
           echo "selection=$selection" >> "$GITHUB_OUTPUT"
           echo "$selection" >> "$GITHUB_STEP_SUMMARY"
           echo "Comparison base: $BASE_SHA" >> "$GITHUB_STEP_SUMMARY"
 
+      # The i18n guardrails load TypeScript in every plan, including integration.
       - uses: ./.github/actions/setup-workspace-tools
-        if: ${{ fromJSON(steps.select.outputs.selection).lightweight }}
         with:
           pnpm-version: ${{ env.PNPM_VERSION }}
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
-      - name: Install lightweight workspace dependencies
-        if: ${{ fromJSON(steps.select.outputs.selection).lightweight }}
+      - name: Install root dependencies for CI checks
         run: pnpm --filter . install --frozen-lockfile --ignore-scripts
       - name: Check standalone scripts and documentation
         if: ${{ fromJSON(steps.select.outputs.selection).lightweight }}
@@ -127,6 +132,9 @@ jobs:
       - name: Check i18n guardrails
         run: node scripts/ci-check-runner.mjs --check i18n-guardrails --force
 
+      - name: Check product name
+        run: node scripts/ci-check-runner.mjs --check product-name --force
+
       - name: Check tests observe processes by handle
         run: node scripts/ci-check-runner.mjs --check test-process-identity --force
 
@@ -143,8 +151,8 @@ jobs:
     name: Validate dependencies
     needs: plan
     if: ${{ needs.plan.outputs.dependencies == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    runs-on: roka-ci
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -153,12 +161,13 @@ jobs:
         with:
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
           pnpm-version: ${{ env.PNPM_VERSION }}
+      # Cold installs share the job budget. A separate deadline can interrupt
+      # a progressing download before the registry retries complete.
       - name: Validate frozen dependency installation
-        timeout-minutes: 5
-        run: node scripts/ci-check-runner.mjs --check dependencies-frozen --force --container
+        run: node scripts/ci-check-runner.mjs --check dependencies-frozen --force --roka
       - name: Audit dependency vulnerabilities
         timeout-minutes: 2
-        run: node scripts/ci-check-runner.mjs --check dependencies-audit --force --container
+        run: node scripts/ci-check-runner.mjs --check dependencies-audit --force --roka
 
   windows-dependency-cache:
     name: Warm Windows dependencies
@@ -191,7 +200,6 @@ jobs:
           'P:\pnpm-cli' >> $env:GITHUB_PATH
       - name: Populate dependency image
         if: steps.dependencies.outputs.active == 'true'
-        timeout-minutes: 10
         shell: bash
         run: bash .github/actions/setup-workspace/install-dependencies.sh --ignore-scripts --filter '!@bb/mobile'
       - name: Detach populated dependency image
@@ -200,7 +208,6 @@ jobs:
         run: ./.github/actions/windows-dependency-cache/disk.ps1 detach
       - name: Save dependency image before builds modify it
         if: steps.dependencies.outputs.active == 'true'
-        timeout-minutes: 1
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/bb-dependencies.vhdx
@@ -247,7 +254,6 @@ jobs:
           turbo-cache-max-size-mb: "256"
 
       - name: Install foundation dependencies
-        timeout-minutes: 5
         shell: bash
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
@@ -334,7 +340,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         shell: bash
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
@@ -423,7 +428,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         shell: bash
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
@@ -501,7 +505,6 @@ jobs:
         uses: ./.github/actions/cache-pnpm
 
       - name: Install dependencies
-        timeout-minutes: 5
         shell: bash
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
@@ -595,7 +598,7 @@ jobs:
     name: Lint and typecheck (ubuntu-latest, Node 22.x)
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).staticNeeded }}
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 20
     permissions:
       contents: read
@@ -626,9 +629,10 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: workspace
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -637,12 +641,12 @@ jobs:
       - name: Check formatting
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check format --container
+        run: node scripts/ci-check-runner.mjs --check format --roka
 
       - name: Lint and typecheck
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check static --container
+        run: node scripts/ci-check-runner.mjs --check static --roka
 
       - name: Bound saved Turbo cache
         run: node scripts/prune-turbo-cache.mjs --dir .turbo/cache --max-size-mb 1024 --keep-run-summaries .turbo/runs
@@ -651,7 +655,7 @@ jobs:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).buildNeeded }}
     name: Checks (ubuntu-latest, Node 22.x)
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 30
 
     # `actions: read` is what lets the cache-usage check call the Actions API;
@@ -692,28 +696,25 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: workspace
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
         run: bash .github/actions/setup-workspace/install-dependencies.sh
 
-      # Four tasks for four vCPUs: TypeScript 7 and esbuild are multi-threaded,
-      # so turbo's default of ten concurrent tasks only adds contention here.
-      # Measured pinned to 4 CPUs, two rounds each: 96 s / 110 s at the
-      # default vs 90 s / 58 s at four.
       - name: Build plugin SDK and check its npm version
         if: ${{ fromJSON(needs.plan.outputs.selection).sdkBuild }}
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check sdk-build --container
+        run: node scripts/ci-check-runner.mjs --check sdk-build --roka
 
       - name: Build
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check build --container
+        run: node scripts/ci-check-runner.mjs --check build --roka
 
       # Guards the JavaScript that blocks first paint in the web app, and the
       # thread route's static closure that blocks first thread paint. Heavy
@@ -723,7 +724,7 @@ jobs:
         if: ${{ fromJSON(needs.plan.outputs.selection).appBuild }}
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check bundle-budget --container
+        run: node scripts/ci-check-runner.mjs --check bundle-budget --roka
 
       # Exceeding the Actions cache quota is silent: GitHub evicts entries
       # without failing or warning anything, so the only symptom is caches
@@ -743,8 +744,8 @@ jobs:
     name: Tests (${{ matrix.shard }}, ubuntu-latest, Node 22.x)
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection)['tests'].include[0] != null }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    runs-on: roka-ci
+    timeout-minutes: ${{ startsWith(matrix.shard, 'server-') && 60 || 30 }}
 
     strategy:
       fail-fast: false
@@ -782,9 +783,10 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: ${{ startsWith(matrix.shard, 'app-') && 'app' || matrix.filter == '--filter=@bb/demo-server' && 'demo' || matrix.mobile && 'workspace' || 'desktop' }}
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -826,9 +828,9 @@ jobs:
           BB_CI_TEST_SHARD: ${{ matrix.vitestShard }}
           BB_QUERY_PLAN_EXECUTED: .query-plan/executed.jsonl
           BB_TEST_DURATIONS_DIR: ${{ github.workspace }}/.test-durations
-          VITEST_MAX_WORKERS: ${{ (startsWith(matrix.shard, 'server-') || matrix.shard == 'integration') && '4' || '2' }}
+          VITEST_MAX_WORKERS: "2"
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check "test:${{ matrix.shard }}" --container
+        run: node scripts/ci-check-runner.mjs --check "test:${{ matrix.shard }}" --roka
 
       - name: List query functions
         if: ${{ needs.plan.outputs.query-functions == 'true' && contains(matrix.filter, '--filter=@bb/db') }}
@@ -871,7 +873,7 @@ jobs:
     name: Render invariants (ubuntu-latest, Node 22.x)
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).renderInvariants }}
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 20
     permissions:
       contents: read
@@ -906,13 +908,17 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: desktop
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
         run: bash .github/actions/setup-workspace/install-dependencies.sh --filter '!@bb/mobile'
+
+      - name: Install display and browser libraries
+        run: bash .github/actions/setup-workspace/install-electron-libraries.sh
 
       - name: Restore Chromium
         id: chromium-cache
@@ -924,7 +930,7 @@ jobs:
           key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/render-invariants/package.json') }}
 
       - name: Check render invariants
-        run: node scripts/ci-check-runner.mjs --check render-invariants --force --container
+        run: node scripts/ci-check-runner.mjs --check render-invariants --force --roka
 
       - name: Bound saved Turbo cache
         run: node scripts/prune-turbo-cache.mjs --dir .turbo/cache --max-size-mb 1024
@@ -933,11 +939,17 @@ jobs:
     name: Query functions run in tests
     needs: [plan, tests]
     if: ${{ needs.plan.outputs.query-functions == 'true' && needs.tests.result == 'success' }}
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup workspace tools
+        uses: ./.github/actions/setup-workspace-tools
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          pnpm-version: ${{ env.PNPM_VERSION }}
 
       - name: Fetch comparison base
         env:
@@ -954,7 +966,7 @@ jobs:
       - name: Check query functions in changed files
         env:
           BASE_SHA: ${{ needs.plan.outputs.base }}
-        run: node scripts/ci-check-runner.mjs --check query-functions --base-sha "$BASE_SHA" --force --container
+        run: node scripts/ci-check-runner.mjs --check query-functions --base-sha "$BASE_SHA" --force --roka
 
   # Every other suite mocks the Agent SDK, so an upstream CLI release that
   # breaks the model probe passes CI silently. This runs it against a real,
@@ -964,8 +976,8 @@ jobs:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).forks }}
     name: Plugin Fork Check (${{ matrix.shard }}, ubuntu-latest, Node 22.x)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: roka-ci
+    timeout-minutes: 60
 
     strategy:
       fail-fast: false
@@ -1014,10 +1026,11 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: workspace
 
       - name: Install dependencies
         if: steps.selection.outputs.count != '0'
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -1035,7 +1048,7 @@ jobs:
         env:
           VITEST_MAX_WORKERS: "2"
           BASE_SHA: ${{ github.event_name == 'pull_request' && needs.plan.outputs.base || '' }}
-        run: node scripts/ci-check-runner.mjs --check "plugin-forks:${{ matrix.shard }}" --base-sha "$BASE_SHA" --force --container
+        run: node scripts/ci-check-runner.mjs --check "plugin-forks:${{ matrix.shard }}" --base-sha "$BASE_SHA" --force --roka
 
       - name: Upload fork dependency evidence
         if: ${{ !cancelled() && steps.selection.outputs.count != '0' }}
@@ -1056,8 +1069,8 @@ jobs:
     name: MCP gateway conformance
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).mcpGateway }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    runs-on: roka-ci
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -1071,18 +1084,25 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: mcp
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
-        run: bash .github/actions/setup-workspace/install-dependencies.sh --filter '!@bb/mobile'
+        # Root prepare generates the app theme and the bb-guide API index.
+        run: >-
+          bash .github/actions/setup-workspace/install-dependencies.sh
+          --filter . --filter 'bb-plugin-bb--mcp-gateway...' --filter '@bb/server...'
+          --filter '@bb/app' --filter 'bb-plugin-bb-guide...'
       - name: Run server and client conformance
-        run: node scripts/ci-check-runner.mjs --check mcp-gateway --force --container
+        env:
+          BB_MCP_CONFORMANCE_LOCK: ${{ runner.temp }}/mcp-client.lock
+        run: node scripts/ci-check-runner.mjs --check mcp-gateway --force --roka
 
   provider-model-listing:
     needs: plan
     name: Provider Model Listing
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 20
 
     if: ${{ needs.plan.outputs.provider-probe == 'true' }}
@@ -1113,9 +1133,10 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: workspace
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -1155,7 +1176,7 @@ jobs:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).packaging }}
     name: Package Smoke (ubuntu-24.04, Node 22.x)
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 45
 
     steps:
@@ -1188,13 +1209,17 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: desktop
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
         run: bash .github/actions/setup-workspace/install-dependencies.sh --filter '!@bb/mobile'
+
+      - name: Install display and browser libraries
+        run: bash .github/actions/setup-workspace/install-electron-libraries.sh
 
       - name: Package Linux artifacts and smoke their lifecycle
         run: node scripts/ci-check-runner.mjs --check package-smoke --force
@@ -1239,9 +1264,10 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: desktop
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -1303,9 +1329,10 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
+        with:
+          scope: desktop
 
       - name: Install dependencies
-        timeout-minutes: 5
         env:
           TURBO_CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
           PNPM_CACHE_RESTORE_OUTCOME: ${{ steps.pnpm-cache.outcome }}
@@ -1338,7 +1365,7 @@ jobs:
         package-smoke,
         package-smoke-macos,
       ]
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     permissions:
       contents: read
     steps:

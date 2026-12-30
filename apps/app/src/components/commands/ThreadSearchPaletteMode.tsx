@@ -549,16 +549,52 @@ export function ThreadSearchPaletteMode({
 }
 
 function ThreadSearchPaletteRow({ row }: { row: PaletteThreadSearchRow }) {
-  const metadata = [row.projectName, row.relativeTime]
+  const metadataText = [row.projectName, row.relativeTime]
     .filter(Boolean)
     .join(" · ");
+  const metadata =
+    metadataText.length === 0 ? null : (
+      <span
+        className={cn(
+          "min-w-0 truncate text-xs leading-4 text-subtle-foreground",
+          row.excerpt !== null && "max-w-[45%] shrink-0",
+        )}
+        data-palette-thread-metadata
+        title={metadataText}
+      >
+        {row.projectName === null ? null : (
+          <>
+            {row.excerpt === null ? (
+              <Icon
+                name="Folder"
+                className="mr-1 inline-block size-3.5 align-text-bottom"
+                aria-hidden
+              />
+            ) : null}
+            {highlightedText(row.projectName, 0, row.projectHighlightRanges)}
+            {" · "}
+          </>
+        )}
+        {row.relativeTime}
+      </span>
+    );
+  const title = (
+    <PaletteMatchText
+      text={row.primaryText}
+      highlightRanges={row.highlightRanges}
+      className="min-w-0 text-foreground"
+    />
+  );
   return (
     <span className="min-w-0 flex-1">
-      <PaletteMatchText
-        text={row.primaryText}
-        highlightRanges={row.highlightRanges}
-        className="text-foreground"
-      />
+      {row.excerpt === null ? (
+        title
+      ) : (
+        <span className="flex min-w-0 items-baseline justify-between gap-3">
+          {title}
+          {metadata}
+        </span>
+      )}
       <span
         className="flex min-h-4 items-center gap-1.5"
         data-palette-thread-details
@@ -570,29 +606,8 @@ function ThreadSearchPaletteRow({ row }: { row: PaletteThreadSearchRow }) {
             className="text-xs leading-4 text-subtle-foreground"
             data-palette-thread-excerpt
           />
-        ) : metadata.length === 0 ? null : (
-          <span
-            className="min-w-0 truncate text-xs leading-4 text-subtle-foreground"
-            data-palette-thread-metadata
-            title={metadata}
-          >
-            {row.projectName === null ? null : (
-              <>
-                <Icon
-                  name="Folder"
-                  className="mr-1 inline-block size-3.5 align-text-bottom"
-                  aria-hidden
-                />
-                {highlightedText(
-                  row.projectName,
-                  0,
-                  row.projectHighlightRanges,
-                )}
-                {" · "}
-              </>
-            )}
-            {row.relativeTime}
-          </span>
+        ) : (
+          metadata
         )}
         <ThreadSearchPaletteStatus row={row} />
       </span>

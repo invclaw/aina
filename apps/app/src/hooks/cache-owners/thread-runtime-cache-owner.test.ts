@@ -1218,6 +1218,7 @@ describe("thread runtime cache owner", () => {
     ...serverUserRow,
     id: "row-unrelated",
     role: "assistant",
+    phase: "in-progress",
     messageSeq: 6,
     sourceSeqStart: 6,
     sourceSeqEnd: 6,

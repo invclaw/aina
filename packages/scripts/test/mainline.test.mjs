@@ -158,6 +158,69 @@ it.skipIf(process.platform === "win32")(
   },
 );
 
+it("installs root dependencies before i18n even without lightweight checks", () => {
+  const steps = ci.jobs.plan.steps.filter((step) => step.if === undefined);
+  const setup = steps.findIndex(
+    (step) => step.uses === "./.github/actions/setup-workspace-tools",
+  );
+  const install = steps.findIndex(
+    (step) =>
+      step.run === "pnpm --filter . install --frozen-lockfile --ignore-scripts",
+  );
+  const i18n = steps.findIndex((step) =>
+    step.run?.includes("--check i18n-guardrails"),
+  );
+  expect(setup).toBeGreaterThanOrEqual(0);
+  expect(install).toBeGreaterThan(setup);
+  expect(i18n).toBeGreaterThan(install);
+});
+
+it("pins the workspace tools before running shared checks on Roka", () => {
+  const targets = Object.values(ci.jobs).filter((job) =>
+    job.steps?.some((step) => step.run?.includes("--roka")),
+  );
+  expect(targets).toHaveLength(8);
+  for (const job of targets) {
+    expect(job["runs-on"]).toBe("roka-ci");
+    const setup = job.steps.findIndex(
+      (step) => step.uses === "./.github/actions/setup-workspace-tools",
+    );
+    expect(setup).toBeGreaterThanOrEqual(0);
+    expect(job.steps[setup].with).toMatchObject({
+      "node-version": "${{ env.PRIMARY_NODE_VERSION }}",
+      "pnpm-version": "${{ env.PNPM_VERSION }}",
+    });
+    expect(
+      job.steps.findIndex((step) => step.run?.includes("--roka")),
+    ).toBeGreaterThan(setup);
+  }
+});
+
+it("rejects a Roka check outside its runner and never falls back from Docker", () => {
+  for (const [flags, reason] of [
+    [["--roka"], "self-hosted Linux Actions runner"],
+    [["--container", "--roka"], "either --roka or --container"],
+  ]) {
+    const result = spawnSync(
+      process.execPath,
+      [
+        "scripts/ci-check-runner.mjs",
+        "--check",
+        "ci-parity",
+        "--force",
+        ...flags,
+      ],
+      {
+        cwd,
+        env: { ...process.env, RUNNER_ENVIRONMENT: "github-hosted" },
+        encoding: "utf8",
+      },
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(reason);
+  }
+});
+
 it("runs required workflows for every pull request", () => {
   for (const name of ["ci", "bb-box", "version-lockstep", "safari-compat"]) {
     expect(workflow(name).on.pull_request).toBeNull();
@@ -202,7 +265,7 @@ it("does not publish packages on a push to main", () => {
   expect(workflow("bb-box").jobs.required.name).toBe("bb box");
   expect(workflow("bb-box").jobs.check.if).toContain("unchanged != 'true'");
   expect(workflow("ci-health").jobs.report.if).toBeUndefined();
-  expect(workflow("ci-health").jobs.report["runs-on"]).toBe("ubuntu-24.04");
+  expect(workflow("ci-health").jobs.report["runs-on"]).toBe("roka-ci");
   expect(workflow("deploy-telemetry").jobs.deploy.if).toBe(
     "github.repository == 'get-bb/bb'",
   );

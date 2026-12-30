@@ -70,7 +70,7 @@ const AUTOMATIONS_PLUGIN = {
   hasSettings: false,
   provenance: "builtin",
   publisherKey: "bb-official",
-  publisherLabel: "BB Official",
+  publisherLabel: "aina Official",
   isOrphanedBuiltin: false,
   sourceDisplay: "builtin · automations",
   updateState: {},
@@ -92,9 +92,9 @@ const GITHUB_CATALOG_ENTRY = {
   category: "Developer tools",
   source: "builtin:github",
   marketplace: "bb-official",
-  marketplaceDisplayName: "BB Official",
+  marketplaceDisplayName: "aina Official",
   publisherKey: "bb-official",
-  publisherLabel: "BB Official",
+  publisherLabel: "aina Official",
   official: true,
   author: null,
   installed: false,
@@ -235,7 +235,7 @@ describe("PluginsOverview", () => {
       name: "1 plugin isn’t running",
     });
     expect(
-      within(banner).getByText("This version is incompatible with bb."),
+      within(banner).getByText("This version is incompatible with aina."),
     ).toBeTruthy();
 
     expect(banner.textContent).not.toContain(
@@ -309,7 +309,7 @@ describe("PluginsOverview", () => {
     render(
       <MemoryRouter
         initialEntries={[
-          "/plugins?view=installed&source=publisher%3ABB%20Official&query=Automations&category=tasks-and-workflows&sort=name&direction=desc",
+          "/plugins?view=installed&source=publisher%3Aaina%20Official&query=Automations&category=tasks-and-workflows&sort=name&direction=desc",
         ]}
       >
         <QueryClientWrapper>
@@ -436,7 +436,7 @@ describe("PluginsOverview", () => {
         icon: DOCS_CATALOG_ENTRY.icon,
         provenance: "catalog",
         publisherKey: "bb-official",
-        publisherLabel: "BB Official",
+        publisherLabel: "aina Official",
         catalogEntryId: "docs",
       },
     ]);
@@ -775,7 +775,7 @@ describe("PluginsOverview", () => {
       "plugin-row-enabled-local-alpha",
       "plugin-row-inactive-local",
     ]);
-    const officialPills = screen.getAllByText("BB Official");
+    const officialPills = screen.getAllByText("aina Official");
     expect(officialPills).toHaveLength(2);
     expect(screen.getAllByText("BB Community")).toHaveLength(1);
 
@@ -953,7 +953,7 @@ describe("PluginsOverview", () => {
         publisherLabel: "BB Community",
         catalogEntryId: GITHUB_CATALOG_ENTRY.entryId,
         catalogMarketplaceName: "bb-community",
-        sourceDisplay: "BB Official · GitHub",
+        sourceDisplay: "aina Official · GitHub",
       },
     ]);
     const { wrapper: QueryClientWrapper } = createQueryClientTestHarness();
@@ -967,7 +967,7 @@ describe("PluginsOverview", () => {
       </MemoryRouter>,
     );
 
-    const official = await screen.findAllByText("BB Official");
+    const official = await screen.findAllByText("aina Official");
     expect(official).toHaveLength(1);
     const community = screen.getAllByText("BB Community");
     expect(community).toHaveLength(1);

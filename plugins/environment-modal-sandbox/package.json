@@ -1,16 +1,16 @@
 {
   "name": "bb-plugin-environment-modal-sandbox",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "Run bb threads in on-demand, isolated sandboxes",
+  "description": "Run aina threads in on-demand, isolated sandboxes",
   "engines": {
     "bb": ">=0.0",
     "bbPluginSdk": ">=0.4.102"
   },
   "bb": {
     "name": "Modal Sandbox [Experimental]",
-    "description": "Run bb threads in on-demand, isolated sandboxes",
+    "description": "Run aina threads in on-demand, isolated sandboxes",
     "branding": {
       "icon": "./modal-logo.svg"
     },
@@ -45,7 +45,7 @@
     "@types/react-dom": "^19.3.0",
     "better-sqlite3": "13.0.3",
     "cron-parser": "^5.10.7",
-    "hono": "4.13.23",
+    "hono": "4.13.28",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsrs": "0.18.0-ts7.1.0-dev.20260929",

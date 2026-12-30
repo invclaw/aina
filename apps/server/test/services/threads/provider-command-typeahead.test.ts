@@ -30,6 +30,7 @@ describe("buildCommandListResponse", () => {
       ],
       includeBuiltinCompact: false,
       skillCatalog: [],
+      rankedSkills: [],
     });
 
     expect(
@@ -69,6 +70,7 @@ describe("buildCommandListResponse", () => {
       liveCommands: [],
       includeBuiltinCompact: true,
       skillCatalog: [],
+      rankedSkills: [],
     });
 
     expect(response.commands).toEqual([
@@ -100,6 +102,7 @@ describe("buildCommandListResponse", () => {
       liveCommands: [],
       includeBuiltinCompact: true,
       skillCatalog: [],
+      rankedSkills: [],
     });
 
     expect(
@@ -114,5 +117,23 @@ describe("buildCommandListResponse", () => {
         submitOnSelect: false,
       },
     ]);
+  });
+
+  it("offers the five highest-ranked skills that are available", () => {
+    const response = buildCommandListResponse({
+      commands: ["a", "b", "c", "d", "e", "f"].map((name) => ({
+        name,
+        source: "skill" as const,
+        origin: "user" as const,
+        description: null,
+        argumentHint: null,
+      })),
+      liveCommands: [],
+      includeBuiltinCompact: false,
+      skillCatalog: [],
+      rankedSkills: ["f", "uninstalled", "e", "d", "c", "b", "a"],
+    });
+
+    expect(response.frequentSkills).toEqual(["f", "e", "d", "c", "b"]);
   });
 });

@@ -1,6 +1,6 @@
-# invclaw/bb roadmap
+# invclaw/aina roadmap
 
-We keep the name **bb**, set our own release cadence and aim to preserve existing plugins as the product evolves. See our [vision](VISION.md) and [development principles](DEVELOPMENT.md) for workspace scope, mainline development and upstream compatibility.
+We identify our builds as **aina**, keep the `bb` command and plugin APIs, set our own release cadence and aim to preserve existing plugins as the product evolves. See our [vision](VISION.md) and [development principles](DEVELOPMENT.md) for workspace scope, mainline development and upstream compatibility.
 
 ## In progress
 
@@ -25,4 +25,4 @@ These ideas are unscheduled and listed in no particular order.
 
 ## Get involved
 
-For these roadmap ideas, look for an existing [issue](https://github.com/invclaw/bb/issues) before proposing or taking on work. Describe the use case, current problem and desired outcome. Link the tracking issue here when work starts.
+For these roadmap ideas, look for an existing [issue](https://github.com/invclaw/aina/issues) before proposing or taking on work. Describe the use case, current problem and desired outcome. Link the tracking issue here when work starts.

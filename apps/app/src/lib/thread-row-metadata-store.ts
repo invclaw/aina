@@ -48,6 +48,7 @@ const lineThreadsByPlacement: Record<
 > = {
   metadata: new Map(),
   "before-title": new Map(),
+  "before-project": new Map(),
 };
 
 export type MountedLineThreadsByPlacement = Record<
@@ -60,6 +61,9 @@ export const lineThreadsStore = createStore<MountedLineThreadsByPlacement>(
     metadata: [...lineThreadsByPlacement.metadata.values()].map(
       (entry) => entry.thread,
     ),
+    "before-project": [
+      ...lineThreadsByPlacement["before-project"].values(),
+    ].map((entry) => entry.thread),
     "before-title": [...lineThreadsByPlacement["before-title"].values()].map(
       (entry) => entry.thread,
     ),

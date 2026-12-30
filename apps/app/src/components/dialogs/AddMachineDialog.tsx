@@ -43,9 +43,9 @@ import { createAppI18n } from "@/lib/i18n/create-namespace";
 const addMachineI18n = createAppI18n("components-dialogs-add-machine-dialog", {
   en: {
     serverNoticeGeneric:
-      "The new machine will connect to your bb server. Keep the server machine on so the new machine can keep working.",
+      "The new machine will connect to your aina server. Keep the server machine on so the new machine can keep working.",
     serverNoticeNamed:
-      "The new machine will connect to the bb server on {name}. Keep that computer on so the new machine can keep working.",
+      "The new machine will connect to the aina server on {name}. Keep that computer on so the new machine can keep working.",
     addMachineTitle: "Add a machine",
     checkingAccess: "Checking machine access…",
     checkAccessFailed: "Couldn’t check whether machines can reach this server.",
@@ -72,7 +72,7 @@ const addMachineI18n = createAppI18n("components-dialogs-add-machine-dialog", {
     expiresInShort: "Expires in {time}",
     commandExpiresIn: "Command expires in {time}",
     runThisCommandDesc:
-      "Run this command on the machine you want to add. It installs bb and keeps the machine connected to this server.",
+      "Run this command on the machine you want to add. It installs aina and keeps the machine connected to this server.",
     preparingEnrollment: "Preparing an enrollment command…",
     waitingForConnect: "Waiting for the machine to connect…",
     openMachine: "Open machine",

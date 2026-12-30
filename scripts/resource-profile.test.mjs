@@ -1,8 +1,89 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { selectResources, detectResources } from "./resource-profile.mjs";
 const G = 1024 ** 3;
 const host = { effectiveCpus: 32, totalBytes: 62 * G, availableBytes: 42 * G };
+for (const supported of [true, false])
+  await test(
+    `package scope ${supported ? "disables systemd argument expansion" : "omits the expansion flag on older systemd"}`,
+    { skip: process.platform !== "linux" },
+    async () => {
+      const directory = mkdtempSync(join(tmpdir(), "bb-scope-"));
+      const bus = createServer();
+      try {
+        const bin = join(directory, "bin");
+        const argsFile = join(directory, "args");
+        const wrapper = join(directory, "run-resource-isolated");
+        mkdirSync(bin);
+        writeFileSync(
+          wrapper,
+          readFileSync(
+            new URL("./run-resource-isolated", import.meta.url),
+            "utf8",
+          ).replace(
+            "unit_name='bb-local-verification'",
+            "unit_name='bb-scope-fixture'",
+          ),
+          { mode: 0o755 },
+        );
+        for (const name of ["resource-runtime.mjs", "resource-profile.mjs"])
+          copyFileSync(
+            new URL(`./${name}`, import.meta.url),
+            join(directory, name),
+          );
+        writeFileSync(
+          join(bin, "systemctl"),
+          "#!/bin/sh\nprintf 'not-found\\n'\n",
+          { mode: 0o755 },
+        );
+        writeFileSync(
+          join(bin, "systemd-run"),
+          `#!/bin/sh\nif [ "$1" = --help ]; then printf '%s\\n' '${supported ? "--expand-environment=BOOL" : "--scope"}'; exit 0; fi\nprintf '%s\\n' "$@" > '${argsFile}'\n`,
+          { mode: 0o755 },
+        );
+        bus.listen(join(directory, "bus"));
+        await once(bus, "listening");
+        const env = {
+          ...process.env,
+          BB_CI_QUEUE: "0",
+          PATH: `${bin}:${process.env.PATH}`,
+          XDG_RUNTIME_DIR: directory,
+        };
+        delete env.BB_FORK_CGROUP_PLAN;
+        const child = spawn(
+          wrapper,
+          ["--profile", "package", "--", "echo", "${literal}"],
+          { env, stdio: ["ignore", "ignore", "pipe"] },
+        );
+        let stderr = "";
+        child.stderr.setEncoding("utf8").on("data", (chunk) => {
+          stderr += chunk;
+        });
+        const [status] = await once(child, "close");
+        assert.equal(status, 0, stderr);
+        const args = readFileSync(argsFile, "utf8").trimEnd().split("\n");
+        const options = args.slice(0, args.indexOf("env"));
+        assert.equal(options.includes("--expand-environment=no"), supported);
+        assert.equal(args.at(-1), "${literal}");
+      } finally {
+        bus.close();
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+  );
 await test("large and small hosts retain reserve and use effective capacity", () => {
   const large = selectResources(host);
   assert.equal(large.cpuQuotaPercent, 1600);

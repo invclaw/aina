@@ -190,7 +190,7 @@ describe("ServerMoveOverlay", () => {
     expect(overlay.className).toContain("fixed");
     expect(overlay.className).toContain("inset-0");
     expect(stepStatus(overlay, "Stopping running work")).toBe("done");
-    expect(stepStatus(overlay, "Updating bb on desk")).toBe("skipped");
+    expect(stepStatus(overlay, "Updating aina on desk")).toBe("skipped");
     expect(stepStatus(overlay, "Exporting server data")).toBe("running");
     expect(stepStatus(overlay, "Sending data to desk")).toBe("pending");
     expect(stepStatus(overlay, "Starting the new server")).toBe("pending");
@@ -270,7 +270,7 @@ describe("ServerMoveOverlay", () => {
     });
     expect(
       within(overlay).getByText(
-        "desk didn't confirm that it took over, so this server stays up but read-only. bb keeps checking and finishes the move as soon as desk answers.",
+        "desk didn't confirm that it took over, so this server stays up but read-only. aina keeps checking and finishes the move as soon as desk answers.",
       ),
     ).toBeDefined();
     expect(
@@ -587,10 +587,10 @@ describe("ServerMoveOverlay", () => {
         new BbHttpError({
           status: 410,
           code: "server_moved",
-          message: "This bb server moved to desk",
+          message: "This aina server moved to desk",
           body: {
             code: "server_moved",
-            message: "This bb server moved to desk",
+            message: "This aina server moved to desk",
             details: {
               serverUrl: "https://desk.tailnet.example",
               toHostName: "desk",

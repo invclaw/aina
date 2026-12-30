@@ -253,13 +253,13 @@ describe("automations thread Info section and context card", () => {
   });
 });
 
-describe("sidebar before-title automation alarm badge", () => {
+describe("sidebar before-project automation alarm badge", () => {
   const badgeRegistration = app.threadRowMetadata.find(
     (entry) => entry.id === "automation-status",
   );
 
-  it("registers with placement before-title", () => {
-    expect(badgeRegistration?.placement).toBe("before-title");
+  it("registers with placement before-project", () => {
+    expect(badgeRegistration?.placement).toBe("before-project");
   });
 
   it("navigates directly on click for a single linked automation without bubbling to the row", () => {

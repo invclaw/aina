@@ -123,7 +123,7 @@ const PLUGINS: readonly {
     name: "Browser Automation",
     icon: "Globe",
     description:
-      "Let BB control the in-app browser and browsers on connected machines, with inline previews for headless sessions.",
+      "Let aina control the in-app browser and browsers on connected machines, with inline previews for headless sessions.",
   },
   {
     id: "workflows",
@@ -136,7 +136,7 @@ const PLUGINS: readonly {
     name: "File Editor",
     icon: "Code",
     description:
-      "Edit files in BB with the Monaco editor instead of the read-only preview.",
+      "Edit files in aina with the Monaco editor instead of the read-only preview.",
   },
   {
     id: "prompt-library",

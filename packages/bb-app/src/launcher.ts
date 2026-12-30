@@ -4041,6 +4041,7 @@ async function resolveOwnAppRevision(args: {
     return {
       kind: "npm",
       packageRoot: args.context.packageRoot,
+      ...(runningLinuxFork ? { forkSource: runningLinuxFork.source } : {}),
       version: runningLinuxFork?.updateVersion ?? args.context.appVersion,
     };
   }
@@ -4259,6 +4260,7 @@ export async function runBbApp(
       bundled: {
         kind: "npm",
         packageRoot: runtime.context.packageRoot,
+        ...(runningLinuxFork ? { forkSource: runningLinuxFork.source } : {}),
         version: runningLinuxFork?.updateVersion ?? runtime.context.appVersion,
       },
       dataDir: runtime.context.dataDir,

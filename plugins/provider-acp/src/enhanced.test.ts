@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { enhancedAgents } from "./enhanced.js";
 import { acpProviderDeclaration } from "./declaration.js";
@@ -18,7 +19,9 @@ it("keeps the SDK review mode", () => {
   ).toBe(true);
   expect(cursor.launch.args).toEqual([]);
   expect(cursor.fork).toBe("checkpoint");
-  expect(cursor.signInCommand).toBe("'/runtime/bin/bb-cursor' login");
+  expect(cursor.signInCommand).toBe(
+    `'${join("/runtime/bin", "bb-cursor")}' login`,
+  );
 });
 
 it("offers SDK login on missing credentials without invoking an overridden provider", async () => {

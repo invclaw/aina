@@ -186,6 +186,71 @@ describe("completed turn summary rendering", () => {
     ]);
   });
 
+  it("keeps a substantive mid-turn summary visible when follow-up tool work precedes the final reply", () => {
+    const event = createTimelineEventFactory({ threadId: "thread-1" });
+    const request = event.clientTurnRequested({
+      target: { kind: "new-turn" },
+      text: "Can we make this fix work across all providers?",
+    });
+    const narration = "Let me audit the other provider paths.";
+    const midTurnSummary = [
+      "Audited all multi-model providers and fixed 4 edge cases (`6f72440`):",
+      "",
+      "1. Guarded default brand fallback during model hydration.",
+      "2. Recorded cross-provider handoff state on thread switch.",
+      "3. Checked `thread.createdAt` before applying handoff cache.",
+      "4. Extended slow ACP hydration grace window to 1200ms.",
+      "",
+      "Pushed to main; waiting for CI and CodeQL to finish.",
+    ].join("\n");
+    const finalReply = "CI and CodeQL are both green; ready to verify.";
+
+    const timeline = renderCompletedTimeline({
+      events: [
+        request,
+        event.turnStarted(),
+        event.inputAccepted({ clientRequestId: request.data.requestId }),
+        event.assistantCompleted({ itemId: "narration", text: narration }),
+        event.commandCompleted({ itemId: "tool-1", command: "pnpm test" }),
+        event.assistantCompleted({
+          itemId: "mid-turn-summary",
+          text: midTurnSummary,
+        }),
+        event.commandCompleted({
+          itemId: "ci-poll",
+          command: "gh run watch 52318734297",
+        }),
+        event.assistantCompleted({ itemId: "final-reply", text: finalReply }),
+        event.turnCompleted(),
+      ],
+    });
+
+    expect(rowSignatures(timeline.rows)).toEqual([
+      "conversation:user",
+      "turn:4-5",
+      "conversation:assistant",
+      "turn:7-7",
+      "conversation:assistant",
+    ]);
+    const assistantRows = timeline.rows.filter(
+      (
+        row,
+      ): row is Extract<
+        TimelineRow,
+        { kind: "conversation"; role: "assistant" }
+      > => row.kind === "conversation" && row.role === "assistant",
+    );
+    expect(assistantRows.map((row) => [row.text, row.phase])).toEqual([
+      [midTurnSummary, "commentary"],
+      [finalReply, "final"],
+    ]);
+    const turns = turnRows(timeline.rows);
+    expect(turns.map((row) => rowSignatures(row.children ?? []))).toEqual([
+      ["conversation:assistant", "work:command"],
+      ["work:command"],
+    ]);
+  });
+
   it("keeps turn-scoped environment directory update operations inside the completed turn summary", () => {
     const event = createTimelineEventFactory({ threadId: "thread-1" });
     const request = event.clientTurnRequested({
@@ -450,6 +515,216 @@ describe("completed turn summary rendering", () => {
     expect(
       turnRows(timeline.rows).map((row) => rowSignatures(row.children ?? [])),
     ).toEqual([["work:command"], ["work:command"]]);
+  });
+
+  it("anchors a late-confirmed steer at its request position before the final assistant reply", () => {
+    const event = createTimelineEventFactory({ threadId: "thread-1" });
+    const events: TimelineFixtureEvent[] = [
+      event.turnStarted(),
+      event.commandCompleted({
+        itemId: "tool-before-steer",
+        command: "pnpm test",
+      }),
+    ];
+    const steerRequest = event.clientTurnRequested({
+      target: { kind: "steer", expectedTurnId: "turn-1" },
+      text: "Switch to the faster model.",
+    });
+    events.push(
+      steerRequest,
+      event.commandCompleted({
+        itemId: "tool-after-steer",
+        command: "git status",
+      }),
+      event.assistantDelta({
+        itemId: "assistant-final",
+        delta: "Switched and verified.",
+      }),
+      event.inputAccepted({
+        clientRequestId: steerRequest.data.requestId,
+      }),
+      event.assistantCompleted({
+        itemId: "assistant-final",
+        text: "Switched and verified.",
+      }),
+      event.turnCompleted(),
+    );
+
+    const timeline = renderCompletedTimeline({ events });
+
+    expect(rowSignatures(timeline.rows)).toEqual([
+      "turn:2-2",
+      "conversation:user",
+      "turn:4-4",
+      "conversation:assistant",
+    ]);
+    const userRow = timeline.rows[1];
+    expect(userRow).toMatchObject({
+      kind: "conversation",
+      role: "user",
+      text: "Switch to the faster model.",
+      sourceSeqStart: steerRequest.seq,
+      sourceSeqEnd: steerRequest.seq,
+      createdAt: steerRequest.createdAt,
+      turnRequest: { kind: "steer", status: "accepted" },
+    });
+    expect(turnRows(timeline.rows).map((row) => row.summaryCount)).toEqual([
+      1, 1,
+    ]);
+    expect(
+      turnRows(timeline.rows).map((row) => rowSignatures(row.children ?? [])),
+    ).toEqual([["work:command"], ["work:command"]]);
+
+    for (const [index, summaryRow] of turnRows(timeline.rows).entries()) {
+      const details = buildThreadTimelineTurnDetailsFromEvents({
+        events: fromRows(events),
+        options: {
+          completedTurnDisplay: "collapse",
+          includeDiagnosticOperations: false,
+          sourceSeqStart: summaryRow.sourceSeqStart,
+          summarizeShellCommands: true,
+          threadName: "",
+          threadStatus: "idle",
+          turnId: summaryRow.turnId,
+          workspaceRoot: null,
+        },
+      });
+      expect(details.kind).toBe("matched");
+      if (details.kind !== "matched") {
+        throw new Error(`Expected matched turn details, got ${details.kind}`);
+      }
+      expect(rowSignatures(details.rows)).toEqual(["work:command"]);
+      expect(details.rows[0]).toMatchObject({
+        kind: "work",
+        workKind: "command",
+        command: index === 0 ? "pnpm test" : "git status",
+      });
+    }
+
+    const flatTimeline = renderTimelineFixture({
+      completedTurnDisplay: "flat",
+      events,
+      projectionOptions: {
+        threadStatus: "idle",
+        turnMessageDetail: "full",
+      },
+    });
+    expect(rowSignatures(flatTimeline.rows)).toEqual([
+      "work:command",
+      "conversation:user",
+      "work:command",
+      "conversation:assistant",
+    ]);
+  });
+
+  it("anchors multiple late-confirmed steers in request order while preserving steers requested after the final reply started", () => {
+    const event = createTimelineEventFactory({ threadId: "thread-1" });
+    const events: TimelineFixtureEvent[] = [
+      event.turnStarted(),
+      event.commandCompleted({ itemId: "tool-1", command: "ls" }),
+    ];
+    const firstSteer = event.clientTurnRequested({
+      target: { kind: "steer", expectedTurnId: "turn-1" },
+      text: "First steer",
+    });
+    events.push(
+      firstSteer,
+      event.commandCompleted({ itemId: "tool-2", command: "pwd" }),
+    );
+    const secondSteer = event.clientTurnRequested({
+      target: { kind: "steer", expectedTurnId: "turn-1" },
+      text: "Second steer",
+    });
+    events.push(
+      secondSteer,
+      event.commandCompleted({ itemId: "tool-3", command: "whoami" }),
+      event.assistantDelta({
+        itemId: "assistant-final",
+        delta: "All done.",
+      }),
+    );
+    const afterFinalSteer = event.clientTurnRequested({
+      target: { kind: "steer", expectedTurnId: "turn-1" },
+      text: "Requested after reply started",
+    });
+    events.push(
+      afterFinalSteer,
+      event.inputAccepted({ clientRequestId: firstSteer.data.requestId }),
+      event.inputAccepted({ clientRequestId: secondSteer.data.requestId }),
+      event.inputAccepted({ clientRequestId: afterFinalSteer.data.requestId }),
+      event.assistantCompleted({
+        itemId: "assistant-final",
+        text: "All done.",
+      }),
+      event.turnCompleted(),
+    );
+
+    const timeline = renderCompletedTimeline({ events });
+
+    expect(
+      timeline.rows
+        .filter(
+          (row): row is Extract<TimelineRow, { kind: "conversation" }> =>
+            row.kind === "conversation",
+        )
+        .map((row) => `${row.role}:${row.text}`),
+    ).toEqual([
+      "user:First steer",
+      "user:Second steer",
+      "assistant:All done.",
+      "user:Requested after reply started",
+    ]);
+    expect(rowSignatures(timeline.rows)).toEqual([
+      "turn:2-2",
+      "conversation:user",
+      "turn:4-4",
+      "conversation:user",
+      "turn:6-6",
+      "conversation:assistant",
+      "conversation:user",
+    ]);
+  });
+
+  it("keeps a late-confirmed steer at its acceptance position while the turn is still running", () => {
+    const event = createTimelineEventFactory({ threadId: "thread-1" });
+    const events: TimelineFixtureEvent[] = [
+      event.turnStarted(),
+      event.commandCompleted({ itemId: "tool-1", command: "ls" }),
+    ];
+    const steerRequest = event.clientTurnRequested({
+      target: { kind: "steer", expectedTurnId: "turn-1" },
+      text: "Keep going",
+    });
+    events.push(
+      steerRequest,
+      event.assistantCompleted({
+        itemId: "assistant-1",
+        text: "Working on it.",
+      }),
+    );
+    const accepted = event.inputAccepted({
+      clientRequestId: steerRequest.data.requestId,
+    });
+    events.push(accepted);
+
+    const timeline = renderTimelineFixture({
+      events,
+      projectionOptions: {
+        threadStatus: "active",
+        turnMessageDetail: "full",
+      },
+    });
+
+    expect(rowSignatures(timeline.rows)).toEqual([
+      "work:command",
+      "conversation:assistant",
+      "conversation:user",
+    ]);
+    expect(timeline.rows[2]).toMatchObject({
+      kind: "conversation",
+      role: "user",
+      sourceSeqStart: accepted.seq,
+    });
   });
 
   it("splits completed turn summaries at external human new-turn boundaries", () => {

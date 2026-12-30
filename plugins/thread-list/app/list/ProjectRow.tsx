@@ -1778,15 +1778,16 @@ function SectionThreadTreeItems({
   onRemoveSection,
 }: SectionThreadTreeItemsProps) {
   const now = useContext(SidebarDay);
+  const locale = threadListI18n.useLocale();
   const dates = useAtomValue(sidebarDateGroupingAtom);
   const unread = useAtomValue(sidebarGroupByReadStatusAtom);
   const sort = useAtomValue(sidebarChronologicalSortAtom);
   const labels = useMemo(
     () =>
       dateGroups && dates && !unread
-        ? getDateGroupLabels(items, sort, now)
+        ? getDateGroupLabels(items, sort, now, locale)
         : null,
-    [items, sort, now, dateGroups, dates, unread],
+    [items, sort, now, locale, dateGroups, dates, unread],
   );
   const { itemKeys, estimateRows, getNavigationEntries, alwaysMountedKeys } =
     useWindowedThreadItems({

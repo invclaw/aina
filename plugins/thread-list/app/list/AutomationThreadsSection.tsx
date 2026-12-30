@@ -52,33 +52,35 @@ export function AutomationThreadsSection({
   if (threads.length === 0) return null;
 
   return (
-    <TopLevelSidebarSection
-      label="Automations"
-      stickyHeader={false}
-      collapsedThreads={threads}
-      collapseControl={{
-        isCollapsed: collapsed,
-        onToggleCollapsed: () =>
-          setDisclosure({ selected, collapsed: !collapsed }),
-      }}
-    >
-      {items.map((item) =>
-        item.kind === "thread" ? (
-          <ThreadTreeNodeRow
-            key={item.node.thread.id}
-            projectId={item.node.thread.projectId}
-            node={item.node}
-            depthOffset={0}
-            isEnvGrouped={false}
-            selectedThreadId={selectedThreadId}
-            collapsedThreadIds={collapsedThreadIds}
-            collapsedEnvironmentIds={collapsedEnvironmentIds}
-            onProjectSelect={onProjectSelect}
-            onToggleThreadCollapsed={onToggleThreadCollapsed}
-            onToggleEnvironmentCollapsed={onToggleEnvironmentCollapsed}
-          />
-        ) : null,
-      )}
-    </TopLevelSidebarSection>
+    <div className="mb-4 max-md:pointer-coarse:mb-8">
+      <TopLevelSidebarSection
+        label="Automations"
+        stickyHeader={false}
+        collapsedThreads={threads}
+        collapseControl={{
+          isCollapsed: collapsed,
+          onToggleCollapsed: () =>
+            setDisclosure({ selected, collapsed: !collapsed }),
+        }}
+      >
+        {items.map((item) =>
+          item.kind === "thread" ? (
+            <ThreadTreeNodeRow
+              key={item.node.thread.id}
+              projectId={item.node.thread.projectId}
+              node={item.node}
+              depthOffset={0}
+              isEnvGrouped={false}
+              selectedThreadId={selectedThreadId}
+              collapsedThreadIds={collapsedThreadIds}
+              collapsedEnvironmentIds={collapsedEnvironmentIds}
+              onProjectSelect={onProjectSelect}
+              onToggleThreadCollapsed={onToggleThreadCollapsed}
+              onToggleEnvironmentCollapsed={onToggleEnvironmentCollapsed}
+            />
+          ) : null,
+        )}
+      </TopLevelSidebarSection>
+    </div>
   );
 }

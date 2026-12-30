@@ -1,16 +1,16 @@
 {
   "name": "bb-plugin-navigation",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "bb's sidebar navigation: the Rail and Top list layouts for New thread, Plugins, Skills, Automations, and plugin panels.",
+  "description": "aina's sidebar navigation: the Rail and Top list layouts for New thread, Plugins, Skills, Automations, and plugin panels.",
   "engines": {
     "bb": ">=0.0",
     "bbPluginSdk": ">=0.6.53"
   },
   "bb": {
     "name": "Navigation",
-    "description": "bb's sidebar navigation: the Rail and Top list layouts for New thread, Plugins, Skills, Automations, and plugin panels.",
+    "description": "aina's sidebar navigation: the Rail and Top list layouts for New thread, Plugins, Skills, Automations, and plugin panels.",
     "branding": {
       "icon": "PanelLeft"
     },

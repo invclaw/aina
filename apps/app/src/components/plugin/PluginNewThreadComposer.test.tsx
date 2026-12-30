@@ -2702,6 +2702,83 @@ describe("PluginNewThreadComposer seeding", () => {
     expect(latestPromptBoxProps().project.value).toBe("proj_1");
     expect(promptBoxDraft().getCurrent().attachments).toHaveLength(1);
   });
+
+  it("switches projects without entering the attachment-copying state when the draft has no attachments", async () => {
+    renderComposer(STORED_REQUEST, vi.fn(), "switch-without-attachments");
+    await waitFor(() => {
+      expect(latestPromptBoxProps().disabled).toBe(false);
+    });
+
+    const rendersBefore = mocks.promptBoxProps.length;
+    act(() => {
+      latestPromptBoxProps().project.onChange("proj_2");
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(latestPromptBoxProps().project.value).toBe("proj_2");
+    });
+
+    const rendersAfter = mocks.promptBoxProps.slice(rendersBefore);
+    expect(rendersAfter.length).toBeGreaterThan(0);
+    expect(rendersAfter.some((props) => props.attachments.isAttaching)).toBe(
+      false,
+    );
+    expect(rendersAfter.some((props) => props.project.disabled)).toBe(false);
+    expect(
+      rendersAfter.some(
+        (props) =>
+          props.disabledReason ===
+          "Moving attachments to the selected project...",
+      ),
+    ).toBe(false);
+    expect(mocks.copyAttachments).not.toHaveBeenCalled();
+  });
+
+  it("marks attachments busy while copying project-stored attachments across projects", async () => {
+    const copyDeferred = createDeferredPromise<void>();
+    mocks.uploadAttachment.mockResolvedValue({
+      type: "localFile",
+      name: "notes.txt",
+      path: ".bb/attachments/notes.txt",
+      mimeType: "text/plain",
+      sizeBytes: 5,
+    });
+    mocks.copyAttachments.mockReturnValue(copyDeferred.promise);
+    renderComposer(STORED_REQUEST, vi.fn(), "switch-with-attachments");
+    await waitFor(() => {
+      expect(latestPromptBoxProps().disabled).toBe(false);
+    });
+
+    await act(async () => {
+      await latestPromptBoxProps().attachments.onAttachFiles([
+        new File(["notes"], "notes.txt", { type: "text/plain" }),
+      ]);
+    });
+    await waitFor(() => {
+      expect(promptBoxDraft().getCurrent().attachments).toHaveLength(1);
+    });
+
+    act(() => {
+      latestPromptBoxProps().project.onChange("proj_2");
+    });
+    await waitFor(() => {
+      expect(latestPromptBoxProps().attachments.isAttaching).toBe(true);
+    });
+    expect(latestPromptBoxProps().disabledReason).toBe(
+      "Moving attachments to the selected project...",
+    );
+
+    await act(async () => {
+      copyDeferred.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(latestPromptBoxProps().project.value).toBe("proj_2");
+      expect(latestPromptBoxProps().attachments.isAttaching).toBe(false);
+    });
+  });
 });
 
 const SANDBOX_PROVIDER: SystemEnvironmentProvider = {

@@ -926,7 +926,10 @@ describe("createRealtimeCacheEffects", () => {
       "environment-1",
       null,
     );
-    queryClient.setQueryData(commandsKey, { commands: [] });
+    queryClient.setQueryData(commandsKey, {
+      commands: [],
+      frequentSkills: [],
+    });
     const providersKey = systemProvidersQueryKey({ hostId: "host-1" });
     queryClient.setQueryData(providersKey, []);
     const executionOptionsKey = systemExecutionOptionsQueryKey({

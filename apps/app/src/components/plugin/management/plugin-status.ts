@@ -56,13 +56,13 @@ function pluginRuntimeRecovery(plugin: PluginListItem): string {
         : "Try reloading it.";
     case "incompatible":
       return plugin.provenance === "builtin"
-        ? "Update bb."
+        ? "Update aina."
         : "Install a compatible version.";
     case "missing":
       if (plugin.source.startsWith("path:"))
         return "Restore the folder, then reload.";
       return plugin.provenance === "builtin"
-        ? "Update or reinstall bb."
+        ? "Update or reinstall aina."
         : "Reinstall from its source.";
     case "needs-configuration":
       return plugin.hasSettings ? "" : "Then reload.";
@@ -82,7 +82,7 @@ function pluginRuntimeCondition(plugin: PluginListItem): string {
         ? "Configured folder unavailable."
         : "The plugin couldn't start.";
     case "incompatible":
-      return "This version is incompatible with bb.";
+      return "This version is incompatible with aina.";
     case "missing":
       return "Plugin files are missing.";
     case "needs-configuration": {

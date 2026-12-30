@@ -2025,7 +2025,9 @@ describe("CommandPalette", () => {
     const excerpt = option.querySelector("[data-palette-thread-excerpt]");
     expect(excerpt?.textContent).toBe("matching archived message");
     expect(excerpt?.querySelector("mark")?.textContent).toBe("matching");
-    expect(option.querySelector("[data-palette-thread-metadata]")).toBeNull();
+    expect(
+      option.querySelector("[data-palette-thread-metadata]")?.textContent,
+    ).toMatch(/ago|now/);
     fireEvent.keyDown(input, { key: "Enter" });
 
     const state = {

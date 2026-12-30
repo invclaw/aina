@@ -51,7 +51,12 @@ import {
   usePageTitleValue,
   focusedPageTitleAtom,
 } from "./page-title";
-import { AppPageHeader, HEADER_ICON_BUTTON_CLASS } from "./AppPageHeader";
+import {
+  AppPageHeader,
+  FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS,
+  HEADER_ICON_BUTTON_CLASS,
+} from "./AppPageHeader";
+import { useThreadHeaderStyle } from "@/lib/thread-header-style-preference";
 import { stripProjectThreads } from "@/hooks/queries/project-queries";
 import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
 import {
@@ -253,6 +258,7 @@ const MACOS_SIDEBAR_TRIGGER_TRANSITION_CLASS =
   "[transition:left_120ms_linear,padding-left_120ms_linear]";
 
 interface SidebarTriggerOverlayProps {
+  isFloatingThreadHeader: boolean;
   reserveMacosTrafficLights: boolean;
   usesDesktopChrome: boolean;
 }
@@ -272,6 +278,7 @@ const appLayoutI18n = createAppI18n("components-layout-app-layout", {
 });
 
 function SidebarTriggerOverlay({
+  isFloatingThreadHeader,
   reserveMacosTrafficLights,
   usesDesktopChrome,
 }: SidebarTriggerOverlayProps) {
@@ -311,7 +318,14 @@ function SidebarTriggerOverlay({
           )}
         >
           <SidebarHistoryNavigationControls className="gap-0" />
-          <SidebarTrigger {...triggerProps} />
+          <SidebarTrigger
+            className={
+              isFloatingThreadHeader
+                ? FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS
+                : undefined
+            }
+            {...triggerProps}
+          />
         </div>
       </div>
     );
@@ -335,7 +349,10 @@ function SidebarTriggerOverlay({
         )}
       >
         <SidebarTrigger
-          className={MACOS_CHROME_CONTROL_NO_DRAG_CLASS}
+          className={cn(
+            MACOS_CHROME_CONTROL_NO_DRAG_CLASS,
+            isFloatingThreadHeader && FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS,
+          )}
           {...triggerProps}
         />
       </div>
@@ -351,13 +368,20 @@ function SidebarTriggerOverlay({
           : APP_OVERLAY_LAYER.sidebarTrigger,
       }}
       className={cn(
-        "fixed top-[env(safe-area-inset-top)] left-[env(safe-area-inset-left)]",
+        "fixed top-[calc(var(--bb-shell-top,0px)+env(safe-area-inset-top))] left-[env(safe-area-inset-left)]",
         COMPACT_SHELF_HIDDEN_FIXED_CHROME_CLASS,
         CHROME_ROW_CLASS,
         BROWSER_SIDEBAR_TRIGGER_INSET_CLASS,
       )}
     >
-      <SidebarTrigger {...triggerProps} />
+      <SidebarTrigger
+        className={
+          isFloatingThreadHeader
+            ? FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS
+            : undefined
+        }
+        {...triggerProps}
+      />
     </div>
   );
 }
@@ -369,7 +393,7 @@ function resolveRouteTitle(
   if (matchPath(`${SETTINGS_ROUTE_PATH}/*`, pathname)) {
     return { title: appLayoutI18n.translate(locale, "settings") };
   }
-  if (pathname === "/") return { title: "bb" };
+  if (pathname === "/") return { title: "aina" };
   if (pathname === "/settings") {
     return { title: appLayoutI18n.translate(locale, "settings") };
   }
@@ -500,6 +524,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
 function AppLayoutContent({ children }: AppLayoutProps) {
   const locale = useAppI18nLocale();
+  const threadHeaderStyle = useThreadHeaderStyle();
   const quickCreateProject = useQuickCreateProjectController();
   const isCompactViewport = useIsCompactViewport();
   const store = useStore();
@@ -733,7 +758,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
       return projectLabel ?? projectId;
     }
     const routeTitle = resolveRouteTitle(location.pathname, locale)?.title;
-    return routeTitle && routeTitle.length > 0 ? routeTitle : "BB";
+    return routeTitle && routeTitle.length > 0 ? routeTitle : "aina";
   })();
   const currentThreadPendingInteractionsQuery = useThreadPendingInteractions(
     threadId ?? "",
@@ -913,6 +938,9 @@ function AppLayoutContent({ children }: AppLayoutProps) {
                 </div>
               </SidebarInset>
               <SidebarTriggerOverlay
+                isFloatingThreadHeader={
+                  isThreadView && threadHeaderStyle === "floating"
+                }
                 reserveMacosTrafficLights={reserveMacosTrafficLights}
                 usesDesktopChrome={usesDesktopChrome}
               />

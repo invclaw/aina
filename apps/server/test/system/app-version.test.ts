@@ -373,8 +373,10 @@ describe("Linux archive updates", () => {
     body: unknown,
     calls: FetchCall[],
     arch: "x64" | "arm64" = "x64",
+    getLinuxChannel: () => "stable" | "nightly" = () => "stable",
   ) {
     return createAppVersionService({
+      getLinuxChannel,
       fork: { ...fork, arch },
       installKind: "npm",
       sourceCommit: null,
@@ -422,7 +424,7 @@ describe("Linux archive updates", () => {
     });
     await service.getSystemVersion();
     expect(calls.map((c) => c.url)).toEqual([
-      "https://api.github.com/repos/invclaw/bb/releases?per_page=30",
+      "https://api.github.com/repos/invclaw/aina/releases?per_page=30",
     ]);
   });
   it("selects the newest verified build for each installed architecture", async () => {
@@ -450,6 +452,57 @@ describe("Linux archive updates", () => {
     ).toMatchObject({
       updateAvailable: false,
     });
+  });
+  it("changes feeds immediately and distinguishes a local build from an identically numbered Nightly", async () => {
+    const preview = {
+      ...release(fork.tag),
+      prerelease: true,
+      name: "Linux Nightly " + fork.tag,
+      target_commitish: "d".repeat(40),
+    };
+    const calls: FetchCall[] = [];
+    let selected: "stable" | "nightly" = "stable";
+    const app = channel(
+      [
+        preview,
+        release("fork-v0.52.0-20261215.1"),
+        {
+          ...preview,
+          ...release("fork-v0.52.0-20261215.3"),
+          prerelease: true,
+          name: "Beta",
+        },
+      ],
+      calls,
+      "x64",
+      () => selected,
+    );
+    expect((await app.getSystemVersion()).updateAvailable).toBe(false);
+    selected = "nightly";
+    expect(await app.getSystemVersion()).toMatchObject({
+      updateAvailable: true,
+      latestVersion: fork.updateVersion,
+      forkRelease: { channel: "nightly", source: preview.target_commitish },
+    });
+    selected = "stable";
+    expect((await app.getSystemVersion()).updateAvailable).toBe(false);
+    expect(calls).toHaveLength(3);
+    const installed = channel(
+      [{ ...preview, target_commitish: fork.source }],
+      [],
+      "x64",
+      () => "nightly",
+    );
+    expect((await installed.getSystemVersion()).updateAvailable).toBe(false);
+  });
+  it("backs off on an unavailable feed but allows an explicit retry", async () => {
+    const calls: FetchCall[] = [];
+    const app = channel([], calls);
+    await app.getSystemVersion();
+    await app.getSystemVersion();
+    expect(calls).toHaveLength(1);
+    await app.getSystemVersion({ forceRefresh: true });
+    expect(calls).toHaveLength(2);
   });
   it("never offers npm or a downgrade when the feed is absent or behind", async () => {
     for (const body of [

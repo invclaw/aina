@@ -1767,7 +1767,7 @@ export function QueuedMessagesList({
               data-queued-messages-system-count=""
               className="shrink-0 text-2xs text-subtle-foreground"
             >
-              · {systemNoticeCount} from bb
+              · {systemNoticeCount} from aina
             </span>
           )}
           {isExpanded ? null : (

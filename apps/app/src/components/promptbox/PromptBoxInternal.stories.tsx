@@ -1,4 +1,5 @@
 import "../../../.ladle/composer-plugin";
+import { RootComposeHome } from "@/views/RootComposeHome";
 import { useState, type ReactNode } from "react";
 import type { PromptMentionResource, PromptTextMention } from "@bb/domain";
 import type { UploadedPromptAttachment } from "@bb/server-contract";
@@ -783,7 +784,28 @@ function WithSkillPillRow() {
   );
 }
 
-function WithLiveSkillsRow() {
+export function CompactSkills() {
+  return (
+    <div className="mx-auto max-w-3xl px-4 pt-[60vh]">
+      <WithLiveSkillsRow compact />
+    </div>
+  );
+}
+
+export function NewThreadHomeSkills() {
+  return (
+    <div className="flex h-dvh flex-col">
+      <RootComposeHome
+        isCompact={false}
+        composer={<WithLiveSkillsRow compact />}
+        compactScrollContent={null}
+        homepageSections={null}
+      />
+    </div>
+  );
+}
+
+function WithLiveSkillsRow({ compact = false }: { compact?: boolean }) {
   const { value, mentionRanges, onChange } = useControlledValue("");
   return (
     <StoryComposerSearchProvider
@@ -793,7 +815,11 @@ function WithLiveSkillsRow() {
           ...IDLE_STORY_COMMAND_SEARCH,
           status: "ready",
           groups: groupCommandSuggestions(
-            orderCommandSuggestions(filterLiveCommands(query.text), query.text),
+            orderCommandSuggestions(
+              filterLiveCommands(query.text),
+              query.text,
+              [],
+            ),
           ),
         };
       }}
@@ -804,9 +830,17 @@ function WithLiveSkillsRow() {
         mentionRanges={mentionRanges}
         onChange={onChange}
         onSubmit={noop}
+        compact={
+          compact
+            ? {
+                when: "single-line",
+                placeholder: "Type / to insert a skill or command",
+              }
+            : undefined
+        }
         placeholder="Type / to insert a skill or command"
         typeahead={makeTypeahead({ commandTriggers: ["/"] })}
-        mentionMenuPlacement="bottom"
+        mentionMenuPlacement={compact ? "top" : "bottom"}
         attachments={makeAttachments()}
         history={baseHistory}
         submission={makeSubmission()}

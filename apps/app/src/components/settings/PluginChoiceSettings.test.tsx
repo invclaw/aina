@@ -100,7 +100,7 @@ describe("plugin choice settings", () => {
     });
     expect(row.textContent).toContain("Not chosen");
 
-    await choose(row, /^tasks \(from bb\)/u);
+    await choose(row, /^tasks \(from aina\)/u);
 
     expect(store.get(messageDirectivePicksAtom)).toEqual({
       task: "tasks/task",
@@ -128,7 +128,7 @@ describe("plugin choice settings", () => {
     expect(fence.textContent).toContain("Automatic");
     expect(directive.textContent).toContain("Automatic");
 
-    await choose(fence, /^bb \(built-in\)/u);
+    await choose(fence, /^aina \(built-in\)/u);
     await choose(directive, /^Show as text/u);
 
     expect(store.get(codeFencePicksAtom)).toEqual({ bash: "__builtin__" });

@@ -809,7 +809,7 @@ export function SkillDetailDialogView({
           ? {
               label: t("bbOfficial"),
               tooltip: t("shipsWithBb"),
-              accessibleLabel: `${skill.name} is BB Official`,
+              accessibleLabel: `${skill.name} is aina Official`,
             }
           : bundledPluginName !== null
             ? {

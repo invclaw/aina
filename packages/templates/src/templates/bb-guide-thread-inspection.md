@@ -83,7 +83,7 @@ Inspecting:
 
   A thread's work environments are the ones it links besides the one it runs
   in: those it made (`made`) and those attached to it (`attached`), such as a
-  worktree another thread runs in. Several threads can link the same one. bb
+  worktree another thread runs in. Several threads can link the same one. aina
   cleans up an environment it manages only when no thread that is neither
   archived nor deleted runs in it or links it, after the provider's grace
   period; one made to be kept (held by the user) is never cleaned up this way.
@@ -95,7 +95,7 @@ Inspecting:
     --self                                 Target current thread
 
   Shows pull request status for the attached environment branch when available.
-  A thread that runs in no environment, such as one whose agent runs on the bb
+  A thread that runs in no environment, such as one whose agent runs on the aina
   server, lists each environment it made or attached as `Work environment:`
   with that environment's pull request (`workEnvironmentIds` and
   `workEnvironments` in `--json`), ready ones first, then newest first. Pass
@@ -168,8 +168,8 @@ Inspecting:
 Opening threads and files in the app:
 
   In chat, reference a thread as @thread:thr_abc123, substituting its actual ID.
-  BB renders the correct project-aware link; do not construct thread URLs manually.
-  (Pasting a bb thread URL into the app composer converts it to the same mention;
+  aina renders the correct project-aware link; do not construct thread URLs manually.
+  (Pasting an aina thread URL into the app composer converts it to the same mention;
   CLI prompts are not converted, so use @thread:<id>.)
   Reference one message as @thread:thr_abc123#msg=42, taking the number from
   sourceSeq in `bb thread search --json`. Read it, or a copied message link
@@ -181,8 +181,8 @@ Opening threads and files in the app:
     --split <placement>                    right, down, left, top, or replace (default)
   bb thread pane <action> [thread-id]      Maximize, restore, toggle, spotlight, or clear spotlight
 
-  Inside a BB thread, BB_THREAD_ID selects the current thread automatically and
-  the thread ID argument is omitted for file-only opens. Outside a BB thread,
+  Inside an aina thread, BB_THREAD_ID selects the current thread automatically and
+  the thread ID argument is omitted for file-only opens. Outside an aina thread,
   pass the thread ID as the first argument. A thread already open in a pane is focused instead of
   duplicated. Edge placement creates panes through the eighth pane; at eight
   panes, it replaces the focused pane.
@@ -198,7 +198,7 @@ Opening threads and files in the app:
   paths under BB_THREAD_STORAGE open as thread-storage files for the current
   thread, and any other absolute path opens from the thread's host, the same
   way a file link in chat does. Use this for Markdown or HTML artifacts you
-  create for the user so they open in the BB IDE.
+  create for the user so they open in the aina IDE.
 
 Persisted panel tabs:
 

@@ -743,7 +743,7 @@ describe("bb tasks CLI", () => {
       exitCode: 1,
       stdout: "",
       stderr:
-        "no tracker project is linked to BB project proj_missing; pass --project or link one with bb tasks project update\n",
+        "no tracker project is linked to aina project proj_missing; pass --project or link one with bb tasks project update\n",
     });
 
     await harness.dispose();
@@ -2366,7 +2366,7 @@ describe("bb tasks CLI", () => {
     expect(unknownBbProject.stderr).toContain(
       "project not found: proj_unknown",
     );
-    expect(unknownBbProject.stderr).toContain("is a bb project id");
+    expect(unknownBbProject.stderr).toContain("is an aina project id");
     expect(unknownBbProject.stderr).toContain("bb tasks project list");
 
     const linkedBbProject = await harness.runCli([
@@ -2380,7 +2380,7 @@ describe("bb tasks CLI", () => {
       ok: false,
       error: {
         code: "project_not_found",
-        hint: "proj_linked is a bb project id; its tracker project is LINK — re-run with --project LINK",
+        hint: "proj_linked is an aina project id; its tracker project is LINK — re-run with --project LINK",
       },
     });
 

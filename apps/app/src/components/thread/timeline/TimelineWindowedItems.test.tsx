@@ -461,4 +461,60 @@ describe("TimelineWindowedItems", () => {
       element,
     );
   });
+
+  it("keeps newly appended rows mounted when trimming drops windowState.range.first while pinned at the end", () => {
+    const harness = setup({
+      attached: true,
+      heightOf: () => 60,
+      viewportHeight: 1_200,
+    });
+    const initial = keys(250);
+    const { rerender } = render(
+      harness.view(initial, { alwaysMountedKeys: new Set([initial.at(-1)!]) }),
+      { container: harness.list },
+    );
+    harness.paint();
+
+    const firstMounted = harness.mounted()[0] ?? "";
+    const firstIndex = Number(firstMounted.split("-")[1]);
+    const trimmedStart = firstIndex + 3;
+    const trimmed = Array.from(
+      { length: 250 - trimmedStart },
+      (_, offset) => `row-${trimmedStart + offset}`,
+    );
+    expect(trimmed.length).toBeGreaterThanOrEqual(20);
+
+    act(() =>
+      rerender(
+        harness.view(trimmed, {
+          alwaysMountedKeys: new Set([trimmed.at(-1)!]),
+        }),
+      ),
+    );
+    harness.paint();
+
+    const with250 = [...trimmed, "row-250"];
+    act(() =>
+      rerender(
+        harness.view(with250, {
+          alwaysMountedKeys: new Set(["row-250"]),
+        }),
+      ),
+    );
+    expect(harness.mounted()).toContain("row-250");
+
+    const with251 = [...with250, "row-251"];
+    act(() =>
+      rerender(
+        harness.view(with251, {
+          alwaysMountedKeys: new Set(["row-251"]),
+        }),
+      ),
+    );
+    expect(harness.mounted()).toContain("row-250");
+    expect(harness.mounted()).toContain("row-251");
+    expect(
+      harness.list.querySelectorAll("[data-timeline-window-spacer]"),
+    ).toHaveLength(0);
+  });
 });

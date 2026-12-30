@@ -1,4 +1,6 @@
+import { agyLauncher } from "../agy-test-support";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -12,18 +14,22 @@ import { buildAgyArgs } from "../../src/agy/process";
 import { StepPayload } from "../../src/gen/steps";
 
 const roots: string[] = [];
-afterEach(() => {
+afterEach(async () => {
   for (const dir of roots.splice(0))
-    rmSync(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 6,
+      retryDelay: 100,
+    });
 });
 const id = "2ad0eec1-d880-4ce0-af40-7985b888b652";
 const sessionId = `native:${id}`;
 const client = { update: async () => {} };
-function fixture() {
+async function fixture() {
   const dir = mkdtempSync(join(tmpdir(), "agy-upgrade-"));
   roots.push(dir);
   writeFileSync(join(dir, "models.json"), JSON.stringify(["fixture-model"]));
-  const binary = join(dir, "agy");
   const script = join(dir, "agy-fake.mjs");
   writeFileSync(
     script,
@@ -60,11 +66,7 @@ if (process.argv.includes("--conversation")) {
 }
 `,
   );
-  writeFileSync(
-    binary,
-    `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(script)} "$@"\n`,
-    { mode: 0o755 },
-  );
+  const binary = await agyLauncher(dir, script);
   const file = join(dir, "sessions.json");
   const history = join(dir, `${id}.db`);
   function seed() {
@@ -94,7 +96,7 @@ if (process.argv.includes("--conversation")) {
 }
 
 test("only the original host history can establish a native mapping, and restart retains prior context", async () => {
-  const { agent, seed, dir, file, history } = fixture();
+  const { agent, seed, dir, file, history } = await fixture();
   const resume = () => agent().resumeSession({ sessionId, cwd: dir }, client);
   await expect(resume()).rejects.toThrow(/history/i);
   seed();
@@ -125,7 +127,7 @@ test("only the original host history can establish a native mapping, and restart
 });
 
 test("preserves legacy snake-case mappings and refuses aliases or missing adapter sessions", async () => {
-  const { agent, seed, dir, file } = fixture();
+  const { agent, seed, dir, file } = await fixture();
   seed();
   writeFileSync(
     file,

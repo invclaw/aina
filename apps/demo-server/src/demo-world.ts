@@ -214,6 +214,7 @@ function createUiPreferences(): UiPreferenceEntries {
     "threadHeader.titleProvider": uiPreferenceEntry(
       "threadHeader.titleProvider",
     ),
+    "threadHeader.style": uiPreferenceEntry("threadHeader.style"),
     "threadRail.outlineProvider": uiPreferenceEntry(
       "threadRail.outlineProvider",
     ),

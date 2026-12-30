@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please read [docs/filing-issues.md](https://github.com/invclaw/bb/blob/main/docs/filing-issues.md) first. Short and precise beats long and vague.
+        Please read [docs/filing-issues.md](https://github.com/invclaw/aina/blob/main/docs/filing-issues.md) first. Short and precise beats long and vague.
   - type: textarea
     id: summary
     attributes:

@@ -103,7 +103,7 @@ describe("bb status command output", () => {
       "Thread: thread-1",
     ]);
     expect(vi.mocked(console.error).mock.calls).toEqual([
-      ["Error: The bb server at http://server did not answer: fetch failed"],
+      ["Error: The aina server at http://server did not answer: fetch failed"],
     ]);
   });
 });
@@ -189,7 +189,7 @@ describe("bb status plugin attention", () => {
 
     await runCommand(["status"], register);
     expect(collectLogLines(vi.mocked(console.log))).toContain(
-      "Server: 0.52.0-fork.20261217.3 (e3e401eb88, fork)",
+      "Server: aina 0.52.0-fork.20261217.3 (e3e401eb88, fork)",
     );
 
     vi.mocked(console.log).mockClear();

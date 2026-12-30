@@ -153,12 +153,12 @@ function PluginRangeUpgradeStatus({ plugin }: { plugin: PluginListItem }) {
                 ? `The marketplace now lists ${rangeUpgrade.range}.`
                 : null,
               rangeUpgrade.breaking
-                ? "It may include breaking changes, so bb won’t install it until you review it."
+                ? "It may include breaking changes, so aina won’t install it until you review it."
                 : "Review it to change the range and update.",
             ]
               .filter((part) => part !== null)
               .join(" ")
-          : `${sentence(rangeUpgrade.reasons[0] ?? "it isn’t compatible with this bb")} ${plugin.version} remains installed.`}
+          : `${sentence(rangeUpgrade.reasons[0] ?? "it isn’t compatible with this aina")} ${plugin.version} remains installed.`}
       </p>
     </div>
   );
@@ -189,7 +189,7 @@ export function PluginDetailReleaseStatus({
             aria-hidden
           />
           <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">
-            bb couldn&rsquo;t activate {failure.label}. It restored{" "}
+            aina couldn&rsquo;t activate {failure.label}. It restored{" "}
             {plugin.version} and its data.
           </p>
         </div>
@@ -252,7 +252,7 @@ export function PluginDetailReleaseStatus({
       <div className="min-w-0">
         <p className="text-xs leading-relaxed text-muted-foreground">
           {blockedReasons[0] === undefined
-            ? `${blockedVersion} isn’t compatible with this bb.`
+            ? `${blockedVersion} isn’t compatible with this aina.`
             : sentence(blockedReasons[0])}{" "}
           {plugin.version} remains installed. Keep using it and check again when
           a compatible plugin version is available.

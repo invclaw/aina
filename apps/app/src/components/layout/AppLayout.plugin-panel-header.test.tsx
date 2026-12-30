@@ -10,7 +10,16 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { preloadSidebarMobile } from "@/components/ui/sidebar";
 import { AppLayout } from "./AppLayout";
 import { APP_OVERLAY_LAYER } from "@/components/ui/app-overlay-layers";
 import {
@@ -139,6 +148,7 @@ vi.mock("@/components/dialogs/ProjectPathDialog", () => ({
 
 vi.mock("./AppPageHeader", () => ({
   HEADER_ICON_BUTTON_CLASS: "header-icon-button",
+  FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS: "floating-header-glass-icon-button",
   AppPageHeader: ({
     center,
     actions,
@@ -242,6 +252,10 @@ function isHiddenByCompactShelf(element: HTMLElement): boolean {
 }
 
 describe("AppLayout plugin panel header", () => {
+  beforeAll(async () => {
+    await preloadSidebarMobile();
+  });
+
   beforeEach(() => {
     viewportState.compact = false;
     viewportState.macosChrome = false;

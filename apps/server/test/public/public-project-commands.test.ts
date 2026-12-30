@@ -1,3 +1,4 @@
+import { createPromptHistoryEntry } from "@bb/db";
 import { PERSONAL_PROJECT_ID } from "@bb/domain";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -23,6 +24,7 @@ import {
   seedHostSession,
   seedPrimaryHost,
   seedProjectWithSource,
+  seedThread,
 } from "../helpers/seed.js";
 import { withTestHarness } from "../helpers/test-app.js";
 import type { PluginProviderDeclaration } from "@get-bb/plugin-sdk";
@@ -793,6 +795,97 @@ describe("public project command typeahead route", () => {
       await expect(readJson(response)).resolves.toMatchObject({
         code: "host_unavailable",
       });
+    });
+  });
+
+  it("ranks skills by recent threads that picked them, this project first", async () => {
+    await withTestHarness(async (harness) => {
+      const { host, session } = seedHostSession(harness.deps, {
+        id: "host-frequent-skills",
+      });
+      seedPrimaryHost(harness.deps, host.id);
+      registerCommandRpc(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        commands: [
+          "elsewhere",
+          "expired",
+          "faded",
+          "fresh",
+          "repeated",
+          "typed",
+          "unused",
+        ].map((name) => skill(name, "user")),
+      });
+      const { project } = seedProjectWithSource(harness.deps, {
+        hostId: host.id,
+        path: "/tmp/frequent-skills",
+      });
+      const { project: other } = seedProjectWithSource(harness.deps, {
+        hostId: host.id,
+        path: "/tmp/frequent-skills-other",
+      });
+      const pick = (
+        projectId: string,
+        name: string,
+        daysAgo: readonly number[],
+        { mentioned = true }: { mentioned?: boolean } = {},
+      ) => {
+        const thread = seedThread(harness.deps, { projectId });
+        daysAgo.forEach((days, index) =>
+          createPromptHistoryEntry(harness.deps.db, {
+            projectId,
+            threadId: thread.id,
+            scope: "thread",
+            requestSequence: index + 1,
+            createdAt: Date.now() - days * 24 * 60 * 60 * 1000,
+            input: [
+              {
+                type: "text",
+                text: `/${name} "source":"skill"`,
+                mentions: mentioned
+                  ? [
+                      {
+                        start: 0,
+                        end: name.length + 1,
+                        resource: {
+                          kind: "command",
+                          trigger: "/",
+                          name,
+                          source: "skill",
+                          origin: "user",
+                          label: name,
+                          argumentHint: null,
+                        },
+                      },
+                    ]
+                  : [],
+              },
+            ],
+          }),
+        );
+      };
+      pick(project.id, "fresh", [1]);
+      pick(project.id, "fresh", [2]);
+      pick(project.id, "repeated", [1, 1, 1, 1, 1]);
+      for (let index = 0; index < 3; index += 1) {
+        pick(project.id, "faded", [28]);
+        pick(other.id, "elsewhere", [1]);
+        pick(project.id, "expired", [31]);
+        pick(project.id, "typed", [1], { mentioned: false });
+      }
+
+      const response = await harness.app.request(
+        `/api/v1/projects/${project.id}/commands?provider=codex`,
+      );
+      const body = commandListResponseSchema.parse(await readJson(response));
+
+      expect(body.frequentSkills).toEqual([
+        "fresh",
+        "repeated",
+        "faded",
+        "elsewhere",
+      ]);
     });
   });
 });

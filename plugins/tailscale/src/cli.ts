@@ -9,14 +9,14 @@ import type { TailscaleControls } from "./rpc.js";
 import type { TailscaleStatus } from "./types.js";
 
 const DESCRIPTION = [
-  "Reach this bb privately at https://<machine>.<tailnet>.ts.net through Tailscale Serve.",
+  "Reach this aina privately at https://<machine>.<tailnet>.ts.net through Tailscale Serve.",
   "The tailnet is the access boundary: only devices on your tailnet that its ACLs allow can reach the address.",
   "",
   "`bb tailscale setup` runs `tailscale serve --bg --https=443 <bb's loopback URL>` on the server's machine,",
-  "or uses bb's own port (https://<machine>.<tailnet>.ts.net:<bb port>) when another service already has 443.",
+  "or uses aina's own port (https://<machine>.<tailnet>.ts.net:<bb port>) when another service already has 443.",
   "It never replaces someone else's Serve mapping or shadows a service already listening on the tailnet address.",
-  "A Serve mapping you made yourself that points at bb is adopted as it is.",
-  "`bb tailscale teardown` removes only the mapping bb created.",
+  "A Serve mapping you made yourself that points at aina is adopted as it is.",
+  "`bb tailscale teardown` removes only the mapping aina created.",
   "Tailscale must be installed, signed in, with MagicDNS and HTTPS certificates on in the tailnet.",
 ].join("\n");
 
@@ -34,7 +34,7 @@ const STATE_TEXT: Record<TailscaleStatus["state"], string> = {
   "needs-https": "HTTPS certificates are off",
   "not-served": "not set up",
   conflict: "Serve ports in use",
-  served: "serving bb",
+  served: "serving aina",
   error: "error",
 };
 
@@ -43,7 +43,7 @@ export function formatStatus(status: TailscaleStatus): string {
     status.state !== "served"
       ? STATE_TEXT[status.state]
       : status.https?.result === "other-server"
-        ? "set up, but reaches a different bb server"
+        ? "set up, but reaches a different aina server"
         : status.https?.result === "no-answer"
           ? "set up, but not answering"
           : status.serve?.funnel === true
@@ -52,7 +52,7 @@ export function formatStatus(status: TailscaleStatus): string {
   const lines = [`Tailscale: ${state}`];
   if (status.serve !== null) {
     lines.push(
-      `  address: ${status.serve.url}${status.serve.owner === "adopted" ? "  (set up outside bb; adopted)" : ""}`,
+      `  address: ${status.serve.url}${status.serve.owner === "adopted" ? "  (set up outside aina; adopted)" : ""}`,
     );
   }
   if (status.https !== null) {
@@ -102,12 +102,12 @@ export function registerTailscaleCli(
     defineCli({
       name: "tailscale",
       summary:
-        "Reach this bb privately at https://<machine>.<tailnet>.ts.net through Tailscale Serve",
+        "Reach this aina privately at https://<machine>.<tailnet>.ts.net through Tailscale Serve",
       description: DESCRIPTION,
       commands: {
         status: cliCommand({
           summary:
-            "Show whether Tailscale Serve reaches this bb, and its address",
+            "Show whether Tailscale Serve reaches this aina, and its address",
           options: { json: JSON_OPTION },
           run: (input) =>
             attempt(async () => {
@@ -122,7 +122,7 @@ export function registerTailscaleCli(
         }),
         setup: cliCommand({
           summary:
-            "Set up Tailscale Serve for this bb (port 443, or bb's own port when 443 is taken)",
+            "Set up Tailscale Serve for this aina (port 443, or aina's own port when 443 is taken)",
           options: { json: JSON_OPTION },
           run: (input) =>
             attempt(async () => {
@@ -135,13 +135,13 @@ export function registerTailscaleCli(
                 exitCode: 0,
                 stdout:
                   status.serve?.owner === "adopted"
-                    ? `Tailscale Serve already reaches this bb at ${url}; bb adopted that mapping without changing it.\n`
-                    : `This bb now answers at ${url} on your tailnet.\n`,
+                    ? `Tailscale Serve already reaches this aina at ${url}; aina adopted that mapping without changing it.\n`
+                    : `This aina now answers at ${url} on your tailnet.\n`,
               };
             }),
         }),
         teardown: cliCommand({
-          summary: "Remove the Tailscale Serve mapping bb created",
+          summary: "Remove the Tailscale Serve mapping aina created",
           options: { json: JSON_OPTION },
           run: (input) =>
             attempt(async () => {
@@ -150,7 +150,7 @@ export function registerTailscaleCli(
                 exitCode: 0,
                 stdout: input.options.json
                   ? asJson(status)
-                  : "bb's Tailscale Serve mapping is removed. Other Serve mappings are untouched.\n",
+                  : "aina's Tailscale Serve mapping is removed. Other Serve mappings are untouched.\n",
               };
             }),
         }),

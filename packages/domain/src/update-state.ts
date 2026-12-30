@@ -68,3 +68,12 @@ export const UPDATE_STATE_PRESENTATION: Record<
   },
   offline: { icon: "CircleX", label: "Offline", tone: "muted" },
 };
+
+export function providerCliUpdateTargetKey(
+  provider: string,
+  status: { executablePath: string | null },
+): string {
+  return status.executablePath === null
+    ? `provider:${provider}`
+    : `executable:${status.executablePath}`;
+}

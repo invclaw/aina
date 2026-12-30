@@ -95,13 +95,13 @@ describe("bb-official marketplace generator", () => {
     );
 
     expect(catalog.name).toBe(BUNDLED_MARKETPLACE_NAME);
-    expect(catalog.displayName).toBe("BB Official");
+    expect(catalog.displayName).toBe("aina Official");
     expect(catalog.categories).toEqual(PLUGIN_CATALOG_CATEGORIES);
     expect(catalog.plugins).toHaveLength(BUNDLED_PLUGINS.length);
     expect(catalog.collections).toEqual([
       {
         id: "bb-official",
-        displayName: "BB Official",
+        displayName: "aina Official",
         pluginIds: bbOfficialShelfOrder(
           catalog.plugins.map((entry) => {
             const plugin = BUNDLED_PLUGINS.find(

@@ -198,7 +198,7 @@ export function planPluginList(
       const choice = state.choices.get(offer.pluginId);
       if (row === undefined) {
         if (choice?.removedAt != null) {
-          skip("removed-by-you", "you removed it; bb will not reinstall it");
+          skip("removed-by-you", "you removed it; aina will not reinstall it");
         } else if (offer.install === "automatic") {
           steps.push({
             kind: "install",

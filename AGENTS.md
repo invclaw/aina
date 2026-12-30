@@ -31,7 +31,11 @@
 
 ## UI
 
+- For user-visible text, date and time formatting, or plugin translations, follow the [i18n guide](docs/i18n-guide.md). Test with the app locale set to Chinese and the browser locale set to English.
+
 - Touch-editable controls must compute to at least 16 CSS px at every viewport width, including PWA and plugin panels. Use the shared input typography token with cascade protection against later plugin utilities. Verify emitted CSS and focus/type with host and plugin styles loaded; report iOS Simulator/device verification separately from desktop browser emulation. Preserve user pinch zoom in the viewport configuration.
+
+- Keep provider icon color consistent with the surface tone: ship provider SVG assets in `currentColor` (plus optional `strings.iconTint: { light, dark }`) so expressive surfaces follow `appearance.providerIconColor` while compact composer/picker chrome stays monochrome via `MonochromeProviderIconScope`. Only use custom React `experimental_providerIcon` artwork for genuinely multicolor marks, and wrap the colored layer in `.bb-provider-multicolor-art` alongside a `currentColor` `.bb-provider-monochrome-art` fallback (enforced by `no-hardcoded-svg-icon-color` in `scripts/check-repo-rules.mjs`).
 
 ## Build And Test
 

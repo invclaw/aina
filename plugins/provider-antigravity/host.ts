@@ -171,7 +171,7 @@ export function withAgyMaintenance(
             io,
             id,
             usage,
-            "The bundled Antigravity usage helper is missing from this BB installation.",
+            "The bundled Antigravity usage helper is missing from this aina installation.",
           );
           return;
         }

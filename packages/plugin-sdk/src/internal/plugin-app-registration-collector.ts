@@ -1498,10 +1498,11 @@ export function collectPluginAppRegistrations(
         if (
           registration.placement !== undefined &&
           registration.placement !== "metadata" &&
-          registration.placement !== "before-title"
+          registration.placement !== "before-title" &&
+          registration.placement !== "before-project"
         )
           throw new Error(
-            `${kind}: "placement" must be "metadata" or "before-title"`,
+            `${kind}: "placement" must be "metadata", "before-title" or "before-project"`,
           );
         if (
           registration.useData !== undefined &&

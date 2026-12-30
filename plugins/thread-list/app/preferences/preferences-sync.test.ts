@@ -309,6 +309,7 @@ it("reads the extras mirror and transferred settings with official action IDs", 
     rowActions: ["thread-list/move", "bb--core/read"],
     showEmptyProjects: true,
     showRowMetadata: false,
+    showProjectNames: true,
   });
 });
 

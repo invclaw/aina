@@ -1,0 +1,6 @@
+interface:
+  display_name: "Human Review"
+  short_description: "Explain a PR's design, challenge its need and complexity, then judge fit and release risk"
+  default_prompt: "Use $human-review to review this PR. Explain the background and top-level design, challenge the need and complexity, then judge the design and release readiness against the repository's rules."
+policy:
+  allow_implicit_invocation: false

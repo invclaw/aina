@@ -35,7 +35,7 @@ import { PERMISSION_MODE_OPTIONS } from "@/lib/permission-mode-options";
 import { useRootComposeReuseEnvironment } from "@/lib/root-compose-selection";
 import { getProviderIconInfo } from "@/lib/provider-icon";
 import { usePluginSlotKind } from "@/lib/plugin-slots";
-import { computeProviderProfileHues } from "@/components/pickers/provider-profile-tabs";
+import { computeProviderProfileBadges } from "@/components/pickers/provider-profile-tabs";
 import {
   DEFAULT_SERVICE_TIER,
   permissionModeRank,
@@ -265,7 +265,8 @@ export function useThreadCreationOptions(
     preferenceProjectId,
     catalogProjectId,
     resolveProviderRouting,
-    resetKey,
+    threadId,
+    resetKey = threadId,
     scope = "new-thread",
     sessionOptionSelections: sessionOptionSelectionsOverride,
   } = options ?? NO_PROMPT_MODEL_REASONING_OPTIONS;
@@ -537,8 +538,6 @@ export function useThreadCreationOptions(
 
   const { setValue: setStoredSelectedModel, value: storedSelectedModel } =
     usePromptBoxModelPreference(effectiveProviderId);
-  const { setValue: setStoredServiceTier, value: storedServiceTier } =
-    usePromptBoxServiceTierPreference(effectiveProviderId);
   const { setValue: setStoredReasoningLevel, value: storedReasoningLevel } =
     usePromptBoxReasoningLevelPreference(effectiveProviderId);
   const {
@@ -568,12 +567,6 @@ export function useThreadCreationOptions(
         ? renderedThreadSelections.selectedModel
         : "")
     : renderedThreadSelections.selectedModel;
-  const rawServiceTier = usesStoredCreateSelections
-    ? storedServiceTier ||
-      (effectiveProviderMatchesInitialProvider
-        ? renderedThreadSelections.serviceTier
-        : undefined)
-    : renderedThreadSelections.serviceTier;
   const preferredReasoningLevel: ReasoningLevel | undefined =
     usesStoredCreateSelections
       ? storedReasoningLevel ||
@@ -590,21 +583,25 @@ export function useThreadCreationOptions(
   );
 
   const providerIconSlots = usePluginSlotKind("providerIcons");
-  const providerProfileHues = useMemo(() => {
+  const providerProfileBadges = useMemo(() => {
     const visibleIds = new Set(visibleProviders.map((p) => p.id));
-    return computeProviderProfileHues(providers, visibleIds, providerIconSlots);
+    return computeProviderProfileBadges(
+      providers,
+      visibleIds,
+      providerIconSlots,
+    );
   }, [providerIconSlots, providers, visibleProviders]);
 
   const providerOptions = useMemo(
     (): ProviderPickerOption[] =>
       visibleProviders.map((p) => {
-        const profileHue = providerProfileHues.get(p.id);
+        const profileBadge = providerProfileBadges.get(p.id);
         return {
           value: p.id,
           label: p.displayName,
           ...(p.pluginId === undefined ? {} : { pluginId: p.pluginId }),
           icon: getProviderIconInfo("agent", p.id, p)?.icon,
-          ...(profileHue === undefined ? {} : { profileHue }),
+          ...(profileBadge === undefined ? {} : { profileBadge }),
           ...(p.strings?.brandPrefix === undefined
             ? {}
             : { brandPrefix: p.strings.brandPrefix }),
@@ -616,7 +613,7 @@ export function useThreadCreationOptions(
             : { installUrl: p.strings.installUrl }),
         };
       }),
-    [providerProfileHues, visibleProviders],
+    [providerProfileBadges, visibleProviders],
   );
 
   const baseCatalogSelection = useMemo(
@@ -828,6 +825,35 @@ export function useThreadCreationOptions(
       usesStoredCreateSelections,
     ],
   );
+  const isThreadProvider =
+    threadId !== undefined && effectiveProviderId === initialProviderId;
+  const { setValue: setStoredServiceTier, value: storedServiceTier } =
+    usePromptBoxServiceTierPreference({
+      providerId:
+        usesStoredCreateSelections || isThreadProvider
+          ? effectiveProviderId
+          : "",
+      model: selectedModel,
+      thread: isThreadProvider
+        ? {
+            id: threadId,
+            switchingModel:
+              selectedModel !== initialModel &&
+              touchedThreadFields.has("selectedModel"),
+            confirmedTier:
+              supportsServiceTier && selectedModel === initialModel
+                ? initialServiceTier
+                : undefined,
+          }
+        : undefined,
+    });
+  const rawServiceTier =
+    storedServiceTier ||
+    (isThreadProvider
+      ? initialServiceTier
+      : !usesStoredCreateSelections || effectiveProviderMatchesInitialProvider
+        ? renderedThreadSelections.serviceTier
+        : undefined);
   const serviceTierOptions = useMemo(
     () =>
       allowFastServiceTier
@@ -893,6 +919,10 @@ export function useThreadCreationOptions(
         },
         forceExplicitModel:
           isUnavailableModelRecovery || isSessionOptionModelSwitch,
+        forceExplicitServiceTier:
+          supportsServiceTier &&
+          rawServiceTier !== undefined &&
+          serviceTier !== rawServiceTier,
         initialProviderSource: effectiveInitialProviderSource,
         scope,
         storedValues: {
@@ -921,6 +951,8 @@ export function useThreadCreationOptions(
       storedReasoningLevel,
       storedSelectedModel,
       storedServiceTier,
+      rawServiceTier,
+      supportsServiceTier,
       touchedFieldsPendingReset,
       touchedThreadFields,
     ],
@@ -1130,7 +1162,7 @@ export function useThreadCreationOptions(
       setTouchedThreadFields((current) =>
         addTouchedThreadFields(current, ["serviceTier"]),
       );
-      if (usesStoredCreateSelections) {
+      if (usesStoredCreateSelections || isThreadProvider) {
         setStoredServiceTier(value ?? "");
         return;
       }
@@ -1142,7 +1174,7 @@ export function useThreadCreationOptions(
         }),
       );
     },
-    [setStoredServiceTier, usesStoredCreateSelections],
+    [isThreadProvider, setStoredServiceTier, usesStoredCreateSelections],
   );
   const setReasoningLevel = useCallback(
     (value: ReasoningLevel) => {

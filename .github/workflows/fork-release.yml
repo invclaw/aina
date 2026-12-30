@@ -132,7 +132,7 @@ jobs:
   sdk:
     if: github.repository == 'invclaw/bb' && github.ref == 'refs/heads/main'
     name: Universal Plugin SDK
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -167,7 +167,7 @@ jobs:
     if: github.repository == 'invclaw/bb' && github.ref == 'refs/heads/main'
     name: WebKit 16.4 smoke (iPadOS 16)
     needs: [runtime]
-    runs-on: ubuntu-22.04
+    runs-on: roka-ci
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -206,7 +206,7 @@ jobs:
 
   publish:
     needs: [runtime, sdk, windows, webkit16-smoke, macos]
-    runs-on: ubuntu-24.04
+    runs-on: roka-ci
     timeout-minutes: 15
     concurrency:
       group: fork-release-publish

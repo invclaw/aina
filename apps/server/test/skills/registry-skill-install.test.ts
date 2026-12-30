@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readFile,
@@ -53,6 +54,7 @@ async function writeSkillFiles(
     const filePath = join(skillDirectory, ...file.path.split("/"));
     await mkdir(dirname(filePath), { recursive: true });
     await writeFile(filePath, file.content, { mode: file.mode });
+    if (process.platform !== "win32") await chmod(filePath, file.mode);
   }
 }
 

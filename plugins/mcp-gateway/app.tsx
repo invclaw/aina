@@ -38,7 +38,7 @@ export default definePluginApp((app) => {
     id: "connections",
     title: "Connections",
     description:
-      "Connect an MCP server once. Every agent in bb can use its tools.",
+      "Connect an MCP server once. Every agent in aina can use its tools.",
     component: ConnectionsSettings,
   });
   app.slots.experimental_threadContextItem({

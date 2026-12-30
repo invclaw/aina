@@ -1468,7 +1468,7 @@ describe("plugin service", () => {
       "preserved-source",
     );
     expect((await service.installPath(inside)).sourceNotice).toBe(
-      `Installed from a thread's storage folder. When bb deletes that thread, it copies this plugin to ${preserved} and runs it from there.`,
+      `Installed from a thread's storage folder. When aina deletes that thread, it copies this plugin to ${preserved} and runs it from there.`,
     );
     expect((await service.installPath(outside)).sourceNotice).toBeNull();
     await service.updateSettings("kept", { token: "s3cret" });
@@ -1626,7 +1626,7 @@ describe("plugin service", () => {
     await rename(written, managedRoot);
 
     expect((await service.installPath(managedRoot)).sourceNotice).toBe(
-      `Installed from inside bb's data folder, where bb can delete it. Reinstall it from a folder outside ${join(workDir, "data")} to keep it.`,
+      `Installed from inside aina's data folder, where aina can delete it. Reinstall it from a folder outside ${join(workDir, "data")} to keep it.`,
     );
   });
 

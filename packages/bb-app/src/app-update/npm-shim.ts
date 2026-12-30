@@ -59,7 +59,13 @@ export function selectNpmRevision(args: {
   if (
     semver.valid(current.version) === null ||
     semver.valid(args.bundled.version) === null ||
-    !semver.gt(current.version, args.bundled.version)
+    (!semver.gt(current.version, args.bundled.version) &&
+      !(
+        current.version === args.bundled.version &&
+        args.bundled.forkSource &&
+        current.forkSource &&
+        args.bundled.forkSource !== current.forkSource
+      ))
   ) {
     return { reason: "bundled-newer", revision: args.bundled };
   }

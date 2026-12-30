@@ -166,28 +166,50 @@ function commandSuggestionMatchRank(
   return nameMatches.has(suggestion) ? 4 : 5;
 }
 
+function frequentSkillRank(
+  suggestion: ProviderCommandSuggestion,
+  frequentSkills: readonly string[],
+): number {
+  const index =
+    providerCommandSection(suggestion) === "skill"
+      ? frequentSkills.indexOf(suggestion.name)
+      : -1;
+  return index < 0 ? frequentSkills.length : index;
+}
+
 function compareCommandSuggestions(
   left: ProviderCommandSuggestion,
   right: ProviderCommandSuggestion,
   normalizedQuery: string,
   nameMatches: ReadonlySet<ProviderCommandSuggestion>,
+  frequentSkills: readonly string[],
 ): number {
   const byMatch =
     commandSuggestionMatchRank(left, normalizedQuery, nameMatches) -
     commandSuggestionMatchRank(right, normalizedQuery, nameMatches);
-  return byMatch !== 0
-    ? byMatch
-    : compareCommandSuggestionSections(left, right);
+  return (
+    byMatch ||
+    compareCommandSuggestionSections(left, right) ||
+    frequentSkillRank(left, frequentSkills) -
+      frequentSkillRank(right, frequentSkills)
+  );
 }
 
 export function orderCommandSuggestions(
   suggestions: readonly ProviderCommandSuggestion[],
   query: string,
+  frequentSkills: readonly string[],
 ): ProviderCommandSuggestion[] {
   const normalizedQuery = query.trim().toLowerCase();
   const nameMatches = matchingCommandNames(suggestions, normalizedQuery);
   const ranked = [...suggestions].sort((left, right) =>
-    compareCommandSuggestions(left, right, normalizedQuery, nameMatches),
+    compareCommandSuggestions(
+      left,
+      right,
+      normalizedQuery,
+      nameMatches,
+      frequentSkills,
+    ),
   );
 
   const bySection = new Map<

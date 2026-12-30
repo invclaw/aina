@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PromptMentionCommandTrigger } from "@bb/domain";
 import type { CommandListResponse } from "@bb/server-contract";
@@ -77,11 +77,45 @@ describe("useCommandSuggestions", () => {
           submitOnSelect: false,
         },
       ],
+      frequentSkills: [],
     });
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.suggestions.map(({ name }) => name)).toEqual([
       "review",
     ]);
+  });
+
+  it("keeps the frequent skills fixed while the menu is open and updates them on reopen", async () => {
+    const response = (...frequentSkills: string[]) => ({
+      commands: [],
+      frequentSkills,
+    });
+    const refresh = createDeferredPromise<CommandListResponse>();
+    vi.mocked(sdk.projects.commands)
+      .mockResolvedValueOnce(response("retro"))
+      .mockReturnValueOnce(refresh.promise)
+      .mockResolvedValue(response("handoff"));
+    const { result, rerender } = renderCommandSuggestions();
+
+    rerender({ trigger: "/", text: "" });
+    await waitFor(() =>
+      expect(result.current.frequentSkills).toEqual(["retro"]),
+    );
+    rerender({ trigger: null, text: null });
+
+    rerender({ trigger: "/", text: "" });
+    refresh.resolve(response("handoff"));
+    await waitFor(() => expect(result.current.isRefreshing).toBe(false));
+    await act(async () => {
+      await refresh.promise;
+    });
+    expect(result.current.frequentSkills).toEqual(["retro"]);
+
+    rerender({ trigger: null, text: null });
+    rerender({ trigger: "/", text: "" });
+    await waitFor(() =>
+      expect(result.current.frequentSkills).toEqual(["handoff"]),
+    );
   });
 });

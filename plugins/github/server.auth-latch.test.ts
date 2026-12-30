@@ -5,6 +5,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -78,9 +79,14 @@ if (first === "--version" && second === undefined) {
   );
 });
 
-afterEach(() => {
+afterEach(async () => {
   restoreEnv();
-  rmSync(binDir, { recursive: true, force: true });
+  await rm(binDir, {
+    recursive: true,
+    force: true,
+    maxRetries: 6,
+    retryDelay: 100,
+  });
 });
 
 async function loadWithSyncServiceOnce(

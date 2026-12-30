@@ -386,7 +386,7 @@ export function registerThreadActionRoutes(app: Hono, deps: AppDeps): void {
       throw new ApiError(
         409,
         "invalid_request",
-        "bb system notices cannot be edited",
+        "aina system notices cannot be edited",
       );
     }
     const content =

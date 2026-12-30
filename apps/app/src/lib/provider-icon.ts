@@ -15,6 +15,7 @@ interface ProviderIconSource {
   icon?: { glyph: string };
   family?: string;
   displayName?: string;
+  strings?: Pick<NonNullable<ProviderInfo["strings"]>, "iconTint">;
 }
 
 const providerIcons = new Map<string, ComponentType<{ className?: string }>>();
@@ -29,6 +30,8 @@ export function getProviderIconInfo(
     providerId,
     source?.logoUrl,
     source?.icon?.glyph,
+    source?.strings?.iconTint?.light,
+    source?.strings?.iconTint?.dark,
   ]);
   let icon = providerIcons.get(cacheKey);
   if (icon === undefined) {
@@ -41,6 +44,7 @@ export function getProviderIconInfo(
           id: providerId,
           logoUrl: source?.logoUrl,
           icon: source?.icon,
+          strings: source?.strings,
         },
         className,
       });

@@ -68,9 +68,11 @@
   `showError`). `input.submission.enter` and `.modifier` are the box's
   actions: `kind` (`send`, `queue` or `steer`), `requiresInput`,
   `shortcut`, and `run()`; gate each on `requiresInput` and your own
-  upload and voice state. `input.compact` (`when: "always" | "narrow"`,
-  `placeholder`) says when to show a one-line form; report the form you
-  show in `editor.state.layout`, the only state a box reports; bb fills
+  upload and voice state. `input.compact.when` supports `"always"`, `"narrow"`
+  and `"single-line"`. For `"single-line"`, show the compact placeholder
+  and model picker until the draft wraps or gains an attachment. Report
+  the current layout in `editor.state.layout` so bb can show the footer
+  when expanded. bb fills
   `useComposer().isRunning`, `isSubmitting` and `isSubmittingBlocked` from
   `submission`, `attachments` and `voice`. Pass your menu element and open state to
   `experimental_ComposerRoot` (`menuRef`, `menuOpen`). Mentions, attachments and history entries
@@ -271,16 +273,20 @@
   inline button (it does nothing from a menu).
   `message` is a narrow stable reference `{ id, threadId, role, text,
   sourceSeqEnd, experimental_messageSeq, experimental_settled,
-  experimental_attachments, experimental_imageUrls }` (never an internal
-  timeline row): `experimental_messageSeq` is the sequence `?msg=`,
-  `sdk.threads.message` and `bb thread log --message` use, `sourceSeqEnd`
-  anchors provider-history forks, and `experimental_settled` is false while
-  the message streams or its request is pending. `requestEdit` opens bb's
+  experimental_turnCompleted, experimental_attachments,
+  experimental_imageUrls }` (never an internal timeline row):
+  `experimental_messageSeq` is the sequence `?msg=`, `sdk.threads.message`
+  and `bb thread log --message` use, `sourceSeqEnd` anchors
+  provider-history forks, `experimental_settled` is false while the message
+  streams or its request is pending, and `experimental_turnCompleted` is
+  whether an assistant message's turn has completed (`turn/completed`
+  recorded, `null` for user messages). `requestEdit` opens bb's
   inline sent-message editor, null when bb would not offer Edit there. bb's
   Fork is `sdk.threads.fork({ sourceThreadId: message.threadId,
   sourceSeqEnd: message.sourceSeqEnd, origin: "app" })` then
   `navigate.toThread(fork.id)`, offered on assistant messages when
-  `composer` is set and its `useData` value is true. `composer` is
+  `experimental_turnCompleted` is true, `composer` is set, and its `useData`
+  value is true. `composer` is
   the message's thread composer on this surface (or the inline editor of one
   of its queued messages while open), else null; bb's Add to chat is
   `composer.replace((d) => experimental_appendQuoteToDraft(d, text,

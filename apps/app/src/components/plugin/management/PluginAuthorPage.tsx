@@ -94,7 +94,7 @@ export function PluginAuthorPage({
   const official =
     entries.length > 0 &&
     entries.every((entry) => isOfficialMarketplace(entry.marketplace));
-  const authorName = official ? "BB Official" : author?.name;
+  const authorName = official ? "aina Official" : author?.name;
   const installsKnown = entries.some((entry) => entry.installs !== null);
   const sort =
     requestedSort === "most-installed" && !installsKnown ? null : requestedSort;

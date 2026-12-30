@@ -1,0 +1,6 @@
+interface:
+  display_name: "Aina Upstream Intake"
+  short_description: "Select, verify and port upstream fixes into Aina"
+  default_prompt: "Use $upstream-intake to review new upstream commits and recommend which fixes to port to Aina."
+policy:
+  allow_implicit_invocation: false

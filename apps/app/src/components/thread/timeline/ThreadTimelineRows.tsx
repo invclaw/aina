@@ -12,6 +12,11 @@ import {
 import type { ComponentProps, CSSProperties } from "react";
 import { useComposedRefs } from "@radix-ui/react-compose-refs";
 import { TimelineImageGallery } from "./TimelineImageGallery";
+import {
+  TimelineTextContext,
+  threadTimelineTextI18n,
+  useThreadTimelineTextTranslate,
+} from "./thread-timeline-text-i18n";
 import type {
   ActiveTurnDisplay,
   PromptInput,
@@ -41,6 +46,7 @@ import {
   type BuildTimelineViewRowsOptions,
   type ThreadTimelineViewRow,
   type TimelineActivityIntentTitle,
+  type TimelineTextTranslate,
   type TimelineTitle,
   type TimelineViewDelegationWorkRow,
   type TimelineViewTurnRow,
@@ -310,6 +316,7 @@ interface ActiveSummaryTreatmentArgs {
 interface TimelineRowTitleRenderStateArgs extends ActiveSummaryTreatmentArgs {
   compactActivityIntents: boolean;
   rollUpIdleLabel: string | undefined;
+  translate: TimelineTextTranslate;
 }
 
 const TimelineRollUpIdleLabelContext = createContext<string | undefined>(
@@ -399,9 +406,12 @@ function buildTimelineRowTitleRenderState({
   rollUpIdleLabel,
   row,
   scopeActive,
+  translate,
 }: TimelineRowTitleRenderStateArgs): TimelineRowTitleRenderState {
   if (compactActivityIntents && shouldRenderCompactActivityIntentRows(row)) {
-    const titles = buildTimelineActivityIntentTitles(row);
+    const titles = buildTimelineActivityIntentTitles(row, {
+      translate,
+    });
     if (titles.length > 0) {
       return {
         kind: "compact-activity-intents",
@@ -417,6 +427,7 @@ function buildTimelineRowTitleRenderState({
       scopeActive,
     }),
     rollUpIdleLabel,
+    translate,
   });
   return {
     kind: "row-title",
@@ -639,26 +650,16 @@ function findLastActionableAssistantMessageId(
 ): string | null {
   let lastMessageId: string | null = null;
 
-  const visitRows = (candidateRows: readonly ThreadTimelineViewRow[]): void => {
-    for (const row of candidateRows) {
-      if (row.kind === "conversation") {
-        if (row.role === "assistant") {
-          lastMessageId = row.id;
-        }
-        continue;
-      }
-
-      if (
-        row.kind === "turn" &&
-        row.status === "pending" &&
-        row.children !== null
-      ) {
-        visitRows(row.children);
-      }
+  for (const row of rows) {
+    if (
+      row.kind === "conversation" &&
+      row.role === "assistant" &&
+      row.phase === "final"
+    ) {
+      lastMessageId = row.id;
     }
-  };
+  }
 
-  visitRows(rows);
   return lastMessageId;
 }
 
@@ -896,6 +897,8 @@ const ConversationRowContent = memo(function ConversationRowContent({
     experimental_messageSeq: row.messageSeq,
     experimental_settled:
       row.role === "user" ? row.turnRequest.status !== "pending" : !streaming,
+    experimental_turnCompleted:
+      row.role === "assistant" ? row.phase !== "in-progress" : null,
     experimental_attachments: messageAttachments,
     experimental_imageUrls: messageImageUrls,
   };
@@ -987,7 +990,7 @@ const ConversationRowContent = memo(function ConversationRowContent({
         projectId={projectId}
         resolveUserAttachmentImageSrc={resolveUserAttachmentImageSrc}
         role="assistant"
-        showActions={showAssistantMessageActions}
+        showActions={showAssistantMessageActions && row.phase === "final"}
         mobileActionDisplay={mobileActionDisplay}
         streaming={streaming}
         text={row.text}
@@ -1120,9 +1123,7 @@ function TimelineExpandableBodyContent({
         <TurnRowBody
           row={row}
           compactActivityIntents={compactActivityIntents}
-          showAssistantMessageActions={
-            showAssistantMessageActions && row.status === "pending"
-          }
+          showAssistantMessageActions={false}
         />
       );
     case "work":
@@ -1674,12 +1675,14 @@ function TimelineRowView({
   const horizontalPadding = timelineRowHorizontalPadding(spacing);
   const { onTitleAction } = useTimelineRendererStaticContext();
   const rollUpIdleLabel = useContext(TimelineRollUpIdleLabelContext);
+  const timelineTextTranslate = useThreadTimelineTextTranslate();
   const titleState = buildTimelineRowTitleRenderState({
     activeLatestBundleId,
     compactActivityIntents,
     rollUpIdleLabel,
     row,
     scopeActive,
+    translate: timelineTextTranslate,
   });
   const pluginRendererSlot = usePluginTimelineRenderer(
     row.kind === "work" ? row : null,
@@ -2369,10 +2372,13 @@ function TimelineRowsList({
 }
 
 function ThreadTimelineRowsComponent(props: ThreadTimelineRowsProps) {
+  const { t } = threadTimelineTextI18n.useTranslate();
   const ownerKey = props.threadId ?? props.timelineRows[0]?.threadId ?? "";
   return (
     <TimelineImageGallery key={ownerKey}>
-      <ThreadTimelineRowsForTimelineView {...props} />
+      <TimelineTextContext.Provider value={t}>
+        <ThreadTimelineRowsForTimelineView {...props} />
+      </TimelineTextContext.Provider>
     </TimelineImageGallery>
   );
 }

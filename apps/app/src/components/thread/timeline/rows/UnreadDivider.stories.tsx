@@ -64,6 +64,7 @@ function assistantRow(args: {
     createdAt: args.createdAt,
     kind: "conversation",
     role: "assistant",
+    phase: "final",
     text: args.text,
     attachments: null,
     turnRequest: null,

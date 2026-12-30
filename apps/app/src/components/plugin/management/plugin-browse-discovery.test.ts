@@ -27,9 +27,9 @@ function entry(
     source: `builtin:${id}`,
     repositoryUrl: null,
     marketplace: "bb-official",
-    marketplaceDisplayName: "BB Official",
+    marketplaceDisplayName: "aina Official",
     publisherKey: "bb-official",
-    publisherLabel: "BB Official",
+    publisherLabel: "aina Official",
     official: true,
     listings: [],
     author: null,
@@ -57,7 +57,7 @@ describe("plugin browse shelves", () => {
       collections: [
         {
           id: "z-server-first",
-          displayName: "BB Official",
+          displayName: "aina Official",
           pluginIds: ["official"],
         },
         {
@@ -70,7 +70,7 @@ describe("plugin browse shelves", () => {
     });
 
     expect(shelves.map((shelf) => shelf.label)).toEqual([
-      "BB Official",
+      "aina Official",
       "New & notable",
       "Thread Content",
     ]);

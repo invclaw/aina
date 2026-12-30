@@ -72,9 +72,9 @@ const diffTabI18n = experimental_createPluginI18n({
     uncommittedChanges: "Uncommitted changes",
     hostPaused: "{host} is paused",
     readsOnceResumed:
-      "bb reads this worktree's changes once the machine is resumed.",
+      "aina reads this worktree's changes once the machine is resumed.",
     readsOnceAvailable:
-      "bb reads this worktree's changes once it is available.",
+      "aina reads this worktree's changes once it is available.",
     noGitRepoInWorktree: "No git repository in this worktree.",
     retry: "Retry",
   },

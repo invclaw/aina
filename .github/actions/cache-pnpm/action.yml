@@ -1,5 +1,9 @@
 name: Cache pnpm
 description: Restore and save the pnpm store independently of Turbo outputs.
+inputs:
+  scope:
+    description: Dependency selection saved by this job
+    default: generic
 runs:
   using: composite
   steps:
@@ -16,6 +20,8 @@ runs:
         SEGMENT_DOWNLOAD_TIMEOUT_MINS: "1"
       with:
         path: ${{ steps.store.outputs.path }}
-        key: node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-${{ hashFiles('pnpm-lock.yaml') }}
+        key: node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-${{ inputs.scope }}-${{ hashFiles('pnpm-lock.yaml') }}
         restore-keys: |
+          node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-workspace-${{ hashFiles('pnpm-lock.yaml') }}
+          node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-${{ inputs.scope }}-
           node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-

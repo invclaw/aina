@@ -130,7 +130,7 @@ export function registerRpcAndCli(
           positionals: [
             {
               name: "host-id",
-              description: "BB host whose Modal machine is inspected",
+              description: "aina host whose Modal machine is inspected",
               required: true,
             },
           ],

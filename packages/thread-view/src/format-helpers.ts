@@ -1,3 +1,6 @@
+import { formatDiffCount } from "@bb/text-utils";
+import { formatTimelineDuration } from "./timeline-text.js";
+
 export function getMessageStartedAt(message: {
   createdAt: number;
   startedAt?: number;
@@ -42,41 +45,14 @@ export function durationToCompactString(
   durationMs: number | undefined,
 ): string | undefined {
   if (durationMs === undefined) return undefined;
-  if (!Number.isFinite(durationMs) || durationMs < 0) return "0s";
-  if (durationMs < 1_000) return `${Math.round(durationMs)}ms`;
-  const totalSeconds = Math.round(durationMs / 1_000);
-  if (totalSeconds < 60) return `${totalSeconds}s`;
-  return formatRoundedDurationSeconds(totalSeconds);
-}
-
-function formatRoundedDurationSeconds(totalSeconds: number): string {
-  const hours = Math.floor(totalSeconds / 3_600);
-  const minutes = Math.floor((totalSeconds % 3_600) / 60);
-  const seconds = totalSeconds % 60;
-  const parts: string[] = [];
-
-  if (hours > 0) {
-    parts.push(`${hours}h`);
-  }
-  if (minutes > 0) {
-    parts.push(`${minutes}m`);
-  }
-  if (seconds > 0) {
-    parts.push(`${seconds}s`);
-  }
-
-  return parts.join(" ");
+  return formatTimelineDuration(durationMs);
 }
 
 export function messageId(threadId: string, kind: string, key: string): string {
   return `${threadId}:${kind}:${key}`;
 }
 
-const DIFF_COUNT_FORMATTER = new Intl.NumberFormat("en-US");
-
-export function formatDiffCount(value: number): string {
-  return DIFF_COUNT_FORMATTER.format(value);
-}
+export { formatDiffCount };
 
 export function formatDiffStatsText(input: {
   added: number;

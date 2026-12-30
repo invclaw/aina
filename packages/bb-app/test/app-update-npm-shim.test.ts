@@ -125,6 +125,27 @@ describe("selectNpmRevision", () => {
       nodeAbi: NODE_ABI,
     });
 
+  it("keeps the selected Linux build on restart even if the bundled version number matches", () => {
+    const current = { ...installed("1.0.0"), forkSource: "a".repeat(40) };
+    const bundled = { ...revision("1.0.0"), forkSource: "b".repeat(40) };
+    expect(
+      selectNpmRevision({
+        bundled,
+        current,
+        isUsable: () => true,
+        nodeAbi: NODE_ABI,
+      }).revision,
+    ).toBe(current);
+    expect(
+      selectNpmRevision({
+        bundled,
+        current,
+        isUsable: () => false,
+        nodeAbi: NODE_ABI,
+      }).revision,
+    ).toBe(bundled);
+  });
+
   it("runs an installed version newer than the npx copy", () => {
     expect(select(installed("1.1.0"))).toMatchObject({
       reason: "installed-newer",

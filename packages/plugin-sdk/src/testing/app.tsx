@@ -1100,6 +1100,7 @@ function TestThreadChatMessageAction({
         sourceSeqEnd: 1,
         experimental_messageSeq: 1,
         experimental_settled: true,
+        experimental_turnCompleted: true,
         experimental_attachments: [],
         experimental_imageUrls: [],
       },

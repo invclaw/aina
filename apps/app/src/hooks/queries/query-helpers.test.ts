@@ -167,6 +167,7 @@ describe("resolveThreadTimelinePlaceholder", () => {
         id: "assistant-1",
         kind: "conversation",
         role: "assistant",
+        phase: "final",
         threadId: "thread-1",
         turnId: "turn-1",
         text: "Done",

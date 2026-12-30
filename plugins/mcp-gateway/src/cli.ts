@@ -123,7 +123,7 @@ function noSecretsFromThread(given: boolean): void {
     "From a thread, header values are typed by the person, not passed on the command line",
     {
       code: "secret_in_thread",
-      hint: "Use --ask-header <name> and bb asks the person for the value in a masked card in this thread.",
+      hint: "Use --ask-header <name> and aina asks the person for the value in a masked card in this thread.",
     },
   );
 }
@@ -268,11 +268,11 @@ export function createCli(dependencies: CliDependencies) {
   };
   return defineCli({
     name: "mcp-gateway",
-    summary: "Connect MCP servers to bb once and use them from every agent",
+    summary: "Connect MCP servers to aina once and use them from every agent",
     commands: {
       list: cliCommand({
         summary:
-          "List the MCP servers connected to bb, or which are on in one project or thread",
+          "List the MCP servers connected to aina, or which are on in one project or thread",
         options: {
           project: {
             type: "string",

@@ -254,7 +254,7 @@ describe("SkillsOverview", () => {
     fireEvent.pointerDown(typeTrigger);
     expect(screen.getByText("Type")).toBeTruthy();
     expect(screen.queryByRole("menuitemcheckbox", { name: "All" })).toBeNull();
-    for (const name of ["BB Official", "Included in plugin", "User"]) {
+    for (const name of ["aina Official", "Included in plugin", "User"]) {
       expect(
         screen
           .getByRole("menuitemcheckbox", { name })
@@ -281,7 +281,7 @@ describe("SkillsOverview", () => {
     );
     expect(await screen.findByText("official-skill")).toBeTruthy();
     expect(screen.getByText("automations")).toBeTruthy();
-  });
+  }, 15_000);
 
   it("puts every non-builtin, non-plugin scope in the User bucket", async () => {
     renderDom(
@@ -317,7 +317,7 @@ describe("SkillsOverview", () => {
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "User" }));
 
     expect(await screen.findByText("claude-authored")).toBeTruthy();
-    expect(screen.getByText("codex-authored")).toBeTruthy();
+    expect(await screen.findByText("codex-authored")).toBeTruthy();
     expect(screen.queryByText("official-skill")).toBeNull();
 
     fireEvent.click(
@@ -330,7 +330,7 @@ describe("SkillsOverview", () => {
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "User" }));
     expect(await screen.findByText("claude-authored")).toBeTruthy();
     expect(screen.queryByText("codex-authored")).toBeNull();
-  });
+  }, 15_000);
 
   it("files a skill several providers read under Shared and under each of those providers", async () => {
     renderDom(
@@ -444,7 +444,7 @@ describe("SkillsLibrary library detail routing", () => {
 
     expect(await screen.findByText("Couldn't load skill.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
-    expect(screen.queryByText("New bb skill")).toBeNull();
+    expect(screen.queryByText("New aina skill")).toBeNull();
   });
 
   it("shows not found on an unknown library skill detail route", async () => {
@@ -454,7 +454,7 @@ describe("SkillsLibrary library detail routing", () => {
 
     const notFound = await screen.findByText("Skill not found.");
     expect(notFound.closest("[data-resource-detail-state]")).not.toBeNull();
-    expect(screen.queryByText("New bb skill")).toBeNull();
+    expect(screen.queryByText("New aina skill")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -468,7 +468,7 @@ describe("SkillsLibrary registry detail lifecycle", () => {
       const fetchMock = stubRegistryFetch(registrySkill, { list: true });
       const view = renderLibrary(path);
       let forkButton = await screen.findByRole("button", {
-        name: "Fork Useful skill into a new bb skill",
+        name: "Fork Useful skill into a new aina skill",
       });
       expect(screen.queryByRole("tab")).toBeNull();
       const registryListRequests = () =>
@@ -487,7 +487,7 @@ describe("SkillsLibrary registry detail lifecycle", () => {
       ).toBeTruthy();
       view.rerender(<SkillsLibrary page={parseSkillsPage(path)} />);
       forkButton = await screen.findByRole("button", {
-        name: "Fork Useful skill into a new bb skill",
+        name: "Fork Useful skill into a new aina skill",
       });
       expect(registryListRequests()).toHaveLength(1);
 

@@ -1,3 +1,4 @@
+import type { ProfileBadge } from "./provider-profile-tabs";
 import type { PickerOption } from "@bb/shared-ui/option-picker";
 
 export interface ProviderPickerOption extends PickerOption<string> {
@@ -5,7 +6,7 @@ export interface ProviderPickerOption extends PickerOption<string> {
   brandPrefix?: string;
   planModeCopy?: string;
   installUrl?: string;
-  profileHue?: number;
+  profileBadge?: ProfileBadge;
 }
 
 export function stripModelBrandPrefix(

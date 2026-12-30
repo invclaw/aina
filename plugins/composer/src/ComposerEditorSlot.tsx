@@ -32,6 +32,7 @@ export function ComposerEditorSlot({
   editor,
   scrollContainerRef,
   inputLocked,
+  fitDraft,
   isCompactLayout,
   minHeight,
   layout,
@@ -40,6 +41,7 @@ export function ComposerEditorSlot({
   editor: Editor | null;
   scrollContainerRef: RefObject<HTMLDivElement | null>;
   inputLocked: boolean;
+  fitDraft: boolean;
   isCompactLayout: boolean;
   minHeight: number;
   layout: ComposerEditorLayout;
@@ -51,9 +53,10 @@ export function ComposerEditorSlot({
       data-promptbox-editor-scroll=""
       aria-busy={inputLocked || undefined}
       className={cn(
-        "w-full overflow-y-auto bg-transparent px-4 pb-1 pr-14 pt-3 outline-none",
+        "w-full overflow-y-auto bg-transparent px-4 pb-1 pt-3 outline-none",
         COARSE_POINTER_INPUT_TEXT_CLASS,
-        "leading-relaxed",
+        fitDraft ? "leading-normal" : "leading-relaxed",
+        fitDraft && isCompactLayout && "pl-1",
         isCompactLayout && "h-12 overflow-hidden pb-0 pr-2 pt-0",
       )}
       style={{
@@ -63,7 +66,7 @@ export function ComposerEditorSlot({
         height: isCompactLayout ? "48px" : undefined,
         maxHeight: isCompactLayout
           ? "48px"
-          : `min(${COMPOSER_EDITOR_MAX_HEIGHT_BY_LAYOUT[layout]}, var(${COMPOSER_EDITOR_AVAILABLE_HEIGHT_PROPERTY}, 100dvh))`,
+          : `min(${fitDraft ? "calc(6lh + 1rem), " : ""}${COMPOSER_EDITOR_MAX_HEIGHT_BY_LAYOUT[layout]}, var(${COMPOSER_EDITOR_AVAILABLE_HEIGHT_PROPERTY}, 100dvh))`,
       }}
     >
       <PromptMentionLinkContext.Provider value={resolveMentionLink ?? null}>
@@ -78,9 +81,10 @@ export function ComposerEditorSlot({
           data-promptbox-editor-content=""
           data-promptbox-compact-content={isCompactLayout ? "" : undefined}
           className={cn(
-            "h-full min-h-full",
+            (!fitDraft || isCompactLayout) && "h-full min-h-full",
             isCompactLayout && "flex items-center",
-            "[&_.ProseMirror]:min-h-full [&_.ProseMirror]:leading-[1.7] [&_.ProseMirror]:outline-none",
+            "[&_.ProseMirror]:min-h-full [&_.ProseMirror]:outline-none",
+            !fitDraft && "[&_.ProseMirror]:leading-[1.7]",
             "[&_.ProseMirror_p]:m-0",
             "[&_.ProseMirror_blockquote]:my-1 [&_.ProseMirror_blockquote]:border-l-2 [&_.ProseMirror_blockquote]:border-surface-selected-border [&_.ProseMirror_blockquote]:pl-3 [&_.ProseMirror_blockquote]:text-muted-foreground",
             "[&_.ProseMirror_p.is-editor-empty:first-child::before]:pointer-events-none",

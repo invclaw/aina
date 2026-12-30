@@ -2,7 +2,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { resolveImage } from "./ci-image.mjs";
+import { readImageLock, resolveImage } from "./ci-image.mjs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { selectCiChecks } from "./lib/ci-checks.mjs";
@@ -137,11 +137,35 @@ function runInImage(root, argv) {
   return result.status ?? 1;
 }
 
+function checkRokaRuntime(root) {
+  if (
+    process.env.GITHUB_ACTIONS !== "true" ||
+    process.env.RUNNER_ENVIRONMENT !== "self-hosted" ||
+    process.platform !== "linux" ||
+    process.getuid() === 0
+  ) {
+    throw new Error(
+      "--roka requires a non-root self-hosted Linux Actions runner",
+    );
+  }
+  const { nodeVersion, pnpmVersion } = readImageLock(root);
+  const pnpm = execFileSync("pnpm", ["--version"], { encoding: "utf8" }).trim();
+  if (process.versions.node !== nodeVersion || pnpm !== pnpmVersion) {
+    throw new Error(
+      `Roka requires Node ${nodeVersion} and pnpm ${pnpmVersion}, got ${process.versions.node} and ${pnpm}`,
+    );
+  }
+  process.stderr.write(
+    `[ci-check] Roka Linux, Node ${nodeVersion}, pnpm ${pnpm}\n`,
+  );
+}
+
 function main() {
   const { values } = parseArgs({
     options: {
       check: { type: "string" },
       container: { type: "boolean", default: false },
+      roka: { type: "boolean", default: false },
       job: { type: "string" },
       selection: { type: "string" },
       "changed-files": { type: "string" },
@@ -164,6 +188,10 @@ function main() {
   const repoRoot = process.env.GITHUB_WORKSPACE
     ? resolve(process.env.GITHUB_WORKSPACE)
     : process.cwd();
+  if (values.roka && values.container) {
+    throw new Error("Choose either --roka or --container");
+  }
+  if (values.roka && !values.list) checkRokaRuntime(repoRoot);
   if (values.container && !values.list) {
     process.exitCode = runInImage(
       repoRoot,
@@ -179,6 +207,7 @@ function main() {
     baseSha,
     depsChanged: values["deps-changed"],
     hasXvfb: true,
+    budget: values.roka ? { turboConcurrency: 2, vitestWorkers: 2 } : undefined,
     mode: "actions",
     actionJob: values.job,
     shard: values.shard,

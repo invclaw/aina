@@ -14,6 +14,7 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { CONTEXT_CARD_SEGMENT_CLASS } from "@bb/shared-ui/chrome-style-tokens";
 import { Icon, type IconName } from "@bb/shared-ui/icon";
+import { createSharedTranslator } from "@bb/shared-ui/lib/document-locale";
 import { cn } from "@bb/shared-ui/lib/utils";
 import {
   AnimatedDisclosureBody,
@@ -28,21 +29,26 @@ interface ParentThread {
   relationship: Relationship;
 }
 
-const COPY: Record<
-  Relationship,
-  { verb: string; bodyLead: string; icon: IconName }
-> = {
-  parent: {
-    verb: "Parent",
-    bodyLead: "This thread is a child of ",
-    icon: "UserRound",
-  },
-  fork: {
-    verb: "Forked from",
-    bodyLead: "This thread was forked from ",
-    icon: "Fork",
-  },
+const icons: Record<Relationship, IconName> = {
+  parent: "UserRound",
+  fork: "Fork",
 };
+
+const parentThreadI18n = createSharedTranslator(
+  "core-contributions-parent-thread",
+  {
+    en: {
+      parent: "Parent {title}",
+      fork: "Forked from {title}",
+      parentDetails: "This thread is a child of {title}.",
+      forkDetails: "This thread was forked from {title}.",
+      parentCard: "Parent: {title}",
+      forkCard: "Forked from: {title}",
+      collapseParent: "Collapse parent thread",
+      collapseFork: "Collapse source thread",
+    },
+  },
+);
 
 const TOGGLE_ID = "thread-prompt-banner-parent-thread-toggle";
 const BODY_ID = "thread-prompt-banner-parent-thread-body";
@@ -78,21 +84,33 @@ function useParentThread(threadId: string): ParentThread | null {
 
 function useAriaLabel(parent: ParentThread): string {
   const title = useThreadTitleDisplayText(parent.title);
-  return `${COPY[parent.relationship].verb} ${title}`;
+  const { t } = parentThreadI18n.useTranslate();
+  return t(parent.relationship, { title });
 }
 
-function ParentThreadLink({ parent }: { parent: ParentThread }) {
+function ParentThreadLink({
+  parent,
+  template,
+}: {
+  parent: ParentThread;
+  template: string;
+}) {
+  const [before, after] = template.split("{title}");
   const navigate = useBbNavigate();
   return (
-    <a href={navigate.experimental_threadHref(parent.threadId)}>
-      <ThreadTitleText title={parent.title} className={TITLE_CLASS} inline />
-    </a>
+    <>
+      {before}
+      <a href={navigate.experimental_threadHref(parent.threadId)}>
+        <ThreadTitleText title={parent.title} className={TITLE_CLASS} inline />
+      </a>
+      {after}
+    </>
   );
 }
 
 function InlineSegment({ parent }: { parent: ParentThread }) {
   const ariaLabel = useAriaLabel(parent);
-  const copy = COPY[parent.relationship];
+  const { t } = parentThreadI18n.useTranslate();
   return (
     <div
       className={cn(
@@ -101,9 +119,13 @@ function InlineSegment({ parent }: { parent: ParentThread }) {
       )}
       title={ariaLabel}
     >
-      <Icon name={copy.icon} className="size-3.5 shrink-0" aria-hidden="true" />
+      <Icon
+        name={icons[parent.relationship]}
+        className="size-3.5 shrink-0"
+        aria-hidden="true"
+      />
       <span className="min-w-0 truncate">
-        {copy.verb} <ParentThreadLink parent={parent} />
+        <ParentThreadLink parent={parent} template={t(parent.relationship)} />
       </span>
     </div>
   );
@@ -128,7 +150,7 @@ function SectionToggle({
       ariaLabel={ariaLabel}
       icon={
         <Icon
-          name={COPY[parent.relationship].icon}
+          name={icons[parent.relationship]}
           className="size-3.5 shrink-0"
           aria-hidden="true"
         />
@@ -169,6 +191,7 @@ function ParentThreadDetails({
   collapseRef,
 }: ExperimentalThreadContextSegmentProps) {
   const parent = useParentThread(threadId);
+  const { t } = parentThreadI18n.useTranslate();
   if (parent === null || segments.length === 1) return null;
   return (
     <AnimatedDisclosureBody
@@ -176,13 +199,19 @@ function ParentThreadDetails({
       id={BODY_ID}
       labelledBy={TOGGLE_ID}
       isExpanded={isExpanded}
-      collapseLabel="Collapse parent thread"
+      collapseLabel={t(
+        parent.relationship === "fork" ? "collapseFork" : "collapseParent",
+      )}
       collapseRef={collapseRef}
       onCollapse={onToggle}
     >
       <div className="px-3 pb-2 pt-1.5 text-xs leading-relaxed text-muted-foreground">
-        {COPY[parent.relationship].bodyLead}
-        <ParentThreadLink parent={parent} />.
+        <ParentThreadLink
+          parent={parent}
+          template={t(
+            parent.relationship === "fork" ? "forkDetails" : "parentDetails",
+          )}
+        />
       </div>
     </AnimatedDisclosureBody>
   );
@@ -190,12 +219,15 @@ function ParentThreadDetails({
 
 function ParentRow({ threadId }: ExperimentalThreadContextCardProps) {
   const navigate = useBbNavigate();
+  const { t } = parentThreadI18n.useTranslate();
   const parent = useParentThread(threadId);
   if (parent === null) return null;
   return (
     <ThreadContextCardRow
-      icon={COPY[parent.relationship].icon}
-      label={`${COPY[parent.relationship].verb}: ${parent.title}`}
+      icon={icons[parent.relationship]}
+      label={t(parent.relationship === "fork" ? "forkCard" : "parentCard", {
+        title: parent.title,
+      })}
       title={parent.title}
       onClick={() => navigate.toThread(parent.threadId)}
     />

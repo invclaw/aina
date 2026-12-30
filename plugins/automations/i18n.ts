@@ -52,7 +52,7 @@ export const automationsI18n = experimental_createPluginI18n({
       'No automations match "{query}" with these filters.',
     noAutomationsMatchQuery: 'No automations match "{query}"',
     collectionDescription:
-      "Manage scheduled bb work across projects and folders. Automations run recurring or one-time tasks without manual prompting.",
+      "Manage scheduled aina work across projects and folders. Automations run recurring or one-time tasks without manual prompting.",
     newAutomation: "New automation",
     newShort: "New",
     searchAutomations: "Search automations",

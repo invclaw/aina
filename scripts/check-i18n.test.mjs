@@ -809,6 +809,43 @@ await test("covers carousel roles, application URL fallback, dialog and conditio
   );
 });
 
+await test("flags implicit and fixed date locales, relative days and label copy", (t) => {
+  const rootDir = createFixture({
+    "scripts/i18n-baseline.json": VALID_BASELINE,
+    "packages/shared-ui/src/message-time.ts": `
+      function day() { return "Today"; }
+      date.toLocaleTimeString(undefined, { hour: "numeric" });
+      date.toLocaleDateString();
+      date.toLocaleString(undefined, { timeStyle: "long" });
+    `,
+    "plugins/fresh/dateGroups.ts": `
+      const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long" });
+      const label = recent ? "Yesterday" : t("older");
+    `,
+    "packages/thread-view/src/status.ts": 'const taskLabel = "Task finished";',
+    "apps/app/src/format.ts": `
+      const actionLabel = t("action");
+      new Intl.DateTimeFormat(locale, { month: "long" });
+      Intl.DateTimeFormat().resolvedOptions().timeZone;
+      new Intl.DateTimeFormat("en-US", { timeZone }).format(0);
+      date.toLocaleTimeString(locale);
+      count.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    `,
+  });
+  t.after(() => rmSync(rootDir, { recursive: true, force: true }));
+  const { ok, result } = runI18nCheck({ rootDir });
+  assert.equal(ok, false);
+  assert.deepEqual(result.literalOccurrences.map((hit) => hit.text).sort(), [
+    "DateTimeFormat: en-US",
+    "Task finished",
+    "Today",
+    "Yesterday",
+    "toLocaleDateString: default",
+    "toLocaleString: default",
+    "toLocaleTimeString: default",
+  ]);
+});
+
 await test("only line moves and reductions preserve the literal multiset", (t) => {
   const file = "apps/app/src/edit.tsx";
   const prefix = "Long text ".repeat(10);
@@ -914,3 +951,45 @@ for (const [file, factory] of [
     }
   });
 }
+
+await test("validates core.json against external platform-neutral Core catalogs", () => {
+  const files = {
+    "scripts/i18n-baseline.json": VALID_BASELINE,
+    "packages/domain/src/locale.ts": REGISTRY_WITH_COMPLETE_AND_PARTIAL,
+    "packages/thread-view/src/timeline-text.ts": `
+      export const EN_TIMELINE_TEXT = {
+        "turn.worked": "Worked",
+        "turn.workedFor": "Worked for",
+      } as const;
+    `,
+    "apps/app/src/components/thread/timeline/thread-timeline-text-i18n.ts": `
+      import { EN_TIMELINE_TEXT } from "@bb/thread-view";
+      import { createAppI18n } from "@/lib/i18n/create-namespace";
+      export const threadTimelineTextI18n = createAppI18n("thread-timeline", {
+        en: EN_TIMELINE_TEXT,
+      });
+    `,
+    "apps/app/src/lib/i18n/locales/zh-CN/core.json": JSON.stringify({
+      "thread-timeline": {
+        "turn.worked": "已完成",
+        "turn.workedFor": "工作了",
+      },
+    }),
+    "apps/app/src/lib/i18n/locales/zh-TW/core.json": JSON.stringify({
+      "thread-timeline": {
+        "turn.worked": "已完成",
+      },
+    }),
+  };
+  const dir = createFixture(files);
+  try {
+    const result = runI18nCheck({ rootDir: dir });
+    assert.equal(result.ok, false);
+    assert.match(
+      result.failures.join("\n"),
+      /thread-timeline\]: locale "zh-TW" is missing key "turn\.workedFor"/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

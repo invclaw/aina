@@ -16,7 +16,7 @@ const zhTwSettingsMessages: SettingsMessages = {
 
   "pageDesc.aiServices":
     "為對話標題、提交訊息與語音輸入選擇處理服務。「自動」優先使用 bb cloud，其次嘗試其他可用服務；手動指定的服務將持續生效。",
-  "pageDesc.devices": "讓其他瀏覽器、手機與電腦登入此 bb 伺服器。",
+  "pageDesc.devices": "讓其他瀏覽器、手機與電腦登入此 aina 伺服器。",
 
   "nav.general": "一般",
   "nav.providers": "Agent 服務商",
@@ -39,7 +39,7 @@ const zhTwSettingsMessages: SettingsMessages = {
 
   "language.sectionTitle": "語言",
   "language.label": "顯示語言",
-  "language.description": "選擇 bb 介面所使用的顯示語言。",
+  "language.description": "選擇 aina 介面所使用的顯示語言。",
   "language.system": "跟隨系統（{language}）",
   "language.systemDescription": "自動比對瀏覽器或作業系統的語言設定。",
 
@@ -56,7 +56,7 @@ const zhTwSettingsMessages: SettingsMessages = {
     "按 Enter 立即引導目前正在執行的輪次；按 Command+Enter（Windows / Linux 為 Ctrl+Enter）將訊息加入排隊。",
   "threads.askBeforeQuitting": "結束前詢問確認",
   "threads.askBeforeQuittingDescription":
-    "當結束桌面應用程式會導致本機 bb 伺服器上正在工作的 Agent 停止時先詢問確認（僅在目前視窗使用本機伺服器時顯示）。",
+    "當結束桌面應用程式會導致本機 aina 伺服器上正在工作的 Agent 停止時先詢問確認（僅在目前視窗使用本機伺服器時顯示）。",
   "threads.archiveConfirmation": "對話封存確認",
   "threads.archiveConfirmationDescription":
     "封存包含未封存子對話的父對話前彈出確認提示。",
@@ -72,7 +72,7 @@ const zhTwSettingsMessages: SettingsMessages = {
 
   "links.sectionTitle": "連結",
   "links.openInAppBrowser": "在內建瀏覽器中開啟連結",
-  "links.openInAppBrowserDescription": "在 bb 應用程式內部直接開啟網頁連結。",
+  "links.openInAppBrowserDescription": "在 aina 應用程式內部直接開啟網頁連結。",
   "links.rewriteLocalhost": "改寫 localhost 本機連結",
 
   "terminals.sectionTitle": "終端機",
@@ -84,7 +84,7 @@ const zhTwSettingsMessages: SettingsMessages = {
   "git.branchPrefixLabel": "新分支前綴",
   "git.branchPrefixPlaceholder": "無前綴",
   "git.branchPrefixDescription":
-    "bb 會為工作樹自動建立的每個分支加上此前綴，例如 {example}。留空則不加上前綴。",
+    "aina 會為工作樹自動建立的每個分支加上此前綴，例如 {example}。留空則不加上前綴。",
   "git.branchPrefixInvalid": "此前綴無法構成有效的 Git 分支名稱。",
 
   "privacy.sectionTitle": "隱私與診斷",
@@ -93,7 +93,7 @@ const zhTwSettingsMessages: SettingsMessages = {
     "在所有模型選擇器中隱藏 config.json 設定的自訂模型，避免在螢幕分享時外洩。",
   "privacy.telemetry": "分享匿名使用資料",
   "privacy.telemetryDescription":
-    "傳送應用程式啟動、設定進度與功能使用等匿名統計資料以協助改進 bb。關閉後對此伺服器立即生效。",
+    "傳送應用程式啟動、設定進度與功能使用等匿名統計資料以協助改進 aina。關閉後對此伺服器立即生效。",
   "privacy.diagnostics": "顯示診斷事件",
   "privacy.diagnosticsDescription":
     "顯示服務商環境解析過程與未處理事件，方便疑難排解。",
@@ -104,15 +104,15 @@ const zhTwSettingsMessages: SettingsMessages = {
   "defaultApps.fileDefault": "檔案預設開啟方式",
   "defaultApps.fileEmpty": "目前沒有可開啟檔案的本機應用程式。",
   "defaultApps.unavailable": "無法使用",
-  "defaultApps.connectFailed": "無法連線至此裝置上的 bb 本機小幫手",
+  "defaultApps.connectFailed": "無法連線至此裝置上的 aina 本機小幫手",
   "defaultApps.localEditorLabel": "本機編輯器整合",
   "defaultApps.setupGuideLink": "設定指南",
   "defaultApps.deniedDesc":
-    "瀏覽器封鎖了對本機 bb 的存取。請在瀏覽器設定中允許此網站的區域網路存取權限，然後重新載入 bb。",
+    "瀏覽器封鎖了對本機 aina 的存取。請在瀏覽器設定中允許此網站的區域網路存取權限，然後重新載入 aina。",
   "defaultApps.availableDesc":
-    "bb 無法連線至本機編輯器小幫手。請確認本機已執行 bb 桌面版或 CLI 後重試；若已在執行，可能需要設定遠端瀏覽器來源。",
+    "aina 無法連線至本機編輯器小幫手。請確認本機已執行 bb 桌面版或 CLI 後重試；若已在執行，可能需要設定遠端瀏覽器來源。",
   "defaultApps.promptDesc":
-    "將目前瀏覽器連線至本機上的 bb 以自動探索已安裝的編輯器。僅在你選擇「啟用」後才會聯絡本機小幫手，瀏覽器可能會要求區域網路權限。",
+    "將目前瀏覽器連線至本機上的 aina 以自動探索已安裝的編輯器。僅在你選擇「啟用」後才會聯絡本機小幫手，瀏覽器可能會要求區域網路權限。",
   "defaultApps.enable": "啟用",
   "defaultApps.enabling": "正在啟用…",
   "defaultApps.retry": "重試",
@@ -126,11 +126,11 @@ const zhTwSettingsMessages: SettingsMessages = {
   "appearance.themeDark": "深色",
   "appearance.paletteLabel": "配色方案",
   "appearance.paletteDescription":
-    "配色方案會改變 bb 的整體介面及差異對比、檔案預覽中的語法突顯色彩。你可以選擇內建配色，或透過提示詞自訂產生。",
+    "配色方案會改變 aina 的整體介面及差異對比、檔案預覽中的語法突顯色彩。你可以選擇內建配色，或透過提示詞自訂產生。",
   "appearance.createPalette": "建立配色",
   "appearance.faviconLabel": "網頁圖示顏色",
   "appearance.faviconDescription":
-    "為瀏覽器分頁圖示著色，方便區分不同的 bb 執行個體。",
+    "為瀏覽器分頁圖示著色，方便區分不同的 aina 執行個體。",
   "appearance.color.default": "預設",
   "appearance.color.red": "紅色",
   "appearance.color.orange": "橘色",
@@ -166,16 +166,16 @@ const zhTwSettingsMessages: SettingsMessages = {
     "在側邊欄多選對話後選擇「回覆 N 個對話」，即可在同一個輸入框向它們統一傳送後續訊息；執行中的對話會依你的預設 Enter 行為排隊或即時引導。",
   "experiments.bbHarness.label": "bb harness 內建代理",
   "experiments.bbHarness.description":
-    "直接執行於 bb 伺服器內部並透過工具調度各台電腦的代理，無需指定專案或電腦即可發起對話。開啟後會在模型選擇器中提供 bb harness（可在「設定 → 外掛 → bb harness」登入模型服務商）；關閉期間既有對話僅可查閱、不可繼續對話。",
+    "直接執行於 aina 伺服器內部並透過工具調度各台電腦的代理，無需指定專案或電腦即可發起對話。開啟後會在模型選擇器中提供 bb harness（可在「設定 → 外掛 → bb harness」登入模型服務商）；關閉期間既有對話僅可查閱、不可繼續對話。",
   "experiments.mcpGateway.label": "MCP 連線閘道",
   "experiments.mcpGateway.description":
-    "只需將 MCP 伺服器連接至 bb 一次，所有代理即可呼叫其工具。可透過 bb mcp-gateway 管理連線；API Key 等標頭值將加密儲存於此伺服器，儲存後不再明文顯示。",
+    "只需將 MCP 伺服器連接至 aina 一次，所有代理即可呼叫其工具。可透過 bb mcp-gateway 管理連線；API Key 等標頭值將加密儲存於此伺服器，儲存後不再明文顯示。",
   "experiments.sidebarPagination.label": "側邊欄分頁載入",
   "experiments.sidebarPagination.description":
     "在桌面版與行動版使用預設排序和分組時，分頁按需載入自訂對話清單（釘選對話始終完整顯示）。",
   "experiments.serverMove.label": "伺服器轉移",
   "experiments.serverMove.description":
-    "支援在「設定 → 電腦」中將 bb 伺服器轉移至另一台電腦，並透過 bb server 匯出或匯入伺服器資料。",
+    "支援在「設定 → 電腦」中將 aina 伺服器轉移至另一台電腦，並透過 bb server 匯出或匯入伺服器資料。",
 
   "community.helpTitle": "說明",
   "community.setupGuideLabel": "新手引導",
@@ -188,7 +188,7 @@ const zhTwSettingsMessages: SettingsMessages = {
   "community.discordDescription":
     "加入官方 Discord 取得協助、回饋體驗與更新動態。",
   "community.joinDiscord": "加入 Discord",
-  "community.githubDescription": "檢視 bb 專案的原始碼、Issue 與發佈版本。",
+  "community.githubDescription": "檢視 aina 專案的原始碼、Issue 與發佈版本。",
   "community.viewOnGithub": "前往 GitHub",
 };
 

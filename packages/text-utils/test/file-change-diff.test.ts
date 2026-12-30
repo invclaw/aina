@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatDiffCount,
   getFileChangeDiffStats,
   isPatchMetadataLine,
 } from "../src/file-change-diff.js";
@@ -92,5 +93,12 @@ describe("file-change-diff", () => {
       added: 0,
       removed: 9,
     });
+  });
+
+  it("formats diff counts with en-US thousands separators", () => {
+    expect(formatDiffCount(0)).toBe("0");
+    expect(formatDiffCount(42)).toBe("42");
+    expect(formatDiffCount(1000)).toBe("1,000");
+    expect(formatDiffCount(12345)).toBe("12,345");
   });
 });

@@ -45,7 +45,7 @@ function requireContext(ctx: PluginCliContext): {
 } {
   if (ctx.projectId === undefined || ctx.threadId === undefined) {
     throw new PluginCliError(
-      "This command must run inside a BB project thread",
+      "This command must run inside an aina project thread",
     );
   }
   return { projectId: ctx.projectId, threadId: ctx.threadId };
@@ -311,7 +311,7 @@ export function registerWorkflowCli(
   bb.cli.register(
     defineCli({
       name: "workflows",
-      summary: "Run and inspect durable BB workflows",
+      summary: "Run and inspect durable aina workflows",
       description:
         "Workflows run in the background: start one, then poll the compact status summary and read bounded JSONL history pages.",
       commands: {

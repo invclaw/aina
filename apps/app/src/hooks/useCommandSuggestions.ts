@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { PromptMentionCommandTrigger } from "@bb/domain";
 import type { ProviderCommand } from "@bb/server-contract";
 import {
@@ -30,6 +30,7 @@ export type CommandSuggestionSource = Omit<
 
 interface UseCommandSuggestionsResult {
   suggestions: ProviderCommandSuggestion[];
+  frequentSkills: readonly string[];
   isLoading: boolean;
   isRefreshing: boolean;
   isError: boolean;
@@ -132,6 +133,18 @@ export function threadProviderCommandSuggestions({
       .map(toProviderCommandSuggestion),
     query,
   );
+}
+
+const NO_FREQUENT_SKILLS: readonly string[] = [];
+
+function useFrequentSkillsWhileOpen(
+  isOpen: boolean,
+  latest: readonly string[] | undefined,
+): readonly string[] {
+  const [opened, setOpened] = useState<readonly string[] | null>(null);
+  const next = isOpen ? (opened ?? latest ?? null) : null;
+  if (next !== opened) setOpened(next);
+  return next ?? NO_FREQUENT_SKILLS;
 }
 
 function mergeCommandSuggestions(
@@ -244,6 +257,10 @@ export function useCommandSuggestions(
     },
     { enabled: isActive },
   );
+  const frequentSkills = useFrequentSkillsWhileOpen(
+    isActive,
+    commandsQuery.data?.frequentSkills,
+  );
   const suggestions = useMemo<ProviderCommandSuggestion[]>(() => {
     if (!isActive) {
       return [];
@@ -294,6 +311,7 @@ export function useCommandSuggestions(
 
   return {
     suggestions,
+    frequentSkills,
     isLoading,
     isRefreshing,
     isError,

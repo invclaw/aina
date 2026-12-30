@@ -63,7 +63,7 @@ function failedToolCallResponse(
 
 function pluginStoppedError(pluginId: string): Error {
   return new Error(
-    `the "${pluginId}" plugin stopped before the call finished (it was reloaded, updated or disabled, or bb restarted), so its result will not arrive. Call the tool again if you still need it.`,
+    `the "${pluginId}" plugin stopped before the call finished (it was reloaded, updated or disabled, or aina restarted), so its result will not arrive. Call the tool again if you still need it.`,
   );
 }
 

@@ -11,9 +11,12 @@ import { cn } from "@bb/shared-ui/lib/utils";
 import {
   getPluginSlotSnapshot,
   subscribePluginSlots,
+  usePluginSlotKind,
 } from "@/lib/plugin-slots";
 import { useProviderIconColor } from "@/lib/provider-icon-color-preference";
 import { createThemeTintStyle } from "@/lib/theme-tint";
+import { ProfileIcon } from "@/components/pickers/ProfileIcon";
+import { computeProviderProfileBadges } from "@/components/pickers/provider-profile-tabs";
 
 const ProviderIconAncestors = createContext<readonly string[]>([]);
 
@@ -32,7 +35,38 @@ class ProviderIconErrorBoundary extends Component<
   }
 }
 
+type Directory = NonNullable<ExperimentalProviderIconProps["profileProviders"]>;
+const badgeCache = new WeakMap<
+  Directory,
+  {
+    slots: ReturnType<typeof getPluginSlotSnapshot>["providerIcons"];
+    badges: ReturnType<typeof computeProviderProfileBadges>;
+  }
+>();
+
+function DirectoryIcon({
+  providers,
+  id,
+  children,
+}: {
+  providers: Directory;
+  id: string;
+  children: ReactNode;
+}) {
+  const slots = usePluginSlotKind("providerIcons");
+  let entry = badgeCache.get(providers);
+  if (entry?.slots !== slots) {
+    entry = {
+      slots,
+      badges: computeProviderProfileBadges(providers, undefined, slots),
+    };
+    badgeCache.set(providers, entry);
+  }
+  return <ProfileIcon badge={entry.badges.get(id)}>{children}</ProfileIcon>;
+}
+
 export function ProviderIcon({
+  profileProviders,
   providerKind,
   provider,
   fallback = "Code",
@@ -96,7 +130,7 @@ export function ProviderIcon({
       />
     );
   const CustomIcon = slot?.icon;
-  return (
+  const artwork = (
     <span
       data-provider-icon-color={iconColorMode}
       className={cn(
@@ -124,5 +158,12 @@ export function ProviderIcon({
         declared
       )}
     </span>
+  );
+  return providerKind === "agent" && profileProviders ? (
+    <DirectoryIcon providers={profileProviders} id={providerId}>
+      {artwork}
+    </DirectoryIcon>
+  ) : (
+    artwork
   );
 }

@@ -40,6 +40,7 @@
   ],
   "bin": {
     "bb-app": "dist/bb-app.js",
+    "aina": "dist/bb.js",
     "bb": "dist/bb.js",
     "bb-server": "dist/bb-server.js",
     "bb-host-daemon": "dist/bb-host-daemon.js"

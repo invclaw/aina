@@ -291,10 +291,12 @@ export class ReceiptStore {
     }
   }
 
-  evaluate(check, expected) {
+  evaluate(check, expected, onValid) {
     const receipt = this.read(check.id);
     if (!receipt) return { valid: false, reason: "no receipt" };
-    return evaluateReceipt(receipt, expected, { cwd: this.cwd });
+    const result = evaluateReceipt(receipt, expected, { cwd: this.cwd });
+    if (result.valid) onValid?.(receipt);
+    return result;
   }
 
   write(receipt) {

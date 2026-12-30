@@ -486,7 +486,7 @@ describe("plugin tool calls that outlive their round trip", () => {
               '"kind":"tool-result-delivered"',
             ),
             content: expect.stringContaining(
-              "(it was reloaded, updated or disabled, or bb restarted)",
+              "(it was reloaded, updated or disabled, or aina restarted)",
             ),
           }),
         ]);

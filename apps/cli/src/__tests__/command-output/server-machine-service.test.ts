@@ -170,7 +170,7 @@ describe("bb server install-machine-service", () => {
       toHostName: "desktop",
     });
     expect(collectLogPayloads(vi.mocked(console.error))).toEqual([
-      `Stopped bb on this computer (pid ${String(bb.pid)}).`,
+      `Stopped aina on this computer (pid ${String(bb.pid)}).`,
     ]);
     expect(await readServerMovedFile(fixture.dataDir)).toEqual(movedLock());
   });
@@ -193,7 +193,7 @@ describe("bb server install-machine-service", () => {
     ).rejects.toThrow("process.exit:1");
 
     expect(collectLogPayloads(vi.mocked(console.error))).toEqual([
-      `Error: ${fixture.dataDir} is not locked by a server move. This command keeps a computer connected as a machine after its bb server moved to another machine.`,
+      `Error: ${fixture.dataDir} is not locked by a server move. This command keeps a computer connected as a machine after its aina server moved to another machine.`,
     ]);
     await expect(readFile(fixture.installerLog, "utf8")).rejects.toThrow();
   });
@@ -256,7 +256,7 @@ describe("bb server install-machine-service", () => {
       ).rejects.toThrow("process.exit:1");
 
       expect(collectLogPayloads(vi.mocked(console.error))).toEqual([
-        "Error: bb cannot install the background machine service on Windows. It is available on macOS and Linux.",
+        "Error: aina cannot install the background machine service on Windows. It is available on macOS and Linux.",
       ]);
       await expect(readFile(fixture.installerLog, "utf8")).rejects.toThrow();
     },
@@ -279,7 +279,7 @@ describe("bb server install-machine-service", () => {
     ).rejects.toThrow("process.exit:1");
 
     expect(readlineMocks.question).toHaveBeenCalledWith(
-      "Stop bb on this computer and install a background service that keeps it connected to desktop? [y/N] ",
+      "Stop aina on this computer and install a background service that keeps it connected to desktop? [y/N] ",
     );
     expect(collectLogPayloads(vi.mocked(console.error))).toEqual([
       "Error: The background service install failed; see the installer output above. Until it succeeds, this computer stays connected only while the bb desktop app or npx bb-app runs, so start one of them to reconnect it now.",

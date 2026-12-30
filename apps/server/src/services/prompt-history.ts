@@ -3,6 +3,7 @@ import {
   getThread,
   listPromptHistoryPage,
   listQueuedThreadMessages,
+  listSkillPromptHistoryRows,
   listStoredProjectPromptHistoryRows,
   listStoredThreadPromptHistoryRows,
   type DbQueryConnection,
@@ -25,6 +26,10 @@ import { z } from "zod";
 import { toThreadQueuedMessage } from "./threads/thread-queued-messages.js";
 import { threadTargetHostId } from "./threads/dispatch-attempt.js";
 import type { AppDeps } from "../types.js";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const SKILL_USAGE_WINDOW_MS = 30 * DAY_MS;
+const SKILL_USAGE_HALF_LIFE_MS = 14 * DAY_MS;
 
 const storedPromptHistoryInputSchema = z.array(promptInputSchema).min(1);
 
@@ -81,7 +86,7 @@ interface BuildPromptHistoryEntriesArgs<TRow, TEntry> {
 }
 
 function parseStoredPromptHistoryInput(
-  row: StoredPromptHistoryEntryRow,
+  row: Pick<StoredPromptHistoryEntryRow, "input">,
 ): PromptHistoryEntryInput {
   const input = JSON.parse(row.input);
   return storedPromptHistoryInputSchema.parse(input);
@@ -331,6 +336,68 @@ export function listPromptHistory(
         ? encodePromptHistoryCursor(last)
         : null,
   };
+}
+
+function mentionedSkillNames(input: PromptHistoryEntryInput): Set<string> {
+  const names = new Set<string>();
+  for (const chunk of input) {
+    if (chunk.type !== "text") continue;
+    for (const { resource } of chunk.mentions) {
+      if (resource.kind === "command" && resource.source === "skill") {
+        names.add(resource.name);
+      }
+    }
+  }
+  return names;
+}
+
+export function rankRecentlyUsedSkills(
+  deps: PromptHistoryServiceDeps,
+  args: { projectId: string },
+): string[] {
+  const now = Date.now();
+  const messages = buildPromptHistoryEntries({
+    rows: listSkillPromptHistoryRows(deps.db, {
+      since: now - SKILL_USAGE_WINDOW_MS,
+    }),
+    buildEntry: (row) => ({
+      ...row,
+      skills: mentionedSkillNames(parseStoredPromptHistoryInput(row)),
+    }),
+  });
+  const lastUseByThread = new Map<
+    string,
+    { projectId: string; skills: Map<string, number> }
+  >();
+  for (const { createdAt, projectId, skills, threadId } of messages) {
+    const thread = lastUseByThread.get(threadId) ?? {
+      projectId,
+      skills: new Map<string, number>(),
+    };
+    lastUseByThread.set(threadId, thread);
+    for (const name of skills) {
+      thread.skills.set(
+        name,
+        Math.max(createdAt, thread.skills.get(name) ?? 0),
+      );
+    }
+  }
+  const scores = new Map<string, { project: number; total: number }>();
+  for (const { projectId, skills } of lastUseByThread.values()) {
+    for (const [name, lastUsedAt] of skills) {
+      const weight = 0.5 ** ((now - lastUsedAt) / SKILL_USAGE_HALF_LIFE_MS);
+      const score = scores.get(name) ?? { project: 0, total: 0 };
+      score.total += weight;
+      if (projectId === args.projectId) score.project += weight;
+      scores.set(name, score);
+    }
+  }
+  return [...scores]
+    .sort(
+      ([, left], [, right]) =>
+        right.project - left.project || right.total - left.total,
+    )
+    .map(([name]) => name);
 }
 
 export function recordAcceptedPromptHistoryEntry(

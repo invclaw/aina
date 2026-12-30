@@ -1,9 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { posix } from "node:path";
 import { parseArgs } from "node:util";
+import { scheduleStatus } from "./ci-schedule.mjs";
 import { resolveCiStage } from "./lib/ci-stage.mjs";
-import { relatedTests } from "./safari/related.mjs";
 import { changedQueryFiles } from "./lib/pr-query-functions.mjs";
+import {
+  CiSelectionError,
+  checkMappings,
+  needsContractTests,
+} from "./lib/ci-paths.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -12,6 +18,7 @@ const { values } = parseArgs({
     integration: { type: "boolean", default: false },
     base: { type: "string" },
     affected: { type: "string" },
+    "schedule-state": { type: "string" },
   },
 });
 const stage = resolveCiStage(values);
@@ -96,34 +103,6 @@ function touchesWindows(path) {
   );
 }
 
-function isStandaloneMaintenancePath(path) {
-  return (
-    [
-      "scripts/daily-security",
-      "scripts/daily-security.test.mjs",
-      "scripts/upstream-review.mjs",
-      "scripts/upstream-review.test.mjs",
-      "scripts/ci-status.mjs",
-      "scripts/ci-status.test.mjs",
-      "scripts/local-ci.mjs",
-      "scripts/local-ci.test.mjs",
-      "scripts/local-release.mjs",
-      "scripts/local-release.test.mjs",
-      "scripts/fork-cutover.mjs",
-      "scripts/run-resource-isolated",
-      ".github/PULL_REQUEST_TEMPLATE.md",
-      ".github/workflows/fork-release.yml",
-      ".github/workflows/fork-maintenance.yml",
-      ".github/workflows/safari-compat.yml",
-      ".github/workflows/ci-health.yml",
-      ".github/workflows/deploy-telemetry.yml",
-      ".github/workflows/deploy-telemetry-db.yml",
-    ].includes(path) ||
-    /^\.github\/ISSUE_TEMPLATE\/[^/]+\.(?:ya?ml|md)$/u.test(path) ||
-    /^(?:scripts\/(?:safari|fork-release)\/|\.bb\/skills\/)/u.test(path)
-  );
-}
-
 function minimalPlan(reason) {
   return {
     ...full,
@@ -145,33 +124,139 @@ function minimalPlan(reason) {
   };
 }
 
+function testMatrix(entries, tests, files = [], owner, vitestSelection = null) {
+  return {
+    include: entries.flatMap((entry) => {
+      const selected = [...tests].filter((name) =>
+        matchesFilter(name, entry.filter),
+      );
+      const ownerOnly = selected.length === 1 && selected[0] === owner;
+      const filterFiles = files.length > 0 && ownerOnly;
+      const pendingVitest =
+        Boolean(vitestSelection) &&
+        ownerOnly &&
+        vitestSelection.owner === owner;
+      if (
+        (filterFiles || pendingVitest) &&
+        entry.vitestShard &&
+        !entry.vitestShard.startsWith("1/")
+      )
+        return [];
+      return selected.length === 0
+        ? []
+        : [
+            {
+              ...entry,
+              ...(filterFiles ? { vitestShard: "", testFiles: files } : {}),
+              ...(pendingVitest ? { vitestShard: "", vitestSelection } : {}),
+              mobile: selected.includes("@bb/mobile"),
+              filter: selected
+                .sort()
+                .map((name) => `--filter=${name}`)
+                .join(" "),
+            },
+          ];
+    }),
+  };
+}
+
+function missingCheck(detail) {
+  return new CiSelectionError(
+    "CI_REQUIRED_CHECK_MISSING",
+    `${detail}\nFix the Turbo task graph or selection logic. The changed paths are already classified; do not edit path mappings for this error.`,
+  );
+}
+
+function hasDeleteOrRename(base, targetPaths) {
+  if (!base || !targetPaths.length) return false;
+  const output = execFileSync(
+    "git",
+    [
+      "diff",
+      "--name-status",
+      "--no-renames",
+      "-z",
+      base,
+      "HEAD",
+      "--",
+      ...targetPaths,
+    ],
+    { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+  );
+  const tokens = output.split("\0").filter(Boolean);
+  for (let index = 0; index < tokens.length; index += 2) {
+    const status = tokens[index];
+    if (status.startsWith("D") || status.startsWith("R")) return true;
+  }
+  return false;
+}
+
+function readScheduleFileSelection(stateDir) {
+  if (!stateDir) {
+    return { allowed: false, reason: "no trusted schedule state provided" };
+  }
+  const status = scheduleStatus(stateDir);
+  if (!status.missing && !status.nightlyMissing) {
+    return { allowed: true, reason: null };
+  }
+  const gaps = [
+    ...(status.missing ? ["poll missing or stale"] : []),
+    ...(status.nightlyMissing ? ["nightly slot not covered"] : []),
+  ];
+  return { allowed: false, reason: gaps.join(", ") };
+}
+
+function resolveCommitSha(ref) {
+  return execFileSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], {
+    encoding: "utf8",
+  }).trim();
+}
+
+function manifestOf(dir) {
+  const path = `${dir}/package.json`;
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+}
+
+function touchesPluginRuntime(dir, manifest, paths) {
+  return (
+    dir.startsWith("plugins/") &&
+    [manifest?.bb?.server, manifest?.bb?.host].some(
+      (entry) =>
+        typeof entry === "string" && paths.includes(posix.join(dir, entry)),
+    )
+  );
+}
+
 function select() {
   if (values.full && !values.base) return full;
-  if (!values.base || !values.affected)
-    throw new Error("Missing change evidence");
-  const changed = execFileSync(
-    "git",
-    ["diff", "--name-only", "--no-renames", "-z", values.base, "HEAD", "--"],
-    { encoding: "utf8", timeout: 30_000, maxBuffer: 16 * 1024 * 1024 },
-  )
-    .split("\0")
-    .filter(Boolean);
-  const workspace = changed.filter(
-    (path) => !/^(?:bb-box\/|\.github\/workflows\/bb-box\.yml$)/u.test(path),
-  );
+  const entries = checkMappings({ base: values.base, head: "HEAD" });
+  if (!values.affected) throw new Error("Missing Turbo change query");
+  const changed = entries.map((entry) => entry.path);
+  const workspace = entries.filter((entry) => entry.category !== "bb-box");
   if (!values.full && changed.length > 0 && workspace.length === 0)
     return minimalPlan("bb box only: checked by its own workflow");
-  const prose =
-    /^(?:README|CONTRIBUTING|GLOSSARY|AGENTS|CLAUDE|scripts\/safari\/README|docs\/(?:adr\/[^/]+|migration\/[^/]+|plugin-compatibility[^/]*|ROADMAP|VISION|DEVELOPMENT|ci-performance|windows-ci|debugging-and-qa|filing-issues|feature-index|fork-maintenance|cli-guide-and-skill))\.md$/u;
-  const paths = workspace.filter(
-    (path) => !prose.test(path) && !isStandaloneMaintenancePath(path),
+  const contractPaths = changed.filter(needsContractTests);
+  const contractTests = contractPaths.length ? ["@bb/scripts"] : [];
+  const withContract = (reason) =>
+    contractPaths.length
+      ? `${reason}. Selection contract tests required by ${contractPaths.join(", ")}`
+      : reason;
+  const candidates = workspace.filter(
+    (entry) => !["docs", "maintenance"].includes(entry.category),
   );
-  if (!values.full && workspace.length > 0 && paths.length === 0)
+  if (!values.full && workspace.length > 0 && candidates.length === 0)
     return {
-      ...minimalPlan("Standalone maintenance or documentation"),
+      ...minimalPlan(withContract("Standalone maintenance or documentation")),
+      tests: testMatrix(shards.tests, new Set(contractTests)),
       lightweight: true,
     };
-  const known = /^(?:apps|packages|plugins|examples\/plugins|tests)\//u;
+  const pathsIn = (...categories) =>
+    candidates
+      .filter((entry) => categories.includes(entry.category))
+      .map((entry) => entry.path);
+  const globalPaths = pathsIn("global");
+  const repositoryPaths = pathsIn("repository");
+  const paths = pathsIn("workspace", "global");
   const result = JSON.parse(readFileSync(values.affected, "utf8"));
   const items = result?.data?.affectedTasks?.items;
   if (!Array.isArray(items) || result.errors?.length)
@@ -186,48 +271,101 @@ function select() {
       throw new Error("Invalid affected task");
     return { name: item.name, package: item.package.name };
   });
-  const standalone =
-    paths.length > 0 &&
-    paths.every(
-      (path) =>
-        /^(?:apps|packages|plugins)\/[^/]+\/.+\.test\.[cm]?[jt]sx?$/u.test(
-          path,
-        ) &&
-        !/(?:^|\/)(?:helpers|fixtures|__fixtures__|test-helpers|drizzle|plugin-sdk|desktop|db)(?:\/|$)/u.test(
-          path,
-        ),
+  const serverTasks = new Map(
+    items
+      .filter((item) => item.package.name === "@bb/server")
+      .map((item) => [item.name, item.reason?.__typename]),
+  );
+  const isStandaloneTest = (path) =>
+    /^(?:apps|packages|plugins)\/[^/]+\/.+\.test\.[cm]?[jt]sx?$/u.test(path) &&
+    !/(?:^|\/)(?:helpers|fixtures|__fixtures__|test-helpers|drizzle|plugin-sdk|desktop|db)(?:\/|$)/u.test(
+      path,
     );
+  const isLeafSource = (path) =>
+    /^(?:apps\/(?:app|web)\/src|plugins\/(?!provider-|mcp-gateway\/)[^/]+\/src)\/.+\.[jt]sx?$/u.test(
+      path,
+    ) &&
+    !/(?:^|\/)(?:helpers?|fixtures?|__fixtures__|shared|test-helpers)(?:\/|$)|(?:^|\/)(?:test|helper|fixture|shared)[.-]|\.(?:test|spec|helpers?|fixtures?)\./iu.test(
+      path,
+    );
+  const standalone = paths.length > 0 && paths.every(isStandaloneTest);
   const leaf =
     paths.length > 0 &&
     paths.every(
       (path) =>
-        /^(?:apps\/(?:app|web)\/src|plugins\/(?!provider-|mcp-gateway\/)[^/]+\/src)\/.+\.[jt]sx?$/u.test(
-          path,
-        ) && !/(?:test|helper|fixture|shared)/iu.test(path),
+        isLeafSource(path) ||
+        (isStandaloneTest(path) &&
+          /^(?:apps\/(?:app|web)\/|plugins\/(?!provider-|mcp-gateway\/)[^/]+\/)/u.test(
+            path,
+          )),
     );
-  const narrow = fast && (standalone || leaf);
+  const dirs = [
+    ...new Set(paths.map((path) => path.split("/").slice(0, 2).join("/"))),
+  ];
+  const manifests = dirs.map(manifestOf);
+  const owners = new Set(
+    manifests.flatMap((manifest) => (manifest ? [manifest.name] : [])),
+  );
+  const narrow =
+    fast &&
+    tasks.length > 0 &&
+    !repositoryPaths.length &&
+    (standalone || leaf) &&
+    manifests.every((manifest) => manifest?.scripts?.test);
   let files = [];
+  let vitestSelection = null;
+  const notes = [];
   if (narrow) {
-    const dirs = new Set(
-      paths.map((path) => path.split("/").slice(0, 2).join("/")),
-    );
-    const owners = new Set();
-    for (const dir of dirs) {
-      const manifest = JSON.parse(readFileSync(dir + "/package.json", "utf8"));
-      owners.add(manifest.name);
-      if (dirs.size === 1 && manifest.scripts?.test?.includes("vitest run"))
-        files = relatedTests(
-          dir,
-          paths.map((path) => path.slice(dir.length + 1)),
-        );
-    }
     for (const name of owners) {
       if (!tasks.some((task) => task.package === name && task.name === "test"))
-        throw new Error("Missing owner test");
+        throw missingCheck(`Turbo selected no test task for owner ${name}`);
     }
+    const keepServer =
+      !standalone &&
+      (serverTasks.has("test:harness") ||
+        dirs.some((dir, i) => touchesPluginRuntime(dir, manifests[i], paths)));
     tasks = tasks.filter(
-      (task) => owners.has(task.package) && task.name !== "build",
+      (task) =>
+        (owners.has(task.package) && task.name !== "build") ||
+        (keepServer && task.package === "@bb/server" && task.name === "test"),
     );
+    if (dirs.length === 1 && manifests[0].scripts.test.includes("vitest run")) {
+      const relPaths = [
+        ...new Set(paths.map((path) => path.slice(dirs[0].length + 1))),
+      ].sort();
+      if (hasDeleteOrRename(values.base, paths)) {
+        notes.push(
+          `Deleted or renamed files in ${dirs[0]}; running whole owner package ${manifests[0].name}`,
+        );
+      } else if (standalone) {
+        files = relPaths;
+      } else {
+        const schedule = readScheduleFileSelection(values["schedule-state"]);
+        if (schedule.allowed) {
+          const baseSha = resolveCommitSha(values.base);
+          const directTests = relPaths.filter((rel) =>
+            isStandaloneTest(`${dirs[0]}/${rel}`),
+          );
+          vitestSelection = {
+            dir: dirs[0],
+            owner: manifests[0].name,
+            baseSha,
+            ...(directTests.length ? { directTests } : {}),
+          };
+          notes.push(
+            `Vitest file selection deferred until installed environment for ${manifests[0].name} (base ${baseSha.slice(0, 10)})`,
+          );
+        } else {
+          notes.push(
+            `File-level selection disabled (${schedule.reason}); running whole owner package ${manifests[0].name}`,
+          );
+        }
+      }
+    } else {
+      notes.push(
+        `No single Vitest owner package for ${paths.join(", ")}; running whole owner packages`,
+      );
+    }
   }
   const tests = new Set(
     tasks.filter((task) => task.name === "test").map((task) => task.package),
@@ -260,16 +398,19 @@ function select() {
     ) &&
     !tests.has("@bb/db")
   )
-    throw new Error("Migration without database tests");
+    throw missingCheck(
+      "Database migration changed without @bb/db tests selected",
+    );
   if (
     !values.full &&
     paths.some((path) => path.startsWith("packages/plugin-sdk/")) &&
     !tests.has("@get-bb/plugin-sdk")
   )
-    throw new Error("Missing SDK checks");
+    throw missingCheck(
+      "Plugin SDK changed without @get-bb/plugin-sdk tests selected",
+    );
   if (values.full) return { ...full, mcpGateway };
-  const unmapped = paths.filter((path) => !known.test(path));
-  if (unmapped.length > 0) {
+  if (globalPaths.length > 0) {
     return {
       ...full,
       "windows-tests": windowsAffected
@@ -279,11 +420,44 @@ function select() {
       windowsPackaging: windowsAffected,
       packagingMacos: false,
       mcpGateway,
-      reason: `Full Linux coverage (unmapped paths: ${unmapped.slice(0, 5).join(", ")})`,
+      reason: `Full Linux coverage for global inputs ${globalPaths.join(", ")}`,
     };
   }
-  if (paths.length > 0 && tasks.length === 0)
-    throw new Error("Changed files without affected tasks");
+  if (!tasks.length) {
+    if (paths.length)
+      notes.push(
+        `No Turbo task for ${paths.join(", ")}; repository checks only`,
+      );
+    else if (repositoryPaths.length)
+      return {
+        ...minimalPlan(withContract("Repository checks")),
+        tests: testMatrix(shards.tests, new Set(contractTests)),
+        lightweight: true,
+      };
+  }
+  const propagated = [...tests].filter((name) => !owners.has(name)).sort();
+  if (propagated.length)
+    notes.push(`Dependency propagation tests ${propagated.join(", ")}`);
+  let skipServerHarness = false;
+  if (
+    fast &&
+    tests.has("@bb/server") &&
+    !standalone &&
+    !repositoryPaths.length &&
+    serverTasks.get("test") === "TaskFileChanged" &&
+    serverTasks.get("test:inputs") === "TaskAllChanged" &&
+    !serverTasks.has("test:harness") &&
+    !hasDeleteOrRename(values.base, paths)
+  ) {
+    const schedule = readScheduleFileSelection(values["schedule-state"]);
+    skipServerHarness = schedule.allowed;
+    notes.push(
+      skipServerHarness
+        ? "Running regular server tests including cross-plugin tools; Turbo reports no harness impact"
+        : `Running all server tests (${schedule.reason})`,
+    );
+  }
+  for (const name of contractTests) tests.add(name);
   const packagesFor = (names) =>
     [
       ...new Set(
@@ -312,37 +486,24 @@ function select() {
       path,
     ),
   );
-  const matrix = (entries) => ({
-    include: entries.flatMap((entry) => {
-      const selected = [...tests].filter((name) =>
-        matchesFilter(name, entry.filter),
-      );
-      if (
-        files.length &&
-        entry.vitestShard &&
-        !entry.vitestShard.startsWith("1/")
-      )
-        return [];
-      return selected.length === 0
-        ? []
-        : [
-            {
-              ...entry,
-              ...(files.length ? { vitestShard: "", testFiles: files } : {}),
-              mobile: selected.includes("@bb/mobile"),
-              filter: selected
-                .sort()
-                .map((name) => `--filter=${name}`)
-                .join(" "),
-            },
-          ];
-    }),
-  });
   return {
-    tests: matrix(shards.tests),
+    ...(skipServerHarness ? { skipServerHarness } : {}),
+    tests: testMatrix(
+      shards.tests,
+      tests,
+      files,
+      manifests[0]?.name,
+      vitestSelection,
+    ),
     "windows-tests":
       !uiOnly && windowsAffected
-        ? matrix(shards["windows-tests"])
+        ? testMatrix(
+            shards["windows-tests"],
+            tests,
+            files,
+            manifests[0]?.name,
+            vitestSelection,
+          )
         : { include: [] },
     foundation:
       !uiOnly &&
@@ -375,9 +536,12 @@ function select() {
     renderInvariants: !narrow && paths.some(touchesRenderedClient),
     buildFilters: filtersFor(buildPackages),
     staticFilters: filtersFor(staticPackages),
-    reason: narrow
-      ? "Fast owner checks"
-      : `Affected checks for ${paths.length} changed paths`,
+    reason: withContract(
+      narrow
+        ? "Fast owner checks"
+        : `Affected checks for ${paths.length + repositoryPaths.length} changed paths`,
+    ),
+    ...(notes.length ? { notes } : {}),
   };
 }
 
@@ -392,8 +556,9 @@ try {
   process.stdout.write(`${JSON.stringify({ ...selection, queryFunctions })}\n`);
 } catch (error) {
   console.error(
-    `Change selection unavailable; running full CI: ${error instanceof Error ? error.message : String(error)}`,
+    error instanceof CiSelectionError
+      ? error.message
+      : `CI_EVIDENCE_INVALID\n${error instanceof Error ? error.message : String(error)}\nFix the Turbo query or checkout, then retry. Do not edit path mappings for this error.`,
   );
-  const fallback = values.full ? full : { ...full, packagingMacos: false };
-  process.stdout.write(`${JSON.stringify(fallback)}\n`);
+  process.exitCode = 1;
 }

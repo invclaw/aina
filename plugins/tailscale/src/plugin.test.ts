@@ -417,7 +417,7 @@ describe("tailscale serve setup and teardown", () => {
       serve: { funnel: true },
       https: {
         result: "other-server",
-        error: `${URL_443} answers, but it is a different bb server`,
+        error: `${URL_443} answers, but it is a different aina server`,
       },
     });
   });
@@ -435,7 +435,7 @@ describe("bb tailscale", () => {
     const setup = await host.harness.runCli(["setup"]);
     expect(setup).toMatchObject({
       exitCode: 0,
-      stdout: `This bb now answers at ${URL_443} on your tailnet.\n`,
+      stdout: `This aina now answers at ${URL_443} on your tailnet.\n`,
     });
 
     const json = await host.harness.runCli(["status", "--json"]);

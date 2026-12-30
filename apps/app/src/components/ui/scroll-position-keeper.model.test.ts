@@ -492,10 +492,9 @@ function runSeed(seed: number): string[] {
 }
 
 describe("ScrollPositionKeeper model", () => {
-  it(
-    `keeps the button, the bottom, and the reading row consistent across ${SEED_COUNT} random sequences`,
-    { timeout: SEED_COUNT * 200 },
-    () => {
+  it.each(Array.from({ length: SEED_COUNT }, (_, index) => index + 1))(
+    "keeps the button, the bottom, and the reading row consistent for seed %i",
+    (seed) => {
       vi.useFakeTimers({
         toFake: [
           "setTimeout",
@@ -505,12 +504,7 @@ describe("ScrollPositionKeeper model", () => {
           "performance",
         ],
       });
-      for (let seed = 1; seed <= SEED_COUNT; seed += 1) {
-        runSeed(seed);
-        restoreLayout?.();
-        restoreLayout = null;
-        document.body.replaceChildren();
-      }
+      runSeed(seed);
     },
   );
 });

@@ -216,7 +216,10 @@ async function runRequest(
   ctx: PluginCliContext,
 ): Promise<PluginCliResult> {
   if (!ctx.threadId)
-    cliError("bb secret request must run from a bb thread.", "missing_thread");
+    cliError(
+      "bb secret request must run from an aina thread.",
+      "missing_thread",
+    );
   if (!ctx.cwd && !parsed.host) {
     cliError(
       "bb secret request requires the invoking working directory.",

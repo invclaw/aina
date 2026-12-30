@@ -14,9 +14,21 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
+import { debuglog, parseArgs } from "node:util";
 import { detectResources, selectResources } from "./resource-profile.mjs";
 import { buildResourceBudget } from "./resource-runtime.mjs";
+
+const trace = debuglog("ci-queue");
+function timed(phase, run) {
+  if (!trace.enabled) return run();
+  const start = performance.now();
+  try {
+    return run();
+  } finally {
+    trace("%s %dms", phase, Math.round(performance.now() - start));
+  }
+}
 
 const GiB = 1024 ** 3;
 const STATE_VERSION = 1;
@@ -99,6 +111,7 @@ function readState(dir) {
   } catch (error) {
     throw new QueueError(
       `Corrupt CI queue state at ${path}: ${error instanceof Error ? error.message : String(error)}`,
+      { kind: "queue-state-corrupt" },
     );
   }
 }
@@ -108,6 +121,7 @@ function writeState(dir, state) {
   const temp = `${statePath(dir)}.${process.pid}.${randomUUID()}.tmp`;
   writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`);
   renameSync(temp, statePath(dir));
+  trace("state-write");
 }
 
 function acquireLock(
@@ -117,6 +131,7 @@ function acquireLock(
   mkdirSync(dir, { recursive: true });
   const path = lockPath(dir);
   const deadline = Date.now() + timeoutMs;
+  let retries = 0;
   for (;;) {
     try {
       mkdirSync(path);
@@ -140,8 +155,10 @@ function acquireLock(
       if (Date.now() > deadline) {
         throw new QueueError(
           `Timed out waiting for the CI queue lock at ${path}. Remove a stale lock only after checking no local verification runs.`,
+          { kind: "queue-lock-timeout", retries },
         );
       }
+      retries++;
       sleepSync(20);
     }
   }
@@ -169,10 +186,11 @@ export function detectQueueCapacity({
   },
 } = {}) {
   let detected;
+  let probeFailure;
   if (process.platform === "linux") {
     detected = detect();
     try {
-      const docker = dockerInfo();
+      const docker = timed("docker-info", dockerInfo);
       if (
         Number.isFinite(docker?.effectiveCpus) &&
         docker.effectiveCpus > 0 &&
@@ -188,15 +206,29 @@ export function detectQueueCapacity({
             docker.availableBytes ?? docker.totalBytes,
           ),
         };
-      }
-    } catch {}
+      } else probeFailure = "docker-probe-failed";
+    } catch {
+      probeFailure = "docker-probe-failed";
+    }
   } else {
-    detected = dockerInfo();
+    try {
+      detected = timed("docker-info", dockerInfo);
+    } catch {
+      throw new QueueError("Cannot probe Docker capacity", {
+        kind: "docker-probe-failed",
+      });
+    }
   }
   for (const key of ["effectiveCpus", "totalBytes", "availableBytes"]) {
     if (!Number.isFinite(detected?.[key]) || detected[key] <= 0) {
       throw new QueueError(
         `Cannot determine effective ${key}; refusing to treat unknown capacity as unlimited`,
+        {
+          kind:
+            process.platform === "linux"
+              ? "queue-budget-refused"
+              : "docker-probe-failed",
+        },
       );
     }
   }
@@ -216,9 +248,12 @@ export function detectQueueCapacity({
   const heavySlots =
     maxHeavy ?? defaultHeavySlots(detected.effectiveCpus, memoryBudgetBytes);
   if (![1, 2].includes(heavySlots)) {
-    throw new QueueError("BB_CI_MAX_HEAVY_JOBS must be 1 or 2");
+    throw new QueueError("BB_CI_MAX_HEAVY_JOBS must be 1 or 2", {
+      kind: "queue-budget-refused",
+    });
   }
   return {
+    ...(probeFailure ? { probeFailure } : {}),
     effectiveCpus: detected.effectiveCpus,
     cpuBudgetPercent,
     memoryBudgetBytes,
@@ -237,7 +272,9 @@ function readIntegerEnv(env, name, fallback) {
   const raw = env[name];
   if (raw === undefined || raw === "") return fallback;
   if (!/^[1-9]\d*$/u.test(raw)) {
-    throw new QueueError(`${name} must be a positive integer`);
+    throw new QueueError(`${name} must be a positive integer`, {
+      kind: "queue-budget-refused",
+    });
   }
   return Number(raw);
 }
@@ -424,6 +461,7 @@ export function reconcileState({
   isAlive = isProcessAlive,
   containerRunning = () => null,
 }) {
+  let probeFailure;
   const recovered = [];
   const reservations = [];
   for (const entry of state.reservations) {
@@ -433,7 +471,7 @@ export function reconcileState({
       continue;
     }
     const running = entry.containerName
-      ? containerRunning(entry.containerName)
+      ? timed("docker-inspect", () => containerRunning(entry.containerName))
       : false;
     if (running === true) {
       reservations.push({
@@ -444,6 +482,7 @@ export function reconcileState({
       continue;
     }
     if (running === null) {
+      probeFailure = "docker-probe-failed";
       reservations.push({
         ...entry,
         orphaned: true,
@@ -463,6 +502,7 @@ export function reconcileState({
     isAlive(entry.pid, entry.startTime),
   );
   return {
+    probeFailure,
     state: { ...state, reservations, waiters, recovered },
     recovered,
   };
@@ -493,7 +533,12 @@ export function evaluateWaiters({
           ?.exclusive,
       });
       if (allocation.permanent) {
-        return { admitted: false, permanent: true, reason: allocation.reason };
+        return {
+          admitted: false,
+          permanent: true,
+          position,
+          reason: allocation.reason,
+        };
       }
       if (!allocation.admitted) {
         return {
@@ -587,9 +632,9 @@ export class QueueStore {
   }
 
   withLock(callback) {
-    const release = acquireLock(this.dir);
+    const release = timed("lock-wait", () => acquireLock(this.dir));
     try {
-      return callback();
+      return timed("lock-held", callback);
     } finally {
       release();
     }
@@ -603,7 +648,7 @@ export class QueueStore {
     return this.withLock(() => {
       const rawCapacity = this.capacityValue();
       const raw = readState(this.dir);
-      const { state, recovered } = reconcileState({
+      const { state, recovered, probeFailure } = reconcileState({
         state: raw,
         now: this.now(),
         isAlive: this.isAlive,
@@ -617,6 +662,7 @@ export class QueueStore {
         writeState(this.dir, state);
       }
       return {
+        probeFailure: probeFailure ?? capacity.probeFailure,
         dir: this.dir,
         capacity,
         active: state.reservations,
@@ -627,7 +673,27 @@ export class QueueStore {
     });
   }
 
-  acquire({
+  acquire(options) {
+    const attempts = this.#attempts(options);
+    for (;;) {
+      const step = attempts.next();
+      if (step.done) return step.value;
+      timed("capacity-wait", () => sleepSync(step.value));
+    }
+  }
+
+  async acquireAsync(options) {
+    const attempts = this.#attempts(options);
+    for (;;) {
+      const step = attempts.next();
+      if (step.done) return step.value;
+      const start = performance.now();
+      await delay(step.value);
+      trace("capacity-wait %dms", Math.round(performance.now() - start));
+    }
+  }
+
+  *#attempts({
     profile,
     label = "",
     cwd = process.cwd(),
@@ -652,7 +718,7 @@ export class QueueStore {
     for (;;) {
       const outcome = this.withLock(() => {
         const raw = readState(this.dir);
-        const { state } = reconcileState({
+        const { state, probeFailure } = reconcileState({
           state: raw,
           now: this.now(),
           isAlive: this.isAlive,
@@ -690,7 +756,11 @@ export class QueueStore {
             (entry) => entry.token !== token,
           );
           writeState(this.dir, state);
-          throw new QueueError(decision.reason, { permanent: true });
+          throw new QueueError(decision.reason, {
+            permanent: true,
+            position: decision.position,
+            kind: "queue-budget-refused",
+          });
         }
         if (decision.admitted) {
           for (const [id, bypasses] of decision.waiterIncrements ?? []) {
@@ -742,6 +812,7 @@ export class QueueStore {
           admitted: false,
           position: decision.position,
           reason: decision.reason,
+          blockReason: probeFailure ?? "capacity",
           ahead,
           capacity,
         };
@@ -758,10 +829,14 @@ export class QueueStore {
         });
         throw new QueueError(
           `Timed out after ${Math.round(timeoutMs / 1000)}s waiting for a verification slot: ${outcome.reason}. Queue position ${outcome.position} at ${this.dir}. Re-run when the active job finishes; do not delete another worktree's reservation.`,
-          { position: outcome.position, reason: outcome.reason },
+          {
+            kind: "queue-capacity-timeout",
+            position: outcome.position,
+            blockReason: outcome.blockReason,
+          },
         );
       }
-      sleepSync(pollMs);
+      yield pollMs;
     }
   }
 

@@ -4,6 +4,7 @@ import {
   experimental_useThread as useThread,
   type ExperimentalMessageActionDataInput,
   type ExperimentalMessageActionItemInput,
+  type ThreadChatMessageReference,
 } from "@get-bb/plugin-sdk/app";
 
 const WORKTREE_PROVIDER_ID = "git-worktree";
@@ -21,6 +22,22 @@ export function useForkable({
       (provider) =>
         provider.id === thread.providerId && provider.capabilities.supportsFork,
     )
+  );
+}
+
+export function canForkToNewWorkspace(
+  message: Pick<
+    ThreadChatMessageReference,
+    "role" | "experimental_turnCompleted"
+  >,
+  hasComposer: boolean,
+  forkable: boolean,
+): boolean {
+  return (
+    message.role === "assistant" &&
+    message.experimental_turnCompleted === true &&
+    hasComposer &&
+    forkable
   );
 }
 

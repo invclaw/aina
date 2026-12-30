@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from the maintenance checkout of invclaw/bb with the scheduler's gh identity.
+# Run from the maintenance checkout of invclaw/aina with the scheduler's gh identity.
 set -euo pipefail
 git fetch --quiet --no-tags origin refs/heads/main
 base=$(git rev-parse FETCH_HEAD)
@@ -20,8 +20,8 @@ git worktree add --quiet --detach "$tmp" "$base"
   title="Update dependencies for security advisories"
   git commit --quiet -m "$title" -- pnpm-lock.yaml
   # Compare what each open PR would put on today's main, even if main advanced.
-  open=$(gh api --paginate 'repos/invclaw/bb/pulls?state=open&base=main&per_page=100' \
-    --jq '.[] | select(.head.repo.full_name == "invclaw/bb" and (.head.ref | startswith("security/daily-"))) | [.head.sha, .html_url] | @tsv')
+  open=$(gh api --paginate 'repos/invclaw/aina/pulls?state=open&base=main&per_page=100' \
+    --jq '.[] | select(.head.repo.full_name == "invclaw/aina" and (.head.ref | startswith("security/daily-"))) | [.head.sha, .html_url] | @tsv')
   proposed=$(git rev-parse 'HEAD^{tree}')
   while IFS=$'\t' read -r head url; do
     [[ -n "$head" ]] || continue
@@ -39,7 +39,7 @@ git worktree add --quiet --detach "$tmp" "$base"
 
   branch="security/daily-$(git rev-parse --short HEAD)"
   git push origin "HEAD:refs/heads/$branch"
-  gh pr create --repo invclaw/bb --base main --head "$branch" --title "$title" \
+  gh pr create --repo invclaw/aina --base main --head "$branch" --title "$title" \
     --body "## Human comments
 
 ## What was wrong

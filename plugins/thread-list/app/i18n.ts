@@ -25,7 +25,7 @@ export const threadListI18n = experimental_createPluginI18n({
     removeSectionConfirm: "Remove section",
     removeProjectTitle: "Remove {name}?",
     removeProjectDesc:
-      "The project and its threads are removed from bb. This cannot be undone.",
+      "The project and its threads are removed from aina. This cannot be undone.",
     removeProjectConfirm: "Remove project",
     loadMoreThreads: "Load more threads",
     loadMoreArchivedThreads: "Load more archived threads",
@@ -76,6 +76,7 @@ export const threadListI18n = experimental_createPluginI18n({
     rows: "Rows",
     providerIcons: "Provider icons",
     metadata: "Metadata",
+    projectNames: "Project names",
     customizeList: "Customize list",
     hideFromList: "Hide from list",
     addToList: "Add to list",
@@ -110,6 +111,9 @@ export const threadListI18n = experimental_createPluginI18n({
     noMachine: "No machine",
     environmentFallback: "Environment",
     byDate: "By date",
+    today: "Today",
+    yesterday: "Yesterday",
+    previous30Days: "Previous 30 days",
     separateAutomationThreads: "Separate automation threads",
     checkingThreadAncestry: "Checking thread ancestry…",
     groupingUnavailableShowingCustom:

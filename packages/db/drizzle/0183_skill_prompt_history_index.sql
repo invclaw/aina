@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS `prompt_history_entries_skill_created_idx` ON `prompt_history_entries` (`created_at`) WHERE instr("prompt_history_entries"."input", '"source":"skill"') > 0;

@@ -8,8 +8,11 @@ import {
 } from "react";
 import {
   assertNever,
-  durationToCompactString,
   formatDiffStatsText,
+  formatTimelineDuration,
+  timelineStatusText,
+  timelineSummaryStatusText,
+  type TimelineTextTranslate,
   type TimelineTitle,
   type TimelineTitleAction,
   type TimelineTitleDecoration,
@@ -23,6 +26,7 @@ import { Icon } from "@bb/shared-ui/icon";
 import { DiffStatsTally } from "@bb/shared-ui/diff-stats-tally";
 import { RouteAnchor } from "@/components/ui/app-route-anchor.js";
 import { LiveDurationText } from "./LiveDurationText.js";
+import { useThreadTimelineTextTranslate } from "./thread-timeline-text-i18n";
 import {
   ThreadTitleMentions,
   useResolveThreadTitle,
@@ -220,6 +224,7 @@ function renderDecoration(
   decoration: TimelineTitleDecoration,
   index: number,
   tone: TimelineTitleTone,
+  text: TimelineTextTranslate,
 ): ReactNode {
   const baseClass = cn("shrink-0 whitespace-pre", plainToneClass(tone));
 
@@ -231,8 +236,9 @@ function renderDecoration(
       return (
         <span key={index} className={durationClass}>
           {decoration.completedAt !== null ? (
-            durationToCompactString(
+            formatTimelineDuration(
               decoration.completedAt - decoration.startedAt,
+              text,
             )
           ) : (
             <LiveDurationText startedAt={decoration.startedAt} />
@@ -246,7 +252,7 @@ function renderDecoration(
         const durationText =
           decoration.durationMs === null
             ? null
-            : durationToCompactString(decoration.durationMs);
+            : formatTimelineDuration(decoration.durationMs, text);
         return (
           <span
             key={index}
@@ -260,7 +266,7 @@ function renderDecoration(
               <span className="tabular-nums">{durationText}</span>
             ) : null}
             {renderStatusDecorationText(
-              decoration.status,
+              timelineStatusText(decoration.status, text),
               decoration.status === "error" && decoration.emphasis
                 ? "text-destructive-text"
                 : undefined,
@@ -269,22 +275,17 @@ function renderDecoration(
         );
       }
 
-      const parts: string[] = [];
-      if (decoration.errorCount > 0) {
-        parts.push(
-          `${decoration.errorCount} ${
-            decoration.errorCount === 1 ? "error" : "errors"
-          }`,
-        );
-      }
-      if (decoration.interruptedCount > 0) {
-        parts.push(`${decoration.interruptedCount} interrupted`);
-      }
-      const text = parts.join(", ");
-      if (text.length === 0) return null;
+      const summaryText = timelineSummaryStatusText(
+        {
+          errorCount: decoration.errorCount,
+          interruptedCount: decoration.interruptedCount,
+        },
+        text,
+      );
+      if (summaryText.length === 0) return null;
       return (
         <span key={index} className="shrink-0 whitespace-pre">
-          {renderStatusDecorationText(text)}
+          {renderStatusDecorationText(summaryText)}
         </span>
       );
     }
@@ -342,6 +343,7 @@ export function TimelineTitleView({
     title.action && onTitleAction ? onTitleAction(title.action) : null;
   const resolveTitle = useResolveThreadTitle();
   const threadRoutePath = useThreadRoutePath();
+  const timelineTextTranslate = useThreadTimelineTextTranslate();
   const plainTitle = title.segments.some((segment) => segment.link)
     ? resolveTitle(title.plain)
     : title.plain;
@@ -375,7 +377,12 @@ export function TimelineTitleView({
       {title.decorations.map((decoration, index) => (
         <Fragment key={`decoration-${index}`}>
           {" "}
-          {renderDecoration(decoration, index, title.tone)}
+          {renderDecoration(
+            decoration,
+            index,
+            title.tone,
+            timelineTextTranslate,
+          )}
         </Fragment>
       ))}
     </span>

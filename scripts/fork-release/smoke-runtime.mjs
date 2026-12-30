@@ -114,7 +114,7 @@ try {
   const runtimeNode = invoke("node", ["--version"]).trim();
   if (runtimeNode !== manifest.node)
     throw new Error("Bundled Node version mismatch");
-  for (const bin of ["bb", "bb-app", "bb-server", "bb-host-daemon"])
+  for (const bin of ["aina", "bb", "bb-app", "bb-server", "bb-host-daemon"])
     invoke(bin, ["--help"]);
   const linux = manifest.platform === "linux";
   if (linux) {

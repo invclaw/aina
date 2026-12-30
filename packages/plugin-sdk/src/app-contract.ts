@@ -2064,7 +2064,8 @@ export interface ExperimentalThreadRowMetadataDataInput {
 /** Where an `experimental_threadRowMetadata` item renders on a thread row. */
 export type ExperimentalThreadRowMetadataPlacement =
   | "metadata"
-  | "before-title";
+  | "before-title"
+  | "before-project";
 
 /**
  * A small item rendered on a thread row in bb's sidebar (and any list that
@@ -2078,6 +2079,8 @@ export type ExperimentalThreadRowMetadataPlacement =
  *   control between the provider icon and the thread title, always active when
  *   registered. Interactive buttons or popovers inside it should stop click
  *   propagation so they do not open the thread row.
+ * - `placement: "before-project"`: same inline behavior, aligned to the right
+ *   before the optional project label and date, even without a project label.
  *
  * Load data in `useData`, a React hook bb calls once for the whole app while
  * any list mounts that placement, never per row; each placement's collectors
@@ -2628,11 +2631,31 @@ export interface ExperimentalTimelineViewport {
 }
 
 /**
- * Props passed to an `experimental_threadHeaderTitle` component, the same
- * props a header row receives.
+ * Chrome style active for a thread pane's header.
+ * - `"floating"`: translucent floating glass capsule over the timeline with
+ *   secondary actions folded into the right overflow menu.
+ * - `"bar"`: classic full-width header bar above the timeline.
  */
-export type ExperimentalThreadHeaderTitleProps =
-  ExperimentalThreadHeaderRowProps;
+export type ExperimentalThreadHeaderStyle = "bar" | "floating";
+
+/**
+ * Props passed to an `experimental_threadHeaderTitle` component. Extends the
+ * header row props with optional floating-header chrome context and the core
+ * secondary-panel toggle handler.
+ */
+export interface ExperimentalThreadHeaderTitleProps extends ExperimentalThreadHeaderRowProps {
+  /** Active header chrome style (`"floating"` or `"bar"`). */
+  headerStyle?: ExperimentalThreadHeaderStyle;
+  /** Resolved display title of the thread (e.g., for tooltips or fallbacks). */
+  threadTitle?: string;
+  /** Whether the thread's right-hand secondary panel / drawer is currently open. */
+  isSecondaryPanelOpen?: boolean;
+  /**
+   * Toggle the thread's right-hand secondary panel (docked panel on desktop,
+   * drawer on compact viewports), routed through bb's core toggle handler.
+   */
+  onToggleSecondaryPanel?: () => void;
+}
 
 /**
  * Replaces the thread title text in the header of every thread pane, such as
@@ -3819,14 +3842,15 @@ export interface ExperimentalComposerInput {
   onCollapse?(): void;
   /**
    * When to show the box's one-line compact form, with `placeholder`;
-   * absent, never. `"always"`: the host collapsed the box, on compact
+   * absent, never. `"single-line"`: fit the draft beside the controls until it wraps.
+   * `"always"`: the host collapsed the box, on compact
    * viewports or after `onCollapse`. `"narrow"`: only while the thread pane
    * is short or its column narrow, which bb signals in CSS so it applies
    * without a render; style that form under
    * `@container follow-up-composer style(--follow-up-composer-container-compact: true)`.
    * Report the form the box shows in `editor.state.layout`.
    */
-  compact?: { when: "always" | "narrow"; placeholder: string };
+  compact?: { when: "always" | "narrow" | "single-line"; placeholder: string };
   history?: ExperimentalComposerHistory;
   voice?: ExperimentalComposerVoice;
 }
@@ -4256,6 +4280,13 @@ export interface ThreadChatMessageReference {
    * docs/api_to_audit.md.
    */
   experimental_settled: boolean;
+  /**
+   * Whether the turn containing this assistant message has completed (a
+   * `turn/completed` event was recorded), so `sourceSeqEnd` can anchor a
+   * provider-history fork. `null` for user messages. Experimental: see
+   * docs/api_to_audit.md.
+   */
+  experimental_turnCompleted: boolean | null;
   /**
    * The files the user attached to the message, in the shape
    * `PluginComposerApi.replace` takes, so they can be added to a draft as
@@ -5245,6 +5276,8 @@ export interface ExperimentalProviderIconProps {
     icon?: { glyph: string } | string | null;
     strings?: { iconTint?: { light: string; dark: string } | null } | null;
   };
+  /** Pass the agent directory to distinguish profiles sharing an icon with a short badge. */
+  profileProviders?: readonly ProviderInfo[];
   /** Used when no artwork is available; defaults to Code. */
   fallback?: string;
   className?: string;

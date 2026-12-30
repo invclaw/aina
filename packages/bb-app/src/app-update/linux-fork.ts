@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import {
-  forkReleasesApi,
+  readForkMetadata,
+  type AppUpdateTarget,
   parseLinuxRelease,
   readLinuxFork,
   runningLinuxFork,
@@ -23,34 +24,43 @@ export function forkRuntimeRoot(packageRoot: string) {
 }
 
 export async function installLinuxFork(
-  args: InstallNpmRevisionArgs,
+  args: InstallNpmRevisionArgs &
+    Pick<Extract<AppUpdateTarget, { kind: "npm" }>, "fork">,
   fetchImpl: typeof fetch = fetch,
 ) {
   const { arch } = process;
   if (arch !== "x64" && arch !== "arm64")
     throw new Error(`Unsupported Linux architecture: ${arch}`);
   const match = /^(\d+\.\d+\.\d+)-fork\.(\d{8})\.(\d+)$/u.exec(args.version);
-  if (!match || args.version === runningLinuxFork?.updateVersion)
-    throw new Error("Invalid Linux fork target");
+  if (!match) throw new Error("Invalid Linux fork target");
   const tag = "fork-v" + match[1] + "-" + match[2] + "." + match[3];
   const signal = AbortSignal.any([
     AbortSignal.timeout(600000),
     ...(args.signal ? [args.signal] : []),
   ]);
   args.onStep("Checking GitHub release " + tag);
-  const metadata = await fetchImpl(forkReleasesApi + "/tags/" + tag, {
-    signal,
-  });
-  if (!metadata.ok)
-    throw new Error("GitHub release lookup failed: HTTP " + metadata.status);
-  const release = parseLinuxRelease(await metadata.json(), arch);
-  if (release?.version !== args.version)
+  const metadata = await readForkMetadata(tag, fetchImpl, signal);
+  const release = parseLinuxRelease(metadata, arch, args.fork?.channel);
+  if (
+    release?.version !== args.version ||
+    (args.fork && args.fork.source !== release.source)
+  )
     throw new Error(`Missing or mismatched Linux ${arch} release`);
-  const dir = formatNpmRevisionInstallDir(args.dataDir, args.version);
+  const sameVersion = args.version === runningLinuxFork?.updateVersion;
+  if (
+    sameVersion &&
+    (!release.source || runningLinuxFork?.source === release.source)
+  )
+    throw new Error("Invalid Linux fork target");
+  const directory = sameVersion
+    ? args.version + "+" + release.source
+    : args.version;
+  const dir = formatNpmRevisionInstallDir(args.dataDir, directory);
   const revision = {
     kind: "npm" as const,
-    packageRoot: formatNpmRevisionPackageRoot(args.dataDir, args.version),
+    packageRoot: formatNpmRevisionPackageRoot(args.dataDir, directory),
     version: args.version,
+    ...(release.source ? { forkSource: release.source } : {}),
   };
   await mkdir(resolve(dir, ".."), { recursive: true });
   const temp = await mkdtemp(resolve(dir, "../.staging-"));

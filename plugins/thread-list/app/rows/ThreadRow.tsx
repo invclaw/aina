@@ -1,4 +1,3 @@
-import { ActivityMotion } from "@/components/ui/activity-motion";
 import { useUnreadSideChats } from "../model/side-chats.js";
 import {
   useSyncThreadAction,
@@ -76,6 +75,7 @@ import { useSidebarProjectName } from "../model/use-sidebar-data.js";
 import {
   sidebarShowProviderIconsAtom,
   sidebarShowRowMetadataAtom,
+  sidebarShowProjectNamesAtom,
   threadRowActionsAtom,
 } from "../preferences/atoms.js";
 import { ShortcutPill } from "@/components/ui/shortcut-pill";
@@ -99,8 +99,6 @@ import {
   SIDEBAR_ROW_OPEN_IN_SPLIT_STATE_CLASS,
   SIDEBAR_ROW_SELECTED_STATE_CLASS,
   SIDEBAR_STATUS_GLYPH_BOX_CLASS,
-  SIDEBAR_STATUS_ICON_CLASS,
-  SIDEBAR_WORKING_STATUS_COLOR_CLASS,
   getSidebarThreadGroupLineLeft,
   getSidebarThreadRowPaddingLeft,
 } from "@/components/ui/sidebar-row-classes";
@@ -275,54 +273,6 @@ function renderThreadRowContainer({
   );
 }
 
-function UnreadWorkingGlyph({ label }: { label: string }) {
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      className="relative inline-flex size-4 items-center justify-center text-muted-foreground"
-    >
-      <ActivityMotion
-        motion="spin"
-        className="absolute inset-0 inline-flex items-center justify-center"
-        aria-hidden
-      >
-        <svg
-          viewBox="0 0 20 20"
-          className="size-full"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-        >
-          <circle
-            cx="10"
-            cy="10"
-            r="8"
-            strokeDasharray="32 18"
-            opacity="0.65"
-          />
-        </svg>
-      </ActivityMotion>
-      <svg
-        viewBox="0 0 20 20"
-        className="relative size-full"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <rect x="5" y="6.5" width="10" height="7" rx="1" />
-        <path d="m5.5 7 4.5 3.5 4.5-3.5" />
-      </svg>
-    </span>
-  );
-}
-
 function ThreadTrailingIndicator({
   status,
   hideIdleDraftLabel,
@@ -401,6 +351,7 @@ function ThreadRowComponent({
   const selectionMenu = useThreadSelectionMenu(multiSelection);
   const showProviderIcons = useAtomValue(sidebarShowProviderIconsAtom);
   const showRowMetadata = useAtomValue(sidebarShowRowMetadataAtom);
+  const showProjectNames = useAtomValue(sidebarShowProjectNamesAtom);
   const providers = useContext(SidebarProvidersContext);
   const provider = showProviderIcons
     ? providers.find((candidate) => candidate.id === thread.providerId)
@@ -426,7 +377,8 @@ function ThreadRowComponent({
   const stamp = automation ? getThreadDateTimestamp(thread, sort) : null;
   const date = stamp === null ? null : formatThreadCompactDate(stamp, now);
   const badge = useSidebarProjectName(
-    (automation || effectiveMode === "chronological") &&
+    showProjectNames &&
+      (automation || effectiveMode === "chronological") &&
       (options.depth === 0 || !thread.parentThreadId || crossProjectId)
       ? thread.projectId
       : null,
@@ -558,30 +510,6 @@ function ThreadRowComponent({
     !resolved.rowStatus
       ? { ...resolved, indicator: "unread-success", label: "Unread side chat" }
       : resolved;
-  const working =
-    trailingStatus.isWorking &&
-    !trailingStatus.rowStatus &&
-    ![
-      "unread-error",
-      "waiting-for-input",
-      "working-draft",
-      "queued-failed",
-    ].includes(trailingStatus.indicator);
-  const childOnly =
-    working &&
-    hasHiddenChildren &&
-    !experimental_resolveThreadStatus({
-      thread,
-      hiddenThreads: NO_HIDDEN_THREADS,
-      hasUnsubmittedDraft: false,
-      rowStatus: pluginThreadRowStatus,
-    }).isWorking;
-  const workingIndicatorLabel =
-    working && unread
-      ? "Thread working with unread replies"
-      : childOnly
-        ? "Child threads working"
-        : null;
   const splitIndicatorLabel = trailingStatus.label
     ? t("openInSplitWithStatus", {
         title: labelTitle,
@@ -650,7 +578,7 @@ function ThreadRowComponent({
         if (!(event.target instanceof Element)) return;
         if (
           !event.target.closest(
-            "[data-sidebar-thread-trailing], [data-thread-row-metadata], [data-thread-row-before-title]",
+            "[data-sidebar-thread-trailing], [data-thread-row-metadata], [data-thread-row-before-title], [data-thread-row-before-project]",
           )
         )
           return;
@@ -836,6 +764,7 @@ function ThreadRowComponent({
                     <ProviderIcon
                       providerKind="agent"
                       provider={provider}
+                      profileProviders={providers}
                       className="size-3.5 max-md:pointer-coarse:size-4.5"
                     />
                   </span>
@@ -902,82 +831,93 @@ function ThreadRowComponent({
               collapseAtRest={!isParentCollapsed}
             />
           ) : null}
-          {!isEditing && needsSync ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  data-sidebar-thread-sync=""
-                  disabled={isSyncing}
-                  aria-label={t("syncExternalUpdatesAria", {
-                    title: labelTitle,
-                  })}
-                  className="pointer-events-auto relative z-[31] ml-auto inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-2xs font-medium leading-none text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    void syncThread();
-                  }}
-                >
-                  {isSyncing ? (
-                    <ActivityMotion
-                      motion="spin"
-                      icon="Spinner"
-                      className="size-2.5 shrink-0"
-                      aria-hidden
-                    />
-                  ) : (
-                    <Icon
-                      name="RotateCcw"
-                      className="size-2.5 shrink-0"
-                      aria-hidden
-                    />
-                  )}
-                  <span>{isSyncing ? t("syncing") : t("sync")}</span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top">
-                {t("syncExternalUpdatesTooltip")}
-              </TooltipContent>
-            </Tooltip>
-          ) : null}
-          {badge && (
-            <span
-              data-sidebar-thread-project-name=""
-              title={`Project: ${badge}`}
-              className={cn(
-                "pointer-events-none shrink-0 truncate rounded-sm bg-muted/50 px-1.5 py-0.5 text-2xs leading-none text-subtle-foreground",
-                !needsSync && "ml-auto",
-                isCompactViewport ? "max-w-20" : "max-w-24",
-              )}
-            >
-              {badge}
-            </span>
-          )}
-          {!isEditing && date && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <time
-                  dateTime={date.iso}
-                  data-sidebar-thread-date=""
-                  title={date.full}
-                  className={cn(
-                    "pointer-events-auto relative z-[31] shrink-0 text-2xs leading-none tabular-nums text-subtle-foreground",
-                    !badge && !needsSync && "ml-auto",
-                  )}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    rowLinkRef.current?.click();
-                  }}
-                >
-                  {date.compact}
-                </time>
-              </TooltipTrigger>
-              <TooltipContent side="top">{date.full}</TooltipContent>
-            </Tooltip>
-          )}
+          <span
+            className={cn(
+              "ml-auto shrink-0 items-center gap-1",
+              badge || (!isEditing && (date || needsSync))
+                ? "flex"
+                : "hidden has-[[data-bb-plugin-root]:not(:empty)]:flex",
+            )}
+          >
+            {!isEditing && needsSync ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    data-sidebar-thread-sync=""
+                    disabled={isSyncing}
+                    aria-label={t("syncExternalUpdatesAria", {
+                      title: labelTitle,
+                    })}
+                    className="pointer-events-auto relative z-[31] inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-2xs font-medium leading-none text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      void syncThread();
+                    }}
+                  >
+                    {isSyncing ? (
+                      <ActivityMotion
+                        motion="spin"
+                        icon="Spinner"
+                        className="size-2.5 shrink-0"
+                        aria-hidden
+                      />
+                    ) : (
+                      <Icon
+                        name="RotateCcw"
+                        className="size-2.5 shrink-0"
+                        aria-hidden
+                      />
+                    )}
+                    <span>{isSyncing ? t("syncing") : t("sync")}</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {t("syncExternalUpdatesTooltip")}
+                </TooltipContent>
+              </Tooltip>
+            ) : null}
+            {!isEditing && !isCustomizingActions ? (
+              <ThreadRowMetadata thread={thread} placement="before-project" />
+            ) : null}
+            {badge && (
+              <span
+                data-sidebar-thread-project-name=""
+                title={`Project: ${badge}`}
+                className={cn(
+                  "pointer-events-none shrink-0 truncate rounded-sm bg-muted/50 px-1.5 py-0.5 text-2xs leading-none text-subtle-foreground",
+                  isCompactViewport ? "max-w-20" : "max-w-24",
+                )}
+              >
+                {badge}
+              </span>
+            )}
+            {!isEditing && date && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <time
+                    dateTime={date.iso}
+                    data-sidebar-thread-date=""
+                    title={date.full}
+                    className={cn(
+                      "pointer-events-auto relative z-[31] shrink-0 text-2xs leading-none tabular-nums text-subtle-foreground",
+                      badge && "ml-0.5",
+                    )}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      rowLinkRef.current?.click();
+                    }}
+                  >
+                    {date.compact}
+                  </time>
+                </TooltipTrigger>
+                <TooltipContent side="top">{date.full}</TooltipContent>
+              </Tooltip>
+            )}
+          </span>
           {renderDecorations("trailing")}
         </span>
         {!showRowMetadata || isEditing || isCustomizingActions ? null : (
@@ -1066,40 +1006,12 @@ function ThreadRowComponent({
                   "absolute inset-0 flex items-center justify-center",
                 )}
               >
-                {workingIndicatorLabel ? (
-                  <span
-                    data-sidebar-thread-trailing-indicator=""
-                    className={cn(
-                      SIDEBAR_ROW_GLYPH_SLOT_CLASS,
-                      SIDEBAR_STATUS_GLYPH_BOX_CLASS,
-                    )}
-                  >
-                    {unread ? (
-                      <UnreadWorkingGlyph label={workingIndicatorLabel} />
-                    ) : (
-                      <span
-                        role="img"
-                        aria-label={workingIndicatorLabel}
-                        className="inline-flex size-4 items-center justify-center"
-                      >
-                        <ActivityMotion
-                          motion="shine"
-                          icon="ChildThread"
-                          className={cn(
-                            SIDEBAR_STATUS_ICON_CLASS,
-                            SIDEBAR_WORKING_STATUS_COLOR_CLASS,
-                          )}
-                          aria-hidden
-                        />
-                      </span>
-                    )}
-                  </span>
-                ) : miniMap &&
-                  !(
-                    unread &&
-                    trailingStatus.indicator === "unread-success" &&
-                    !trailingStatus.rowStatus
-                  ) ? (
+                {miniMap &&
+                !(
+                  unread &&
+                  trailingStatus.indicator === "unread-success" &&
+                  !trailingStatus.rowStatus
+                ) ? (
                   <span
                     data-sidebar-thread-trailing-indicator=""
                     className={cn(

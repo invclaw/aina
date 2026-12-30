@@ -1,14 +1,30 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  diffAdvisories,
+  extractAdvisories,
+} from "./check-dependencies-audit.mjs";
 import {
   buildCheckDefinitions,
   dedupeTestShards,
   detectUnverifiedPlatforms,
   selectCiChecks,
 } from "./lib/ci-checks.mjs";
+import {
+  resolveVitestFiles,
+  validateVitestList,
+} from "./resolve-vitest-tests.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -58,6 +74,32 @@ function select({
   });
 }
 
+await test("workspace-only changes skip local CI fixtures while CI inputs and full runs retain them", () => {
+  const fixtures = (changedFiles, fullRun = false) => {
+    const check = select({ changedFiles, fullRun }).checks.find(
+      ({ id }) => id === "maintenance-fixtures",
+    );
+    return check.commands[0].args.slice(1);
+  };
+  const app = "apps/app/src/App.tsx";
+  const plugin = "plugins/example/src/index.ts";
+  const all = fixtures(["scripts/local-ci.mjs"]);
+  const localCi = "scripts/local-ci.test.mjs";
+  assert.ok(all.includes(localCi));
+  const ordinary = all.filter((file) => file !== localCi);
+  assert.ok(ordinary.includes("scripts/check-i18n.test.mjs"));
+  assert.deepEqual(fixtures([app]), ordinary);
+  assert.deepEqual(fixtures([plugin]), ordinary);
+  assert.deepEqual(fixtures([app, "scripts/lib/ci-history.mjs"]), all);
+  assert.deepEqual(fixtures(["scripts/plan-ci.mjs"]), all);
+  assert.deepEqual(
+    fixtures([".github/actions/setup-workspace/action.yml"]),
+    all,
+  );
+  assert.deepEqual(fixtures([]), all);
+  assert.deepEqual(fixtures([app], true), all);
+});
+
 await test("lightweight maintenance changes select the shared scripts checks and skip unrelated suites", () => {
   const result = select({
     plan: selection({ lightweight: true }),
@@ -80,6 +122,7 @@ await test("lightweight maintenance changes select the shared scripts checks and
     "provider-ratchet",
     "repo-rules",
     "i18n-guardrails",
+    "product-name",
     "test-process-identity",
     "maintenance-fixtures",
     "branch-ref-owner",
@@ -185,6 +228,61 @@ await test("test shards are shared, locally grouped, and keep the Actions shard 
   );
   assert.equal(actions.checks[0].commands[0].env.BB_CI_TEST_SHARD, "1/2");
   assert.equal(actions.checks[0].commands[0].env.VITEST_MAX_WORKERS, "4");
+});
+
+await test("only the regular server run filters harness projects, preserving shard budgets", () => {
+  const shards = [
+    { shard: "server-1", filter: "--filter=@bb/server", vitestShard: "1/2" },
+    { shard: "server-2", filter: "--filter=@bb/server", vitestShard: "2/2" },
+    { shard: "app-1", filter: "--filter=@bb/app", vitestShard: "1/8" },
+  ];
+  const plan = selection({
+    tests: { include: shards },
+    skipServerHarness: true,
+  });
+  const filter = "--project=!@bb/server:harness*";
+  for (const mode of ["local", "actions"]) {
+    const checks = select({ plan, mode }).checks;
+    const servers = checks.filter((check) =>
+      check.id.startsWith("test:server"),
+    );
+    assert.equal(servers.length, mode === "local" ? 1 : 2);
+    for (const [i, check] of servers.entries()) {
+      const cmd = check.commands[0];
+      assert.deepEqual(cmd.args.slice(-2), ["--", filter]);
+      assert.equal(check.serverTestScope, "regular");
+      assert.equal(
+        cmd.env.BB_CI_TEST_SHARD,
+        mode === "actions" ? shards[i].vitestShard : undefined,
+      );
+    }
+    const app = checks.find((check) => check.id === "test:app-1");
+    assert.ok(!app.commands[0].args.includes(filter));
+    assert.equal(app.serverTestScope, undefined);
+  }
+  const query = select({ plan: { ...plan, queryFunctions: true } }).checks.find(
+    (check) => check.id.startsWith("test:server"),
+  );
+  assert.equal(query.serverTestScope, "full");
+  assert.ok(!query.commands[0].args.includes(filter));
+  const direct = select({
+    plan: {
+      ...plan,
+      tests: {
+        include: [
+          {
+            ...shards[0],
+            testFiles: ["test/providers/bb-harness-joined.test.ts"],
+          },
+        ],
+      },
+    },
+  }).checks.find((check) => check.id.startsWith("test:server"));
+  assert.equal(direct.serverTestScope, "files");
+  assert.deepEqual(direct.commands[0].args.slice(-2), [
+    "--",
+    "test/providers/bb-harness-joined.test.ts",
+  ]);
 });
 
 await test("local app tests use the allocated workers while Actions shards and the server keep their caps", () => {
@@ -456,4 +554,317 @@ await test("local and Actions commands select the same fast test file", () => {
     assert.deepEqual(cmd.args.slice(-2), ["--", "src/foo.test.ts"]);
     assert.equal(cmd.env.BB_CI_TEST_SHARD, "");
   }
+});
+
+await test("dependencies-audit diffs advisories against base and blocks only new moderate+ paths", () => {
+  const makeAudit = (advisories) => ({ advisories });
+  const existing = {
+    id: 1001,
+    severity: "high",
+    module_name: "parse5",
+    title: "Existing issue",
+    url: "https://example.test/1001",
+    findings: [{ paths: ["apps__app>parse5"] }],
+  };
+  const added = {
+    id: 1002,
+    severity: "moderate",
+    module_name: "domutils",
+    title: "New issue",
+    url: "https://example.test/1002",
+    findings: [{ paths: ["apps__web>domutils"] }],
+  };
+  const low = {
+    id: 1003,
+    severity: "low",
+    module_name: "tiny",
+    title: "Low issue",
+    findings: [{ paths: ["apps__app>tiny"] }],
+  };
+  assert.equal(
+    diffAdvisories(
+      makeAudit({ 1001: existing }),
+      makeAudit({ 1001: existing, 1003: low }),
+    ).added.length,
+    0,
+  );
+  const regression = diffAdvisories(
+    makeAudit({ 1001: existing }),
+    makeAudit({ 1001: existing, 1002: added }),
+  );
+  assert.equal(regression.preExistingCount, 1);
+  assert.deepEqual(
+    regression.added.map((entry) => entry.id),
+    ["1002"],
+  );
+  assert.throws(
+    () => extractAdvisories({ error: { summary: "registry down" } }),
+    /registry down/u,
+  );
+});
+
+await test("plugin-forks uses verification profile for small scoped plugin changes and package profile for full/shared runs", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "bb-forks-profile-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "ci@example.test");
+  git("config", "user.name", "CI");
+  git("config", "commit.gpgsign", "false");
+  mkdirSync(join(dir, "scripts"), { recursive: true });
+  mkdirSync(join(dir, "apps/app/src"), { recursive: true });
+  mkdirSync(join(dir, "plugins/alpha/src"), { recursive: true });
+  mkdirSync(join(dir, "packages/plugin-sdk/src"), { recursive: true });
+  writeFileSync(
+    join(dir, "scripts/ci-test-shards.json"),
+    readFileSync(join(repoRoot, "scripts/ci-test-shards.json")),
+  );
+  writeFileSync(
+    join(dir, "scripts/forkable-plugins.json"),
+    JSON.stringify({
+      plugins: [
+        "plugins/alpha",
+        "plugins/beta",
+        "plugins/gamma",
+        "plugins/delta",
+        "plugins/epsilon",
+      ],
+    }),
+  );
+  writeFileSync(join(dir, "apps/app/src/app.css"), "body{}\n");
+  writeFileSync(join(dir, "plugins/alpha/src/index.ts"), "export const a=1;\n");
+  writeFileSync(
+    join(dir, "packages/plugin-sdk/src/index.ts"),
+    "export const s=1;\n",
+  );
+  git("add", ".");
+  git("commit", "-qm", "base");
+  const baseSha = git("rev-parse", "HEAD");
+
+  writeFileSync(join(dir, "apps/app/src/app.css"), "body{margin:0}\n");
+  writeFileSync(join(dir, "plugins/alpha/src/index.ts"), "export const a=2;\n");
+  git("add", ".");
+  git("commit", "-qm", "scoped");
+  const scoped = selectCiChecks({
+    repoRoot: dir,
+    selection: selection({ forks: true }),
+    changedFiles: ["apps/app/src/app.css", "plugins/alpha/src/index.ts"],
+    baseSha,
+  }).checks.find((c) => c.id === "plugin-forks");
+  assert.equal(scoped.profile, "verification");
+
+  const full = selectCiChecks({
+    repoRoot: dir,
+    selection: selection({ forks: true }),
+    changedFiles: ["apps/app/src/app.css", "plugins/alpha/src/index.ts"],
+    baseSha,
+    fullRun: true,
+  }).checks.find((c) => c.id === "plugin-forks");
+  assert.equal(full.profile, "package");
+
+  writeFileSync(
+    join(dir, "packages/plugin-sdk/src/index.ts"),
+    "export const s=2;\n",
+  );
+  git("add", ".");
+  git("commit", "-qm", "sdk");
+  const shared = selectCiChecks({
+    repoRoot: dir,
+    selection: selection({ forks: true }),
+    changedFiles: ["packages/plugin-sdk/src/index.ts"],
+    baseSha,
+  }).checks.find((c) => c.id === "plugin-forks");
+  assert.equal(shared.profile, "package");
+});
+
+await test("vitestSelection wraps the test command and clears BB_CI_TEST_SHARD", () => {
+  const baseSha = "a".repeat(40);
+  const plan = selection({
+    tests: {
+      include: [
+        {
+          shard: "app-1",
+          filter: "--filter=@bb/app",
+          vitestShard: "",
+          vitestSelection: {
+            dir: "apps/app",
+            owner: "@bb/app",
+            baseSha,
+            directTests: ["src/direct.test.ts"],
+          },
+        },
+      ],
+    },
+  });
+  for (const mode of ["local", "actions"]) {
+    const cmd = select({ plan, mode }).checks.find((c) => c.id === "test:app-1")
+      .commands[0];
+    assert.equal(cmd.env.BB_CI_TEST_SHARD, "");
+    assert.deepEqual(cmd.args.slice(0, 10), [
+      "scripts/resolve-vitest-tests.mjs",
+      "--dir",
+      "apps/app",
+      "--owner",
+      "@bb/app",
+      "--base",
+      baseSha,
+      "--direct",
+      "src/direct.test.ts",
+      "--",
+    ]);
+    assert.ok(cmd.args.includes("turbo"));
+    assert.ok(cmd.args.includes("--filter=@bb/app"));
+  }
+});
+
+await test("resolve-vitest-tests validates ownership, merges direct tests, dedupes, and falls back safely", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "bb-vitest-resolve-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const pkgDir = join(root, "apps/app");
+  mkdirSync(join(pkgDir, "src"), { recursive: true });
+  mkdirSync(join(root, "packages/other/src"), { recursive: true });
+  writeFileSync(join(pkgDir, "src/a.test.ts"), "export {};\n");
+  writeFileSync(join(pkgDir, "src/b.test.ts"), "export {};\n");
+  writeFileSync(join(root, "packages/other/src/c.test.ts"), "export {};\n");
+
+  const ok = validateVitestList(
+    JSON.stringify([
+      { file: join(pkgDir, "src/b.test.ts"), projectName: "@bb/app" },
+      { file: join(pkgDir, "src/b.test.ts"), projectName: "@bb/app:isolated" },
+    ]),
+    {
+      pkgDir,
+      owner: "@bb/app",
+      directTests: ["src/a.test.ts", "src/b.test.ts"],
+    },
+  );
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.files, ["src/a.test.ts", "src/b.test.ts"]);
+  assert.equal(ok.listedCount, 1);
+  assert.equal(ok.directCount, 2);
+
+  for (const [label, raw] of [
+    ["invalid json", "{"],
+    ["not an array", "{}"],
+    ["empty array", "[]"],
+    ["malformed entry", JSON.stringify([{ wrong: 1 }])],
+    [
+      "outside package",
+      JSON.stringify([{ file: join(root, "packages/other/src/c.test.ts") }]),
+    ],
+    [
+      "missing file",
+      JSON.stringify([{ file: join(pkgDir, "src/missing.test.ts") }]),
+    ],
+  ]) {
+    const res = validateVitestList(raw, { pkgDir, owner: "@bb/app" });
+    assert.equal(res.ok, false, label);
+  }
+
+  let calls = 0;
+  const resolved = resolveVitestFiles({
+    repoRoot: root,
+    dir: "apps/app",
+    owner: "@bb/app",
+    base: "a".repeat(40),
+    direct: ["src/a.test.ts"],
+    spawn: (_cmd, args, opts) => {
+      calls += 1;
+      assert.equal(opts.cwd, pkgDir);
+      assert.equal(opts.env.BB_CI_TEST_SHARD, "");
+      const jsonArg = args.find((arg) => arg.startsWith("--json="));
+      assert.ok(jsonArg);
+      writeFileSync(
+        jsonArg.slice("--json=".length),
+        JSON.stringify([{ file: join(pkgDir, "src/b.test.ts") }]),
+      );
+      return { status: 0, stdout: "", stderr: "" };
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(resolved.ok, true);
+  assert.deepEqual(resolved.files, ["src/a.test.ts", "src/b.test.ts"]);
+  assert.ok(resolved.analysisMs >= 0);
+
+  const failedList = resolveVitestFiles({
+    repoRoot: root,
+    dir: "apps/app",
+    owner: "@bb/app",
+    base: "a".repeat(40),
+    spawn: () => ({ status: 1, stdout: "", stderr: "boom" }),
+  });
+  assert.equal(failedList.ok, false);
+  assert.equal(failedList.interrupted, false);
+
+  const interrupted = resolveVitestFiles({
+    repoRoot: root,
+    dir: "apps/app",
+    owner: "@bb/app",
+    base: "a".repeat(40),
+    spawn: () => ({ status: null, signal: "SIGTERM", stdout: "", stderr: "" }),
+  });
+  assert.equal(interrupted.ok, false);
+  assert.equal(interrupted.interrupted, true);
+});
+
+await test("resolve-vitest-tests CLI passes resolved files once and propagates child exit code", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "bb-vitest-cli-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const pkgDir = join(root, "apps/app");
+  const binDir = join(pkgDir, "node_modules/.bin");
+  mkdirSync(join(pkgDir, "src"), { recursive: true });
+  mkdirSync(binDir, { recursive: true });
+  writeFileSync(join(pkgDir, "src/a.test.ts"), "export {};\n");
+  writeFileSync(join(pkgDir, "src/b.test.ts"), "export {};\n");
+  const listLog = join(root, "list-calls");
+  const runLog = join(root, "run-args.json");
+  writeFileSync(
+    join(binDir, "vitest"),
+    `#!/usr/bin/env node
+const fs = require("node:fs");
+fs.appendFileSync(${JSON.stringify(listLog)}, "1\\n");
+const out = process.argv.find((a) => a.startsWith("--json=")).slice(7);
+fs.writeFileSync(out, JSON.stringify([{ file: ${JSON.stringify(join(pkgDir, "src/b.test.ts"))} }]));
+`,
+    { mode: 0o755 },
+  );
+  const runner = join(root, "runner.mjs");
+  writeFileSync(
+    runner,
+    `import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(runLog)}, JSON.stringify(process.argv.slice(2)));
+process.exitCode = Number(process.env.FAKE_EXIT || "0");
+`,
+  );
+  const scriptPath = join(repoRoot, "scripts/resolve-vitest-tests.mjs");
+  const ok = execFileSync(
+    process.execPath,
+    [
+      scriptPath,
+      "--dir",
+      "apps/app",
+      "--owner",
+      "@bb/app",
+      "--base",
+      "a".repeat(40),
+      "--direct",
+      "src/a.test.ts",
+      "--",
+      process.execPath,
+      runner,
+      "exec",
+      "turbo",
+    ],
+    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  );
+  assert.equal(ok, "");
+  assert.equal(readFileSync(listLog, "utf8").trim().split("\n").length, 1);
+  assert.deepEqual(JSON.parse(readFileSync(runLog, "utf8")), [
+    "exec",
+    "turbo",
+    "--",
+    "src/a.test.ts",
+    "src/b.test.ts",
+  ]);
 });

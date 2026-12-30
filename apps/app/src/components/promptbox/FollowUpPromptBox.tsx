@@ -1,24 +1,14 @@
-import { flushSync } from "react-dom";
 import { Icon, type IconName } from "@bb/shared-ui/icon";
 import { Button } from "@bb/shared-ui/button";
-import {
-  observedBorderBoxBlockSize,
-  observeSharedResize,
-} from "@bb/shared-ui/lib/shared-resize-observer";
 import type { FollowUpSubmitMode, PromptDraftState } from "@bb/client-core";
 import {
   memo,
   useCallback,
-  useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ComponentProps,
-  type FocusEvent as ReactFocusEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
-  type RefObject,
 } from "react";
 import type {
   ThreadRuntimeDisplayStatus,
@@ -28,7 +18,6 @@ import type { ComposerView, PluginComposerScope } from "@get-bb/plugin-sdk";
 import type { ComposerSubmitExtras } from "@get-bb/plugin-sdk/internal/composer-handle";
 import type { ComposerTextEffectSource } from "@/lib/composer-text-effects";
 import { modifierSubmitShortcutLabel } from "./modifier-submit-shortcut";
-import { isKeyboardFocusTarget } from "@/components/layout/useMobileVisualViewportHeight";
 import { ComposerBannersSlot } from "@/components/plugin/PluginComposerBanners";
 import {
   composerScopeIdentity,
@@ -64,7 +53,6 @@ import {
 } from "@/components/promptbox/ExecutionControls";
 import { useBottomAnchoredScroll } from "@/components/ui/bottom-anchored-scroll-body.js";
 import { useIsCompactViewport } from "@bb/shared-ui/hooks/use-compact-viewport";
-import { usePointerCoarse } from "@bb/shared-ui/hooks/use-pointer-coarse";
 import { COARSE_POINTER_INLINE_ICON_ACTION_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
 import { createAppI18n } from "@/lib/i18n/create-namespace";
 import { cn } from "@bb/shared-ui/lib/utils";
@@ -75,10 +63,7 @@ import {
   CompactBeforeSendChip,
   type CompactBeforeSendOffer,
 } from "@/components/promptbox/CompactBeforeSendChip";
-import {
-  PROMPT_CONTEXT_BANNER_COLLAPSED_HEIGHT,
-  PROMPT_STACK_TRACK_CLASS,
-} from "@/components/promptbox/banner/PromptStackCard";
+import { PROMPT_STACK_TRACK_CLASS } from "@/components/promptbox/banner/PromptStackCard";
 
 const followUpBoxI18n = createAppI18n(
   "components-promptbox-follow-up-prompt-box",
@@ -150,17 +135,6 @@ const NO_HOST_DRAFT: ComposerDraftSource = {
   subscribeDraft: () => () => {},
 };
 
-const FOLLOW_UP_PROMPT_BOX_DEFAULT_MIN_HEIGHT = 68;
-const FOLLOW_UP_PROMPT_BOX_ELASTIC_TARGET_HEIGHT =
-  FOLLOW_UP_PROMPT_BOX_DEFAULT_MIN_HEIGHT +
-  PROMPT_CONTEXT_BANNER_COLLAPSED_HEIGHT;
-const COMPOSER_CONTROL_SELECTOR = "button, [role='button'], [aria-haspopup]";
-const COMPOSER_OVERLAY_TRIGGER_SELECTOR = "[aria-haspopup]";
-const OPEN_COMPOSER_OVERLAY_TRIGGER_SELECTOR = `${COMPOSER_OVERLAY_TRIGGER_SELECTOR}[aria-expanded="true"]`;
-const MOBILE_KEYBOARD_VIEWPORT_MIN_DELTA_PX = 80;
-const MOBILE_FOCUS_EXPANSION_FALLBACK_MS = 350;
-const MOBILE_KEYBOARD_DISMISSAL_FALLBACK_MS = 750;
-
 export type { FollowUpSubmitMode } from "@bb/client-core";
 
 export interface FollowUpComposerProps {
@@ -210,7 +184,6 @@ export interface FollowUpPromptBoxProps {
   };
   pluginComposerScope?: PluginComposerScope | null;
   textEffects?: readonly ComposerTextEffectSource[];
-  collapseResetKey: string | number;
   preferExpanded?: boolean;
   focusEndKey?: string | number;
   isPrimaryComposer?: boolean;
@@ -280,7 +253,6 @@ function FollowUpPromptBoxWithComposer({
   voiceDraft,
   pluginComposerScope,
   textEffects,
-  collapseResetKey,
   preferExpanded = false,
   focusEndKey,
   isPrimaryComposer = true,
@@ -336,295 +308,18 @@ function FollowUpPromptBoxWithComposer({
     composerScope ? composerScopeIdentity(composerScope) : null,
   );
   const isCompactViewport = useIsCompactViewport();
-  const isPointerCoarse = usePointerCoarse();
   const composerInteractionRef = useRef<HTMLDivElement>(null);
-  const focusesEditorOnMount = !isPointerCoarse;
-  const interactionExpandedRef = useRef(focusesEditorOnMount);
-  const pendingFocusExpansionCleanupRef = useRef<(() => void) | null>(null);
-  const pendingFocusLossCleanupRef = useRef<(() => void) | null>(null);
-  const deferredControlFocusLossRef = useRef<(() => void) | null>(null);
-  const pressedComposerControlRef = useRef(false);
-  const pressedComposerControlCleanupRef = useRef<(() => void) | null>(null);
-  const [isInteractionExpanded, setIsInteractionExpanded] =
-    useState(focusesEditorOnMount);
-  const [widePromptBoxCollapsedFor, setWidePromptBoxCollapsedFor] = useState<
-    string | number | null
-  >(null);
-  const isWidePromptBoxCollapsed =
-    widePromptBoxCollapsedFor === collapseResetKey;
-  const isEditorExpanded =
-    isInteractionExpanded || (preferExpanded && !isWidePromptBoxCollapsed);
-  const isPromptBoxCompact =
-    isWidePromptBoxCollapsed || (isCompactViewport && !isEditorExpanded);
-  const compactWhen: "always" | "narrow" | null = isPromptBoxCompact
-    ? "always"
-    : isEditorExpanded
-      ? null
-      : "narrow";
+  const isEditorExpanded = preferExpanded || composerLayout === "expanded";
   const compactConfig = useMemo(
     () =>
-      compactWhen === null
+      preferExpanded
         ? undefined
-        : { when: compactWhen, placeholder: composer.compactPromptPlaceholder },
-    [compactWhen, composer.compactPromptPlaceholder],
+        : {
+            when: "single-line" as const,
+            placeholder: composer.compactPromptPlaceholder,
+          },
+    [preferExpanded, composer.compactPromptPlaceholder],
   );
-  const setInteractionExpanded = useCallback((nextExpanded: boolean) => {
-    if (interactionExpandedRef.current === nextExpanded) return;
-    interactionExpandedRef.current = nextExpanded;
-    setIsInteractionExpanded(nextExpanded);
-  }, []);
-  const cancelPendingFocusExpansion = useCallback(() => {
-    pendingFocusExpansionCleanupRef.current?.();
-    pendingFocusExpansionCleanupRef.current = null;
-  }, []);
-  const cancelPendingFocusLoss = useCallback(() => {
-    deferredControlFocusLossRef.current = null;
-    const cleanup = pendingFocusLossCleanupRef.current;
-    pendingFocusLossCleanupRef.current = null;
-    cleanup?.();
-  }, []);
-  const cancelPressedComposerControl = useCallback(() => {
-    const cleanup = pressedComposerControlCleanupRef.current;
-    pressedComposerControlCleanupRef.current = null;
-    cleanup?.();
-  }, []);
-  const handleComposerPointerDown = useCallback(
-    (event: ReactPointerEvent) => {
-      const target = event.target;
-      if (
-        !(target instanceof Element) ||
-        !target.closest(COMPOSER_CONTROL_SELECTOR)
-      ) {
-        return;
-      }
-
-      cancelPendingFocusExpansion();
-      cancelPendingFocusLoss();
-      cancelPressedComposerControl();
-      pressedComposerControlRef.current = true;
-      let releaseTimeout: number | null = null;
-      const removeReleaseListeners = () => {
-        window.removeEventListener("pointerup", finishRelease, true);
-        window.removeEventListener("pointercancel", finishRelease, true);
-      };
-      const finishRelease = () => {
-        removeReleaseListeners();
-        releaseTimeout = window.setTimeout(() => {
-          releaseTimeout = null;
-          pressedComposerControlRef.current = false;
-          pressedComposerControlCleanupRef.current = null;
-          const resumeFocusLoss = deferredControlFocusLossRef.current;
-          deferredControlFocusLossRef.current = null;
-          resumeFocusLoss?.();
-        });
-      };
-      const cleanup = () => {
-        removeReleaseListeners();
-        if (releaseTimeout !== null) {
-          window.clearTimeout(releaseTimeout);
-        }
-        pressedComposerControlRef.current = false;
-      };
-
-      window.addEventListener("pointerup", finishRelease, {
-        capture: true,
-        once: true,
-      });
-      window.addEventListener("pointercancel", finishRelease, {
-        capture: true,
-        once: true,
-      });
-      pressedComposerControlCleanupRef.current = cleanup;
-    },
-    [
-      cancelPendingFocusExpansion,
-      cancelPendingFocusLoss,
-      cancelPressedComposerControl,
-    ],
-  );
-  const handleComposerFocus = useCallback(
-    (event: ReactFocusEvent) => {
-      cancelPendingFocusLoss();
-      if (pressedComposerControlRef.current) return;
-      setWidePromptBoxCollapsedFor(null);
-      if (interactionExpandedRef.current) return;
-      if (
-        !isCompactViewport ||
-        !isPointerCoarse ||
-        !isKeyboardFocusTarget(event.target) ||
-        !window.visualViewport
-      ) {
-        setInteractionExpanded(true);
-        return;
-      }
-      if (pendingFocusExpansionCleanupRef.current) return;
-
-      const visualViewport = window.visualViewport;
-      const initialViewportHeight = visualViewport.height;
-      let animationFrame: number | null = null;
-      let fallbackTimeout: number | null = null;
-      let hasFinished = false;
-      const removeSignals = () => {
-        visualViewport.removeEventListener("resize", handleViewportResize);
-        if (fallbackTimeout !== null) {
-          window.clearTimeout(fallbackTimeout);
-          fallbackTimeout = null;
-        }
-      };
-      const cleanup = () => {
-        removeSignals();
-        if (animationFrame !== null) {
-          window.cancelAnimationFrame(animationFrame);
-          animationFrame = null;
-        }
-      };
-      const finishExpansion = () => {
-        if (hasFinished) return;
-        hasFinished = true;
-        removeSignals();
-        animationFrame = window.requestAnimationFrame(() => {
-          animationFrame = null;
-          pendingFocusExpansionCleanupRef.current = null;
-          setInteractionExpanded(true);
-        });
-      };
-      const handleViewportResize = () => {
-        if (
-          initialViewportHeight - visualViewport.height <
-          MOBILE_KEYBOARD_VIEWPORT_MIN_DELTA_PX
-        ) {
-          return;
-        }
-        finishExpansion();
-      };
-
-      visualViewport.addEventListener("resize", handleViewportResize);
-      fallbackTimeout = window.setTimeout(
-        finishExpansion,
-        MOBILE_FOCUS_EXPANSION_FALLBACK_MS,
-      );
-      pendingFocusExpansionCleanupRef.current = cleanup;
-    },
-    [
-      cancelPendingFocusLoss,
-      isCompactViewport,
-      isPointerCoarse,
-      setInteractionExpanded,
-    ],
-  );
-  const scheduleCollapseAfterFocusLoss = useCallback(
-    (event: ReactFocusEvent) => {
-      cancelPendingFocusLoss();
-      const dismissedKeyboard = isKeyboardFocusTarget(event.target);
-      const scheduleFocusLoss = () => {
-        const frame = window.requestAnimationFrame(checkFocusLoss);
-        pendingFocusLossCleanupRef.current = () => {
-          window.cancelAnimationFrame(frame);
-        };
-      };
-      const checkFocusLoss = () => {
-        pendingFocusLossCleanupRef.current = null;
-        const composerElement = composerInteractionRef.current;
-        if (!composerElement) return;
-
-        if (composerElement.contains(document.activeElement)) return;
-
-        if (pressedComposerControlRef.current) {
-          deferredControlFocusLossRef.current = scheduleFocusLoss;
-          return;
-        }
-
-        if (
-          composerElement.querySelector(OPEN_COMPOSER_OVERLAY_TRIGGER_SELECTOR)
-        ) {
-          return;
-        }
-
-        const collapse = () => {
-          cancelPendingFocusExpansion();
-          setInteractionExpanded(false);
-        };
-        const focusSettledOnDocument =
-          document.activeElement === document.body ||
-          document.activeElement === document.documentElement;
-        const visualViewport = window.visualViewport;
-        if (
-          !dismissedKeyboard ||
-          !focusSettledOnDocument ||
-          !isCompactViewport ||
-          !isPointerCoarse ||
-          !visualViewport
-        ) {
-          collapse();
-          return;
-        }
-
-        const keyboardViewportHeight = visualViewport.height;
-        let fallbackTimeout: number | null = null;
-        let hasFinished = false;
-        const cleanup = () => {
-          visualViewport.removeEventListener("resize", handleViewportResize);
-          if (fallbackTimeout !== null) {
-            window.clearTimeout(fallbackTimeout);
-            fallbackTimeout = null;
-          }
-        };
-        const finishCollapse = () => {
-          if (hasFinished) return;
-          hasFinished = true;
-          cleanup();
-          pendingFocusLossCleanupRef.current = null;
-          collapse();
-        };
-        const handleViewportResize = () => {
-          if (
-            visualViewport.height - keyboardViewportHeight <
-            MOBILE_KEYBOARD_VIEWPORT_MIN_DELTA_PX
-          ) {
-            return;
-          }
-          finishCollapse();
-        };
-
-        visualViewport.addEventListener("resize", handleViewportResize);
-        fallbackTimeout = window.setTimeout(
-          finishCollapse,
-          MOBILE_KEYBOARD_DISMISSAL_FALLBACK_MS,
-        );
-        pendingFocusLossCleanupRef.current = cleanup;
-      };
-      scheduleFocusLoss();
-    },
-    [
-      cancelPendingFocusExpansion,
-      cancelPendingFocusLoss,
-      isCompactViewport,
-      isPointerCoarse,
-      setInteractionExpanded,
-    ],
-  );
-  const lastFocusEndKeyRef = useRef(focusEndKey);
-  useLayoutEffect(() => {
-    if (focusEndKey === undefined) return;
-    if (focusEndKey === lastFocusEndKeyRef.current) return;
-    lastFocusEndKeyRef.current = focusEndKey;
-    cancelPendingFocusExpansion();
-    cancelPendingFocusLoss();
-    setWidePromptBoxCollapsedFor(null);
-    setInteractionExpanded(true);
-  }, [
-    cancelPendingFocusExpansion,
-    cancelPendingFocusLoss,
-    focusEndKey,
-    setInteractionExpanded,
-  ]);
-  const collapseWidePromptBox = useCallback(() => {
-    cancelPendingFocusExpansion();
-    cancelPendingFocusLoss();
-    interactionExpandedRef.current = false;
-    setIsInteractionExpanded(false);
-    setWidePromptBoxCollapsedFor(collapseResetKey);
-  }, [cancelPendingFocusExpansion, cancelPendingFocusLoss, collapseResetKey]);
   const collapseIfFocused = useCallback(() => {
     const activeElement = document.activeElement;
     if (
@@ -634,9 +329,8 @@ function FollowUpPromptBoxWithComposer({
       return false;
     }
     activeElement.blur();
-    collapseWidePromptBox();
     return true;
-  }, [collapseWidePromptBox]);
+  }, []);
   const extensionController = useComposerExtensionController({
     host: pluginComposerHost ?? null,
     view: composerView,
@@ -644,18 +338,6 @@ function FollowUpPromptBoxWithComposer({
     collapseIfFocused,
     focusDefault,
   });
-  useEffect(
-    () => () => {
-      cancelPendingFocusExpansion();
-      cancelPendingFocusLoss();
-      cancelPressedComposerControl();
-    },
-    [
-      cancelPendingFocusExpansion,
-      cancelPendingFocusLoss,
-      cancelPressedComposerControl,
-    ],
-  );
   const isSteeringWhenReady =
     steerOnPrimarySubmit &&
     (composer.threadRuntimeDisplayStatus === "provisioning" ||
@@ -708,66 +390,20 @@ function FollowUpPromptBoxWithComposer({
       permissionPickerDisabled,
     ],
   );
-  const positionKeeper = useBottomAnchoredScroll()?.positionKeeper ?? null;
-  const stackRef = useRef<HTMLDivElement>(null);
-  const lastStackHeightRef = useRef(0);
-  const [stackHeight, setStackHeight] = useState(0);
-  const applyStackHeight = useCallback((measured: number) => {
-    if (lastStackHeightRef.current === measured) return;
-    lastStackHeightRef.current = measured;
-    setStackHeight(measured);
-  }, []);
-
-  useLayoutEffect(() => {
-    const element = stackRef.current;
-    if (element) {
-      applyStackHeight(element.offsetHeight);
-    }
-  }, [applyStackHeight, stack]);
-
-  useEffect(() => {
-    const element = stackRef.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    return observeSharedResize(element, {
-      read: (entry) =>
-        entry === undefined
-          ? element.offsetHeight
-          : (observedBorderBoxBlockSize(entry) ?? element.offsetHeight),
-      write: (measured) => {
-        if (lastStackHeightRef.current === measured) return;
-        flushSync(() => applyStackHeight(measured));
-        positionKeeper?.remeasure();
-      },
-    });
-  }, [applyStackHeight, positionKeeper]);
-  const elasticTextareaMinHeight =
-    stack === null
-      ? FOLLOW_UP_PROMPT_BOX_DEFAULT_MIN_HEIGHT
-      : Math.max(
-          FOLLOW_UP_PROMPT_BOX_DEFAULT_MIN_HEIGHT,
-          FOLLOW_UP_PROMPT_BOX_ELASTIC_TARGET_HEIGHT - stackHeight,
-        );
-
   const composerElement = (
     <div
       ref={composerInteractionRef}
       className="relative z-20"
       data-follow-up-composer=""
       data-follow-up-composer-expanded={isEditorExpanded ? "" : undefined}
-      data-follow-up-composer-footer-visible={
-        isCompactViewport && isEditorExpanded ? "" : undefined
-      }
       hidden={hasPendingInteraction}
-      onBlurCapture={scheduleCollapseAfterFocusLoss}
-      onFocusCapture={handleComposerFocus}
-      onPointerDownCapture={handleComposerPointerDown}
     >
       <PromptBoxWithScrollAnchor
         id={id}
         promptBoxRef={promptBoxRef}
         onFocusCommand={extensionController.focus}
         voice={voice}
-        minHeight={elasticTextareaMinHeight}
+        minHeight={preferExpanded ? 68 : 0}
         draft={composer.draft}
         onSubmit={composer.onSubmit}
         onEscape={composer.onEscape}
@@ -840,7 +476,6 @@ function FollowUpPromptBoxWithComposer({
         }
         compact={compactConfig}
         surface="thread"
-        onCollapse={isCompactViewport ? undefined : collapseWidePromptBox}
         destination={
           execution.handoff?.active ? (
             <div className="flex min-h-7 items-center gap-1.5 text-xs text-subtle-foreground">
@@ -869,7 +504,7 @@ function FollowUpPromptBoxWithComposer({
         }
         executionControls={executionControls}
       />
-      {!isPromptBoxCompact ? (
+      {isEditorExpanded ? (
         <div
           data-follow-up-composer-footer=""
           className="mt-1 flex min-h-6 max-h-6 select-none max-md:mt-0 max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:max-h-11 items-center justify-between gap-2 overflow-hidden pl-[15px] pr-3.5 opacity-100 transition-[max-height,min-height,margin-top,opacity] duration-[180ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
@@ -903,7 +538,6 @@ function FollowUpPromptBoxWithComposer({
           pendingInteraction={pendingInteraction}
           showScrollToBottomButton={showScrollToBottomButton}
           stack={stack}
-          stackRef={stackRef}
         />
       }
     />
@@ -918,7 +552,6 @@ interface DefaultFollowUpComposerProps {
   pendingInteraction?: ReactNode;
   showScrollToBottomButton: boolean;
   stack: ReactNode | null;
-  stackRef: RefObject<HTMLDivElement | null>;
 }
 
 function DefaultFollowUpComposer({
@@ -929,7 +562,6 @@ function DefaultFollowUpComposer({
   pendingInteraction = null,
   showScrollToBottomButton,
   stack,
-  stackRef,
 }: DefaultFollowUpComposerProps) {
   const shellRef = useRef<HTMLDivElement>(null);
   const composerMaxHeight = useComposerPaneMaxHeight(shellRef);
@@ -945,10 +577,7 @@ function DefaultFollowUpComposer({
         data-promptbox-shell=""
         className="space-y-2"
       >
-        <div
-          ref={stackRef}
-          className={`grid gap-2 ${PROMPT_STACK_TRACK_CLASS}`}
-        >
+        <div className={`grid gap-2 ${PROMPT_STACK_TRACK_CLASS}`}>
           {hasPluginComposerScope ? (
             <ComposerBannersSlot>{stack}</ComposerBannersSlot>
           ) : (

@@ -15,7 +15,7 @@ const appLinksI18n = createAppI18n(
     en: {
       label: "App links",
       description:
-        "BB asks before opening links like linear:// in another app. Approvals stay on this device and aren't synced.",
+        "aina asks before opening links like linear:// in another app. Approvals stay on this device and aren't synced.",
       loading: "Loading…",
       empty: "No apps are always allowed.",
       alwaysAllowed: "Always allowed",

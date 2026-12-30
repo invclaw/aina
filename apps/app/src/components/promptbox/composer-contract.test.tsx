@@ -270,7 +270,6 @@ function followUpSurface({
         pluginComposerHost={host}
         pluginComposerScope={scope}
         suppressPluginComposerCustomizations={!customizable}
-        collapseResetKey={name}
         preferExpanded={inline}
         isPrimaryComposer={primary}
         showScrollToBottomButton={false}
@@ -342,6 +341,50 @@ const FOLLOW_UP_SURFACE = followUpComposerSurface({
   steerOnEnter: false,
 });
 
+const chooseProject = vi.fn();
+const NEW_THREAD_SURFACE: Surface = {
+  name: "New thread composer",
+  scope: { kind: "new-thread", projectId: null },
+  customizable: true,
+  enter: "submit",
+  pluginSubmit: "submit",
+  running: false,
+  render: ({ host, store, onSubmit, attachments }) => (
+    <NewThreadPromptBoxUI
+      fitDraft
+      project={{
+        projects: [{ id: "proj_test", name: "Aina" }],
+        value: null,
+        allowNoProject: true,
+        onChange: chooseProject,
+      }}
+      draft={store}
+      onSubmit={onSubmit}
+      isSubmitting={false}
+      disabled={false}
+      pluginComposerHost={host}
+      history={{
+        entries: [],
+        onSelectEntry: () => {},
+      }}
+      typeahead={typeahead}
+      attachments={attachments}
+      mentionMenuPlacement="bottom"
+      modeConfig={{
+        environment: {
+          value: "host:host_contract:local",
+          sources: [],
+          host: makeHost({ id: "host_contract" }),
+          isLocal: true,
+        },
+        worktree: { options: [], value: null, onChange: () => {} },
+        permission,
+      }}
+      execution={execution}
+    />
+  ),
+};
+
 const SURFACES: readonly Surface[] = [
   followUpSurface({
     name: "thread composer",
@@ -397,41 +440,7 @@ const SURFACES: readonly Surface[] = [
     submitMode: "ready",
     inline: true,
   }),
-  {
-    name: "New thread composer",
-    scope: { kind: "new-thread", projectId: null },
-    customizable: true,
-    enter: "submit",
-    pluginSubmit: "submit",
-    running: false,
-    render: ({ host, store, onSubmit, attachments }) => (
-      <NewThreadPromptBoxUI
-        draft={store}
-        onSubmit={onSubmit}
-        isSubmitting={false}
-        disabled={false}
-        pluginComposerHost={host}
-        history={{
-          entries: [],
-          onSelectEntry: () => {},
-        }}
-        typeahead={typeahead}
-        attachments={attachments}
-        mentionMenuPlacement="bottom"
-        modeConfig={{
-          environment: {
-            value: "host:host_contract:local",
-            sources: [],
-            host: makeHost({ id: "host_contract" }),
-            isLocal: true,
-          },
-          worktree: { options: [], value: null, onChange: () => {} },
-          permission,
-        }}
-        execution={execution}
-      />
-    ),
-  },
+  NEW_THREAD_SURFACE,
   FOLLOW_UP_SURFACE,
   followUpComposerSurface({
     name: "follow-up composer that steers on Enter",
@@ -891,7 +900,8 @@ describe.each(SURFACES)(
     });
 
     it("shows plus rows in scope, and each opens its popup in this composer", async () => {
-      renderSurface(surface);
+      const { store } = renderSurface(surface);
+      act(() => store.setText(INITIAL_TEXT + "\nmore", []));
       await composerBox();
       const rows = await openMenuRows("Prompt actions");
       expect(rows).toContain("Everywhere plus row");
@@ -905,7 +915,8 @@ describe.each(SURFACES)(
         ? "mounts send rows, banners and actions in scope"
         : "mounts no send rows, banners or actions",
       async () => {
-        renderSurface(surface);
+        const { store } = renderSurface(surface);
+        act(() => store.setText(INITIAL_TEXT + "\nmore", []));
         await composerBox();
         const expected = surface.customizable ? ["Everywhere"] : [];
         await waitFor(() =>
@@ -1009,29 +1020,58 @@ describe("a composer box that reports wrong run and upload state", () => {
   });
 });
 
-it("clears the thread draft through the official composer plus menu", async () => {
+it("keeps project selection available as a new thread draft grows", async () => {
   await registerComposerPlugin();
-  const { store } = renderSurface(SURFACES[0]);
+  const { store } = renderSurface(NEW_THREAD_SURFACE);
   await composerBox();
-  expect(store.draft().text).toBe(INITIAL_TEXT);
-  const rows = await openMenuRows("Prompt actions");
-  expect(rows.filter((label) => label.includes("Clear all"))).toHaveLength(1);
-  fireEvent.click(screen.getByText("Clear all"));
-  await waitFor(() =>
-    expect(store.draft()).toMatchObject({
-      text: "",
-      attachments: [],
-      mentions: [],
-    }),
-  );
+  const picker = () => screen.getByRole("button", { name: /^Project: / });
+  act(() => picker().focus());
+  fireEvent.click(picker());
+  fireEvent.click(screen.getByRole("option", { name: "Aina" }));
+  expect(chooseProject).toHaveBeenCalledWith("proj_test");
+  act(() => store.setText(INITIAL_TEXT + "\nmore", []));
+  await screen.findByText("more", { exact: false });
+  expect(picker()).toBeTruthy();
 });
+
+it.each(["single-line", "multiline"])(
+  "clears a %s thread draft through the official composer plus menu",
+  async (layout) => {
+    await registerComposerPlugin();
+    const { store } = renderSurface(SURFACES[0]);
+    await composerBox();
+    expect(store.draft().text).toBe(INITIAL_TEXT);
+    expect(
+      document.querySelector("[data-follow-up-composer-footer]"),
+    ).toBeNull();
+    if (layout === "multiline") {
+      act(() => store.setText(INITIAL_TEXT + "\nmore", []));
+      await waitFor(() =>
+        expect(
+          document.querySelector("[data-follow-up-composer-footer]"),
+        ).not.toBeNull(),
+      );
+    }
+    const rows = await openMenuRows("Prompt actions");
+    expect(rows.filter((label) => label.includes("Clear all"))).toHaveLength(1);
+    fireEvent.click(screen.getByText("Clear all"));
+    await waitFor(() =>
+      expect(store.draft()).toMatchObject({
+        text: "",
+        attachments: [],
+        mentions: [],
+      }),
+    );
+  },
+);
 
 it("prevents clearing a draft while files are still being added", async () => {
   await registerComposerPlugin();
-  const { setAttachments } = renderSurface(SURFACES[0], {
+  const { setAttachments, store } = renderSurface(SURFACES[0], {
     ...CONTRACT_ATTACHMENTS,
     isAttaching: true,
   });
+  act(() => store.setText(INITIAL_TEXT + "\nmore", []));
   await openMenuRows("Prompt actions");
   expect(menuRow("Clear all").getAttribute("aria-disabled")).toBe("true");
   setAttachments({ ...CONTRACT_ATTACHMENTS, isAttaching: false });

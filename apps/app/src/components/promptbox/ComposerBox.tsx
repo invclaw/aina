@@ -671,13 +671,13 @@ function useComposerRendererHostApi({
   useLayoutEffect(() => {
     if (focusEndKey === undefined) return;
     if (focusEndKey === lastFocusEndKeyRef.current) return;
-    if (layout === "compact") return;
+    if (layout === "compact" && input.compact?.when !== "single-line") return;
     const editor = getEditorRef.current?.();
     if (!editor) return;
     lastFocusEndKeyRef.current = focusEndKey;
     editor.focusEnd();
     editor.focus();
-  }, [focusEndKey, layout]);
+  }, [focusEndKey, layout, input.compact?.when]);
   const attachEditor = useCallback<ComposerRootHost["attachEditor"]>(
     (getEditor) => {
       getEditorRef.current = getEditor;
