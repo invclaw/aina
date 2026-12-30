@@ -151,7 +151,7 @@ jobs:
     name: Validate dependencies
     needs: plan
     if: ${{ needs.plan.outputs.dependencies == 'true' }}
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 20
     permissions:
       contents: read
@@ -598,7 +598,7 @@ jobs:
     name: Lint and typecheck (ubuntu-latest, Node 22.x)
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).staticNeeded }}
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 20
     permissions:
       contents: read
@@ -655,7 +655,7 @@ jobs:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).buildNeeded }}
     name: Checks (ubuntu-latest, Node 22.x)
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 30
 
     # `actions: read` is what lets the cache-usage check call the Actions API;
@@ -873,7 +873,7 @@ jobs:
     name: Render invariants (ubuntu-latest, Node 22.x)
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).renderInvariants }}
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 20
     permissions:
       contents: read
@@ -976,7 +976,7 @@ jobs:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).forks }}
     name: Plugin Fork Check (${{ matrix.shard }}, ubuntu-latest, Node 22.x)
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 60
 
     strategy:
@@ -1069,7 +1069,7 @@ jobs:
     name: MCP gateway conformance
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).mcpGateway }}
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 20
     permissions:
       contents: read
@@ -1176,7 +1176,7 @@ jobs:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).packaging }}
     name: Package Smoke (ubuntu-24.04, Node 22.x)
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 45
 
     steps:
