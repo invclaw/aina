@@ -39,5 +39,5 @@ The first local window starts at the merge of [#61](https://github.com/invclaw/a
 
 ## 2026-12-30 · Fast preference and CLI guide
 
-- [#113](https://github.com/invclaw/aina/pull/113) (`e10ceee970`, run `20261230T052629060Z-583c3630`) spent 643s on the full local server check. [Actions](https://github.com/invclaw/aina/actions/runs/52686721256/attempts/1) ran all 21 Harness files and the cross-plugin suite.
-- Retain full server coverage for shared inputs ([#96](https://github.com/invclaw/aina/pull/96)). The guide alone selected 16 test shards and 42 plugin forks, the app alone eight shards and no forks. Recheck the host skill fixture under both umasks. On the base it failed with 077 and passed with 022.
+- [#113](https://github.com/invclaw/aina/pull/113) (`e10ceee970`, run `20261230T052629060Z-583c3630`) spent 643s on the full local server check. [Actions](https://github.com/invclaw/aina/actions/runs/52686721256/attempts/1) ran all 21 Harness files and the cross-plugin suite. The guide alone selected 16 shards and 42 plugin forks. The app alone selected eight shards and no forks. Keep full coverage for shared inputs ([#96](https://github.com/invclaw/aina/pull/96)).
+- The host skill test failed under umask 077 and passed under 022 on the base. Setting exact fixture modes passed both locally and still caught a lost executable bit. Check the next hosted run for the same catalog mismatch.
