@@ -1905,7 +1905,7 @@
     "hookBody": "{reason} 请禁用该插件后继续。"
   },
   "update-actions": {
-    "mobileReason": "此版本的 bb 应用无法自行登录 aina。",
+    "mobileReason": "此版本的应用无法自行登录 aina。",
     "both": "更新 {count} 个 CLI 和插件",
     "oneCli": "更新 {count} 个智能体 CLI",
     "manyCli": "更新 {count} 个智能体 CLI",
@@ -1944,9 +1944,9 @@
     "retryNow": "立即在 {host} 上重试",
     "cli": "重新检查 {host} 上的 CLI",
     "failed": "重试 {host} 上失败的更新",
-    "testFlight": "TestFlight 会安装新版 bb 应用。",
+    "testFlight": "TestFlight 会安装新版 aina 应用。",
     "latest": "获取最新版应用",
-    "open": "打开 bb 应用下载页",
+    "open": "打开 aina 应用下载页",
     "android": "下载最新版 Android 应用",
     "download": "下载",
     "openTestFlight": "打开 TestFlight",
@@ -1958,7 +1958,7 @@
     "many": "有 {count} 项更新可用",
     "busy": "正在更新…",
     "tryAgain": "重试",
-    "mobileNotice": "此版本的 bb 应用无法自行登录 aina。请更新应用，以便在需要登录时继续使用 aina。"
+    "mobileNotice": "此版本的应用无法自行登录 aina。请更新应用，以便在需要登录时继续使用 aina。"
   },
   "machine-actions": {
     "oldCopy": "服务器已从 {source} 迁移至 {target}。旧服务器数据仍保留在 {source} 上，且已锁定，以防 aina 用它启动服务器。可将其留作备份，也可在新服务器正常运行后删除。",

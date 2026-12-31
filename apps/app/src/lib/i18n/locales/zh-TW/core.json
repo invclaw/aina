@@ -1905,7 +1905,7 @@
     "hookBody": "{reason} 請停用該外掛後繼續。"
   },
   "update-actions": {
-    "mobileReason": "此版本的 bb 應用程式無法自行登入 aina。",
+    "mobileReason": "此版本的應用程式無法自行登入 aina。",
     "both": "更新 {count} 個 CLI 和外掛",
     "oneCli": "更新 {count} 個代理 CLI",
     "manyCli": "更新 {count} 個代理 CLI",
@@ -1944,9 +1944,9 @@
     "retryNow": "立即在 {host} 上再試一次",
     "cli": "重新檢查 {host} 上的 CLI",
     "failed": "重試 {host} 上失敗的更新",
-    "testFlight": "TestFlight 會安裝新版 bb 應用程式。",
+    "testFlight": "TestFlight 會安裝新版 aina 應用程式。",
     "latest": "取得最新版應用程式",
-    "open": "開啟 bb 應用程式下載頁",
+    "open": "開啟 aina 應用程式下載頁",
     "android": "下載最新版 Android 應用程式",
     "download": "下載",
     "openTestFlight": "開啟 TestFlight",
@@ -1958,7 +1958,7 @@
     "many": "有 {count} 項更新可用",
     "busy": "正在更新…",
     "tryAgain": "再試一次",
-    "mobileNotice": "此版本的 bb 應用程式無法自行登入 aina。請更新應用程式，以便在需要登入時繼續使用 aina。"
+    "mobileNotice": "此版本的應用程式無法自行登入 aina。請更新應用程式，以便在需要登入時繼續使用 aina。"
   },
   "machine-actions": {
     "oldCopy": "伺服器已從 {source} 遷移至 {target}。舊伺服器資料仍保留在 {source} 上，且已鎖定，以防 aina 用它啟動伺服器。可將其留作備份，也可在新伺服器正常執行後刪除。",
