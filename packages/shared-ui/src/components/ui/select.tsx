@@ -1,3 +1,5 @@
+import { createSharedTranslator } from "../../lib/document-locale";
+import { localeCatalogs } from "./select-locales.js";
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 
@@ -19,6 +21,12 @@ import {
 } from "./overlay-trigger.js";
 import { useCloseWhenAnchorDetaches } from "./overlay-anchor.js";
 import { isNonImeKey } from "../../lib/ime-keyboard";
+const controlI18n = createSharedTranslator("shared-ui-select", {
+  en: {
+    options: "Options",
+  },
+  ...localeCatalogs,
+});
 
 const SELECT_OPEN_KEYS = new Set([" ", "Enter", "ArrowUp", "ArrowDown"]);
 const ENABLED_OPTION_SELECTOR = '[role="option"]:not([aria-disabled="true"])';
@@ -36,12 +44,13 @@ interface CompactSelectContextValue {
 
 const CompactSelectContext =
   React.createContext<CompactSelectContextValue | null>(null);
-const SelectOverlayContext =
-  React.createContext<ResponsiveOverlayContextValue>({
+const SelectOverlayContext = React.createContext<ResponsiveOverlayContextValue>(
+  {
     isCompactViewport: false,
     open: false,
     onOpenChange: () => {},
-  });
+  },
+);
 const CompactSelectListContext = React.createContext(false);
 const CompactSelectGroupLabelContext = React.createContext<string | undefined>(
   undefined,
@@ -53,8 +62,11 @@ function useCompactSelectList(): CompactSelectContextValue | null {
   return inList ? compact : null;
 }
 
-function readTriggerLabel(trigger: HTMLButtonElement | null): string {
-  if (trigger === null) return "Options";
+function readTriggerLabel(
+  fallback: string,
+  trigger: HTMLButtonElement | null,
+): string {
+  if (trigger === null) return fallback;
   const ariaLabel = trigger.getAttribute("aria-label")?.trim();
   if (ariaLabel) return ariaLabel;
   const labelledBy = (trigger.getAttribute("aria-labelledby") ?? "")
@@ -67,7 +79,7 @@ function readTriggerLabel(trigger: HTMLButtonElement | null): string {
     .map((label) => label.textContent?.trim())
     .filter(Boolean)
     .join(" ");
-  return labels || "Options";
+  return labels || fallback;
 }
 
 function Select({
@@ -80,6 +92,7 @@ function Select({
   children,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  const { t: uiText } = controlI18n.useTranslate();
   const overlay = useResponsiveRoot(
     controlledOpen,
     controlledOnOpenChange,
@@ -118,9 +131,10 @@ function Select({
         onOpenChange(false);
       },
       listboxId,
-      label: readTriggerLabel(trigger),
+      label: readTriggerLabel(uiText("options"), trigger),
     };
   }, [
+    uiText,
     handleValueChange,
     isCompactViewport,
     listboxId,

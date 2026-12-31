@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useCallback, useState } from "react";
 import {
   PluginSlotMount,
@@ -51,6 +52,8 @@ function PluginThreadList({
   scrollElement,
   onNavigate,
 }: PluginThreadListProps) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const { projectId, threadId } = useRouteState();
   const { isCompactViewport } = useSidebar();
   const bootSettled = usePluginFrontendsSettled();
@@ -60,7 +63,7 @@ function PluginThreadList({
     replacement.kind === "plugin" ? replacement.registration : null;
   const fallback = replacement.kind === "plugin" ? replacement.fallback : null;
   const pluginId = registration?.pluginId ?? null;
-  const title = registration?.title ?? "Thread list";
+  const title = registration?.title ?? translatePanelActions("list");
 
   const handleReload = useCallback(() => {
     if (pluginId !== null) resetCrashedPluginSlots(pluginId);
@@ -73,11 +76,14 @@ function PluginThreadList({
           fallback === null
             ? `The ${crashedPluginId} plugin's thread list stopped working.`
             : `The ${crashedPluginId} plugin's thread list stopped working; showing ${fallback.title} until you reload it.`,
-        action: { label: "Reload", onClick: handleReload },
+        action: {
+          label: translatePanelActions("reload"),
+          onClick: handleReload,
+        },
         duration: Number.POSITIVE_INFINITY,
       });
     },
-    [fallback, handleReload, title],
+    [translatePanelActions, fallback, handleReload, title],
   );
 
   if (registration === null) {

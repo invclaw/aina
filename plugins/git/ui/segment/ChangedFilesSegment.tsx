@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import { useMemo, type ReactNode } from "react";
 import {
   type ExperimentalThreadContextSegmentInput,
@@ -12,7 +13,7 @@ import {
   SectionToggleButton,
 } from "@bb/shared-ui/prompt-stack-disclosure";
 import {
-  CHANGED_FILES_KIND_PREFIX,
+  changedFilesKindPrefix,
   formatChangeSummary,
   renderChangeSummary,
   selectWorkspaceChangedFilesSection,
@@ -166,9 +167,11 @@ export function ChangedFilesSegmentView({
   action: ReactNode;
   onFileClick: (file: WorkspaceFileStatus) => void;
 }) {
+  const translateAction = actionI18n.useT();
+
   if (part === "summary") {
     const tally = toChangeTally(section.stats);
-    const prefix = CHANGED_FILES_KIND_PREFIX[section.kind];
+    const prefix = changedFilesKindPrefix(section.kind);
     return (
       <SectionToggleButton
         buttonRef={toggleRef}
@@ -189,7 +192,10 @@ export function ChangedFilesSegmentView({
         }
         compactLabel={renderChangeSummary(tally)}
         hideLabelInCompact={segments.length > 2}
-        ariaLabel={`Changed files: ${prefix}, ${formatChangeSummary(tally)}`}
+        ariaLabel={translateAction("files", {
+          prefix,
+          summary: formatChangeSummary(tally),
+        })}
         isExpanded={isExpanded}
         onToggle={onToggle}
       />
@@ -202,7 +208,7 @@ export function ChangedFilesSegmentView({
       id={BODY_ID}
       labelledBy={TOGGLE_ID}
       isExpanded={isExpanded}
-      collapseLabel="Collapse changed files"
+      collapseLabel={translateAction("collapse")}
       collapseRef={collapseRef}
       onCollapse={onToggle}
     >
@@ -265,8 +271,13 @@ export function summarizeWorktreeChanges(
       return tally === undefined ? [] : [{ worktree, tally }];
     }),
   );
-  const count = `${changed.length} ${changed.length === 1 ? "worktree" : "worktrees"}`;
-  const pausedSuffix = paused.length === 0 ? "" : ` · ${paused.length} paused`;
+  const count = actionI18n.t(changed.length === 1 ? "one" : "many", {
+    count: changed.length,
+  });
+  const pausedSuffix =
+    paused.length === 0
+      ? ""
+      : actionI18n.t("pausedSuffix", { count: paused.length });
   return { changed, paused, total, count, pausedSuffix };
 }
 
@@ -278,6 +289,8 @@ function WorktreesSegmentView({
   part: SegmentPart;
   worktrees: readonly Worktree[];
 }) {
+  const translateAction = actionI18n.useT();
+
   const { threadId } = props;
   const tallies = useWorktreeTallies(worktrees);
   const openDiff = useOpenWorktreeDiff(threadId);
@@ -318,9 +331,18 @@ function WorktreesSegmentView({
         }
         compactLabel={renderChangeSummary(total)}
         hideLabelInCompact={props.segments.length > 2}
-        ariaLabel={`Changed files: ${count}, ${formatChangeSummary(total)}${
-          paused.length === 0 ? "" : `, ${paused.length} paused`
-        }`}
+        ariaLabel={
+          paused.length === 0
+            ? translateAction("files", {
+                prefix: count,
+                summary: formatChangeSummary(total),
+              })
+            : translateAction("paused", {
+                prefix: count,
+                summary: formatChangeSummary(total),
+                count: paused.length,
+              })
+        }
         isExpanded={props.isExpanded}
         onToggle={props.onToggle}
       />
@@ -332,7 +354,7 @@ function WorktreesSegmentView({
       id={BODY_ID}
       labelledBy={TOGGLE_ID}
       isExpanded={props.isExpanded}
-      collapseLabel="Collapse changed files"
+      collapseLabel={translateAction("collapse")}
       collapseRef={props.collapseRef}
       onCollapse={props.onToggle}
     >

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { ProviderCliBanner } from "@/components/promptbox/banner/ProviderCliBanner";
 import { createDeferredPromise } from "@bb/test-helpers";
 import type { AppLocalePreference } from "@bb/domain";
 import { createSharedTranslator } from "@bb/shared-ui/lib/document-locale";
@@ -817,4 +818,38 @@ describe("core locale bundle loading, batching, race protection, and fallback", 
       }),
     ).toThrow(/cross-kind-collision-app-first/);
   });
+});
+
+it("updates the mounted provider requirement when the app language changes", async () => {
+  setPreferredLocale("en");
+  await settleLazyModules(loadCoreLocaleBundle("zh-CN"));
+  await settleLazyModules(loadCoreLocaleBundle("zh-TW"));
+  const view = render(
+    <ProviderCliBanner
+      displayName="Codex"
+      installed={false}
+      currentVersion={null}
+      minimumSupportedVersion={null}
+      canRunAction={false}
+      actionRunning={false}
+      onAction={vi.fn()}
+    />,
+  );
+  try {
+    const banner = screen.getByRole("alert");
+    expect(banner.textContent).toContain(
+      "Install Codex before starting a thread.",
+    );
+    await act(async () => {
+      setPreferredLocale("zh-CN");
+    });
+    expect(banner.textContent).toContain("请先安装 Codex，再开始会话。");
+    await act(async () => {
+      setPreferredLocale("zh-TW");
+    });
+    expect(banner.textContent).toContain("請先安裝 Codex，再開始對話。");
+  } finally {
+    view.unmount();
+    setPreferredLocale("en");
+  }
 });

@@ -1838,6 +1838,35 @@ The published lede.
     });
   });
 
+  it("updates the download action in an English browser when the app language changes", async () => {
+    useWebApp();
+    vi.mocked(sdk.system.appUpdate).mockResolvedValue(makeAppUpdateStatus());
+    try {
+      expect(navigator.language).toMatch(/^en/u);
+      setPreferredLocale("zh-CN");
+      renderSection();
+      expect(
+        await screen.findByRole("button", { name: /下载更新并重启 aina/u }),
+      ).toBeDefined();
+      act(() => {
+        setPreferredLocale("zh-TW");
+      });
+      expect(
+        await screen.findByRole("button", { name: /下載更新並重新啟動 aina/u }),
+      ).toBeDefined();
+      act(() => {
+        setPreferredLocale("en");
+      });
+      expect(
+        await screen.findByRole("button", {
+          name: /Download the update and restart aina/u,
+        }),
+      ).toBeDefined();
+    } finally {
+      cleanup();
+      setPreferredLocale("system");
+    }
+  });
   it("shows the Simplified Chinese channel preference in an English browser", async () => {
     useWebApp();
     vi.mocked(sdk.system.appUpdate).mockResolvedValue(

@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useMemo, useState } from "react";
 import {
   definePluginApp,
@@ -73,6 +74,8 @@ function CodexMcpPermissionCard({
   submit,
   cancel,
 }: PluginPendingInteractionProps & { permission: CodexMcpPermission }) {
+  const translateAction = actionI18n.useT();
+
   const submission = useMcpElicitationSubmission({ submit, cancel });
   const busy = submission.busy;
   const respond = (response: CodexMcpPermissionResponse) =>
@@ -141,7 +144,7 @@ function CodexMcpPermissionCard({
         <>
           <McpServerHeading
             serverName={permission.serverName}
-            detail="MCP server · tool call approval"
+            detail={translateAction("approval")}
           />
           {permission.message !== interaction.title ? (
             <p className="whitespace-pre-wrap break-words text-sm text-foreground">

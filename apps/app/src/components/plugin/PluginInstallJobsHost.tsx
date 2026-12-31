@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useEffect, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type {
@@ -24,11 +25,11 @@ function toastId(job: PluginInstallJob): string {
 function progressTitle(job: ActivePluginInstallJob): string {
   switch (job.state) {
     case "queued":
-      return "Plugin installation queued";
+      return panelActionsI18n.t("queued");
     case "running":
-      return "Installing plugin…";
+      return panelActionsI18n.t("installing");
     case "cancelling":
-      return "Cancelling installation…";
+      return panelActionsI18n.t("cancelling");
   }
 }
 
@@ -58,7 +59,7 @@ export function reportPluginInstallJobs({
           ? {}
           : {
               action: {
-                label: "Cancel",
+                label: panelActionsI18n.t("cancel"),
                 onClick: (event) => {
                   event.preventDefault();
                   cancelJob(job.id);
@@ -112,9 +113,17 @@ export function PluginInstallJobsHost({
   const action = usePluginNotificationAction();
   const queryClient = useQueryClient();
   const { mutate: cancelJob } = useCancelPluginInstallJob();
+  const { t } = panelActionsI18n.useTranslate();
+  const lastTranslator = useRef(t);
   const seenStates = useRef(new Map<string, PluginInstallJobState>());
 
   useEffect(() => {
+    if (lastTranslator.current !== t) {
+      lastTranslator.current = t;
+      for (const job of jobs) {
+        if (isActivePluginInstallJob(job)) seenStates.current.delete(job.id);
+      }
+    }
     reportPluginInstallJobs({
       jobs,
       seenStates: seenStates.current,
@@ -122,7 +131,7 @@ export function PluginInstallJobsHost({
       cancelJob,
       action,
     });
-  }, [cancelJob, jobs, queryClient, action]);
+  }, [t, cancelJob, jobs, queryClient, action]);
 
   return null;
 }

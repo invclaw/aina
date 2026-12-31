@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import {
   useCallback,
   useEffect,
@@ -487,6 +488,7 @@ function TiptapEditor(props: {
     baseUrl: previewBaseUrl,
     notePath,
   });
+  const editorLocale = actionI18n.useLocale();
   const latest = useRef(props);
   latest.current = props;
   const serializeRef = useRef<() => string>(() => "");
@@ -564,7 +566,7 @@ function TiptapEditor(props: {
         HtmlBlock,
         HtmlSource,
         HtmlEmbed.configure({ preview: previewRef.current }),
-        Placeholder.configure({ placeholder: "Start writing…" }),
+        Placeholder.configure({ placeholder: () => actionI18n.t("start") }),
         Markdown.configure({
           html: true,
           tightLists: true,
@@ -645,6 +647,10 @@ function TiptapEditor(props: {
     };
     // oxlint-disable-next-line react/exhaustive-deps
   }, [inline]);
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (editor?.isEmpty) editor.view.dispatch(editor.state.tr);
+  }, [editorLocale]);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -1637,6 +1643,8 @@ function NoteSwitcher({
 }
 
 function DocsFileOpener({ path: filePath, source }: PluginFileOpenerProps) {
+  const translateAction = actionI18n.useT();
+
   const navigate = useBbNavigate();
   const liveFileTarget = useMemo<ExperimentalLiveFileTarget | null>(() => {
     switch (source.kind) {
@@ -1751,7 +1759,7 @@ function DocsFileOpener({ path: filePath, source }: PluginFileOpenerProps) {
       <SavedDocumentEditor
         state={state}
         session={session}
-        errorHint=" — use the tab's Open with menu to choose another viewer."
+        errorHint={translateAction("opener")}
         onUpload={async () => {
           throw new Error(
             "Add this file to a Docs vault before uploading images",

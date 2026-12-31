@@ -19,6 +19,30 @@
     "disable1MContext": {
       "label": "停用 1M 上下文",
       "description": "在 Claude Code 對話中停用 1M token 上下文視窗。"
+    },
+    "chromeEnabled": {
+      "label": "Chrome 中的 Claude",
+      "description": "啟動 Claude Code 時啟用 Claude in Chrome 瀏覽器工具。需要安裝 Chrome 擴充功能，並在主機上登入 claude.ai。"
+    },
+    "artifactsEnabled": {
+      "label": "Claude Artifacts",
+      "description": "允許 Claude Code 使用 Artifact 工具讀取、釋出和編輯 claude.ai 上的作品。Claude 可能不經詢問就將私密頁面釋出到 claude.ai。需要在主機上登入 claude.ai。下一輪生效。"
+    },
+    "sandboxEnabled": {
+      "label": "Claude Code 沙盒",
+      "description": "在「接受編輯」和「代我核准」模式下，在 Claude Code 沙盒中執行 Bash 指令。關閉後使用 Claude Code 自身的指令核准和沙盒設定。"
+    },
+    "fullAccessApprovalsEnabled": {
+      "label": "完全存取模式下的核准",
+      "description": "在完全存取模式下顯示 Claude Code 自身的核准提示，包括 permissions.ask 規則、傳回 ask 的 PreToolUse 鉤子和內建安全檢查。關閉後將核准所有要求，無人操作的對話也不必等待。下一輪生效。"
+    },
+    "commandDescriptionsEnabled": {
+      "label": "指令說明",
+      "description": "將 Bash 指令行的標題顯示為 Claude 提供的簡短說明。核准提示仍顯示原指令。各對話從下一條訊息開始生效，已有標題保持不變。"
+    },
+    "homeBindings": {
+      "label": "Claude Code 主目錄繫結",
+      "description": "由 {id, displayName, claudeConfigDir} 組成的 JSON 清單。可透過 reasoningLevels、defaultReasoningLevel 和 supportsFastMode 描述自訂供應商。認證資訊保留在主機的 Claude 設定中。"
     }
   }
 }

@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import {
   Fragment,
   useEffect,
@@ -153,6 +154,8 @@ export function ModelReasoningMenu({
   onAgentOptionChange,
   onStartHandoff,
 }: ModelReasoningMenuProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const { locale, t } = modelMenuI18n.useTranslate();
   const isCompactViewport = useIsCompactViewport();
   const brandPrefix = provider?.brandPrefix;
@@ -262,10 +265,13 @@ export function ModelReasoningMenu({
               )}
               title={
                 modelLoadError
-                  ? formatModelLoadErrorTitle({
-                      error: modelLoadError,
-                      providerLabel,
-                    })
+                  ? formatModelLoadErrorTitle(
+                      {
+                        error: modelLoadError,
+                        providerLabel,
+                      },
+                      translateMachineActions,
+                    )
                   : undefined
               }
             >

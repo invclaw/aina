@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import type { QueryClient } from "@tanstack/react-query";
 import type { SetStateAction, WritableAtom } from "jotai";
 import { getDefaultStore } from "jotai";
@@ -265,7 +266,7 @@ function notifySyncFailure(error: unknown): void {
   appToast.error("Couldn’t sync UI preferences", {
     description: getMutationErrorMessage({
       error,
-      fallbackMessage: "Changes stay on this device.",
+      fallbackMessage: threadActionsI18n.t("local"),
     }),
   });
 }

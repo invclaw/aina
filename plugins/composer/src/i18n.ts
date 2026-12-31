@@ -2,6 +2,9 @@ import { experimental_createPluginI18n } from "@get-bb/plugin-sdk/app";
 import { COMPOSER_LOCALE_CATALOGS } from "./locales/index.js";
 
 export const EN_COMPOSER_MESSAGES = {
+  attachedImage: "Attached image",
+  attachCopied: "The copied image could not be attached",
+  uploadingFiles: "Uploading attachments...",
   defaultPlaceholder: "Ask anything. @ to mention files, folders, or sections",
   submitEnter: "Submit (Enter)",
   collapsePromptBox: "Collapse prompt box",

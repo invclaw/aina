@@ -2,5 +2,31 @@
   "manifest": {
     "name": "工作流",
     "description": "运行跨服务商通用的持久化智能体工作流。"
+  },
+  "settings": {
+    "maxActiveRuns": {
+      "label": "最大同时运行数",
+      "description": "整个插件可同时运行的工作流数量（1–32）。"
+    },
+    "maxConcurrentAgents": {
+      "label": "每次运行的智能体并发数",
+      "description": "单个工作流可同时调用的智能体数量（1–64）。"
+    },
+    "maxAgentCalls": {
+      "label": "智能体调用次数上限",
+      "description": "工作流每次运行允许调用智能体的次数（1–1000）。"
+    },
+    "totalRunTimeoutMs": {
+      "label": "总运行超时（毫秒）",
+      "description": "工作流运行总时长超过此值后判定为失败（60000–604800000 毫秒）。"
+    },
+    "retentionDays": {
+      "label": "保留天数",
+      "description": "已完成工作流的数据保留天数（1–3650）。"
+    },
+    "maxNotificationBytes": {
+      "label": "通知字节数上限",
+      "description": "完成通知的 UTF-8 大小上限（1024–262144 字节）。"
+    }
   }
 }

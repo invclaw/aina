@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { Fragment, type ReactElement, type ReactNode } from "react";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { buttonVariants } from "@bb/shared-ui/button";
@@ -76,13 +77,15 @@ function SplitButton({
   secondaryActions,
   disabled = false,
   className,
-  triggerLabel = "More actions",
+  triggerLabel,
   primaryTooltip,
   triggerTooltip,
   mobileTitle,
   defaultOpen,
   modal,
 }: SplitButtonProps) {
+  const { t } = panelActionsI18n.useTranslate();
+
   const base = cn(
     buttonVariants({ variant: "outline", size: "sm" }),
     SPLIT_BUTTON_TOOLBAR_CLASS,
@@ -115,7 +118,7 @@ function SplitButton({
           "rounded-l-none border-l-0 px-1 focus-visible:z-10",
           "data-[state=open]:bg-state-active data-[state=open]:text-foreground",
         )}
-        aria-label={triggerLabel}
+        aria-label={triggerLabel ?? t("more")}
       >
         <Icon name="ChevronDown" className="size-3" />
       </button>

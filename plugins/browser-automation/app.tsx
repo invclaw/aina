@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import {
   useEffect,
   useId,
@@ -105,7 +106,9 @@ function pageLocation(url: string): string {
 
 function pageTitle(frame: PreviewFrame | null): string {
   const title = frame?.title.trim() ?? "";
-  return title === "" || title === frame?.url ? "Headless browser" : title;
+  return title === "" || title === frame?.url
+    ? actionI18n.t("headless")
+    : title;
 }
 
 function useLivePreview(args: {
@@ -289,6 +292,7 @@ function BrowserPreviewCard({
     initialFrame: null,
   });
   const activity: ActivityRowState = status === "live" ? "active" : "pending";
+  actionI18n.useLocale();
   const title = pageTitle(frame);
   const location = frame ? pageLocation(frame.url) : "";
 
@@ -401,6 +405,7 @@ function LightboxBody({
     size: "full",
     initialFrame: target.frame,
   });
+  actionI18n.useLocale();
   const title = pageTitle(frame);
   const location = frame ? pageLocation(frame.url) : "";
 

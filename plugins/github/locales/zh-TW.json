@@ -7,5 +7,15 @@
     "github": {
       "title": "GitHub"
     }
+  },
+  "settings": {
+    "extraRepos": {
+      "label": "額外存放庫",
+      "description": "除了從 aina 專案中發現的存放庫，還要追蹤的存放庫清單。使用 owner/repo 格式，以逗號分隔。"
+    },
+    "defaultProject": {
+      "label": "預設 aina 專案",
+      "description": "存放庫未關聯 aina 專案時，在此專案中建立代理對話。"
+    }
   }
 }

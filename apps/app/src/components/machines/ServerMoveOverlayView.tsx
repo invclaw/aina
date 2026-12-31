@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type {
   ServerMoveStatus,
@@ -66,6 +67,7 @@ export function ServerMoveOverlayView({
   onClose,
   presentation = "overlay",
 }: ServerMoveOverlayViewProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
   const titleId = useId();
   const descriptionId = useId();
   const { move } = content;
@@ -79,7 +81,7 @@ export function ServerMoveOverlayView({
           id={titleId}
           className="text-base leading-tight font-semibold tracking-tight text-foreground"
         >
-          {overlayTitle(content)}
+          {overlayTitle(content, translateMachineActions)}
         </h2>
         <p
           id={descriptionId}
@@ -88,7 +90,7 @@ export function ServerMoveOverlayView({
             failed ? "text-destructive-text" : "text-muted-foreground",
           )}
         >
-          {overlayDescription(content)}
+          {overlayDescription(content, translateMachineActions)}
         </p>
         {note === null ? null : (
           <p className="text-sm text-muted-foreground">{note}</p>
@@ -268,58 +270,69 @@ function isAbandonedSwitch(move: ServerMoveStatus): boolean {
   return move.state === "cancelled" && move.error?.step === "switch";
 }
 
-function overlayTitle(content: VisibleServerMoveOverlayContent): string {
+function overlayTitle(
+  content: VisibleServerMoveOverlayContent,
+  translateMachineActions: typeof machineActionsI18n.t,
+): string {
   const name = content.move.targetHostName;
   switch (content.kind) {
     case "progress":
-      return `Moving server to ${name}`;
+      return translateMachineActions("moving", { name });
     case "recovery":
-      return `Couldn't confirm the switch to ${name}`;
+      return translateMachineActions("confirm", { name });
     case "waiting":
-      return `Starting the server on ${name}…`;
+      return translateMachineActions("launch", { name });
     case "redirecting":
-      return `Server moved to ${name}`;
+      return translateMachineActions("moved", { name });
     case "reconnecting":
-      return `Reconnecting to ${name}…`;
+      return translateMachineActions("reconnecting", { name });
     case "ended":
       if (isAbandonedSwitch(content.move)) {
-        return "Server move abandoned";
+        return translateMachineActions("abandoned");
       }
       return content.move.state === "cancelled"
-        ? "Server move cancelled"
-        : `Couldn't move the server to ${name}`;
+        ? translateMachineActions("cancelled")
+        : translateMachineActions("failed", { name });
     case "abandoned":
-      return "Server move stopped";
+      return translateMachineActions("stopped");
   }
 }
 
-function overlayDescription(content: VisibleServerMoveOverlayContent): string {
+function overlayDescription(
+  content: VisibleServerMoveOverlayContent,
+  translateMachineActions: typeof machineActionsI18n.t,
+): string {
   const name = content.move.targetHostName;
   switch (content.kind) {
     case "progress":
       return content.move.state === "switching"
-        ? `Every machine and app is switching over to ${name}. The move can't be cancelled now.`
-        : `aina is copying the server to ${name}.`;
+        ? translateMachineActions("switchingAll", { name })
+        : translateMachineActions("copying", { name });
     case "recovery":
-      return `${name} didn't confirm that it took over, so this server stays up but read-only. aina keeps checking and finishes the move as soon as ${name} answers.`;
+      return translateMachineActions("pending", { name });
     case "waiting":
       return content.destinationState === "activating"
-        ? `${name} is switching over to the new server. This page opens it as soon as it's ready.`
-        : `The server on ${name} is starting. This page opens ${content.move.serverUrl} as soon as it answers.`;
+        ? translateMachineActions("waiting", { name })
+        : translateMachineActions("openingSoon", {
+            name,
+            url: content.move.serverUrl,
+          });
     case "redirecting":
-      return `Opening the server at ${content.move.serverUrl}…`;
+      return translateMachineActions("opening", {
+        url: content.move.serverUrl,
+      });
     case "reconnecting":
-      return `The server on ${name} is starting. This page reconnects as soon as it answers.`;
+      return translateMachineActions("waitingReconnect", { name });
     case "ended":
       if (isAbandonedSwitch(content.move)) {
-        return `The server keeps running here. If ${name} took over anyway, stop the server there.`;
+        return translateMachineActions("stillHere", { name });
       }
       return content.move.state === "cancelled"
-        ? "The server keeps running where it was."
+        ? translateMachineActions("original")
         : (content.move.error?.message ??
-            "The move stopped before it finished.");
+            translateMachineActions("interrupted"));
     case "abandoned":
-      return `The server restarted before the move to ${name} finished, so nothing switched over.`;
+      return translateMachineActions("restarted", { name });
   }
 }
 
@@ -345,6 +358,8 @@ export function ServerMoveStepList({
   steps: readonly ServerMoveStep[];
   targetHostName: string;
 }) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   return (
     <ol className="space-y-2" aria-label="Move steps">
       {steps.map((step) => {
@@ -375,7 +390,13 @@ export function ServerMoveStepList({
                       : "text-foreground",
                 )}
               >
-                <span>{serverMoveStepLabel(step.id, targetHostName)}</span>
+                <span>
+                  {serverMoveStepLabel(
+                    step.id,
+                    targetHostName,
+                    translateMachineActions,
+                  )}
+                </span>
                 <span className="sr-only">{`, ${presentation.label}`}</span>
               </p>
               {step.status === "skipped" ? (

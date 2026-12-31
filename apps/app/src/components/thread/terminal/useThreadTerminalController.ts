@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type {
@@ -103,6 +104,8 @@ export function useThreadTerminalController({
   terminalId,
   target,
 }: ThreadTerminalControllerArgs): ThreadTerminalController {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const queryClient = useQueryClient();
   const latestRequestedTitleRenameRef =
     useRef<TerminalTitleRenameRequest | null>(null);
@@ -205,7 +208,7 @@ export function useThreadTerminalController({
       [activeSession, renameTerminal],
     );
 
-  const terminalBodyMessage = "No terminals";
+  const terminalBodyMessage = translateThreadActions("noTerminals");
 
   return {
     activeSession,

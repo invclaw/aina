@@ -1,0 +1,88 @@
+import { createAppI18n } from "./create-namespace";
+export const machineActionsI18n = createAppI18n("machine-actions", {
+  en: {
+    oldCopy:
+      "The server moved from {source} to {target}. The old server data is still on {source}, locked so aina won't start a server from it. Keep it as a backup, or delete it once the new server works.",
+    invalid:
+      "That code is wrong, expired or already used. Make a new code and try again.",
+    attempts: "Too many wrong codes. Wait a few minutes, then try again.",
+    https:
+      "This sign-in was made over HTTPS. Open the HTTPS address, or sign in again here.",
+    reach: "Could not reach this aina. Try again.",
+    signin: "Sign-in failed. Try again.",
+    search: "{label} search",
+    escape: "{label} (Esc)",
+    loading: "Loading folders…",
+    choose: "Choose a folder.",
+    missing: "That folder no longer exists on {host}.",
+    setup: "Couldn't set up {project} on {host}.",
+    log: "{name} setup log copied",
+    reconnect: "Couldn't prepare a reconnect command.",
+    moveFirst:
+      "The server machine can't be removed. Move the server to another machine first.",
+    cannotRemove: "The server machine can't be removed.",
+    remove: "Couldn't remove {name}.",
+    check: "Couldn't check {name}.",
+    start: "Couldn't start the move.",
+    oldCopyOffline:
+      "The server moved from {source} to {target}. The old server data is still on {source}, locked so aina won't start a server from it. Keep it as a backup, or delete it once the new server works. {source} has to be online to delete it.",
+    delete: "Couldn't delete the old server copy on {host}.",
+    stopping: "Stopping running work",
+    updating: "Updating aina on {host}",
+    exporting: "Exporting server data",
+    sending: "Sending data to {host}",
+    starting: "Starting the new server",
+    verifying: "Checking the new address",
+    switching: "Switching machines over",
+    cancel: "Couldn't cancel the move.",
+    moving: "Moving server to {name}",
+    confirm: "Couldn't confirm the switch to {name}",
+    launch: "Starting the server on {name}…",
+    moved: "Server moved to {name}",
+    reconnecting: "Reconnecting to {name}…",
+    abandoned: "Server move abandoned",
+    cancelled: "Server move cancelled",
+    failed: "Couldn't move the server to {name}",
+    stopped: "Server move stopped",
+    switchingAll:
+      "Every machine and app is switching over to {name}. The move can't be cancelled now.",
+    copying: "aina is copying the server to {name}.",
+    pending:
+      "{name} didn't confirm that it took over, so this server stays up but read-only. aina keeps checking and finishes the move as soon as {name} answers.",
+    waiting:
+      "{name} is switching over to the new server. This page opens it as soon as it's ready.",
+    openingSoon:
+      "The server on {name} is starting. This page opens {url} as soon as it answers.",
+    opening: "Opening the server at {url}…",
+    waitingReconnect:
+      "The server on {name} is starting. This page reconnects as soon as it answers.",
+    stillHere:
+      "The server keeps running here. If {name} took over anyway, stop the server there.",
+    original: "The server keeps running where it was.",
+    interrupted: "The move stopped before it finished.",
+    restarted:
+      "The server restarted before the move to {name} finished, so nothing switched over.",
+    signInTo: "Sign in to {name}",
+    crashed: "{name} input control crashed.",
+    needsControl: "{name} needs its plugin's control.",
+    configure: "Configure {name}.",
+    provider: "Provider plugin failed to load",
+    cli: "CLI not found",
+    signedOut: "Not signed in",
+    timeout: "Timed out",
+    details: "Show details",
+    reuse: "Reuse an existing environment",
+    options: "Options",
+    limit: "Couldn't change the permission limit for {host}.",
+    rename: "Couldn't rename the machine.",
+    notFound: "Not found on this machine.",
+    folder: "Change folder",
+    connect: "Bring this machine online to change its folder.",
+    removeFolder: "Remove folder",
+    main: "main",
+    checkout: "Remove checkout",
+    needCheckout: "A project needs at least one checkout.",
+    primary: "primary",
+    renameAction: "Rename",
+  },
+});

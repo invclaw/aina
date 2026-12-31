@@ -1,3 +1,5 @@
+import { createSharedTranslator } from "../../lib/document-locale";
+import { localeCatalogs } from "./dropdown-menu-locales.js";
 import * as React from "react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Slot } from "@radix-ui/react-slot";
@@ -27,6 +29,12 @@ import {
 } from "./menu-item-hover.js";
 import { LIST_HOVER_TRANSITION } from "./motion.js";
 import { Icon } from "../../components/ui/icon.js";
+const controlI18n = createSharedTranslator("shared-ui-dropdown-menu", {
+  en: {
+    menu: "Menu",
+  },
+  ...localeCatalogs,
+});
 
 const MENU_ITEM_NEUTRAL_STATE_CLASS =
   "focus:bg-state-hover focus:text-foreground data-[last-hovered]:bg-state-hover data-[last-hovered]:text-foreground";
@@ -166,6 +174,7 @@ const DropdownMenuContent = React.forwardRef<
     },
     ref,
   ) => {
+    const { t: uiText } = controlI18n.useTranslate();
     const { isCompactViewport, open, onOpenChange } = useResponsiveMenu();
     const scopeProps = usePortalScopeProps();
 
@@ -175,7 +184,7 @@ const DropdownMenuContent = React.forwardRef<
         <ResponsiveDrawerShell
           open={open}
           onOpenChange={onOpenChange}
-          srLabel={mobileTitle ?? "Menu"}
+          srLabel={mobileTitle ?? uiText("menu")}
           onEscapeKeyDown={props.onEscapeKeyDown}
           onPointerDownOutside={props.onPointerDownOutside}
           onInteractOutside={props.onInteractOutside}

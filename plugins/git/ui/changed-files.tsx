@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import {
   experimental_InfoList as InfoList,
   experimental_useAppPanel as useAppPanel,
@@ -37,14 +38,26 @@ export const FILE_STATUS_GLYPHS: Record<
   WorkspaceFileStatusKind,
   FileStatusGlyph
 > = {
-  M: { icon: "DiffModified", label: "Modified", className: "text-subtle-foreground" },
+  M: {
+    icon: "DiffModified",
+    label: "Modified",
+    className: "text-subtle-foreground",
+  },
   A: { icon: "DiffAdded", label: "Added", className: "text-diff-added" },
   "??": { icon: "DiffAdded", label: "Added", className: "text-diff-added" },
   D: { icon: "DiffRemoved", label: "Deleted", className: "text-diff-removed" },
-  R: { icon: "DiffRenamed", label: "Renamed", className: "text-subtle-foreground" },
+  R: {
+    icon: "DiffRenamed",
+    label: "Renamed",
+    className: "text-subtle-foreground",
+  },
   C: { icon: "Copy", label: "Copied", className: "text-subtle-foreground" },
   U: { icon: "DiffConflict", label: "Conflict", className: "text-destructive" },
-  "?": { icon: "CircleQuestion", label: "Unknown", className: "text-subtle-foreground" },
+  "?": {
+    icon: "CircleQuestion",
+    label: "Unknown",
+    className: "text-subtle-foreground",
+  },
 };
 
 function fileName(path: string): string {
@@ -61,10 +74,11 @@ export function selectChangedFilesSection(
   workspaceStatus: WorkspaceStatus | undefined,
   kind: "uncommitted" | "committed",
 ): WorkspaceChangedFilesSection<WorkspaceFileStatus> | undefined {
-  return selectWorkspaceChangedFilesSections(workspaceStatus).find((candidate) =>
-    kind === "committed"
-      ? candidate.kind === "committed"
-      : candidate.kind !== "committed",
+  return selectWorkspaceChangedFilesSections(workspaceStatus).find(
+    (candidate) =>
+      kind === "committed"
+        ? candidate.kind === "committed"
+        : candidate.kind !== "committed",
   );
 }
 
@@ -87,7 +101,9 @@ export function resolveChangedFileOpen({
 }
 
 export interface ChangedFileActions {
-  onChangedFileClick(selection: WorkspaceChangedFileSelection<WorkspaceFileStatus>): void;
+  onChangedFileClick(
+    selection: WorkspaceChangedFileSelection<WorkspaceFileStatus>,
+  ): void;
   onOpenChangedFile(path: string): void;
   onCommitClick(sha: string): void;
 }
@@ -101,7 +117,9 @@ export function useChangedFileActions(
   const gitRepos = useGitRepos(environmentId);
   const repos = useMemo(() => gitRepos ?? [], [gitRepos]);
   const openDiff = useCallback(
-    (target: { kind: "file"; path: string } | { kind: "commit"; sha: string }) =>
+    (
+      target: { kind: "file"; path: string } | { kind: "commit"; sha: string },
+    ) =>
       panel.openTab({
         tab: {
           id: GIT_DIFF_TAB_ID,
@@ -184,6 +202,8 @@ function ChangedFileRow({
   section: WorkspaceChangedFilesSection<WorkspaceFileStatus>;
   actions: ChangedFileActions;
 }) {
+  const translateAction = actionI18n.useT();
+
   const glyph = FILE_STATUS_GLYPHS[file.status];
   const lineStats =
     file.insertions !== null &&
@@ -212,7 +232,7 @@ function ChangedFileRow({
           ? [
               {
                 icon: "ExternalLink",
-                label: "Open file in tab",
+                label: translateAction("tab"),
                 onSelect: () => actions.onOpenChangedFile(file.path),
               },
             ]

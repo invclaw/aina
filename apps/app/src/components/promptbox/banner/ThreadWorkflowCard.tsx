@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useId } from "react";
 import { isSettledWorkflowAgentState } from "@bb/domain";
 import type { TimelineWorkflowWorkRow } from "@bb/server-contract";
@@ -18,7 +19,10 @@ import {
 } from "@bb/shared-ui/prompt-stack-disclosure";
 import { WorkflowPhaseStrip } from "@bb/shared-ui/workflow-progress";
 
-function agentProgressLabel(workflow: TimelineWorkflowWorkRow): string | null {
+function agentProgressLabel(
+  workflow: TimelineWorkflowWorkRow,
+  translateComposerActions: typeof composerActionsI18n.t,
+): string | null {
   const agents = workflow.workflow?.agents ?? [];
   if (agents.length === 0) {
     return null;
@@ -26,7 +30,10 @@ function agentProgressLabel(workflow: TimelineWorkflowWorkRow): string | null {
   const settled = agents.filter((agent) =>
     isSettledWorkflowAgentState(agent.state),
   ).length;
-  return `${settled}/${agents.length} agents`;
+  return translateComposerActions("progress", {
+    done: settled,
+    total: agents.length,
+  });
 }
 
 interface ThreadWorkflowCardProps {
@@ -40,8 +47,10 @@ export function ThreadWorkflowSummary({
 }: {
   workflow: TimelineWorkflowWorkRow;
 }) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const name = workflow.workflowName ?? workflow.description;
-  const progress = agentProgressLabel(workflow);
+  const progress = agentProgressLabel(workflow, translateComposerActions);
   return (
     <>
       <ActivityRowIcon
@@ -81,6 +90,8 @@ export function ThreadWorkflowCard({
   isExpanded,
   onToggle,
 }: ThreadWorkflowCardProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const bodyId = useId();
   const toggleId = useId();
   const { triggerRef, collapseRef, onTriggerClick, onCollapseClick } =
@@ -91,7 +102,7 @@ export function ThreadWorkflowCard({
   const name = workflow.workflowName ?? workflow.description;
   return (
     <PromptStackCard
-      ariaLabel="Workflow"
+      ariaLabel={translateComposerActions("workflow")}
       className="overflow-hidden"
       style={{ minHeight: PROMPT_STACK_CARD_ROW_HEIGHT }}
     >
@@ -116,7 +127,7 @@ export function ThreadWorkflowCard({
         labelledBy={toggleId}
         isExpanded={isExpanded}
         collapsedBorder="none"
-        collapseLabel={`Collapse workflow ${name}`}
+        collapseLabel={translateComposerActions("collapseWorkflow", { name })}
         collapseRef={collapseRef}
         onCollapse={onCollapseClick}
       >

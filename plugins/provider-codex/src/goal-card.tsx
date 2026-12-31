@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import {
   experimental_CollapsibleStackCard as CollapsibleStackCard,
   experimental_useThreadExtensionState,
@@ -41,6 +42,8 @@ function formatTokenUsage(goal: CodexGoal): string {
 }
 
 function GoalCard({ threadId }: { threadId: string }) {
+  const translateAction = actionI18n.useT();
+
   const sdk = useSdk();
   const state = codexGoalStateSchema.safeParse(
     experimental_useThreadExtensionState(threadId, "goal"),
@@ -58,7 +61,7 @@ function GoalCard({ threadId }: { threadId: string }) {
       isActive={isActive}
       dismiss={{
         label: isActive ? "Clear active Goal" : "Clear Goal",
-        failureMessage: "Failed to clear Goal.",
+        failureMessage: translateAction("goal"),
         onDismiss: async () => {
           await sdk.threads.clearGoal({ threadId });
         },

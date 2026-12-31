@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useState } from "react";
 import { Icon } from "@bb/shared-ui/icon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@bb/shared-ui/tooltip";
@@ -44,12 +45,15 @@ const GIT_STATUS_REFUSAL_CODES: ReadonlySet<string> = new Set([
   "invalid",
 ]);
 
-export function gitStatusErrorMessage(error: Error | null): string | null {
+export function gitStatusErrorMessage(
+  error: Error | null,
+  t = actionI18n.t,
+): string | null {
   if (error === null) return null;
   return error instanceof experimental_PluginRpcCallError &&
     GIT_STATUS_REFUSAL_CODES.has(error.code)
     ? error.message
-    : "Git status unavailable.";
+    : t("status");
 }
 
 interface GetGitStatusDisplayOptions {

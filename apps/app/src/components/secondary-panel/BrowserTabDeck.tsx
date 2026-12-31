@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useEffect, useMemo, useState } from "react";
 import type { BbDesktopBrowserTarget } from "@bb/desktop-contract";
 import { COARSE_POINTER_TEXT_SM_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
@@ -281,24 +282,24 @@ export function BrowserTabDeck({
 
 const BROWSER_TAB_ELSEWHERE_COPY = {
   "desktop-required": {
-    title: "Browser tabs need the desktop app",
-    body: "This tab is open in the bb desktop app.",
+    titleKey: "desktop",
+    bodyKey: "desktopBody",
   },
   "other-window": {
-    title: "This tab is open in another aina window",
-    body: "Switch to that window to keep browsing.",
+    titleKey: "window",
+    bodyKey: "windowBody",
   },
   "other-computer": {
-    title: "This tab is open on another computer",
-    body: "It was opened in aina on a different computer.",
+    titleKey: "computer",
+    bodyKey: "computerBody",
   },
   reconnecting: {
-    title: "Reconnecting to this tab",
-    body: "The tab opens again as soon as aina reconnects.",
+    titleKey: "reconnect",
+    bodyKey: "reconnectBody",
   },
   unreachable: {
-    title: "Can't reach this tab",
-    body: "aina couldn't reconnect. Try again in a moment.",
+    titleKey: "lost",
+    bodyKey: "lostBody",
   },
 } as const;
 
@@ -320,20 +321,24 @@ function BrowserTabElsewhere({
   reason: keyof typeof BROWSER_TAB_ELSEWHERE_COPY;
   onRetry: (() => void) | null;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const copy = BROWSER_TAB_ELSEWHERE_COPY[reason];
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-sidebar px-6 text-center">
       <span className="flex size-11 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground">
         <Icon name="Globe" className="size-6" aria-hidden />
       </span>
-      <div className="text-sm font-medium text-foreground">{copy.title}</div>
+      <div className="text-sm font-medium text-foreground">
+        {translatePanelActions(copy.titleKey)}
+      </div>
       <p
         className={cn(
           "max-w-xs text-muted-foreground",
           COARSE_POINTER_TEXT_SM_CLASS,
         )}
       >
-        {copy.body}
+        {translatePanelActions(copy.bodyKey)}
       </p>
       {url.length > 0 ? (
         <p
@@ -372,7 +377,7 @@ function BrowserTabElsewhere({
               size="sm"
               onClick={() => {
                 void copyToClipboardWithToast(url, {
-                  successMessage: "Link copied",
+                  successMessage: translatePanelActions("link"),
                 });
               }}
             >

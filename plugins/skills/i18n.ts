@@ -8,6 +8,12 @@ export { experimental_getLocale };
 
 export const skillsI18n = experimental_createPluginI18n({
   en: {
+    sharedDescription: "{plugin} plugin, read by {providers}",
+    provider: "{plugin} ({provider} plugin)",
+    includedA11y: "{name} is included with {plugin}",
+    officialA11y: "{name} is aina Official",
+    sharedA11y: "{name} is shared by {providers}",
+    importedA11y: "{name} is imported from {provider}",
     skills: "Skills",
     browseSkills: "Browse skills",
     mySkills: "My skills",

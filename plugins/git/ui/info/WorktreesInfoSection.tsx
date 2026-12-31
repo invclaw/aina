@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import { useState } from "react";
 import {
   experimental_InfoSection as InfoSection,
@@ -11,6 +12,7 @@ import {
   ThreadWorktrees,
   WorktreeState,
   machineStateOf,
+  worktreeStateText,
   useOpenWorktreeDiff,
   useWorktreeTallies,
   type Worktree,
@@ -48,6 +50,7 @@ export function groupWorktreesByMachine(
 }
 
 function MachineLine({ group }: { group: MachineGroup }) {
+  actionI18n.useLocale();
   const state = machineStateOf(group.worktrees);
   if (group.name === null) return null;
   return (
@@ -62,7 +65,7 @@ function MachineLine({ group }: { group: MachineGroup }) {
       />
       <span className="min-w-0 truncate font-medium">{group.name}</span>
       <span className="min-w-0 flex-1 truncate text-muted-foreground">
-        {state}
+        {state === null ? null : worktreeStateText(state)}
       </span>
       {state === "Paused" && group.hostId !== null ? (
         <ResumeMachineButton hostId={group.hostId} />

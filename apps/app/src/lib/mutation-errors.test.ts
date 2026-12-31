@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -70,7 +71,13 @@ function readLatestToastProps(): CapturedToastProps {
   if (!isValidElement<CapturedToastProps>(element)) {
     throw new Error("Expected app toast content element.");
   }
-  return element.props;
+  return {
+    ...element.props,
+    title: renderToStaticMarkup(element.props.title),
+    ...(element.props.description === undefined
+      ? {}
+      : { description: renderToStaticMarkup(element.props.description) }),
+  };
 }
 
 beforeAll(() => {

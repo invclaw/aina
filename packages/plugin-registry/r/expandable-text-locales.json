@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "expandable-text-locales",
+  "type": "registry:ui",
+  "title": "expandable-text-locales",
+  "description": "BB ui \"expandable-text-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/expandable-text-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": {\n    more: \"显示更多\",\n  },\n  \"zh-TW\": {\n    more: \"顯示更多\",\n  },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/expandable-text-locales.ts"
+    }
+  ]
+}

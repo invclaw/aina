@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { Icon } from "@/components/ui/icon";
@@ -159,7 +160,7 @@ function replyInSideChat(
     return null;
   }
   return {
-    label: "Reply in side chat",
+    label: actionI18n.t("reply"),
     run: () =>
       openSideChat({
         sourceThreadId: input.message.threadId,
@@ -263,6 +264,8 @@ function ReplyingTo({ anchorText }: { anchorText: string }) {
 }
 
 function SideChatPanel({ params }: ExperimentalThreadActionTabProps) {
+  const translateAction = actionI18n.useT();
+
   const sdk = useSdk();
   const parsed = parsePanelParams(params);
   const sideChatThreadId = parsed?.threadId ?? null;
@@ -307,7 +310,7 @@ function SideChatPanel({ params }: ExperimentalThreadActionTabProps) {
       icon: "ArrowTurnBackward",
       experimental_item: ({ message }) =>
         message.role === "assistant"
-          ? { label: "Send to main thread", run: () => sendToMain(message) }
+          ? { label: translateAction("send"), run: () => sendToMain(message) }
           : null,
     },
   ];

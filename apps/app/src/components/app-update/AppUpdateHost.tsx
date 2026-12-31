@@ -1,3 +1,4 @@
+import { updateActionsI18n } from "@/lib/i18n/update-actions";
 import { navigatePage } from "@/lib/page-start";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SystemAppUpdateResult } from "@bb/server-contract";
@@ -68,6 +69,8 @@ export function AppUpdateHost({
   onRevisionChanged?: () => void;
   restartPatienceMs?: number;
 } = {}) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   const status = useAppUpdateStatus();
   const acknowledge = useAcknowledgeAppUpdate();
   const announcedResultIds = useRef(new Set<string>());
@@ -111,12 +114,12 @@ export function AppUpdateHost({
         ? {}
         : { description: presentation.description }),
       action: {
-        label: "Details",
+        label: translateUpdateActions("details"),
         onClick: () => openAppUpdateResultDetails(pendingResult),
       },
       duration: FAILURE_TOAST_DURATION_MS,
     });
-  }, [acknowledgeResult, pendingResult]);
+  }, [acknowledgeResult, pendingResult, translateUpdateActions]);
 
   return (
     <>
@@ -140,7 +143,7 @@ export function AppUpdateHost({
                 appToast.error("Couldn't dismiss the update result", {
                   description: getMutationErrorMessage({
                     error,
-                    fallbackMessage: "Try again.",
+                    fallbackMessage: translateUpdateActions("again"),
                   }),
                 });
               },

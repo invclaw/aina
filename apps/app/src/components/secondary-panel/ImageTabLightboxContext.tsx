@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import {
   createContext,
   useCallback,
@@ -60,6 +61,8 @@ export function ImageTabLightboxProvider({
   children,
   tabs,
 }: ImageTabLightboxProviderProps) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const [image, setImage] = useState<ImageTabLightboxImage | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [imagesByTabId, setImagesByTabId] = useState<
@@ -118,7 +121,7 @@ export function ImageTabLightboxProvider({
     <ImageTabLightboxContext.Provider value={value}>
       {children}
       <ImageLightbox
-        imageAlt={image?.alt ?? "Image preview"}
+        imageAlt={image?.alt ?? translatePanelActions("preview")}
         imageSrc={isOpen ? (image?.src ?? null) : null}
         isOpen={isOpen}
         title={image?.alt ?? "Image preview"}

@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { nanoid } from "nanoid";
 import {
@@ -58,7 +59,10 @@ interface UseDraftAttachmentUploadsResult {
 function uploadRejectionReason(error: unknown): string | null {
   return error instanceof BbHttpError ||
     error instanceof PromptAttachmentSizeError
-    ? getMutationErrorMessage({ error, fallbackMessage: "Request failed" })
+    ? getMutationErrorMessage({
+        error,
+        fallbackMessage: threadActionsI18n.t("request"),
+      })
     : null;
 }
 
@@ -68,8 +72,8 @@ function attachFailureMessage(
 ): string {
   const names = failedFiles.join(", ");
   return reason === null
-    ? `Failed to attach: ${names}`
-    : `Failed to attach ${names}: ${reason}`;
+    ? threadActionsI18n.t("attach", { names })
+    : threadActionsI18n.t("attachReason", { names, reason });
 }
 
 export async function uploadDraftAttachments({

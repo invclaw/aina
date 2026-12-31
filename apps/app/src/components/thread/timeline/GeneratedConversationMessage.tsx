@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import {
   memo,
   useCallback,
@@ -321,15 +322,16 @@ export function generatedConversationTitle({
 
 function generatedConversationEmptyText(
   sourceKind: GeneratedConversationSourceKind,
+  translateThreadActions: typeof threadActionsI18n.t,
 ): string {
   switch (sourceKind) {
     case "agent":
     case "agent-recipient":
-      return "Sent an agent message";
+      return translateThreadActions("agent");
     case "automation":
-      return "Ran an automation";
+      return translateThreadActions("automation");
     case "system":
-      return "Sent an aina system message";
+      return translateThreadActions("system");
   }
 }
 
@@ -530,6 +532,7 @@ export const GeneratedConversationMessage = memo(
   }: GeneratedConversationMessageProps) {
     const trimStartLength = text.length - text.trimStart().length;
     const messageText = text.trim();
+    const { t: translateThreadActions } = threadActionsI18n.useTranslate();
     const messageMentions = useMemo(
       () =>
         shiftMentionsToTextRange({
@@ -691,7 +694,10 @@ export const GeneratedConversationMessage = memo(
               />
             ) : (
               <p className="text-muted-foreground">
-                {generatedConversationEmptyText(sourceKind)}
+                {generatedConversationEmptyText(
+                  sourceKind,
+                  translateThreadActions,
+                )}
               </p>
             )}
             <ConversationAttachments
@@ -710,6 +716,7 @@ export const GeneratedConversationMessage = memo(
         </div>
       ),
       [
+        translateThreadActions,
         attachmentItems.filePaths,
         attachmentItems.fileDetails,
         attachmentItems.imageItems,

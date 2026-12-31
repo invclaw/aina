@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { useState } from "react";
 import {
   Dialog,
@@ -59,6 +60,8 @@ export function ProviderCliInstallLogDialog({
 export function ProviderCliInstallLogDialogContent({
   state,
 }: ProviderCliInstallLogDialogContentProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   return (
     <>
       <DialogHeader>
@@ -70,7 +73,9 @@ export function ProviderCliInstallLogDialogContent({
         <CopyButton
           text={state.log}
           label="Copy setup log"
-          successMessage={`${state.displayName} setup log copied`}
+          successMessage={translateMachineActions("log", {
+            name: state.displayName,
+          })}
           className="absolute right-2 top-2 z-10 opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100"
           iconClassName="size-3"
         />

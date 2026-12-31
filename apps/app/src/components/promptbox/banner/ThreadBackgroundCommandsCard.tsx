@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   isBackgroundAgentTaskType,
@@ -54,28 +55,25 @@ interface BackgroundActivityDisplay {
 
 const BACKGROUND_ACTIVITY_DISPLAY: Record<
   BackgroundActivityKind,
-  BackgroundActivityDisplay & { groupLabel: string; noun: string }
+  BackgroundActivityDisplay & { groupKey: "agents" | "commands" | "scripts" }
 > = {
   agent: {
     icon: "UserRoundPlus",
     label: "Background agent",
     runningPrefix: "Running background agent:",
-    groupLabel: "Background agents",
-    noun: "background agent",
+    groupKey: "agents",
   },
   command: {
     icon: "Terminal",
     label: "Background command",
     runningPrefix: "Running background command:",
-    groupLabel: "Background commands",
-    noun: "background command",
+    groupKey: "commands",
   },
   script: {
     icon: "Code",
     label: "Background script",
     runningPrefix: "Running background script:",
-    groupLabel: "Background scripts",
-    noun: "background script",
+    groupKey: "scripts",
   },
 };
 
@@ -104,14 +102,17 @@ function sharedBackgroundActivityKind(
 
 function backgroundActivityGroupLabel(
   rows: readonly TimelineWorkflowWorkRow[],
+  translateComposerActions: typeof composerActionsI18n.t,
 ): string {
   const kind = sharedBackgroundActivityKind(rows);
   return kind === null
-    ? "Background activity"
-    : BACKGROUND_ACTIVITY_DISPLAY[kind].groupLabel;
+    ? translateComposerActions("activity")
+    : translateComposerActions(BACKGROUND_ACTIVITY_DISPLAY[kind].groupKey);
 }
 
 function BackgroundScriptDetails({ row }: { row: TimelineWorkflowWorkRow }) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const script = row.script;
   const outputRef = useRef<HTMLPreElement>(null);
   const output = script?.outputTail ?? null;
@@ -156,7 +157,9 @@ function BackgroundScriptDetails({ row }: { row: TimelineWorkflowWorkRow }) {
         <pre
           ref={outputRef}
           className="max-h-24 min-w-0 overflow-auto whitespace-pre-wrap break-all rounded-sm bg-muted/40 px-2 py-1 font-mono text-2xs leading-snug text-muted-foreground"
-          aria-label={`Output of ${row.description}`}
+          aria-label={translateComposerActions("output", {
+            description: row.description,
+          })}
         >
           {output}
         </pre>
@@ -174,22 +177,43 @@ function backgroundActivityModel(row: TimelineWorkflowWorkRow): string | null {
 
 function backgroundActivityAriaLabel(
   row: TimelineWorkflowWorkRow,
-  label = backgroundActivityDisplay(row).label,
+  translateComposerActions: typeof composerActionsI18n.t,
 ): string {
   const model = backgroundActivityModel(row);
+  const kind = backgroundActivityKind(row);
+  const label = translateComposerActions(
+    kind === "agent"
+      ? "backgroundAgent"
+      : kind === "command"
+        ? "backgroundCommand"
+        : "backgroundScript",
+  );
   return model
-    ? `${label}: ${row.description} · Model ${model}`
-    : `${label}: ${row.description}`;
+    ? translateComposerActions("model", {
+        label,
+        description: row.description,
+        model,
+      })
+    : translateComposerActions("activityDescription", {
+        label,
+        description: row.description,
+      });
 }
 
 function compactBackgroundActivityLabel(
   rows: readonly TimelineWorkflowWorkRow[],
+  translateComposerActions: typeof composerActionsI18n.t,
 ): string {
   const kind = sharedBackgroundActivityKind(rows);
   if (kind === null) {
-    return `Running ${rows.length} background activities`;
+    return translateComposerActions("running", { count: rows.length });
   }
-  return `Running ${rows.length} ${BACKGROUND_ACTIVITY_DISPLAY[kind].noun}${rows.length === 1 ? "" : "s"}`;
+  return translateComposerActions(
+    `${kind}${rows.length === 1 ? "One" : "Many"}`,
+    {
+      count: rows.length,
+    },
+  );
 }
 
 function BackgroundActivitySummary({ row }: { row: TimelineWorkflowWorkRow }) {
@@ -308,6 +332,8 @@ function BackgroundCommandsCard({
   onToggle,
   onStop,
 }: ThreadBackgroundCommandsCardProps & { newest: TimelineWorkflowWorkRow }) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const isCompactViewport = useIsCompactViewport();
   const cardRef = useRef<HTMLElement>(null);
   const [isCompactCard, setIsCompactCard] = useState<boolean | null>(null);
@@ -331,10 +357,16 @@ function BackgroundCommandsCard({
     (row) => backgroundActivityKind(row) === "script",
   );
   const canExpand = commands.length > 1 || isCompact || hasScript;
-  const summaryLabel = compactBackgroundActivityLabel(commands);
+  const summaryLabel = compactBackgroundActivityLabel(
+    commands,
+    translateComposerActions,
+  );
   const showNewestInSummary = !isCompact && !isExpanded;
   const newestDisplay = backgroundActivityDisplay(newest);
-  const groupLabel = backgroundActivityGroupLabel(commands);
+  const groupLabel = backgroundActivityGroupLabel(
+    commands,
+    translateComposerActions,
+  );
   const showNewestTrailing = showNewestInSummary && commands.length === 1;
 
   return (
@@ -413,7 +445,10 @@ function BackgroundCommandsCard({
         {canExpand ? null : (
           <div
             className="flex min-h-8 w-full min-w-0 cursor-default items-center gap-1.5 rounded-none px-3 py-1.5 text-xs text-foreground"
-            aria-label={backgroundActivityAriaLabel(newest)}
+            aria-label={backgroundActivityAriaLabel(
+              newest,
+              translateComposerActions,
+            )}
           >
             <ActivityRowIcon
               state="active"
@@ -431,7 +466,9 @@ function BackgroundCommandsCard({
           labelledBy={TOGGLE_ID}
           isExpanded={isExpanded}
           collapsedBorder="none"
-          collapseLabel={`Collapse ${groupLabel.toLowerCase()}`}
+          collapseLabel={translateComposerActions("collapse", {
+            title: groupLabel.toLowerCase(),
+          })}
           collapseRef={collapseRef}
           onCollapse={onCollapseClick}
         >

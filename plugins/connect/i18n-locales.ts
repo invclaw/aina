@@ -1,5 +1,23 @@
 export const localeCatalogs = {
   "zh-CN": {
+    newCode: "获取新配对码",
+    dashboardLink: "打开控制台",
+    automaticRetry: "将自动重试",
+    retryIn: "{seconds} 秒后重试",
+    retryingNow: "正在重试…",
+    accountOff: "bb 账号插件已关闭。请在“插件”中启用后重试。",
+    tooMany: "当前网络的登录尝试次数过多。请稍等一分钟再试。",
+    startFailure: "getbb.app 目前无法启动登录流程。请稍等一分钟再试。",
+    connection: "无法连接 getbb.app 以开始登录。请检查网络连接后重试。",
+    port: "端口号必须是 1 到 65535 之间的整数",
+    signedIn: "关闭后，此 aina 实例仍会保持登录你的 bb 账号。",
+    showDetails: "显示详情",
+    remote: "远程设备暂时无法连接此 aina 实例。本地访问不受影响。",
+    payload: "状态数据格式异常。",
+    limit:
+      "你的 {host} 账号已达到设备数量上限。请在控制台中撤销不再使用的设备授权，然后配对此手机。",
+    signedOut: "此 aina 实例已退出你的 bb 账号，无法配对手机。",
+    pairingFailure: "无法连接 getbb.app 获取配对码。aina 将继续尝试。",
     pairingCode: "配对码",
     pair: "配对",
     setupGuideDescription:
@@ -33,6 +51,24 @@ export const localeCatalogs = {
     loadFailed: "无法加载 bb connect：{error}",
   },
   "zh-TW": {
+    newCode: "取得新的配對碼",
+    dashboardLink: "開啟控制台",
+    automaticRetry: "將自動重試",
+    retryIn: "{seconds} 秒後再試一次",
+    retryingNow: "正在重試…",
+    accountOff: "bb 帳號外掛已關閉。請在「外掛」中啟用後再試一次。",
+    tooMany: "此網路的登入嘗試次數過多。請稍等一分鐘再試。",
+    startFailure: "getbb.app 目前無法啟動登入流程。請稍等一分鐘再試。",
+    connection: "無法連線至 getbb.app 以開始登入。請檢查網路連線後再試一次。",
+    port: "連接埠號碼必須是 1 到 65535 之間的整數",
+    signedIn: "關閉後，你的 bb 帳號仍會在此 aina 伺服器上保持登入。",
+    showDetails: "顯示詳細資料",
+    remote: "遠端裝置暫時無法連上此 aina 伺服器。本機存取不受影響。",
+    payload: "狀態資料格式異常。",
+    limit:
+      "你的 {host} 帳號已達到裝置數量上限。請在控制台撤銷不再使用的裝置授權，然後配對此手機。",
+    signedOut: "此 aina 伺服器已登出你的 bb 帳號，無法配對手機。",
+    pairingFailure: "無法連線至 getbb.app 取得配對碼。aina 將繼續嘗試。",
     pairingCode: "配對碼",
     pair: "配對",
     setupGuideDescription:

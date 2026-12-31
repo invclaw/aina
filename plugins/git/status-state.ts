@@ -1,3 +1,4 @@
+import { actionI18n } from "./ui/action-i18n.js";
 import { useCallback, useEffect, useMemo } from "react";
 import { gitStatusErrorMessage } from "./ui/git-status-display.js";
 import type { GitStatusRow, WorkspaceStatus } from "./contract.js";
@@ -39,10 +40,11 @@ function rememberWorkspace(
 function resultErrorMessage(
   result: GitStatusRow | undefined,
   queryError: Error | null,
+  t = actionI18n.t,
 ): string | null {
   return result?.outcome === "failed"
     ? result.message
-    : gitStatusErrorMessage(queryError);
+    : gitStatusErrorMessage(queryError, t);
 }
 
 function resolveWorkspace(
@@ -75,7 +77,8 @@ export function createGitStatusHook(useStatusQuery: GitStatusKeyedQuery) {
       if (environmentId === null || result === undefined) return;
       rememberWorkspace(lastAvailable, environmentId, result);
     }, [environmentId, result]);
-    const errorMessage = resultErrorMessage(result, query.error);
+    const t = actionI18n.useT();
+    const errorMessage = resultErrorMessage(result, query.error, t);
     const workspace =
       environmentId === null
         ? undefined

@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useId, useState } from "react";
 import type { ExperimentalCollapsibleStackCardProps } from "@get-bb/plugin-sdk";
 import { pluginIconName } from "@/components/plugin/PluginIcon";
@@ -12,13 +13,15 @@ export function CollapsibleStackCard({
   dismiss,
   children,
 }: ExperimentalCollapsibleStackCardProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const id = useId();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isDismissPending, setIsDismissPending] = useState(false);
   return (
     <CollapsibleActiveStackCard
       cardAriaLabel={label}
-      controlsAriaLabel={`${label} controls`}
+      controlsAriaLabel={translateComposerActions("controls", { label })}
       toggleId={`${id}-toggle`}
       bodyId={`${id}-body`}
       toggleAriaLabel={label}

@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useEffect, useRef, useState } from "react";
 import {
   definePluginApp,
@@ -84,12 +85,16 @@ function NotificationDelivery() {
 }
 
 function NotificationSettings() {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof pushNotificationsRpcContract>();
   const { values } = useSettings();
   const channel = clientChannel();
   const [permission, setPermission] = useState(notificationPermission);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | { channel: string } | null>(
+    null,
+  );
   useEffect(() => {
     const refresh = () => setPermission(notificationPermission());
     window.addEventListener("focus", refresh);
@@ -128,9 +133,7 @@ function NotificationSettings() {
     setMessage(null);
     try {
       await rpc.call("notifications.test", { channel });
-      setMessage(
-        `Test sent to connected ${channel} clients with notification permission.`,
-      );
+      setMessage({ channel });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
     } finally {
@@ -173,7 +176,9 @@ function NotificationSettings() {
       ) : null}
       {message ? (
         <p role="status" className="text-muted-foreground">
-          {message}
+          {typeof message === "string"
+            ? message
+            : translateAction("test", { channel: message.channel })}
         </p>
       ) : null}
       <p className="text-xs text-muted-foreground">

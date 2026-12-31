@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { atom, useAtomValue, useStore } from "jotai";
@@ -64,6 +65,8 @@ export function useTerminalStart(terminalId: string): TerminalStart | null {
 }
 
 export function usePendingTerminals(): PendingTerminals {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const queryClient = useQueryClient();
   const store = useStore();
   const { mutateAsync: closeTerminal } = useCloseTerminal();
@@ -101,7 +104,7 @@ export function usePendingTerminals(): PendingTerminals {
           setStart(terminalId, {
             error: getMutationErrorMessage({
               error,
-              fallbackMessage: "Failed to start terminal.",
+              fallbackMessage: translateThreadActions("start"),
               lifecycleOperation: "open_terminal",
             }),
             request: { ...request, target },
@@ -119,7 +122,7 @@ export function usePendingTerminals(): PendingTerminals {
       applyTerminalSessionUpsert({ queryClient, session });
       setStart(terminalId, null);
     },
-    [closeTerminal, queryClient, setStart, store],
+    [translateThreadActions, closeTerminal, queryClient, setStart, store],
   );
 
   const start = useCallback(

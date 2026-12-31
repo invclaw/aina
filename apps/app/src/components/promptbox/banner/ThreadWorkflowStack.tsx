@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useId } from "react";
 import { cn } from "@bb/shared-ui/lib/utils";
 import type { TimelineWorkflowWorkRow } from "@bb/server-contract";
@@ -33,6 +34,8 @@ export function ThreadWorkflowStack({
   expandedWorkflowIds,
   onToggleWorkflow,
 }: ThreadWorkflowStackProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const listId = useId();
   const { triggerRef, collapseRef, onTriggerClick, onCollapseClick } =
     useDisclosureFocusHandoff(isStackExpanded, onToggleStack);
@@ -46,7 +49,7 @@ export function ThreadWorkflowStack({
     return (
       <PromptStackPeekLayers hiddenCount={running.length - 1}>
         <PromptStackCard
-          ariaLabel="Workflows"
+          ariaLabel={translateComposerActions("workflows")}
           className="overflow-hidden"
           style={{ minHeight: PROMPT_STACK_CARD_ROW_HEIGHT }}
         >

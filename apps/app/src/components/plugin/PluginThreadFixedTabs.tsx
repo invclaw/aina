@@ -1,3 +1,4 @@
+import { CORE_PLUGIN_ID } from "@bb/domain";
 import { hasThreadId } from "@/lib/thread-id";
 import { useFixedPanelTabsStateSnapshot } from "@/lib/fixed-panel-tabs";
 import { useThreadTabs } from "@/hooks/queries/thread-tabs-query";
@@ -23,6 +24,7 @@ const fixedTabsI18n = createAppI18n(
   {
     en: {
       info: "Info",
+      threadInfo: "Thread info",
       diff: "Diff",
       changes: "Changes",
       showPanel: "Show {panel} panel",
@@ -60,7 +62,10 @@ export function createThreadFixedTabDescriptor(
 ) {
   const rawTooltip = entry.slot.tooltip ?? entry.slot.title;
   const label = localizeFixedTabText(entry.slot.title, locale);
-  const tooltip = localizeFixedTabText(rawTooltip, locale);
+  const tooltip =
+    entry.slot.pluginId === CORE_PLUGIN_ID && entry.slot.id === "info"
+      ? fixedTabsI18n.translate(locale, "threadInfo")
+      : localizeFixedTabText(rawTooltip, locale);
   const ariaLabel =
     locale === "en"
       ? `Show ${rawTooltip.toLowerCase()} panel`

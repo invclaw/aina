@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import type { ExperimentalFileOpenOptions } from "@get-bb/plugin-sdk";
 import {
   ContextMenuItem,
@@ -22,6 +23,8 @@ export function ExperimentalFileLinkMenu({
 }: {
   intent: ExperimentalFileOpenOptions;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const navigation = useAppNavigationHost();
   const localTargets = useLiveFileOpenTargets(intent.target);
   const absolutePath =
@@ -104,8 +107,8 @@ export function ExperimentalFileLinkMenu({
       <ContextMenuItem
         onSelect={() => {
           void copyToClipboardWithToast(absolutePath ?? intent.target.path, {
-            successMessage: "File path copied",
-            errorMessage: "Failed to copy file path",
+            successMessage: translatePanelActions("path"),
+            errorMessage: translatePanelActions("pathError"),
           });
         }}
       >
@@ -114,8 +117,8 @@ export function ExperimentalFileLinkMenu({
       <ContextMenuItem
         onSelect={() => {
           void copyToClipboardWithToast(getFileBasename(intent.target.path), {
-            successMessage: "File name copied",
-            errorMessage: "Failed to copy file name",
+            successMessage: translatePanelActions("name"),
+            errorMessage: translatePanelActions("nameError"),
           });
         }}
       >

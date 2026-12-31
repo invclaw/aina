@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import { useEffect, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { Button } from "@/components/ui/button";
@@ -17,9 +18,15 @@ interface Actions {
 }
 
 export function ImportTab(actions: Actions) {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof rpcContract>();
   const [machines, setMachines] = useState<ImportMachines | null>(null);
-  const [error, setError] = useState("");
+  const [errorState, setError] = useState<string | { key: "machines" }>("");
+  const error =
+    errorState && typeof errorState === "object"
+      ? translateAction(errorState.key)
+      : errorState;
   const [hostId, setHostId] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
@@ -32,7 +39,7 @@ export function ImportTab(actions: Actions) {
         }
       })
       .catch(() => {
-        if (active) setError("Could not list the machines.");
+        if (active) setError({ key: "machines" });
       });
     return () => {
       active = false;
@@ -81,6 +88,8 @@ function MachineScan({
   busy,
   setBusy,
 }: Actions & { hostId: string }) {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof rpcContract>();
   const [path, setPath] = useState("");
   const [query, setQuery] = useState<{ projectPath: string | null }>({
@@ -88,7 +97,13 @@ function MachineScan({
   });
   const [scan, setScan] = useState<ImportScan | null>(null);
   const [keys, setKeys] = useState<string[]>([]);
-  const [error, setError] = useState("");
+  const [errorState, setError] = useState<string | { key: "scan" | "import" }>(
+    "",
+  );
+  const error =
+    errorState && typeof errorState === "object"
+      ? translateAction(errorState.key)
+      : errorState;
   useEffect(() => {
     let active = true;
     void rpc
@@ -104,10 +119,7 @@ function MachineScan({
         );
       })
       .catch((e: unknown) => {
-        if (active)
-          setError(
-            e instanceof Error ? e.message : "Could not scan this machine.",
-          );
+        if (active) setError(e instanceof Error ? e.message : { key: "scan" });
       });
     return () => {
       active = false;
@@ -119,7 +131,7 @@ function MachineScan({
     try {
       onImported(await rpc.call("imports.apply", { hostId, ...query, keys }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Import failed.");
+      setError(e instanceof Error ? e.message : { key: "import" });
     } finally {
       setBusy(false);
     }

@@ -1,0 +1,32 @@
+import { experimental_createPluginI18n } from "@get-bb/plugin-sdk/app";
+import { localeCatalogs } from "./action-i18n-locales.js";
+export const actionI18n = experimental_createPluginI18n({
+  en: {
+    tab: "Open file in tab",
+    commit: "Commit",
+    changes: "Changes",
+    status: "Git status unavailable.",
+    diff: "Open diff",
+    copy: "Copy commit SHA",
+    copied: "Value copied",
+    copyError: "Failed to copy value",
+    files: "Changed files: {prefix}, {summary}",
+    collapse: "Collapse changed files",
+    empty: "No changed files detected.",
+    stateMachineRemoved: "Machine removed",
+    stateRemoved: "Removed",
+    stateFailed: "Failed",
+    stateSettingUp: "Setting up",
+    stateRemoving: "Removing",
+    stateCleanupFailed: "Cleanup failed",
+    stateOffline: "Offline",
+    statePaused: "Paused",
+    statePausing: "Pausing",
+    stateResuming: "Resuming",
+    paused: "Changed files: {prefix}, {summary}, {count} paused",
+    one: "{count} worktree",
+    many: "{count} worktrees",
+    pausedSuffix: " · {count} paused",
+  },
+  ...localeCatalogs,
+});

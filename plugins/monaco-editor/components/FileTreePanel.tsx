@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { observeSharedResize } from "@/lib/shared-resize-observer";
 import {
@@ -43,6 +44,8 @@ export function FileTreePanel({
   onOpenFile,
   onClose,
 }: FileTreePanelProps) {
+  const translateAction = actionI18n.useT();
+
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
@@ -94,7 +97,7 @@ export function FileTreePanel({
       y: event.clientY,
       items: [
         {
-          label: "Copy absolute path",
+          label: translateAction("absolute"),
           onSelect: () =>
             void copy(
               absoluteTreePath(root, node.path),
@@ -102,11 +105,11 @@ export function FileTreePanel({
             ),
         },
         {
-          label: "Copy relative path",
+          label: translateAction("relative"),
           onSelect: () => void copy(node.path, "Relative path copied"),
         },
         {
-          label: "Copy filename",
+          label: translateAction("filename"),
           onSelect: () => void copy(node.name, "Filename copied"),
         },
       ],

@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useCallback, useEffect, useState } from "react";
 
 export interface AudioInputDeviceOption {
@@ -21,35 +22,42 @@ function getMediaDevices(): MediaDevices | null {
   return navigator.mediaDevices;
 }
 
-function resolveAudioInputDeviceErrorMessage(error: unknown): string {
+function resolveAudioInputDeviceErrorMessage(
+  error: unknown,
+  translateComposerActions: typeof composerActionsI18n.t,
+): string {
   if (error instanceof DOMException) {
     switch (error.name) {
       case "NotAllowedError":
       case "SecurityError":
-        return "Microphone permission denied";
+        return translateComposerActions("denied");
       case "NotFoundError":
       case "DevicesNotFoundError":
-        return "No microphones found";
+        return translateComposerActions("missing");
       default:
-        return "Microphone devices unavailable";
+        return translateComposerActions("devices");
     }
   }
   if (error instanceof Error && error.message.trim().length > 0) {
     return error.message.trim();
   }
-  return "Microphone devices unavailable";
+  return translateComposerActions("devices");
 }
 
 function audioInputDeviceLabel(
   device: Pick<MediaDeviceInfo, "label">,
   index: number,
+  translateComposerActions: typeof composerActionsI18n.t,
 ): string {
   const label = device.label.trim();
-  return label.length > 0 ? label : `Microphone ${index + 1}`;
+  return label.length > 0
+    ? label
+    : translateComposerActions("microphone", { index: index + 1 });
 }
 
 export function audioInputDeviceOptions(
   devices: readonly Pick<MediaDeviceInfo, "deviceId" | "kind" | "label">[],
+  translateComposerActions = composerActionsI18n.t,
 ): AudioInputDeviceOption[] {
   const seenDeviceIds = new Set<string>();
   const options: AudioInputDeviceOption[] = [];
@@ -67,7 +75,11 @@ export function audioInputDeviceOptions(
     seenDeviceIds.add(device.deviceId);
     options.push({
       deviceId: device.deviceId,
-      label: audioInputDeviceLabel(device, options.length),
+      label: audioInputDeviceLabel(
+        device,
+        options.length,
+        translateComposerActions,
+      ),
     });
   }
 
@@ -79,8 +91,8 @@ function stopMediaStream(stream: MediaStream | null): void {
 }
 
 interface AudioInputDeviceStateSetters {
-  setDevices: (devices: AudioInputDeviceOption[]) => void;
-  setErrorMessage: (errorMessage: string | null) => void;
+  setDevices: (devices: MediaDeviceInfo[]) => void;
+  setErrorMessage: (errorMessage: { error: unknown } | null) => void;
   setHasDeviceAccess: (hasDeviceAccess: boolean) => void;
   setIsLoading: (isLoading: boolean) => void;
   setIsSupported: (isSupported: boolean) => void;
@@ -119,10 +131,10 @@ async function refreshAudioInputDevices(
     ) {
       setHasDeviceAccess(true);
     }
-    setDevices(audioInputDeviceOptions(availableDevices));
+    setDevices(availableDevices);
     setErrorMessage(null);
   } catch (error) {
-    setErrorMessage(resolveAudioInputDeviceErrorMessage(error));
+    setErrorMessage({ error });
   } finally {
     stopMediaStream(permissionStream);
     setIsLoading(false);
@@ -130,8 +142,11 @@ async function refreshAudioInputDevices(
 }
 
 export function useAudioInputDevices() {
-  const [devices, setDevices] = useState<AudioInputDeviceOption[]>([]);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [errorMessage, setErrorMessage] = useState<{ error: unknown } | null>(
+    null,
+  );
   const [hasDeviceAccess, setHasDeviceAccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isSupported, setIsSupported] = useState(
@@ -175,9 +190,15 @@ export function useAudioInputDevices() {
   }, [refresh]);
 
   return {
-    devices,
+    devices: audioInputDeviceOptions(devices, translateComposerActions),
     hasDeviceAccess,
-    errorMessage,
+    errorMessage:
+      errorMessage === null
+        ? null
+        : resolveAudioInputDeviceErrorMessage(
+            errorMessage.error,
+            translateComposerActions,
+          ),
     isLoading,
     isSupported,
     refresh,

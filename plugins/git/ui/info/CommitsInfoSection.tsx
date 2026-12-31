@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import {
   experimental_copyToClipboard,
   experimental_InfoList as InfoList,
@@ -32,6 +33,8 @@ export function CommitsSectionView({
   workspace: WorkspaceStatus | undefined;
   actions: ChangedFileActions;
 }) {
+  const translateAction = actionI18n.useT();
+
   const commits = selectWorkspaceAheadCommits(workspace);
   const committedFiles = selectChangedFilesSection(workspace, "committed");
   if (commits.length === 0 && committedFiles === undefined) return null;
@@ -55,12 +58,12 @@ export function CommitsSectionView({
               actions={[
                 {
                   icon: "ExternalLink",
-                  label: "Open diff",
+                  label: translateAction("diff"),
                   onSelect: () => actions.onCommitClick(commit.sha),
                 },
                 {
                   icon: "Copy",
-                  label: "Copy commit SHA",
+                  label: translateAction("copy"),
                   onSelect: () => copyCommitSha(commit.sha),
                 },
               ]}

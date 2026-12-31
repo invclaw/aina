@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   experimental_Icon as Icon,
@@ -26,6 +27,8 @@ export function SignInCard({
   submit,
   cancel,
 }: PluginPendingInteractionProps) {
+  const translateAction = actionI18n.useT();
+
   const parsed = useMemo(
     () => signInCardPayloadSchema.safeParse(interaction.payload),
     [interaction.payload],
@@ -145,8 +148,8 @@ export function SignInCard({
     phase === "starting" || phase === "finishing" || phase === "done";
   const title =
     payload.need === "more_access"
-      ? `${payload.name} needs more access`
-      : `Sign in to ${payload.name}`;
+      ? translateAction("access", { name: payload.name })
+      : translateAction("login", { name: payload.name });
 
   return (
     <div className="space-y-3 text-sm">

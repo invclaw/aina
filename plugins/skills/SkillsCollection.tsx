@@ -279,8 +279,14 @@ function includedPluginDescription(
   providerRoster: ProviderRoster,
 ): string {
   return isSharedSkill(skill)
-    ? `${providerPluginDisplayName(skill)} plugin, read by ${sharedProvidersLabel(skill, providerRoster)}`
-    : `${providerPluginDisplayName(skill)} (${providerLabel(soleProvider(skill), providerRoster)} plugin)`;
+    ? skillsI18n.t("sharedDescription", {
+        plugin: providerPluginDisplayName(skill),
+        providers: sharedProvidersLabel(skill, providerRoster),
+      })
+    : skillsI18n.t("provider", {
+        plugin: providerPluginDisplayName(skill),
+        provider: providerLabel(soleProvider(skill), providerRoster),
+      });
 }
 
 function IncludedPluginTooltip({
@@ -354,6 +360,8 @@ function SkillRow({
   onSelect: () => void;
   onPrefetch?: (skill: SkillSummary) => void;
 }) {
+  const translateAction = skillsI18n.useT();
+
   const { t } = skillsI18n.useI18n();
   const description = skillDescription(skill, providerRoster);
   const prefetchTimer = useRef<number | null>(null);
@@ -392,7 +400,10 @@ function SkillRow({
                   providerRoster={providerRoster}
                 />
               }
-              accessibleLabel={`${skill.name} is included with ${includedPluginDescription(skill, providerRoster)}`}
+              accessibleLabel={translateAction("includedA11y", {
+                name: skill.name,
+                plugin: includedPluginDescription(skill, providerRoster),
+              })}
             />
           ) : undefined
         }
@@ -740,6 +751,8 @@ export function SkillDetailDialogView({
   onDelete,
   onOpenInEditor,
 }: SkillDetailDialogViewProps) {
+  const translateAction = skillsI18n.useT();
+
   const { locale, t } = skillsI18n.useI18n();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const skillId = skill?.id;
@@ -809,7 +822,9 @@ export function SkillDetailDialogView({
           ? {
               label: t("bbOfficial"),
               tooltip: t("shipsWithBb"),
-              accessibleLabel: `${skill.name} is aina Official`,
+              accessibleLabel: translateAction("officialA11y", {
+                name: skill.name,
+              }),
             }
           : bundledPluginName !== null
             ? {
@@ -820,7 +835,10 @@ export function SkillDetailDialogView({
                     providerRoster={providerRoster}
                   />
                 ),
-                accessibleLabel: `${skill.name} is included with ${includedPluginDescription(skill, providerRoster)}`,
+                accessibleLabel: translateAction("includedA11y", {
+                  name: skill.name,
+                  plugin: includedPluginDescription(skill, providerRoster),
+                }),
               }
             : isSharedSkill(skill)
               ? {
@@ -828,7 +846,10 @@ export function SkillDetailDialogView({
                   tooltip: t("readByProviders", {
                     providers: sharedProvidersLabel(skill, providerRoster),
                   }),
-                  accessibleLabel: `${skill.name} is shared by ${sharedProvidersLabel(skill, providerRoster)}`,
+                  accessibleLabel: translateAction("sharedA11y", {
+                    name: skill.name,
+                    providers: sharedProvidersLabel(skill, providerRoster),
+                  }),
                 }
               : importedProvider !== null
                 ? {
@@ -841,7 +862,10 @@ export function SkillDetailDialogView({
                         name={providerLabel(importedProvider, providerRoster)}
                       />
                     ),
-                    accessibleLabel: `${skill.name} is imported from ${providerLabel(importedProvider, providerRoster)}`,
+                    accessibleLabel: translateAction("importedA11y", {
+                      name: skill.name,
+                      provider: providerLabel(importedProvider, providerRoster),
+                    }),
                   }
                 : undefined
       }

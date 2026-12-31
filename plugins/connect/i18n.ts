@@ -3,6 +3,31 @@ import { experimental_createPluginI18n } from "@get-bb/plugin-sdk/app";
 
 export const connectI18n = experimental_createPluginI18n({
   en: {
+    newCode: "Get a new code",
+    dashboardLink: "Open the dashboard",
+    automaticRetry: "retrying automatically",
+    retryIn: "retrying in {seconds}s",
+    retryingNow: "retrying…",
+    accountOff:
+      "The bb account plugin is off. Turn it on under Plugins, then try again.",
+    tooMany:
+      "Too many sign-in attempts from this network. Wait a minute, then try again.",
+    startFailure:
+      "getbb.app couldn't start sign-in right now. Try again in a minute.",
+    connection:
+      "Couldn't reach getbb.app to start sign-in. Check your connection, then try again.",
+    port: "Port must be an integer between 1 and 65535",
+    signedIn: "Turning off keeps this aina signed in to your bb account.",
+    showDetails: "Show details",
+    remote:
+      "Remote devices can't reach this aina right now. Local access is unaffected.",
+    payload: "Unexpected status payload.",
+    limit:
+      "Your {host} account has reached its device limit. Revoke a device you no longer use in the dashboard to pair this phone.",
+    signedOut:
+      "This aina is signed out of your bb account, so it can't pair a phone.",
+    pairingFailure:
+      "Couldn't reach getbb.app for a pairing code. aina keeps trying.",
     pairingCode: "Pairing code",
     pair: "Pair",
     setupGuideDescription:

@@ -1,3 +1,4 @@
+import { actionI18n } from "../../action-i18n.js";
 import { useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import ArrowUp02Icon from "@hugeicons/core-free-icons/ArrowUp02Icon";
@@ -313,6 +314,8 @@ interface ComposerProps {
 }
 
 export function CommentComposer({ taskId, notificationTarget }: ComposerProps) {
+  const translateAction = actionI18n.useT();
+
   const rpc = useTasksRpc();
   const navigate = useBbNavigate();
   const mentionItems = useMentionItems();
@@ -356,7 +359,9 @@ export function CommentComposer({ taskId, notificationTarget }: ComposerProps) {
       setPendingFiles((files) => settleStagedUploads(files, staged, failed));
       if (failed.length > 0) {
         setError(
-          `The comment posted, but ${failed.length} attachment${failed.length > 1 ? "s" : ""} failed to upload — retry below.`,
+          translateAction(failed.length > 1 ? "failedMany" : "failedOne", {
+            count: failed.length,
+          }),
         );
       }
     } catch (cause) {

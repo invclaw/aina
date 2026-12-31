@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { COARSE_POINTER_HEADER_ICON_BUTTON_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
 import { cn } from "@bb/shared-ui/lib/utils";
@@ -81,6 +82,8 @@ export function RootComposeSecondaryContent({
   projectId,
   secondaryPanel,
 }: RootComposeSecondaryContentProps) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const paneContext = useOptionalPaneContext();
   const secondaryPanelHost = paneContext?.secondaryPanelHost ?? null;
   const composerHost = usePluginComposerHost();
@@ -141,7 +144,7 @@ export function RootComposeSecondaryContent({
         onClose={threadSecondaryPanelProps.onClose}
         resetKey="new-thread"
         contentKey="new-thread"
-        drawerLabel="Right panel"
+        drawerLabel={translatePanelActions("right")}
         drawerFallback={drawerFallback}
         mainPanelId="root-compose-main-panel"
         main={mainContent}

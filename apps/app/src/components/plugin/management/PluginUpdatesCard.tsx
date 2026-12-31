@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { UPDATE_ACTION_ICON } from "@bb/domain/update-state";
@@ -169,6 +170,8 @@ export function PluginDetailReleaseStatus({
 }: {
   plugin: PluginListItem;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const failure = plugin.updateState.lastFailure;
   const blockedVersion = pluginCompatibilityBlockedVersion(plugin);
   const blockedReasons = plugin.updateState.blockedReasons;
@@ -259,7 +262,7 @@ export function PluginDetailReleaseStatus({
         </p>
         {blockedReasons.length > 1 ? (
           <div className="mt-1.5">
-            <DetailsDisclosure summary="Other requirements">
+            <DetailsDisclosure summary={translatePanelActions("requirements")}>
               <ul className="space-y-1 text-foreground">
                 {blockedReasons.slice(1).map((reason) => (
                   <li key={reason}>{sentence(reason)}</li>

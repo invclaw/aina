@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useMemo, useState, type FormEvent } from "react";
 import {
   definePluginApp,
@@ -25,6 +26,8 @@ function ExtensionUiInteraction({
   submit,
   cancel,
 }: PluginPendingInteractionProps) {
+  const translateAction = actionI18n.useT();
+
   const request = useMemo(
     () => parseRequest(interaction.payload),
     [interaction.payload],
@@ -81,7 +84,7 @@ function ExtensionUiInteraction({
           {
             id: request.requestId,
             prompt: request.fullTitle ?? request.message ?? "",
-            shortLabel: "Select",
+            shortLabel: translateAction("select"),
             multiSelect: false,
             allowFreeText: false,
             required: true,

@@ -1,3 +1,5 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useEffect, type ReactNode } from "react";
 import type { ThreadQueuedMessage, ThreadStatus } from "@bb/domain";
 import { cn } from "@bb/shared-ui/lib/utils";
@@ -79,9 +81,11 @@ function QueuedMessagesCardFrame({
   height: number;
   queuedMessageCount: number;
 }) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   return (
     <PromptStackCard
-      ariaLabel="Queued messages"
+      ariaLabel={translateComposerActions("queue")}
       style={{ height }}
       className={cn(
         "relative z-10 flex min-h-0 flex-col overflow-hidden rounded-xl bg-surface-raised-solid shadow-lift",
@@ -113,6 +117,8 @@ function isAttachedToComposer({
 }
 
 function QueuedMessagesListLoading(props: QueuedMessagesListProps) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const drawerViewport = useQueuedMessagesDrawerViewport();
   const now = useSecondTick();
   return (
@@ -142,7 +148,10 @@ function QueuedMessagesListLoading(props: QueuedMessagesListProps) {
             >
               <span className="truncate">
                 {message.payload.kind === "retry"
-                  ? queuedMessageFallbackTitle({ ...message, now })
+                  ? queuedMessageFallbackTitle(
+                      { ...message, now },
+                      translateThreadActions,
+                    )
                   : formatQueuedMessagePreview(message.content, {
                       startsThread: props.threadStatus === "pending",
                     })}

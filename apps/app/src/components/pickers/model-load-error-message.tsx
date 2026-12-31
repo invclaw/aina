@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { ExpandableText } from "@bb/shared-ui/expandable-text";
 import type { ReactNode } from "react";
 import type { SystemExecutionOptionsModelLoadError } from "@bb/server-contract";
@@ -20,18 +21,19 @@ export function formatModelLoadErrorSummary({
   return `Could not load models for ${providerLabel}.`;
 }
 
-export function formatModelLoadErrorReason({
-  error,
-}: Pick<FormatModelLoadErrorTextArgs, "error">): string | null {
+export function formatModelLoadErrorReason(
+  { error }: Pick<FormatModelLoadErrorTextArgs, "error">,
+  translateMachineActions = machineActionsI18n.t,
+): string | null {
   switch (error.code) {
     case "provider_unavailable":
-      return "Provider plugin failed to load";
+      return translateMachineActions("provider");
     case "missing_executable":
-      return "CLI not found";
+      return translateMachineActions("cli");
     case "auth_required":
-      return "Not signed in";
+      return translateMachineActions("signedOut");
     case "timeout":
-      return "Timed out";
+      return translateMachineActions("timeout");
     case "failed":
       return error.detail;
   }
@@ -39,17 +41,21 @@ export function formatModelLoadErrorReason({
 
 export function formatModelLoadErrorText(
   args: FormatModelLoadErrorTextArgs,
+  translateMachineActions = machineActionsI18n.t,
 ): string {
   const summary = formatModelLoadErrorSummary(args);
-  const reason = formatModelLoadErrorReason(args);
+  const reason = formatModelLoadErrorReason(args, translateMachineActions);
   return reason === null ? summary : `${summary} ${reason}.`;
 }
 
 export function formatModelLoadErrorTitle(
   args: FormatModelLoadErrorTextArgs,
+  translateMachineActions = machineActionsI18n.t,
 ): string {
   const summary = formatModelLoadErrorSummary(args);
-  const detail = args.error.detail ?? formatModelLoadErrorReason(args);
+  const detail =
+    args.error.detail ??
+    formatModelLoadErrorReason(args, translateMachineActions);
   return detail === null ? summary : `${summary}\n${detail}`;
 }
 
@@ -58,9 +64,11 @@ export function ModelLoadErrorMessage({
   providerLabel,
   installUrl,
 }: ModelLoadErrorMessageProps): ReactNode {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const helpUrl = error.code === "missing_executable" ? installUrl : undefined;
   const handleHelpLinkClick = useUrlAnchorClickHandler(helpUrl);
-  const reason = formatModelLoadErrorReason({ error });
+  const reason = formatModelLoadErrorReason({ error }, translateMachineActions);
   const signInGuidance =
     error.code === "auth_required" && error.detail !== reason
       ? error.detail
@@ -72,7 +80,10 @@ export function ModelLoadErrorMessage({
         {formatModelLoadErrorSummary({ providerLabel })}
       </span>
       {reason === null ? null : (
-        <ExpandableText expandLabel="Show details" className="mt-1 opacity-80">
+        <ExpandableText
+          expandLabel={translateMachineActions("details")}
+          className="mt-1 opacity-80"
+        >
           {helpUrl === undefined ? (
             reason
           ) : (
@@ -89,7 +100,10 @@ export function ModelLoadErrorMessage({
         </ExpandableText>
       )}
       {signInGuidance === null ? null : (
-        <ExpandableText expandLabel="Show details" className="mt-1 opacity-80">
+        <ExpandableText
+          expandLabel={translateMachineActions("details")}
+          className="mt-1 opacity-80"
+        >
           {signInGuidance}
         </ExpandableText>
       )}

@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -90,6 +91,8 @@ export function ServerMoveOverlayController({
   navigateTo = assignWindowLocation,
   pollIntervalMs = SERVER_MOVE_POLL_INTERVAL_MS,
 }: ServerMoveOverlayControllerProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
@@ -203,7 +206,7 @@ export function ServerMoveOverlayController({
         cancelMove.isError
           ? getMutationErrorMessage({
               error: cancelMove.error,
-              fallbackMessage: "Couldn't cancel the move.",
+              fallbackMessage: translateMachineActions("cancel"),
             })
           : null
       }

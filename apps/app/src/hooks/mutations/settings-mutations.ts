@@ -35,7 +35,7 @@ export function generalSettingsMutationOptions(queryClient: QueryClient) {
     mutationKey: generalSettingsMutationKey,
     scope: { id: generalSettingsMutationKey.join(":") },
     meta: {
-      errorMessage: "Failed to update general settings.",
+      errorKey: "general",
     },
     mutationFn: (patch: Partial<AppSettings>) => {
       const settings = readCachedGeneralSettings(queryClient);

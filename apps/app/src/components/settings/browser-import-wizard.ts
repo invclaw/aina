@@ -1,3 +1,4 @@
+import { updateActionsI18n } from "@/lib/i18n/update-actions";
 import type {
   DesktopBrowserImportFailureReason,
   DesktopBrowserImportOutcome,
@@ -193,6 +194,7 @@ export function totalCookies(
 export function presentSourceRow(
   source: DesktopBrowserImportSource,
   record: BrowserImportRecord | undefined,
+  translateUpdateActions = updateActionsI18n.t,
 ): SourceRowPresentation {
   const profileCount = source.profiles.length;
   const profileLabel = `${profileCount} ${profileCount === 1 ? "profile" : "profiles"}`;
@@ -204,7 +206,7 @@ export function presentSourceRow(
         tone: "attention",
         details: [],
         action: "recheck",
-        actionLabel: "Recheck",
+        actionLabel: translateUpdateActions("recheck"),
       };
     case "needsFullDiskAccess":
       return {
@@ -212,7 +214,7 @@ export function presentSourceRow(
         tone: "attention",
         details: [],
         action: "grant",
-        actionLabel: "Grant access…",
+        actionLabel: translateUpdateActions("grant"),
       };
     case "needsKeychainApproval":
       return {
@@ -220,7 +222,7 @@ export function presentSourceRow(
         tone: "attention",
         details: [],
         action: "import",
-        actionLabel: "Import…",
+        actionLabel: translateUpdateActions("import"),
       };
     case "keychainItemMissing":
       return {
@@ -228,7 +230,7 @@ export function presentSourceRow(
         tone: "idle",
         details: [],
         action: "recheck",
-        actionLabel: "Recheck",
+        actionLabel: translateUpdateActions("recheck"),
       };
     case undefined:
       break;
@@ -238,7 +240,7 @@ export function presentSourceRow(
         tone: "idle",
         details: [],
         action: "none",
-        actionLabel: "Import…",
+        actionLabel: translateUpdateActions("import"),
       };
   }
   if (profileCount === 0 || cookies === 0) {
@@ -247,7 +249,7 @@ export function presentSourceRow(
       tone: "idle",
       details: profileCount === 0 ? [] : [profileLabel],
       action: "none",
-      actionLabel: "Import…",
+      actionLabel: translateUpdateActions("import"),
     };
   }
   const details = record
@@ -271,6 +273,6 @@ export function presentSourceRow(
     tone: "ready",
     details,
     action: "import",
-    actionLabel: "Import…",
+    actionLabel: translateUpdateActions("import"),
   };
 }

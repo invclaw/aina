@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import {
   useCallback,
   useEffect,
@@ -229,17 +230,20 @@ function browserViewBoundsEqual(args: BrowserViewBoundsEqualArgs): boolean {
   );
 }
 
-function browserPageLoadErrorTitle(args: {
-  errorText: string;
-  url: string;
-}): string {
+function browserPageLoadErrorTitle(
+  t: ReturnType<typeof panelActionsI18n.useTranslate>["t"],
+  args: {
+    errorText: string;
+    url: string;
+  },
+): string {
   if (isLocalOnlyUrl(args.url)) {
-    return "Server not reachable";
+    return t("unreachable");
   }
   if (args.errorText.includes("ERR_BLOCKED_BY_CLIENT")) {
-    return "Page blocked";
+    return t("blocked");
   }
-  return "Page unavailable";
+  return t("unavailable");
 }
 
 function BrowserChrome({
@@ -396,7 +400,8 @@ function BrowserPageLoadError({
   url,
 }: BrowserPageLoadErrorProps) {
   const host = getBrowserUrlHost(url);
-  const title = browserPageLoadErrorTitle({ errorText, url });
+  const { t } = panelActionsI18n.useTranslate();
+  const title = browserPageLoadErrorTitle(t, { errorText, url });
   const message = isLocalOnlyUrl(url)
     ? `The browser could not reach ${host || "this local server"}. Start the server, then reload.`
     : "The browser could not load this page. Try reloading or opening it externally.";

@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useMemo, useState } from "react";
 import {
   definePluginApp,
@@ -23,6 +24,8 @@ function SecretRequestInteraction({
   submit,
   cancel,
 }: PluginPendingInteractionProps) {
+  const translateAction = actionI18n.useT();
+
   const parsed = useMemo(
     () => secretRequestPayloadSchema.safeParse(interaction.payload),
     [interaction.payload],
@@ -33,7 +36,9 @@ function SecretRequestInteraction({
     "submit" | "cancel" | null
   >(null);
   const busy = pendingAction !== null;
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<{
+    key: "value" | "dotenv";
+  } | null>(null);
 
   if (!parsed.success) {
     return (
@@ -54,17 +59,13 @@ function SecretRequestInteraction({
   const submitValues = async () => {
     const validated = secretRequestResponseSchema.safeParse({ values });
     if (!validated.success) {
-      setFormError(
-        "Every secret must be a non-empty single-line value no larger than 16 KiB.",
-      );
+      setFormError({ key: "value" });
       return;
     }
     try {
       reconcileDotenv("", validated.data.values);
     } catch {
-      setFormError(
-        "One value cannot be represented safely in a dotenv assignment.",
-      );
+      setFormError({ key: "dotenv" });
       return;
     }
     setFormError(null);
@@ -183,7 +184,7 @@ function SecretRequestInteraction({
           className="rounded-md border border-surface-destructive-border bg-surface-destructive px-2 py-1 text-xs text-destructive-text"
           aria-live="polite"
         >
-          {formError}
+          {translateAction(formError.key)}
         </p>
       ) : null}
 

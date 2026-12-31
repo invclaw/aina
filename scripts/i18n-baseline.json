@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3034,
+  "total": 3111,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -54,6 +54,12 @@
       "[jsx-text] lines.",
       "[jsx-text] of"
     ],
+    "apps/app/src/components/commands/PaletteInputBand.tsx": [
+      "[prop:placeholder] Search commands…"
+    ],
+    "apps/app/src/components/commands/ThreadSearchPalettePlaceholder.tsx": [
+      "[prop:placeholder] Search title, project, or message…"
+    ],
     "apps/app/src/components/dialogs/ProjectMachineSetupDialog.tsx": [
       "[jsx-attr:aria-label] Change clone destination",
       "[jsx-attr:aria-label] Clone destination",
@@ -75,6 +81,12 @@
       "[jsx-text] {} doesn't have this project yet. Pick how to get it there — this happens once.",
       "[jsx-text] {} doesn't have this project yet. Point at the project folder on {} — this happens once.",
       "[jsx-text] … This can take a while."
+    ],
+    "apps/app/src/components/dialogs/ProjectPathDialog.tsx": [
+      "[prop:placeholder] C:\\path\\to\\project"
+    ],
+    "apps/app/src/components/dialogs/ProjectRenameDialog.tsx": [
+      "[jsx-attr:entityLabel] project"
     ],
     "apps/app/src/components/dialogs/ProjectSourceDeleteDialog.tsx": [
       "[jsx-attr:confirmLabel] Remove source",
@@ -100,6 +112,13 @@
       "[jsx-attr:aria-label] Zoom in",
       "[jsx-attr:aria-label] Zoom out",
       "[jsx-text] Reset"
+    ],
+    "apps/app/src/components/machines/machine-status.ts": [
+      "[return:machinePhaseLabel] Cleanup failed",
+      "[return:machinePhaseLabel] Paused",
+      "[return:machinePhaseLabel] Pausing",
+      "[return:machinePhaseLabel] Removing",
+      "[return:machinePhaseLabel] Resuming"
     ],
     "apps/app/src/components/machines/MachineLifecycleNotice.tsx": [
       "[jsx-attr:aria-label] Machine maintenance"
@@ -185,6 +204,22 @@
       "[jsx-attr:mobileTitle] Notifications",
       "[jsx-text] No notifications yet.",
       "[jsx-text] Notifications"
+    ],
+    "apps/app/src/components/onboarding/onboarding-model.ts": [
+      "[prop:primaryLabel] Continue",
+      "[prop:primaryLabel] Continue",
+      "[prop:primaryLabel] Continue",
+      "[prop:primaryLabel] Start using aina",
+      "[return:agentCheckFailedMessage] Couldn't load agent",
+      "[return:agentCheckFailedMessage] Didn't respond in time.",
+      "[return:agentListFailedMessage] Can't reach {}. Make sure aina is running there, then retry.",
+      "[return:agentListFailedMessage] Couldn't load agents",
+      "[return:agentListFailedMessage] this computer"
+    ],
+    "apps/app/src/components/onboarding/operation-failure-reason.ts": [
+      "[return:operationFailureReason] other",
+      "[return:operationFailureReason] other",
+      "[return:operationFailureReason] permission"
     ],
     "apps/app/src/components/pickers/MachinePicker.tsx": [
       "[jsx-attr:aria-label] Machine",
@@ -676,6 +711,7 @@
       "[jsx-text] Try again"
     ],
     "apps/app/src/components/secondary-panel/FilePreview.tsx": [
+      "[default:notFoundMessage] File not found.",
       "[jsx-attr:aria-label] Download",
       "[jsx-attr:aria-label] File actions",
       "[jsx-attr:aria-label] Open in external browser",
@@ -808,6 +844,7 @@
       "[jsx-text] Hidden"
     ],
     "apps/app/src/components/settings/settings-page-title.ts": [
+      "[default:rootLabel] Settings",
       "[label] Settings"
     ],
     "apps/app/src/components/settings/sortable-settings-rows.tsx": [
@@ -1106,7 +1143,8 @@
       "[jsx-attr:label] {} actions",
       "[jsx-attr:label] {} settings",
       "[jsx-attr:title] Also listed in {}",
-      "[jsx-attr:title] Also published in {}"
+      "[jsx-attr:title] Also published in {}",
+      "[prop:publisherLabel] aina Official"
     ],
     "apps/app/src/components/ui/app-toast.tsx": [
       "[jsx-attr:aria-label] Dismiss notification",
@@ -1189,6 +1227,9 @@
       "[jsx-attr:label] Your messages",
       "[jsx-attr:title] Thread: {}"
     ],
+    "apps/app/src/core-contributions/thread-info.tsx": [
+      "[prop:tooltip] Thread info"
+    ],
     "apps/app/src/hooks/useLocalFileLinkOpener.ts": [
       "[toast] Failed to open file locally"
     ],
@@ -1229,10 +1270,17 @@
       "[jsx-text] Could not load.",
       "[jsx-text] Try again"
     ],
-    "apps/app/src/lib/mutation-errors.ts": [
-      "[toast-description] Please try again",
-      "[toast] Request failed"
+    "apps/app/src/lib/environment-availability.ts": [
+      "[return:environmentUnavailableLabel] Cleanup failed",
+      "[return:environmentUnavailableLabel] Failed",
+      "[return:environmentUnavailableLabel] Machine removed",
+      "[return:environmentUnavailableLabel] Offline",
+      "[return:environmentUnavailableLabel] Offline",
+      "[return:environmentUnavailableLabel] Removed",
+      "[return:environmentUnavailableLabel] Removing",
+      "[return:environmentUnavailableLabel] Setting up"
     ],
+    "apps/app/src/lib/provider-icon.ts": ["[prop:ariaLabel] ACP provider"],
     "apps/app/src/lib/save-file.ts": [
       "[toast-description] Could not start the download.",
       "[toast] Couldn't save {}"
@@ -1420,6 +1468,9 @@
       "[jsx-text] Next slide",
       "[jsx-text] Previous slide"
     ],
+    "packages/shared-ui/src/components/ui/copy-button.tsx": [
+      "[default:label] Copy to clipboard"
+    ],
     "packages/shared-ui/src/components/ui/dialog.tsx": ["[jsx-text] Close"],
     "packages/shared-ui/src/components/ui/expandable-text.tsx": [
       "[jsx-text] Show less"
@@ -1447,6 +1498,9 @@
       "[jsx-text] Submit response",
       "[jsx-text] This request could not be displayed."
     ],
+    "packages/shared-ui/src/components/ui/open-in-editor-button.tsx": [
+      "[default:label] Open in editor"
+    ],
     "packages/shared-ui/src/components/ui/pagination.tsx": [
       "[jsx-attr:aria-label] Go to next page",
       "[jsx-attr:aria-label] Go to previous page",
@@ -1456,6 +1510,7 @@
       "[jsx-text] Previous"
     ],
     "packages/shared-ui/src/components/ui/plugin-browse-controls.tsx": [
+      "[default:searchPlaceholder] Search plugins",
       "[jsx-attr:aria-label] plugin",
       "[jsx-attr:aria-label] plugins"
     ],
@@ -1471,6 +1526,8 @@
       "[label] {} answer"
     ],
     "packages/shared-ui/src/components/ui/resource/detail-controls.tsx": [
+      "[default:label] Install",
+      "[default:pendingLabel] Installing",
       "[jsx-text] Installed"
     ],
     "packages/shared-ui/src/components/ui/resource/detail-shell.tsx": [
@@ -1498,9 +1555,40 @@
       "[label] Provisioning thread failed",
       "[label] Provisioning thread interrupted"
     ],
+    "packages/thread-view/src/error-display.ts": [
+      "[return:genericErrorTitle] Provider error",
+      "[return:genericErrorTitle] System error"
+    ],
+    "packages/thread-view/src/format-timeline-text.ts": [
+      "[return:formatConversationRequestLabel] delivery unknown",
+      "[return:formatConversationRequestLabel] interrupted and sent",
+      "[return:formatConversationRequestLabel] queued",
+      "[return:formatConversationRequestLabel] steer",
+      "[return:formatConversationRequestLabel] steer failed",
+      "[return:formatConversationRequestLabel] steer pending"
+    ],
+    "packages/thread-view/src/parse-operation-message.ts": [
+      "[return:ownershipChangeOperationTitle] Ownership change completed",
+      "[return:ownershipChangeOperationTitle] Ownership change failed",
+      "[return:ownershipChangeOperationTitle] Ownership change {}",
+      "[return:threadInterruptedTitle] Stopped because the aina server restarted",
+      "[return:threadInterruptedTitle] Stopped because the machine was removed",
+      "[return:threadInterruptedTitle] Stopped manually",
+      "[return:threadInterruptedTitle] Stopped — connection to host was lost",
+      "[return:threadInterruptedTitle] Stopped — host daemon restarted",
+      "[return:threadInterruptedTitle] Stopped — provider turn stopped responding",
+      "[return:threadOperationTitle] Context cleared",
+      "[return:threadOperationTitle] Folders missing on this machine",
+      "[return:threadOperationTitle] Operation update",
+      "[var:title] Configuration warning",
+      "[var:title] Deprecation notice",
+      "[var:title] Warning"
+    ],
+    "packages/thread-view/src/thinking-status-line.ts": [
+      "[return:formatThinkingStatusLabel] Thinking · {}",
+      "[return:formatThinkingStatusLabel] Thinking…"
+    ],
     "plugins/account-pool/settings-section.tsx": [
-      "[date-locale] DateTimeFormat: default",
-      "[date-locale] DateTimeFormat: default",
       "[jsx-attr:aria-label] Account priority",
       "[jsx-attr:aria-label] Anthropic API key",
       "[jsx-attr:aria-label] Claude authorization code",
@@ -1612,7 +1700,8 @@
       "[jsx-text] threads on every machine now route through this account. Usage refreshes in the background.",
       "[jsx-text] used",
       "[jsx-text] · other accounts preferred from",
-      "[jsx-text] · refreshing…"
+      "[jsx-text] · refreshing…",
+      "[return:windowShortLabel] LIMIT 2"
     ],
     "plugins/agent-annotations/app.tsx": [
       "[label] Annotate elements",
@@ -1742,6 +1831,10 @@
       "[jsx-text] To",
       "[jsx-text] working",
       "[toast] Sent to {}"
+    ],
+    "plugins/composer/app.tsx": [
+      "[prop:description] Remove text, quotes, mentions and uploaded attachments from this draft.",
+      "[prop:label] Clear all"
     ],
     "plugins/composer/src/AttachmentPreview.tsx": [
       "[jsx-attr:aria-label] Remove {}",
@@ -1979,6 +2072,8 @@
       "[toast] Saved a copy as {}"
     ],
     "plugins/drafts/app.tsx": [
+      "[prop:description] Keep this message in the queue until you send it manually.",
+      "[prop:label] Save draft…",
       "[toast-description] Type a message first, then save it as a draft.",
       "[toast] Draft saved",
       "[toast] Nothing to save"
@@ -2081,6 +2176,10 @@
       "[jsx-text] 1 file",
       "[jsx-text] No changed files match the current filters.",
       "[jsx-text] {} files"
+    ],
+    "plugins/git/ui/diff/DiffTab.tsx": [
+      "[jsx-attr:collapseAllDisabledReason] No changes",
+      "[jsx-attr:collapseAllDisabledReason] No files match filter"
     ],
     "plugins/git/ui/diff/GitDiffToolbar.tsx": [
       "[hardcoded locale branch] locale === en",
@@ -2299,7 +2398,10 @@
       "[jsx-text] Writing visualization…",
       "[jsx-text] inline-vis requires a file attribute, e.g.",
       "[label] Hide source",
-      "[label] Show source"
+      "[label] Show source",
+      "[return:newPageClickHint] Ctrl-click",
+      "[return:newPageClickHint] ⌘-click",
+      "[var:title] inline-vis: {}"
     ],
     "plugins/keep-awake/app.tsx": [
       "[jsx-attr:aria-label] All hosts",
@@ -2872,7 +2974,8 @@
       "[jsx-text] This placeholder panel is enabled by default in development and disabled by default in production."
     ],
     "plugins/prompt-library/app.tsx": [
-      "[hardcoded locale branch] locale === en"
+      "[hardcoded locale branch] locale === en",
+      "[prop:label] Prompts…"
     ],
     "plugins/provider-acp/app.tsx": [
       "[jsx-attr:aria-label] Add",
@@ -2981,6 +3084,10 @@
     "plugins/push-notifications/notificationsAction.ts": [
       "[toast] Failed to update notifications"
     ],
+    "plugins/scheduled-send/app.tsx": [
+      "[prop:description] Schedule the current draft to send at a time you pick.",
+      "[prop:label] Send later…"
+    ],
     "plugins/secrets/app.tsx": [
       "[jsx-attr:aria-label] Hide",
       "[jsx-attr:aria-label] Show",
@@ -3002,6 +3109,7 @@
       "[jsx-attr:title] Show full message",
       "[jsx-text] Replying to",
       "[jsx-text] This side chat tab is missing its thread reference.",
+      "[prop:title] Start side chat",
       "[toast] Failed to send to main thread: {}",
       "[toast] Failed to start side chat: {}",
       "[toast] Sent to main thread"
@@ -3636,7 +3744,10 @@
       "[jsx-text] with a seam border, so the sheet reads in both modes without retinting.",
       "[jsx-text] ~/Code/bb",
       "[jsx-text] “Endless theme family — blacklight pass” moves to the archive. You can restore it from search at any time.",
-      "[toast] Reference sheet updated"
+      "[toast] Reference sheet updated",
+      "[var:title] Endless theme family",
+      "[var:title] New thread",
+      "[var:title] Settings"
     ],
     "plugins/thread-list/app/list/ProjectList.tsx": ["[jsx-attr:label] Groups"],
     "plugins/thread-list/app/list/ThreadListVisibility.tsx": [

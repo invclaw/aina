@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { AppPanelTabsPublisher } from "@/lib/app-panel-tabs";
 import {
   useCallback,
@@ -217,6 +218,8 @@ export function PluginPanelRightPanelHost({
   flushPageInsets?: boolean;
   paneId?: string;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const navPanels = usePluginSlotKind("navPanels");
   const panel =
     navPanels.find(
@@ -929,7 +932,7 @@ export function PluginPanelRightPanelHost({
         panelGroupKey={`plugin-panel-host:${panelHostId}`}
         resetKey={panelStateId}
         contentKey={panelStateId}
-        drawerLabel="Right panel"
+        drawerLabel={translatePanelActions("right")}
         drawerFallback={null}
         mainPanelId={`plugin-panel-main-${panelHostId}`}
         collapse={{

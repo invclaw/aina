@@ -1,3 +1,4 @@
+import { updateActionsI18n } from "@/lib/i18n/update-actions";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { SystemAppUpdateResult } from "@bb/server-contract";
 import { terminalOutputToPlainText } from "@bb/text-utils";
@@ -89,6 +90,8 @@ export function AppUpdateResultDialog({
   onClose: () => void;
   onDismiss: (result: SystemAppUpdateResult) => void;
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   const [lastShownResult, setLastShownResult] =
     useState<SystemAppUpdateResult | null>(result);
   if (result !== null && result !== lastShownResult) {
@@ -125,7 +128,7 @@ export function AppUpdateResultDialog({
                 <CopyButton
                   text={log}
                   label="Copy update log"
-                  successMessage="Update log copied"
+                  successMessage={translateUpdateActions("copied")}
                   className="absolute right-2 top-2 z-10 opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100"
                   iconClassName="size-3"
                 />

@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { useEffect, useRef, useState } from "react";
 import type { ISearchOptions, SearchAddon } from "@xterm/addon-search";
 import { Button } from "@bb/shared-ui/button";
@@ -22,11 +23,16 @@ function searchOptions(caseSensitive: boolean): ISearchOptions {
 function resultLabel(
   query: string,
   results: { resultIndex: number; resultCount: number },
+  translateThreadActions: typeof threadActionsI18n.t,
 ): string {
   if (query === "") return "";
-  if (results.resultCount === 0) return "No results";
-  if (results.resultIndex < 0) return `${results.resultCount}+ results`;
-  return `${results.resultIndex + 1} of ${results.resultCount}`;
+  if (results.resultCount === 0) return translateThreadActions("none");
+  if (results.resultIndex < 0)
+    return translateThreadActions("results", { count: results.resultCount });
+  return translateThreadActions("index", {
+    index: results.resultIndex + 1,
+    total: results.resultCount,
+  });
 }
 
 export function TerminalFindBar({
@@ -38,6 +44,7 @@ export function TerminalFindBar({
   focusRequest: number;
   onClose: () => void;
 }) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
   const [query, setQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [results, setResults] = useState({ resultIndex: -1, resultCount: 0 });
@@ -98,7 +105,7 @@ export function TerminalFindBar({
         Aa
       </Button>
       <span role="status" className="shrink-0 text-muted-foreground">
-        {resultLabel(query, results)}
+        {resultLabel(query, results, translateThreadActions)}
       </span>
       <Button
         type="button"

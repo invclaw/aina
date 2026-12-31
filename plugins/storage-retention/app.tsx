@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { toast } from "sonner";
 import {
   Fragment,
@@ -93,6 +94,15 @@ function ago(timestamp: number) {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   return `${Math.round(hours / 24)}d ago`;
+}
+function retentionDuration(days: number) {
+  const unit =
+    days % 365 === 0 ? "year" : days % 7 === 0 && days <= 28 ? "week" : "day";
+  return new Intl.NumberFormat(actionI18n.getLocale(), {
+    style: "unit",
+    unit,
+    unitDisplay: "long",
+  }).format(days / (unit === "year" ? 365 : unit === "week" ? 7 : 1));
 }
 function duration(days: number) {
   if (days % 365 === 0) return days === 365 ? "1 year" : `${days / 365} years`;
@@ -539,6 +549,8 @@ function StoragePage({
   notifySuccess: NotifySuccess;
   requestScan: RequestScan;
 }) {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof storageRpc>();
   const navigate = useBbNavigate();
   const state = data?.state ?? null;
@@ -592,7 +604,7 @@ function StoragePage({
   const policy = state?.policy ?? null;
   const [cleanup, setCleanupState] = useState<{
     key: string;
-    title: string;
+    title: (t: ReturnType<typeof actionI18n.useT>) => string;
     detail: string;
     action: string;
     run: () => Promise<string | CleanupCompletion>;
@@ -742,7 +754,11 @@ function StoragePage({
         machines[target]?.name ?? target,
       ),
       action: "Remove instances",
-      title: `Remove ${plural(count, "development instance")} (${bytes(size)})?`,
+      title: (t: ReturnType<typeof actionI18n.useT>) =>
+        t(count === 1 ? "devOne" : "devMany", {
+          count: count.toLocaleString(actionI18n.getLocale()),
+          size: bytes(size),
+        }),
       detail:
         "Delete the databases, logs, and thread files of development instances whose source checkout no longer exists. Development servers still running from those checkouts are stopped first. This can’t be undone.",
       run: async () => {
@@ -760,7 +776,11 @@ function StoragePage({
         target ? (machines[target]?.name ?? target) : "All online machines",
       ),
       action: "Delete large files",
-      title: `Delete ${totals.fileCount.toLocaleString()} large ${totals.fileCount === 1 ? "file" : "files"} (${bytes(totals.bytes)})?`,
+      title: (t: ReturnType<typeof actionI18n.useT>) =>
+        t(totals.fileCount === 1 ? "largeOne" : "largeMany", {
+          count: totals.fileCount.toLocaleString(actionI18n.getLocale()),
+          size: bytes(totals.bytes),
+        }),
       detail: `Delete files of ${bytes(LARGE_FILE_MIN_BYTES)} or more from ${plural(totals.threadCount, "archived thread")}. Smaller files and conversation history will be kept. Pinned threads are skipped. This can’t be undone.`,
       run: async () => {
         await rpc.call("startClearLargeFiles", { hostId: target });
@@ -805,7 +825,7 @@ function StoragePage({
       className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
     >
       <div className="flex flex-col gap-1">
-        <p className="text-sm font-medium">{cleanup.title}</p>
+        <p className="text-sm font-medium">{cleanup.title(translateAction)}</p>
         <p className="text-xs leading-snug text-subtle-foreground/75">
           {cleanup.key === "archived-files" && report
             ? `Delete ${bytes(report.archivedFiles.bytes)} of stored files from ${plural(report.archivedFiles.threadCount, "archived thread")} on this machine. Conversations and uploaded attachments are kept. Pinned and running threads are skipped. This can’t be undone.`
@@ -1066,7 +1086,7 @@ function StoragePage({
                             report.hostId,
                             machine?.name ?? report.hostId,
                           ),
-                          title: "Clear all archived thread files?",
+                          title: (t) => t("archived"),
                           action: "Clear archived files",
                           detail: `Delete ${bytes(report.archivedFiles.bytes)} of stored files from ${plural(report.archivedFiles.threadCount, "archived thread")} on this machine. This includes small files. Conversations and uploaded attachments will be kept. Pinned and running threads are skipped. This can’t be undone.`,
                           run: async () => {
@@ -1120,7 +1140,8 @@ function StoragePage({
                             machine?.name ?? report.hostId,
                           ),
                           action: "Remove orphans",
-                          title: `Remove ${bytes(report.orphanBytes)} of orphaned storage?`,
+                          title: (t) =>
+                            t("orphan", { size: bytes(report.orphanBytes) }),
                           detail:
                             "Delete folders no longer attached to a thread. Existing threads and their files will be kept. This can’t be undone.",
                           run: async () => {
@@ -1172,7 +1193,13 @@ function StoragePage({
                             changed.length === total
                               ? `Remove ${plural(total, "checkout")}`
                               : `Remove all ${total}`,
-                          title: `Remove ${plural(total, "leftover checkout")} (${bytes(report.leftoverWorktreeBytes)})?`,
+                          title: (t) =>
+                            t(total === 1 ? "checkoutOne" : "checkoutMany", {
+                              count: total.toLocaleString(
+                                actionI18n.getLocale(),
+                              ),
+                              size: bytes(report.leftoverWorktreeBytes),
+                            }),
                           detail: `${changed.length === total ? (total === 1 ? "It has" : "They all have") : `${changed.length} of them ${changed.length === 1 ? "has" : "have"}`} uncommitted changes, which are lost if removed. Their branches are kept. This can’t be undone.`,
                           ...(changed.length < total && {
                             alternative: {
@@ -1254,7 +1281,26 @@ function StoragePage({
                             forced.length === 0
                               ? `Remove ${plural(selected.length, "worktree")}`
                               : `Remove all ${selected.length}`,
-                          title: `Remove ${plural(selected.length, "worktree")}${unusedForDays === null ? "" : ` not used in ${duration(unusedForDays)}`} (${bytes(unusedWorktrees.bytes)})?`,
+                          title: (t) =>
+                            t(
+                              unusedForDays === null
+                                ? selected.length === 1
+                                  ? "treeOne"
+                                  : "treeMany"
+                                : selected.length === 1
+                                  ? "unusedOne"
+                                  : "unusedMany",
+                              {
+                                count: selected.length.toLocaleString(
+                                  actionI18n.getLocale(),
+                                ),
+                                size: bytes(unusedWorktrees.bytes),
+                                time:
+                                  unusedForDays === null
+                                    ? ""
+                                    : retentionDuration(unusedForDays),
+                              },
+                            ),
                           detail: [
                             "Delete these checkouts, including ignored files such as dependencies, build output, and local env files. Branches and commits on branches stay in the repository.",
                             forced.length > 0 &&
@@ -1383,7 +1429,11 @@ function StoragePage({
                                   key: `external-worktree:${worktree.path}`,
                                   feedback,
                                   action: "Remove anyway",
-                                  title: `Remove “${label}” anyway (${bytes(worktree.sizeBytes)})?`,
+                                  title: (t) =>
+                                    t("anyway", {
+                                      label,
+                                      size: bytes(worktree.sizeBytes),
+                                    }),
                                   detail: [
                                     ...forceable.map(
                                       (reason) =>
@@ -1562,7 +1612,13 @@ function StoragePage({
                           ),
                         },
                         action: "Remove instances",
-                        title: `Remove ${plural(entries.length, "development instance")} (${bytes(size)})?`,
+                        title: (t) =>
+                          t(entries.length === 1 ? "devOne" : "devMany", {
+                            count: entries.length.toLocaleString(
+                              actionI18n.getLocale(),
+                            ),
+                            size: bytes(size),
+                          }),
                         detail: `Delete their databases, logs, and thread files. Source checkouts are kept.${running > 0 ? ` ${plural(running, "dev server")} running at the last scan ${running === 1 ? "is" : "are"} stopped first.` : ""} This can’t be undone.`,
                         run: async () => {
                           let removedCount = 0;
@@ -1620,7 +1676,11 @@ function StoragePage({
                                 description: `${report.developerStorage!.path}/${entry.name}`,
                               },
                               action: "Stop and remove",
-                              title: `Stop and remove “${label}” (${bytes(entry.sizeBytes)})?`,
+                              title: (t) =>
+                                t("stop", {
+                                  label,
+                                  size: bytes(entry.sizeBytes),
+                                }),
                               detail:
                                 "Its dev server is running. aina will stop it, then delete its database, logs, and thread files. The source checkout is kept. This can’t be undone.",
                               run: async () => {
@@ -1775,7 +1835,11 @@ function StoragePage({
               <SectionHeading
                 title="Automatic retention"
                 description="Archive, move to cold storage or delete inactive threads across all projects. Changes save automatically."
-                badge={retentionOn ? "Checks hourly" : "Off"}
+                badge={
+                  retentionOn
+                    ? translateAction("hourly")
+                    : translateAction("off")
+                }
               />
               <div
                 role="note"
@@ -1987,6 +2051,8 @@ function ColdStorageSummary({
 }
 
 function ColdStoragePage() {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof storageRpc>();
   const navigate = useBbNavigate();
   const changes = useColdStorageChanges();
@@ -2100,14 +2166,14 @@ function ColdStoragePage() {
           },
     );
   const restore = async (entry: ColdThread) => {
-    const title = entry.title ?? "Untitled thread";
+    const title = entry.title ?? translateAction("untitled");
     try {
       await rpc.call("restoreColdThread", { threadId: entry.threadId });
       drop(entry);
       toast.success("Thread restored", {
         description: title,
         action: {
-          label: "Open",
+          label: translateAction("open"),
           onClick: () => navigate.toThread(entry.threadId),
         },
       });
@@ -2118,7 +2184,7 @@ function ColdStoragePage() {
     }
   };
   const remove = async (entry: ColdThread) => {
-    const title = entry.title ?? "Untitled thread";
+    const title = entry.title ?? translateAction("untitled");
     try {
       await rpc.call("deleteColdThread", { threadId: entry.threadId });
       drop(entry);

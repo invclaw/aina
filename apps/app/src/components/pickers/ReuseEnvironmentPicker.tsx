@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { useMemo, useState } from "react";
 import { Button } from "@bb/shared-ui/button";
 import { cn } from "@bb/shared-ui/lib/utils";
@@ -130,6 +131,8 @@ export function ReuseEnvironmentPicker({
   disabled = false,
   modal,
 }: ReuseEnvironmentPickerProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const { providers } = useSystemEnvironmentProviders();
   const resolveTitle = useResolveThreadTitle();
   const [open, setOpen] = useState(false);
@@ -226,7 +229,7 @@ export function ReuseEnvironmentPicker({
                 <CommandEmpty className="px-2 py-2 text-xs text-muted-foreground">
                   No environments match.
                 </CommandEmpty>
-                <CommandGroup heading="Reuse an existing environment">
+                <CommandGroup heading={translateMachineActions("reuse")}>
                   {visibleOptions.map((option) => (
                     <ReuseEnvironmentMenuItem
                       key={option.environmentId}

@@ -1,3 +1,5 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import {
   memo,
   useCallback,
@@ -493,13 +495,14 @@ function visibleQueuedMessageTextChunks(
 function queuedMessageSenderLabel(
   queuedMessage: ThreadQueuedMessage,
   senderThreadMetadataById: ReadonlyMap<string, SenderThreadMetadata>,
+  translateComposerActions: typeof composerActionsI18n.t,
 ): string | null {
   if (queuedMessage.payload.kind === "retry") return null;
   if (queuedMessage.initiator !== "agent") return null;
   return (
     senderThreadMetadataById.get(queuedMessage.senderThreadId ?? "")?.title ??
     queuedMessage.senderThreadId ??
-    "Agent"
+    translateComposerActions("agent")
   );
 }
 
@@ -576,12 +579,17 @@ function QueuedMessageFallbackTitle({
   compact: boolean;
   queuedMessage: ThreadQueuedMessage;
 }) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const now = useSecondTick();
-  const title = queuedMessageFallbackTitle({
-    createdAt: queuedMessage.createdAt,
-    now,
-    payload: queuedMessage.payload,
-  });
+  const title = queuedMessageFallbackTitle(
+    {
+      createdAt: queuedMessage.createdAt,
+      now,
+      payload: queuedMessage.payload,
+    },
+    translateThreadActions,
+  );
   return (
     <span className={queuedMarkdownPreviewClass(compact)} title={title}>
       {title}
@@ -1299,6 +1307,8 @@ export function QueuedMessagesList({
   onExpandedChange,
   threadStatus,
 }: QueuedMessagesListProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const senderThreadMetadataById = useSenderThreadMetadataById();
   const processingLabel =
     processingAction === "edit"
@@ -1696,6 +1706,7 @@ export function QueuedMessagesList({
           senderLabel={queuedMessageSenderLabel(
             queuedMessage,
             senderThreadMetadataById,
+            translateComposerActions,
           )}
           resolveMentionLink={resolveMentionLink}
           index={messageIndex}
@@ -1737,7 +1748,7 @@ export function QueuedMessagesList({
   return (
     <PromptStackCard
       rootRef={surfaceRef}
-      ariaLabel="Queued messages"
+      ariaLabel={translateComposerActions("queue")}
       style={{ height: surfaceHeight }}
       className={cn(
         "relative z-10 flex min-h-0 flex-col overflow-hidden bg-surface-raised-solid shadow-lift",

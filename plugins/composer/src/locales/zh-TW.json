@@ -32,5 +32,8 @@
   "searchingCommands": "正在搜尋命令…",
   "searchingMentions": "正在搜尋引用項目…",
   "failedLoadCommands": "載入命令失敗",
-  "failedLoadSuggestions": "載入建議失敗"
+  "failedLoadSuggestions": "載入建議失敗",
+  "attachedImage": "圖片附件",
+  "attachCopied": "無法新增複製的圖片",
+  "uploadingFiles": "正在上傳附件…"
 }

@@ -2,5 +2,23 @@
   "manifest": {
     "name": "Modal 雲端沙盒 [Experimental]",
     "description": "在按需建立的隔離雲端沙盒中執行 aina 對話。"
+  },
+  "settings": {
+    "tokenId": {
+      "label": "Modal 權杖 ID",
+      "description": "Modal API 權杖中的 ID。執行 modal token new 會將權杖寫入 ~/.modal.toml。"
+    },
+    "tokenSecret": {
+      "label": "Modal 權杖金鑰",
+      "description": "同一個 Modal API 權杖中的金鑰。"
+    },
+    "appName": {
+      "label": "Modal 應用程式名稱",
+      "description": "在此 Modal 應用程式中建立沙盒。"
+    },
+    "idleMinutes": {
+      "label": "閒置後休眠（分鐘）",
+      "description": "沙盒閒置達到指定時間後，建立快照並停止沙盒。設為 0 可讓沙盒持續執行，直到達到 Modal 的 24 小時上限。"
+    }
   }
 }
