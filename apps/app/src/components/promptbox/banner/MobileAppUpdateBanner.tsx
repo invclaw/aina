@@ -1,8 +1,6 @@
+import { updateActionsI18n } from "@/lib/i18n/update-actions";
 import { Button } from "@bb/shared-ui/button";
-import {
-  RECOMMENDED_MOBILE_APP,
-  type MobileAppInstall,
-} from "@/lib/native-shell/mobile-app-update";
+import { type MobileAppInstall } from "@/lib/native-shell/mobile-app-update";
 import { openUrlInExternalBrowser } from "@/lib/url-open-routing";
 import { ProviderRequirementBanner } from "./ProviderRequirementBanner";
 
@@ -11,10 +9,11 @@ export function MobileAppUpdateBanner({
 }: {
   install: MobileAppInstall;
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
   return (
     <ProviderRequirementBanner
       title="Update the bb app"
-      description={`${RECOMMENDED_MOBILE_APP.updateReason} ${RECOMMENDED_MOBILE_APP.updateBenefit}`}
+      description={`${translateUpdateActions("mobileReason")} ${translateUpdateActions("mobileBenefit")}`}
       action={
         <Button
           type="button"

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3702,
+  "total": 3640,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -24,13 +24,10 @@
       "[return:pairingErrorMessage] Sign-in failed. Try again."
     ],
     "apps/app/src/components/app-update/AppUpdateHost.tsx": [
-      "[prop:fallbackMessage] Try again.",
-      "[prop:label] Details",
       "[toast] Couldn't dismiss the update result"
     ],
     "apps/app/src/components/app-update/AppUpdateHostViews.tsx": [
       "[jsx-attr:label] Copy update log",
-      "[jsx-attr:successMessage] Update log copied",
       "[jsx-text] Close",
       "[jsx-text] Dismiss",
       "[jsx-text] Dismiss",
@@ -992,19 +989,11 @@
       "[hardcoded locale branch] locale === en"
     ],
     "apps/app/src/components/settings/app-update-check-store.ts": [
-      "[return:checkErrorDescription] The update check did not complete.",
       "[toast] Update check failed"
     ],
     "apps/app/src/components/settings/browser-import-wizard.ts": [
       "[label] profile",
-      "[label] profiles",
-      "[prop:actionLabel] Grant access…",
-      "[prop:actionLabel] Import…",
-      "[prop:actionLabel] Import…",
-      "[prop:actionLabel] Import…",
-      "[prop:actionLabel] Import…",
-      "[prop:actionLabel] Recheck",
-      "[prop:actionLabel] Recheck"
+      "[label] profiles"
     ],
     "apps/app/src/components/settings/BrowserImportDialog.tsx": [
       "[hardcoded locale branch] locale === en"
@@ -1068,53 +1057,14 @@
     "apps/app/src/components/settings/UpdatesSettingsSection.tsx": [
       "[hardcoded locale branch] locale === en",
       "[hardcoded locale branch] locale === en",
-      "[jsx-attr:actionLabel] Check for desktop releases",
-      "[jsx-attr:actionLabel] Check {}'s CLIs again",
-      "[jsx-attr:actionLabel] Copy the upgrade command",
-      "[jsx-attr:actionLabel] Download the latest Android app",
-      "[jsx-attr:actionLabel] Download the update and restart aina",
-      "[jsx-attr:actionLabel] Open the bb app download",
-      "[jsx-attr:actionLabel] Relaunch aina to finish updating",
-      "[jsx-attr:actionLabel] Retry failed updates on {}",
-      "[jsx-attr:actionLabel] Retry on {} now",
-      "[jsx-attr:actionLabel] Retry the desktop release check",
-      "[jsx-attr:actionLabel] Retry the download",
-      "[jsx-attr:actionLabel] Retry the release check",
-      "[jsx-attr:actionLabel] Retry {} on {}",
-      "[jsx-attr:actionLabel] Retry {} update to {}",
-      "[jsx-attr:actionLabel] Update {} to {}",
-      "[jsx-attr:actionTooltip] Copy command",
-      "[jsx-attr:actionTooltip] Download",
-      "[jsx-attr:actionTooltip] Retry",
-      "[jsx-attr:actionTooltip] Retry",
-      "[jsx-attr:actionTooltip] Retry",
-      "[jsx-attr:actionTooltip] Retry",
-      "[jsx-attr:actionTooltip] Retry",
-      "[jsx-attr:actionTooltip] Retry",
-      "[jsx-attr:actionTooltip] Retry",
       "[jsx-attr:aria-label] Bulk plugin update actions",
       "[jsx-attr:aria-label] Bulk update actions",
       "[jsx-attr:aria-label] Changelog for aina {}",
-      "[jsx-attr:buttonLabel] Check",
-      "[jsx-attr:buttonLabel] Get the latest app",
-      "[jsx-attr:buttonLabel] Relaunch",
-      "[jsx-attr:buttonLabel] Retry",
-      "[jsx-attr:buttonLabel] Retry",
-      "[jsx-attr:buttonLabel] Update",
-      "[jsx-attr:buttonLabel] Update",
       "[jsx-attr:label] Open the bb app in TestFlight",
       "[jsx-attr:label] Update all {} CLI tool{}",
       "[jsx-attr:label] Update all {} machines now",
       "[jsx-attr:label] Update all {} plugin{}",
       "[jsx-attr:mobileTitle] Update aina",
-      "[jsx-attr:note] TestFlight installs new versions of the bb app.",
-      "[jsx-attr:openLabel] View the failed aina update",
-      "[jsx-attr:openLabel] View {} update log",
-      "[jsx-attr:openTooltip] View details",
-      "[jsx-attr:openTooltip] View log",
-      "[jsx-attr:primaryTooltip] Restart into the update without waiting for threads",
-      "[jsx-attr:triggerLabel] More update options",
-      "[jsx-attr:visibleLabel] Open TestFlight",
       "[jsx-text] Blocked",
       "[jsx-text] Changelog",
       "[jsx-text] Couldn't check for updates",
@@ -1132,11 +1082,6 @@
       "[jsx-text] manual",
       "[jsx-text] {} failed",
       "[jsx-text] {} failed",
-      "[prop:errorMessage] Couldn't copy upgrade command",
-      "[prop:label] Skip this version",
-      "[prop:label] Update now",
-      "[prop:successMessage] Upgrade command copied",
-      "[return:blockedPluginReason] {} isn’t compatible with this aina",
       "[toast] Relaunch failed",
       "[toast] Retrying the update on {}",
       "[toast] Retrying the update on {} machines",
@@ -1187,13 +1132,7 @@
       "[jsx-text] Update the bb app",
       "[jsx-text] Updating",
       "[jsx-text] aina update",
-      "[jsx-text] from",
-      "[return:sidebarUpdateAllLabel] Try again",
-      "[return:sidebarUpdateAllLabel] Update {} {}",
-      "[return:sidebarUpdateAllLabel] Updating…",
-      "[return:sidebarUpdateButtonLabel] 1 update available",
-      "[return:sidebarUpdateButtonLabel] Updating",
-      "[return:sidebarUpdateButtonLabel] {} updates available"
+      "[jsx-text] from"
     ],
     "apps/app/src/components/sidebar/SidebarVisibilityControls.tsx": [
       "[jsx-attr:aria-label] Loading sidebar customization"
@@ -1652,9 +1591,6 @@
       "[return:environmentUnavailableLabel] Removed",
       "[return:environmentUnavailableLabel] Removing",
       "[return:environmentUnavailableLabel] Setting up"
-    ],
-    "apps/app/src/lib/native-shell/mobile-app-update.ts": [
-      "[prop:updateReason] This version of the bb app can't sign in to aina on its own."
     ],
     "apps/app/src/lib/provider-icon.ts": ["[prop:ariaLabel] ACP provider"],
     "apps/app/src/lib/queued-message-wait.ts": [

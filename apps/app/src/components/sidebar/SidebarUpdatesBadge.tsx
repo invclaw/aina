@@ -1,3 +1,4 @@
+import { updateActionsI18n } from "@/lib/i18n/update-actions";
 import { useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { Link } from "react-router-dom";
@@ -29,7 +30,6 @@ import { useDesktopUpdateInfo } from "@/hooks/useDesktopUpdateInfo";
 import { useMachineAttention } from "@/hooks/useMachineAttention";
 import { useStartPluginUpdates } from "@/hooks/useStartPluginUpdates";
 import { useUpdateInventory } from "@/hooks/useUpdateInventory";
-import { RECOMMENDED_MOBILE_APP } from "@/lib/native-shell/mobile-app-update";
 import { getProviderIconInfo } from "@/lib/provider-icon";
 import {
   buildSidebarUpdateModel,
@@ -189,12 +189,14 @@ export function SidebarUpdatesBadge({ onNavigate }: SidebarUpdatesBadgeProps) {
 }
 
 export function sidebarUpdateButtonLabel(model: SidebarUpdateModel): string {
-  if (model.updating) return "Updating";
+  if (model.updating) return updateActionsI18n.t("updating");
   const count =
     model.rows.length +
     (model.bb === null ? 0 : 1) +
     (model.mobileApp === null ? 0 : 1);
-  return count === 1 ? "1 update available" : `${count} updates available`;
+  return count === 1
+    ? updateActionsI18n.t("one")
+    : updateActionsI18n.t("many", { count });
 }
 
 interface SidebarUpdateButtonProps {
@@ -218,6 +220,7 @@ export function SidebarUpdateButton({
 }: SidebarUpdateButtonProps) {
   const { supportsHover } = useResponsiveOverlayBehavior();
   const [open, setOpen] = useState(false);
+  updateActionsI18n.useTranslate();
   const label = sidebarUpdateButtonLabel(model);
   const icon = (
     <ActivityMotion
@@ -325,25 +328,26 @@ const UPDATE_BUTTON_CLASS = cn(
 );
 
 export function sidebarUpdateAllLabel(model: SidebarUpdateModel): string {
-  if (model.startableCount === 0) return "Updating…";
-  if (model.retryOnly) return "Try again";
+  if (model.startableCount === 0) return updateActionsI18n.t("busy");
+  if (model.retryOnly) return updateActionsI18n.t("tryAgain");
   const startable = model.rows.filter((row) =>
     row.kind === "provider" ? row.start !== null : row.startable,
   );
   const count = startable.length;
   const hasProviders = startable.some((row) => row.kind === "provider");
   const hasPlugins = startable.some((row) => row.kind === "plugin");
-  const noun =
+  return updateActionsI18n.t(
     hasProviders && hasPlugins
-      ? "CLIs and plugins"
+      ? "both"
       : hasProviders
         ? count === 1
-          ? "agent CLI"
-          : "agent CLIs"
+          ? "oneCli"
+          : "manyCli"
         : count === 1
-          ? "plugin"
-          : "plugins";
-  return `Update ${String(count)} ${noun}`;
+          ? "onePlugin"
+          : "manyPlugins",
+    { count },
+  );
 }
 
 function SidebarUpdateCardBody({
@@ -439,6 +443,7 @@ function SidebarMobileAppUpdateSection({
 }: {
   mobileApp: SidebarMobileAppUpdate;
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
   return (
     <section aria-label="bb app update">
       <div className="flex items-center gap-1.5 max-md:pointer-coarse:gap-2">
@@ -451,7 +456,7 @@ function SidebarMobileAppUpdateSection({
         </span>
       </div>
       <p className="mt-2 text-muted-foreground">
-        {RECOMMENDED_MOBILE_APP.updateReason}
+        {translateUpdateActions("mobileReason")}
       </p>
       <a
         href={mobileApp.downloadUrl}

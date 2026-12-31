@@ -1,3 +1,4 @@
+import { updateActionsI18n } from "@/lib/i18n/update-actions";
 import { navigatePage } from "@/lib/page-start";
 import { Button } from "@bb/shared-ui/button";
 import { Input } from "@bb/shared-ui/input";
@@ -6,10 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PAIR_ROUTE_PATH, type AccessSignOutReason } from "@/lib/access-state";
 import { getBbDesktopInfo } from "@/lib/bb-desktop";
 import { getNativeShell, type NativeShell } from "@/lib/native-shell";
-import {
-  RECOMMENDED_MOBILE_APP,
-  mobileAppInstall,
-} from "@/lib/native-shell/mobile-app-update";
+import { mobileAppInstall } from "@/lib/native-shell/mobile-app-update";
 import { z } from "zod";
 import {
   formatPairingCodeInput,
@@ -80,6 +78,7 @@ export function PairingScreen(props: PairingScreenProps) {
 }
 
 function CodePairingScreen({ reason }: PairingScreenProps) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
   const mobileApp = mobileAppInstall(getNativeShell()?.handshake ?? null, true);
   const [code, setCode] = useState(() =>
     window.location.pathname === PAIR_ROUTE_PATH
@@ -134,7 +133,7 @@ function CodePairingScreen({ reason }: PairingScreenProps) {
           )}
           {mobileApp?.updateNeeded === true && (
             <p className="text-sm text-subtle-foreground">
-              {RECOMMENDED_MOBILE_APP.updateReason}{" "}
+              {translateUpdateActions("mobileReason")}{" "}
               <a
                 href={mobileApp.downloadUrl}
                 target="_blank"

@@ -1,3 +1,4 @@
+import { updateActionsI18n } from "@/lib/i18n/update-actions";
 import {
   useEffect,
   useRef,
@@ -18,10 +19,7 @@ import type {
 import { MobilePlatformIcon } from "@bb/shared-ui/mobile-platform-icon";
 import { forkRepo } from "@bb/config/fork-release";
 import { openUrlInExternalBrowser } from "@/lib/url-open-routing";
-import {
-  RECOMMENDED_MOBILE_APP,
-  type MobileAppInstall,
-} from "@/lib/native-shell/mobile-app-update";
+import { type MobileAppInstall } from "@/lib/native-shell/mobile-app-update";
 import {
   providerCliUpdateTargetKey,
   RETRY_ACTION_ICON,
@@ -611,6 +609,8 @@ export function BbAppUpdateRows({
   isChecking = false,
   releaseNotes = null,
 }: BbAppUpdateRowsProps) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   const notesLink =
     releaseNotes === null ? null : (
       <ReleaseNotesToggleButton {...releaseNotes} />
@@ -624,8 +624,8 @@ export function BbAppUpdateRows({
     onRetryAppCheck === null ? null : (
       <RowStateControl
         state="latest-unknown"
-        buttonLabel="Retry"
-        actionLabel="Retry the release check"
+        buttonLabel={translateUpdateActions("retry")}
+        actionLabel={translateUpdateActions("retryRelease")}
         loading={isChecking}
         onClick={onRetryAppCheck}
       />
@@ -682,8 +682,8 @@ export function BbAppUpdateRows({
         name,
         <RowStateControl
           state="restart-required"
-          buttonLabel="Relaunch"
-          actionLabel="Relaunch aina to finish updating"
+          buttonLabel={translateUpdateActions("relaunch")}
+          actionLabel={translateUpdateActions("finish")}
           onClick={() => onRelaunchDesktop?.()}
         />,
       );
@@ -697,8 +697,8 @@ export function BbAppUpdateRows({
         <RowStateControl
           state="failed"
           actionIcon={RETRY_ACTION_ICON as IconName}
-          actionTooltip="Retry"
-          actionLabel="Retry the download"
+          actionTooltip={translateUpdateActions("retry")}
+          actionLabel={translateUpdateActions("retryDownload")}
           onClick={() => onRetryDesktop?.()}
         />,
         <FailureIndicator reason="Download failed" />,
@@ -719,11 +719,15 @@ export function BbAppUpdateRows({
         ) : (
           <RowStateControl
             state="latest-unknown"
-            buttonLabel={unchecked ? "Check" : "Retry"}
+            buttonLabel={
+              unchecked
+                ? translateUpdateActions("check")
+                : translateUpdateActions("retry")
+            }
             actionLabel={
               unchecked
-                ? "Check for desktop releases"
-                : "Retry the desktop release check"
+                ? translateUpdateActions("desktop")
+                : translateUpdateActions("retryDesktop")
             }
             loading={isChecking}
             onClick={checkDesktop}
@@ -826,12 +830,12 @@ export function BbAppUpdateRows({
       <RowStateControl
         state="update-available"
         actionIcon="Copy"
-        actionLabel="Copy the upgrade command"
-        actionTooltip="Copy command"
+        actionLabel={translateUpdateActions("copyUpgrade")}
+        actionTooltip={translateUpdateActions("copy")}
         onClick={() => {
           void copyToClipboardWithToast(systemVersion.upgradeCommand, {
-            successMessage: "Upgrade command copied",
-            errorMessage: "Couldn't copy upgrade command",
+            successMessage: translateUpdateActions("commandCopied"),
+            errorMessage: translateUpdateActions("copyFailed"),
           });
         }}
       />,
@@ -862,18 +866,23 @@ function ScheduledUpdateSplitButton({
   skipPending: boolean;
   onSkip: () => void;
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   return (
     <SplitButton
       className="h-6 px-2 text-xs"
       disabled={updateNowPending}
-      primaryAction={{ label: "Update now", onSelect: onUpdateNow }}
-      primaryTooltip="Restart into the update without waiting for threads"
-      triggerLabel="More update options"
+      primaryAction={{
+        label: translateUpdateActions("now"),
+        onSelect: onUpdateNow,
+      }}
+      primaryTooltip={translateUpdateActions("force")}
+      triggerLabel={translateUpdateActions("more")}
       mobileTitle="Update aina"
       secondaryActions={[
         {
           id: "skip-version",
-          label: "Skip this version",
+          label: translateUpdateActions("skip"),
           disabled: skipPending,
           onSelect: onSkip,
         },
@@ -916,6 +925,8 @@ function InAppUpdateRow({
   onCancelScheduled: (() => void) | null;
   onShowResult: ((result: SystemAppUpdateResult) => void) | null;
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   const available = status.available;
   const name = (
     <RowName
@@ -981,12 +992,16 @@ function InAppUpdateRow({
         buttonLeading={
           <Icon aria-hidden name={UPDATE_ACTION_ICON} className="size-3" />
         }
-        buttonLabel={failure === null ? "Update" : undefined}
+        buttonLabel={
+          failure === null ? translateUpdateActions("update") : undefined
+        }
         actionIcon={
           failure === null ? undefined : (RETRY_ACTION_ICON as IconName)
         }
-        actionTooltip={failure === null ? undefined : "Retry"}
-        actionLabel="Download the update and restart aina"
+        actionTooltip={
+          failure === null ? undefined : translateUpdateActions("retry")
+        }
+        actionLabel={translateUpdateActions("downloadRestart")}
         loading={applyPending}
         onClick={onApply}
       />
@@ -997,8 +1012,8 @@ function InAppUpdateRow({
       updateButton,
       <FailureIndicator
         reason="Last update failed"
-        openLabel="View the failed aina update"
-        openTooltip="View details"
+        openLabel={translateUpdateActions("failure")}
+        openTooltip={translateUpdateActions("view")}
         onOpen={onShowResult === null ? undefined : () => onShowResult(failure)}
       />,
     );
@@ -1313,6 +1328,8 @@ function ProviderDetailRow({
   providerInfo: ProviderInfo | undefined;
   onStart: (issue: ProviderCliActionableIssue) => void;
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   const { status, issue, failure } = item;
   const state = providerItemState(item);
   const updater = issue === null ? null : providerCliUpdaterName(status);
@@ -1367,8 +1384,10 @@ function ProviderDetailRow({
         {failure === null ? null : (
           <FailureIndicator
             reason={PROVIDER_CLI_FAILURE_SUMMARIES[failure.kind]}
-            openLabel={`View ${status.displayName} update log`}
-            openTooltip="View log"
+            openLabel={translateUpdateActions("logFor", {
+              name: status.displayName,
+            })}
+            openTooltip={translateUpdateActions("log")}
             onOpen={() => openProviderCliInstallLog(failure.logDialogState)}
           />
         )}
@@ -1378,8 +1397,11 @@ function ProviderDetailRow({
           <RowStateControl
             state="failed"
             actionIcon={RETRY_ACTION_ICON as IconName}
-            actionLabel={`Retry ${status.displayName} on ${hostName}`}
-            actionTooltip="Retry"
+            actionLabel={translateUpdateActions("retryOn", {
+              name: status.displayName,
+              host: hostName,
+            })}
+            actionTooltip={translateUpdateActions("retry")}
             onClick={() => onStart(retryIssue)}
           />
         ) : state === "up-to-date" || state === "latest-unknown" ? (
@@ -1421,6 +1443,8 @@ function MachineRowNote({
   daemon: MachineDaemonState | null;
   items: MachineProviderItem[];
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   const { host } = machine;
   if (daemon === "updating") {
     return (
@@ -1437,8 +1461,8 @@ function MachineRowNote({
         <RowStateControl
           state="failed"
           actionIcon={RETRY_ACTION_ICON as IconName}
-          actionTooltip="Retry"
-          actionLabel={`Retry on ${host.name} now`}
+          actionTooltip={translateUpdateActions("retry")}
+          actionLabel={translateUpdateActions("retryNow", { host: host.name })}
           loading={retryUpdatePending}
           onClick={() => onRetryDaemonUpdate(host.id)}
         />
@@ -1464,8 +1488,8 @@ function MachineRowNote({
         <RowStateControl
           state="failed"
           actionIcon={RETRY_ACTION_ICON as IconName}
-          actionTooltip="Retry"
-          actionLabel={`Check ${host.name}'s CLIs again`}
+          actionTooltip={translateUpdateActions("retry")}
+          actionLabel={translateUpdateActions("cli", { host: host.name })}
           loading={machine.statusFetching}
           onClick={() => onRecheckClis(host.id)}
         />
@@ -1486,8 +1510,8 @@ function MachineRowNote({
           <RowStateControl
             state="failed"
             actionIcon={RETRY_ACTION_ICON as IconName}
-            actionTooltip="Retry"
-            actionLabel={`Retry failed updates on ${host.name}`}
+            actionTooltip={translateUpdateActions("retry")}
+            actionLabel={translateUpdateActions("failed", { host: host.name })}
             onClick={() => {
               for (const item of retryable) {
                 onStartInstall(host.id, item.issue);
@@ -1732,6 +1756,8 @@ export function MobileAppUpdateRow({
   androidRelease: SystemMobileAppReleasesResponse["android"];
   checkingAndroidRelease: boolean;
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   const newerAndroidBuild =
     install.platform === "android" &&
     androidRelease !== null &&
@@ -1745,9 +1771,9 @@ export function MobileAppUpdateRow({
       <UpdatesRow
         note={
           install.updateNeeded
-            ? `${RECOMMENDED_MOBILE_APP.updateReason} ${RECOMMENDED_MOBILE_APP.updateBenefit}`
+            ? `${translateUpdateActions("mobileReason")} ${translateUpdateActions("mobileBenefit")}`
             : install.platform === "ios"
-              ? "TestFlight installs new versions of the bb app."
+              ? translateUpdateActions("testFlight")
               : null
         }
         leading={
@@ -1760,16 +1786,16 @@ export function MobileAppUpdateRow({
             {install.updateNeeded ? (
               <RowStateControl
                 state="update-available"
-                buttonLabel="Get the latest app"
-                actionLabel="Open the bb app download"
+                buttonLabel={translateUpdateActions("latest")}
+                actionLabel={translateUpdateActions("open")}
                 onClick={openDownload}
               />
             ) : newerAndroidBuild !== null ? (
               <RowStateControl
                 state="update-available"
                 actionIcon="Download"
-                actionLabel="Download the latest Android app"
-                actionTooltip="Download"
+                actionLabel={translateUpdateActions("android")}
+                actionTooltip={translateUpdateActions("download")}
                 onClick={openDownload}
               />
             ) : install.platform === "ios" ? (
@@ -1777,7 +1803,7 @@ export function MobileAppUpdateRow({
                 label="Open the bb app in TestFlight"
                 icon="ExternalLink"
                 iconPosition="end"
-                visibleLabel="Open TestFlight"
+                visibleLabel={translateUpdateActions("openTestFlight")}
                 className="-ml-2.5 @min-[24rem]/update-row:ml-0"
                 onClick={openDownload}
               />
@@ -2118,7 +2144,7 @@ function blockedPluginReason(
 ): string {
   const version = item.version;
   return item.reasons.length === 0
-    ? `${version} isn’t compatible with this aina`
+    ? updateActionsI18n.t("incompatible", { version })
     : `${version}: ${item.reasons.join("; ")}`;
 }
 
@@ -2131,6 +2157,8 @@ function PluginUpdateRow({
   updating: boolean;
   onStartUpdate: (pluginId: string) => void;
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   const { plugin } = item;
   const name = pluginDisplayName(item);
   const failure =
@@ -2189,19 +2217,25 @@ function PluginUpdateRow({
             <RowStateControl
               state="failed"
               actionIcon={RETRY_ACTION_ICON as IconName}
-              actionLabel={`Retry ${name} update to ${item.version}`}
-              actionTooltip="Retry"
+              actionLabel={translateUpdateActions("retryPlugin", {
+                name,
+                version: item.version,
+              })}
+              actionTooltip={translateUpdateActions("retry")}
               onClick={() => onStartUpdate(plugin.id)}
             />
           </>
         ) : (
           <RowStateControl
             state="update-available"
-            actionLabel={`Update ${name} to ${item.version}`}
+            actionLabel={translateUpdateActions("plugin", {
+              name,
+              version: item.version,
+            })}
             buttonLeading={
               <Icon aria-hidden name={UPDATE_ACTION_ICON} className="size-3" />
             }
-            buttonLabel="Update"
+            buttonLabel={translateUpdateActions("update")}
             onClick={() => onStartUpdate(plugin.id)}
           />
         )}
