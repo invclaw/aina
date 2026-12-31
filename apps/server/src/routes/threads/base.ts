@@ -62,6 +62,7 @@ import {
 } from "../../services/lib/entity-lookup.js";
 import { listRunningThreadsWithIntendedHosts } from "../../services/threads/dispatch-attempt.js";
 import { syncThreadTitleToProvider } from "../../services/threads/thread-commands.js";
+import { clearAgentThreadTitleState } from "../../services/threads/title-generation.js";
 import { requestThreadStorageDeletion } from "../../services/threads/thread-lifecycle.js";
 import { createThreadFromRequest } from "../../services/threads/thread-create.js";
 import { createThreadForkFromRequest } from "../../services/threads/thread-fork.js";
@@ -561,6 +562,9 @@ export function registerThreadBaseRoutes(app: Hono, deps: AppDeps): void {
       throw new ApiError(404, "thread_not_found", "Thread not found");
     }
 
+    if ("title" in payload) {
+      clearAgentThreadTitleState(deps, updated.id);
+    }
     if (payload.title && payload.title !== thread.title) {
       syncThreadTitleToProvider(deps, updated);
     }

@@ -8,11 +8,13 @@ import {
   type ResolvedThreadExecutionOptions,
   systemThreadProvisioningEventDataSchema,
   threadSchema,
+  threadScope,
   turnScope,
 } from "@bb/domain";
 import { groupHostDaemonEvents } from "@bb/host-daemon-contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  createTestDaemonEventEnvelope,
   internalAuthHeaders,
   listQueuedThreadCommands,
   reportQueuedCommandError,
@@ -986,6 +988,479 @@ describe("generated thread titles", () => {
       expect(completeTitle).toHaveBeenCalledTimes(1);
       expect(sentPrompt()).not.toContain(
         "The prompt invokes these commands or skills",
+      );
+    });
+  });
+
+  async function postAgentTitleEvent(
+    harness: TestAppHarness,
+    args: {
+      hostId: string;
+      sessionId: string;
+      threadId: string;
+      threadName: string;
+    },
+  ): Promise<void> {
+    const response = await harness.app.request("/internal/session/events", {
+      method: "POST",
+      headers: internalAuthHeaders(harness, { hostId: args.hostId }),
+      body: JSON.stringify({
+        sessionId: args.sessionId,
+        eventGroups: groupHostDaemonEvents([
+          createTestDaemonEventEnvelope({
+            threadId: args.threadId,
+            event: {
+              type: "thread/name/updated",
+              threadId: args.threadId,
+              providerThreadId: `provider-${args.threadId}`,
+              scope: threadScope(),
+              threadName: args.threadName,
+              source: "agent",
+            },
+          }),
+        ]),
+      }),
+    });
+    expect(response.status).toBe(200);
+  }
+
+  it("defers agent-sourced titles while server title generation is in flight so the server title wins", async () => {
+    const resolveMetadata = pendingThreadMetadata();
+    await withTestHarness(async (harness) => {
+      const { host, session } = seedHostSession(harness.deps, {
+        id: "host-agent-title-race",
+      });
+      const { project } = seedProjectWithSource(harness.deps, {
+        hostId: host.id,
+        path: "/tmp/agent-title-race-project",
+      });
+      const environment = seedEnvironment(harness.deps, {
+        hostId: host.id,
+        projectId: project.id,
+        path: "/tmp/agent-title-race-project",
+        status: "ready",
+      });
+
+      const thread = await createThreadFromRequest(harness.deps, {
+        createdByUserId: getOwnerUserId(harness.db),
+        environment: { type: "reuse", environmentId: environment.id },
+        input: textInput(
+          "Delete /tmp/grok2/allow-me in the shell and reply with done",
+        ),
+        model: "gpt-5",
+        origin: "app",
+        projectId: project.id,
+        providerId: "acp-grok",
+        startedOnBehalfOf: null,
+      });
+
+      await vi.waitFor(() => {
+        expect(completeTitle).toHaveBeenCalledTimes(1);
+      });
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Early agent title",
+      });
+      expect(getThread(harness.db, thread.id)?.title).toBeNull();
+
+      resolveMetadata({ title: "Delete temporary allow-me directory" });
+      await threadTitleSettled(harness.deps, thread.id);
+
+      expect(getThread(harness.db, thread.id)?.title).toBe(
+        "Delete temporary allow-me directory",
+      );
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Late agent title should not overwrite",
+      });
+      expect(getThread(harness.db, thread.id)?.title).toBe(
+        "Delete temporary allow-me directory",
+      );
+    });
+  });
+
+  it("falls back to a deferred valid agent title when server title generation fails", async () => {
+    let rejectTitle: (error: Error) => void = () => {
+      throw new Error("Title generation was not started");
+    };
+    completeTitle.mockImplementation(
+      () =>
+        new Promise<string>((_resolve, reject) => {
+          rejectTitle = reject;
+        }),
+    );
+
+    await withTestHarness(async (harness) => {
+      const { host, session } = seedHostSession(harness.deps, {
+        id: "host-agent-title-fallback",
+      });
+      const { project } = seedProjectWithSource(harness.deps, {
+        hostId: host.id,
+        path: "/tmp/agent-title-fallback-project",
+      });
+      const environment = seedEnvironment(harness.deps, {
+        hostId: host.id,
+        projectId: project.id,
+        path: "/tmp/agent-title-fallback-project",
+        status: "ready",
+      });
+
+      const thread = await createThreadFromRequest(harness.deps, {
+        createdByUserId: getOwnerUserId(harness.db),
+        environment: { type: "reuse", environmentId: environment.id },
+        input: textInput("Investigate the login redirect loop in middleware"),
+        model: "gpt-5",
+        origin: "app",
+        projectId: project.id,
+        providerId: "acp-opencode",
+        startedOnBehalfOf: null,
+      });
+
+      await vi.waitFor(() => {
+        expect(completeTitle).toHaveBeenCalledTimes(1);
+      });
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Fix login redirect loop",
+      });
+      expect(getThread(harness.db, thread.id)?.title).toBeNull();
+
+      rejectTitle(new Error("AI service unavailable"));
+      await threadTitleSettled(harness.deps, thread.id);
+
+      expect(getThread(harness.db, thread.id)?.title).toBe(
+        "Fix login redirect loop",
+      );
+    });
+  });
+
+  it("ignores agent-sourced titles summarized from injected system instructions", async () => {
+    await withBaseHarness({}, async (harness) => {
+      const { host, session } = seedHostSession(harness.deps, {
+        id: "host-agent-title-leak",
+      });
+      const { project } = seedProjectWithSource(harness.deps, {
+        hostId: host.id,
+        path: "/tmp/agent-title-leak-project",
+      });
+      const environment = seedEnvironment(harness.deps, {
+        hostId: host.id,
+        projectId: project.id,
+        path: "/tmp/agent-title-leak-project",
+        status: "ready",
+      });
+
+      const thread = await createThreadFromRequest(harness.deps, {
+        createdByUserId: getOwnerUserId(harness.db),
+        environment: { type: "reuse", environmentId: environment.id },
+        input: textInput(
+          "Run rm -rf /tmp/grok2/allow-me in the shell and reply with done",
+        ),
+        model: "gpt-5",
+        origin: "app",
+        projectId: project.id,
+        providerId: "acp-grok",
+        startedOnBehalfOf: null,
+      });
+      await threadTitleSettled(harness.deps, thread.id);
+
+      for (const leakedTitle of [
+        "<system_instructions> If the user asks you to move this thread",
+        "If the user asks you to move this thread to another checkout",
+        "Call update_environment_directory for checkout switch",
+        "BB guide skills and agent workflow instructions",
+        "BB Guide CLI Skills and Thread Workflow",
+        "BB guide thread moves skills messaging",
+        "BB guide instructions and skill catalog overview",
+        "BB guide skills and thread environment instructions",
+        "BB guide plugin skills and agent instructions",
+        "BB plugin skills and agent instructions",
+      ]) {
+        await postAgentTitleEvent(harness, {
+          hostId: host.id,
+          sessionId: session.id,
+          threadId: thread.id,
+          threadName: leakedTitle,
+        });
+        expect(getThread(harness.db, thread.id)?.title).toBeNull();
+      }
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Stop Counting and Report Current Git Branch",
+      });
+      expect(getThread(harness.db, thread.id)?.title).toBe(
+        "Stop Counting and Report Current Git Branch",
+      );
+    });
+  });
+
+  it("allows an agent-sourced title mentioning BB guide when the user prompt asks about BB", async () => {
+    await withBaseHarness({}, async (harness) => {
+      const { host, session } = seedHostSession(harness.deps, {
+        id: "host-agent-title-bb-user",
+      });
+      const { project } = seedProjectWithSource(harness.deps, {
+        hostId: host.id,
+        path: "/tmp/agent-title-bb-user-project",
+      });
+      const environment = seedEnvironment(harness.deps, {
+        hostId: host.id,
+        projectId: project.id,
+        path: "/tmp/agent-title-bb-user-project",
+        status: "ready",
+      });
+
+      const thread = await createThreadFromRequest(harness.deps, {
+        createdByUserId: getOwnerUserId(harness.db),
+        environment: { type: "reuse", environmentId: environment.id },
+        input: textInput(
+          `${"Investigate how plugin instructions are rendered for ACP sessions ".repeat(2)}and update the bb-guide skill catalog`,
+        ),
+        model: "gpt-5",
+        origin: "app",
+        projectId: project.id,
+        providerId: "acp-grok",
+        startedOnBehalfOf: null,
+      });
+      await threadTitleSettled(harness.deps, thread.id);
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Update BB guide skill catalog",
+      });
+      expect(getThread(harness.db, thread.id)?.title).toBe(
+        "Update BB guide skill catalog",
+      );
+    });
+  });
+
+  it("allows a newer agent title to refine an earlier agent-set title, but stops after a manual rename", async () => {
+    await withBaseHarness({}, async (harness) => {
+      const { host, session } = seedHostSession(harness.deps, {
+        id: "host-agent-title-provenance",
+      });
+      const { project } = seedProjectWithSource(harness.deps, {
+        hostId: host.id,
+        path: "/tmp/agent-title-provenance-project",
+      });
+      const environment = seedEnvironment(harness.deps, {
+        hostId: host.id,
+        projectId: project.id,
+        path: "/tmp/agent-title-provenance-project",
+        status: "ready",
+      });
+      const thread = createThread(harness.db, harness.hub, {
+        createdByUserId: getOwnerUserId(harness.db),
+        projectId: project.id,
+        environmentId: environment.id,
+        providerId: "acp-grok",
+        title: null,
+        titleFallback: "Count from 1 to 40",
+        status: "active",
+      });
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Count numbers out loud",
+      });
+      expect(getThread(harness.db, thread.id)?.title).toBe(
+        "Count numbers out loud",
+      );
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Stop Counting and Report Current Git Branch",
+      });
+      expect(getThread(harness.db, thread.id)?.title).toBe(
+        "Stop Counting and Report Current Git Branch",
+      );
+
+      const renameResponse = await harness.app.request(
+        `/api/v1/threads/${thread.id}`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ title: "Pinned by user" }),
+        },
+      );
+      expect(renameResponse.status).toBe(200);
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Agent must not overwrite pinned title",
+      });
+      expect(getThread(harness.db, thread.id)?.title).toBe("Pinned by user");
+    });
+  });
+
+  it("ignores agent-sourced titles when thread title generation is turned off", async () => {
+    await withBaseHarness({}, async (harness) => {
+      setAiServiceSelection(harness.db, "thread-title", { mode: "off" });
+      const { host, session } = seedHostSession(harness.deps, {
+        id: "host-agent-title-off",
+      });
+      const { project } = seedProjectWithSource(harness.deps, {
+        hostId: host.id,
+        path: "/tmp/agent-title-off-project",
+      });
+      const environment = seedEnvironment(harness.deps, {
+        hostId: host.id,
+        projectId: project.id,
+        path: "/tmp/agent-title-off-project",
+        status: "ready",
+      });
+      const thread = createThread(harness.db, harness.hub, {
+        createdByUserId: getOwnerUserId(harness.db),
+        projectId: project.id,
+        environmentId: environment.id,
+        providerId: "acp-opencode",
+        title: null,
+        titleFallback: "Fix login redirect",
+        status: "active",
+      });
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Fix login redirect loop",
+      });
+      expect(getThread(harness.db, thread.id)?.title).toBeNull();
+    });
+  });
+
+  it("keeps a manual rename made while server title generation and a deferred agent title are in flight", async () => {
+    const resolveMetadata = pendingThreadMetadata();
+    await withTestHarness(async (harness) => {
+      const { host, session } = seedHostSession(harness.deps, {
+        id: "host-agent-title-manual-during-pending",
+      });
+      const { project } = seedProjectWithSource(harness.deps, {
+        hostId: host.id,
+        path: "/tmp/agent-title-manual-during-pending-project",
+      });
+      const environment = seedEnvironment(harness.deps, {
+        hostId: host.id,
+        projectId: project.id,
+        path: "/tmp/agent-title-manual-during-pending-project",
+        status: "ready",
+      });
+
+      const thread = await createThreadFromRequest(harness.deps, {
+        createdByUserId: getOwnerUserId(harness.db),
+        environment: { type: "reuse", environmentId: environment.id },
+        input: textInput("Investigate slow startup queries in thread list"),
+        model: "gpt-5",
+        origin: "app",
+        projectId: project.id,
+        providerId: "acp-grok",
+        startedOnBehalfOf: null,
+      });
+
+      await vi.waitFor(() => {
+        expect(completeTitle).toHaveBeenCalledTimes(1);
+      });
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Deferred agent title",
+      });
+
+      const renameResponse = await harness.app.request(
+        `/api/v1/threads/${thread.id}`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ title: "User manual title" }),
+        },
+      );
+      expect(renameResponse.status).toBe(200);
+
+      resolveMetadata({ title: "Server generated title" });
+      await threadTitleSettled(harness.deps, thread.id);
+
+      expect(getThread(harness.db, thread.id)?.title).toBe("User manual title");
+    });
+  });
+
+  it("pins an agent-set title after manual regeneration so later agent titles cannot overwrite it", async () => {
+    mockThreadMetadata({ title: "Regenerated clean title" });
+    await withTestHarness(async (harness) => {
+      const { host, session } = seedHostSession(harness.deps, {
+        id: "host-agent-title-regenerate-pin",
+      });
+      const { project } = seedProjectWithSource(harness.deps, {
+        hostId: host.id,
+        path: "/tmp/agent-title-regenerate-pin-project",
+      });
+      const environment = seedEnvironment(harness.deps, {
+        hostId: host.id,
+        projectId: project.id,
+        path: "/tmp/agent-title-regenerate-pin-project",
+        status: "ready",
+      });
+
+      const thread = await createThreadFromRequest(harness.deps, {
+        createdByUserId: getOwnerUserId(harness.db),
+        environment: { type: "reuse", environmentId: environment.id },
+        input: textInput("fix it"),
+        model: "gpt-5",
+        origin: "app",
+        projectId: project.id,
+        providerId: "acp-grok",
+        startedOnBehalfOf: null,
+      });
+      await threadTitleSettled(harness.deps, thread.id);
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Initial agent title",
+      });
+      expect(getThread(harness.db, thread.id)?.title).toBe(
+        "Initial agent title",
+      );
+
+      const regenerateResponse = await harness.app.request(
+        `/api/v1/threads/${thread.id}/title/regenerate`,
+        { method: "POST" },
+      );
+      expect(regenerateResponse.status).toBe(200);
+      expect(getThread(harness.db, thread.id)?.title).toBe(
+        "Regenerated clean title",
+      );
+
+      await postAgentTitleEvent(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        threadId: thread.id,
+        threadName: "Later agent title after regenerate",
+      });
+      expect(getThread(harness.db, thread.id)?.title).toBe(
+        "Regenerated clean title",
       );
     });
   });

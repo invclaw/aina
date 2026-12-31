@@ -25,6 +25,7 @@ import type { CommandResultSideEffectsDeps } from "../../internal/command-result
 import { parseStoredTurnRequestEvent } from "./thread-events.js";
 import { listLatestTurnFinalAgentReplies } from "./thread-data.js";
 import { syncThreadTitleToProvider } from "./thread-commands.js";
+import { perDbRegistry } from "../lib/per-db-registry.js";
 
 const MIN_TITLE_GENERATION_WORDS = 5;
 const MAX_GENERATED_TITLE_WIDTH = 48;
@@ -39,9 +40,148 @@ const MAX_TITLE_AGENT_REPLY_WIDTH = 125;
 const TITLE_AGENT_REPLY_LIMIT = 32;
 const MAX_TITLE_ATTACHMENT_BYTES = MAX_TITLE_PROMPT_WIDTH * 4;
 
+const MAX_AGENT_APPLIED_TITLES = 1_000;
+const deferredAgentTitles = new WeakMap<object, Map<string, string>>();
+const agentAppliedTitles = new WeakMap<object, Map<string, string>>();
+
+export function rememberAgentAppliedTitle(
+  deps: Pick<AppDeps, "db">,
+  threadId: string,
+  title: string,
+): void {
+  const agentApplied = perDbRegistry(agentAppliedTitles, deps.db);
+  agentApplied.delete(threadId);
+  agentApplied.set(threadId, title);
+  if (agentApplied.size > MAX_AGENT_APPLIED_TITLES) {
+    const oldest = agentApplied.keys().next().value;
+    if (oldest !== undefined) {
+      agentApplied.delete(oldest);
+    }
+  }
+}
+
+export function getAgentAppliedTitle(
+  deps: Pick<AppDeps, "db">,
+  threadId: string,
+): string | undefined {
+  return perDbRegistry(agentAppliedTitles, deps.db).get(threadId);
+}
+
+export function setDeferredAgentTitle(
+  deps: Pick<AppDeps, "db">,
+  threadId: string,
+  title: string,
+): void {
+  perDbRegistry(deferredAgentTitles, deps.db).set(threadId, title);
+}
+
+export function takeDeferredAgentTitle(
+  deps: Pick<AppDeps, "db">,
+  threadId: string,
+): string | undefined {
+  const deferred = perDbRegistry(deferredAgentTitles, deps.db);
+  const title = deferred.get(threadId);
+  deferred.delete(threadId);
+  return title;
+}
+
+export function clearDeferredAgentTitle(
+  deps: Pick<AppDeps, "db">,
+  threadId: string,
+): void {
+  perDbRegistry(deferredAgentTitles, deps.db).delete(threadId);
+}
+
+export function clearAgentThreadTitleState(
+  deps: Pick<AppDeps, "db">,
+  threadId: string,
+): void {
+  perDbRegistry(deferredAgentTitles, deps.db).delete(threadId);
+  perDbRegistry(agentAppliedTitles, deps.db).delete(threadId);
+}
+
 interface ApplyGeneratedThreadTitleArgs {
+  replaceExistingTitle?: string | undefined;
   threadId: string;
   title: string;
+}
+
+const INJECTED_INSTRUCTION_TITLE_RULES: ReadonlyArray<{
+  titlePattern: RegExp;
+  userExemptPattern: RegExp;
+}> = [
+  {
+    titlePattern: /<\/?system_instructions\b|\bsystem_instructions\b/iu,
+    userExemptPattern: /\bsystem_instructions\b/iu,
+  },
+  {
+    titlePattern: /\bupdate_environment_directory\b/iu,
+    userExemptPattern: /\bupdate_environment_directory\b/iu,
+  },
+  {
+    titlePattern: /^if the user asks you to move this thread\b/iu,
+    userExemptPattern: /\bmove this thread\b/iu,
+  },
+  {
+    titlePattern: /\bbb[\s-]+guide\b/iu,
+    userExemptPattern: /\bbb\b/iu,
+  },
+  {
+    titlePattern:
+      /\bbb\s+(?:plugins?|skills?|skill\s+catalog|cli\s+skills|instructions|agent\s+workflow|thread\s+(?:instructions|workflow|moves))\b/iu,
+    userExemptPattern: /\bbb\b/iu,
+  },
+];
+
+export function hasInjectedInstructionTitleSignature(title: string): boolean {
+  return INJECTED_INSTRUCTION_TITLE_RULES.some((rule) =>
+    rule.titlePattern.test(title),
+  );
+}
+
+export function isInjectedInstructionLeakTitle(
+  title: string,
+  userPromptText: string,
+): boolean {
+  return INJECTED_INSTRUCTION_TITLE_RULES.some(
+    (rule) =>
+      rule.titlePattern.test(title) &&
+      !rule.userExemptPattern.test(userPromptText),
+  );
+}
+
+export function readThreadUserPromptText(
+  deps: Pick<AppDeps, "db">,
+  thread: Pick<Thread, "id" | "titleFallback">,
+): string {
+  const parts: string[] = [];
+  if (thread.titleFallback) {
+    parts.push(thread.titleFallback);
+  }
+  const [firstTask] = listStoredTaskTurnRequestEvents(deps.db, {
+    threadId: thread.id,
+    order: "oldest",
+    limit: 1,
+  });
+  const latestTasks = listStoredTaskTurnRequestEvents(deps.db, {
+    threadId: thread.id,
+    order: "newest",
+    limit: TITLE_FOLLOW_UP_LIMIT,
+  });
+  const seenSequences = new Set<number>();
+  for (const row of firstTask ? [firstTask, ...latestTasks] : latestTasks) {
+    if (seenSequences.has(row.sequence)) {
+      continue;
+    }
+    seenSequences.add(row.sequence);
+    const text = cleanPromptText(
+      visiblePromptInput(parseStoredTurnRequestEvent(row).input),
+    );
+    if (text.length > 0) {
+      parts.push(text);
+    }
+  }
+  return parts.join("\n");
 }
 
 interface ThreadMetadataGenerationArgs {
@@ -359,8 +499,19 @@ export function applyGeneratedThreadTitle(
   }
 
   const currentThread = getThread(deps.db, args.threadId);
-  if (!currentThread || currentThread.title) {
+  if (!currentThread) {
     return false;
+  }
+  if (currentThread.title) {
+    if (
+      args.replaceExistingTitle === undefined ||
+      currentThread.title !== args.replaceExistingTitle
+    ) {
+      return false;
+    }
+    if (currentThread.title === title) {
+      return false;
+    }
   }
 
   updateThread(deps.db, deps.hub, args.threadId, {
@@ -466,12 +617,14 @@ export async function regenerateThreadTitle(
     );
   }
   if (title === args.thread.title) {
+    clearAgentThreadTitleState(deps, args.thread.id);
     return args.thread;
   }
   const thread = updateThread(deps.db, deps.hub, args.thread.id, { title });
   if (thread === null) {
     throw new ApiError(404, "thread_not_found", "Thread not found");
   }
+  clearAgentThreadTitleState(deps, thread.id);
   syncThreadTitleToProvider(deps, thread);
   return thread;
 }
