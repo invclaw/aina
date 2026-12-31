@@ -3,7 +3,8 @@ export const updateActionsI18n = createAppI18n("update-actions", {
   en: {
     mobileReason:
       "This version of the bb app can't sign in to aina on its own.",
-    mobileBenefit: "Update it to keep using aina when sign-in is required.",
+    mobileNotice:
+      "This version of the bb app can't sign in to aina on its own. Update it to keep using aina when sign-in is required.",
     both: "Update {count} CLIs and plugins",
     oneCli: "Update {count} agent CLI",
     manyCli: "Update {count} agent CLIs",

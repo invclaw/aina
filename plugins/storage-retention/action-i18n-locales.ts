@@ -20,8 +20,8 @@ export const localeCatalogs = {
     open: "打开",
   },
   "zh-TW": {
-    devOne: "移除 {count} 個開發例項（{size}）嗎？",
-    devMany: "移除 {count} 個開發例項（{size}）嗎？",
+    devOne: "移除 {count} 個開發執行個體（{size}）嗎？",
+    devMany: "移除 {count} 個開發執行個體（{size}）嗎？",
     checkoutOne: "移除 {count} 個殘留的檢出目錄（{size}）嗎？",
     checkoutMany: "移除 {count} 個殘留的檢出目錄（{size}）嗎？",
     treeOne: "移除 {count} 個工作樹（{size}）嗎？",

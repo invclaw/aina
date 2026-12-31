@@ -11,7 +11,7 @@
   "settings": {
     "extraRepos": {
       "label": "額外存放庫",
-      "description": "除了從 aina 專案中發現的存放庫，還要跟蹤的存放庫列表。使用 owner/repo 格式，以逗號分隔。"
+      "description": "除了從 aina 專案中發現的存放庫，還要追蹤的存放庫清單。使用 owner/repo 格式，以逗號分隔。"
     },
     "defaultProject": {
       "label": "預設 aina 專案",

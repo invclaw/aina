@@ -1906,7 +1906,6 @@
   },
   "update-actions": {
     "mobileReason": "此版本的 bb 应用无法自行登录 aina。",
-    "mobileBenefit": "请更新应用，以便在需要登录时继续使用 aina。",
     "both": "更新 {count} 个 CLI 和插件",
     "oneCli": "更新 {count} 个智能体 CLI",
     "manyCli": "更新 {count} 个智能体 CLI",
@@ -1952,13 +1951,14 @@
     "download": "下载",
     "openTestFlight": "打开 TestFlight",
     "incompatible": "{version} 与此版本的 aina 不兼容",
-    "retryPlugin": "重试将 {name} 更新至 {version}",
+    "retryPlugin": "重新尝试将 {name} 更新至 {version}",
     "plugin": "将 {name} 更新至 {version}",
     "updating": "正在更新",
     "one": "有 1 项更新可用",
     "many": "有 {count} 项更新可用",
     "busy": "正在更新…",
-    "tryAgain": "重试"
+    "tryAgain": "重试",
+    "mobileNotice": "此版本的 bb 应用无法自行登录 aina。请更新应用，以便在需要登录时继续使用 aina。"
   },
   "machine-actions": {
     "oldCopy": "服务器已从 {source} 迁移至 {target}。旧服务器数据仍保留在 {source} 上，且已锁定，以防 aina 用它启动服务器。可将其留作备份，也可在新服务器正常运行后删除。",
@@ -1972,7 +1972,7 @@
     "loading": "正在加载文件夹…",
     "choose": "请选择文件夹。",
     "missing": "该文件夹在 {host} 上已不存在。",
-    "setup": "无法为 {project} 在 {host} 上完成设置。",
+    "setup": "无法在 {host} 上完成 {project} 的设置。",
     "log": "已复制 {name} 设置日志",
     "reconnect": "无法生成重新连接命令。",
     "moveFirst": "无法移除服务器所在的机器。请先将服务器迁移到其他机器。",
@@ -1980,7 +1980,6 @@
     "remove": "无法移除 {name}。",
     "check": "无法检查 {name}。",
     "start": "无法开始迁移。",
-    "online": "{base}必须先让 {host} 上线才能删除旧副本。",
     "delete": "无法删除 {host} 上的旧服务器副本。",
     "stopping": "正在停止运行中的任务",
     "updating": "正在更新 {host} 上的 aina",
@@ -2031,7 +2030,8 @@
     "checkout": "移除检出目录",
     "needCheckout": "项目至少需要一个检出目录。",
     "primary": "首选",
-    "renameAction": "重命名"
+    "renameAction": "重命名",
+    "oldCopyOffline": "服务器已从 {source} 迁移至 {target}。旧服务器数据仍保留在 {source} 上，且已锁定，以防 aina 用它启动服务器。可将其留作备份，也可在新服务器正常运行后删除。必须先让 {source} 上线才能删除旧副本。"
   },
   "worktree-state": {
     "Machine removed": "机器已移除",
@@ -2190,7 +2190,11 @@
     "audio": "未录到声音",
     "recording": "录音失败",
     "https": "语音输入需要通过 HTTPS 连接此服务器",
-    "unsupported": "此浏览器不支持语音输入"
+    "unsupported": "此浏览器不支持语音输入",
+    "backgroundAgent": "后台智能体",
+    "backgroundCommand": "后台命令",
+    "backgroundScript": "后台脚本",
+    "activityDescription": "{label}：{description}"
   },
   "thread-actions": {
     "generated": "生成的图片：{name}",

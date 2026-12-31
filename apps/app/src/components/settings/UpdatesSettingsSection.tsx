@@ -1771,7 +1771,7 @@ export function MobileAppUpdateRow({
       <UpdatesRow
         note={
           install.updateNeeded
-            ? `${translateUpdateActions("mobileReason")} ${translateUpdateActions("mobileBenefit")}`
+            ? translateUpdateActions("mobileNotice")
             : install.platform === "ios"
               ? translateUpdateActions("testFlight")
               : null

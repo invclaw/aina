@@ -390,12 +390,12 @@ export function WorktreeLabel({ worktree }: { worktree: Worktree }) {
 
 const stateKeys = new Map(
   Object.entries({
-    "Machine removed": "stateMachineremoved",
+    "Machine removed": "stateMachineRemoved",
     Removed: "stateRemoved",
     Failed: "stateFailed",
-    "Setting up": "stateSettingup",
+    "Setting up": "stateSettingUp",
     Removing: "stateRemoving",
-    "Cleanup failed": "stateCleanupfailed",
+    "Cleanup failed": "stateCleanupFailed",
     Offline: "stateOffline",
     Paused: "statePaused",
     Pausing: "statePausing",

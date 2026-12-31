@@ -33,13 +33,10 @@ export function oldServerCopyDescription(
   host: Host,
   lastMove: LastServerMove,
 ): string {
-  const base = machineActionsI18n.t("oldCopy", {
-    source: host.name,
-    target: lastMove.toHostName,
-  });
-  return host.status === "connected"
-    ? base
-    : machineActionsI18n.t("online", { base, host: host.name });
+  return machineActionsI18n.t(
+    host.status === "connected" ? "oldCopy" : "oldCopyOffline",
+    { source: host.name, target: lastMove.toHostName },
+  );
 }
 
 export function OldServerCopySection({

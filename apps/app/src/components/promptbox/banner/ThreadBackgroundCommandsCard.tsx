@@ -174,18 +174,26 @@ function backgroundActivityModel(row: TimelineWorkflowWorkRow): string | null {
   return isBackgroundAgentTaskType(row.taskType) ? row.model : null;
 }
 
-function backgroundActivityAriaLabel(
-  row: TimelineWorkflowWorkRow,
-  label = backgroundActivityDisplay(row).label,
-): string {
+function backgroundActivityAriaLabel(row: TimelineWorkflowWorkRow): string {
   const model = backgroundActivityModel(row);
+  const kind = backgroundActivityKind(row);
+  const label = composerActionsI18n.t(
+    kind === "agent"
+      ? "backgroundAgent"
+      : kind === "command"
+        ? "backgroundCommand"
+        : "backgroundScript",
+  );
   return model
     ? composerActionsI18n.t("model", {
         label,
         description: row.description,
         model,
       })
-    : `${label}: ${row.description}`;
+    : composerActionsI18n.t("activityDescription", {
+        label,
+        description: row.description,
+      });
 }
 
 function compactBackgroundActivityLabel(

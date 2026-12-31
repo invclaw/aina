@@ -13,7 +13,7 @@ export function MobileAppUpdateBanner({
   return (
     <ProviderRequirementBanner
       title="Update the bb app"
-      description={`${translateUpdateActions("mobileReason")} ${translateUpdateActions("mobileBenefit")}`}
+      description={translateUpdateActions("mobileNotice")}
       action={
         <Button
           type="button"

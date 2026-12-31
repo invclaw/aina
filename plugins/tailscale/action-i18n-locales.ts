@@ -26,9 +26,9 @@ export const localeCatalogs = {
     payload: "状态数据格式异常。",
   },
   "zh-TW": {
-    checking: "正在檢查地址…",
-    different: "該地址指向另一臺 aina 伺服器",
-    waiting: "已設定，尚未響應",
+    checking: "正在檢查位址…",
+    different: "該位址指向另一臺 aina 伺服器",
+    waiting: "已設定，尚未回應",
     public: "已公開至網際網路（已開啟 Funnel）",
     private: "可透過你的 tailnet 存取",
     install: "安裝 Tailscale",
@@ -44,9 +44,9 @@ export const localeCatalogs = {
     httpsBody:
       "Tailscale 需要 HTTPS 憑證才能透過 https:// 位址提供 aina 服務。請在同一處 DNS 設定中開啟。",
     setup: "尚未設定",
-    address: "為 aina 在你的 tailnet 上提供專用 HTTPS 地址。",
+    address: "為 aina 在你的 tailnet 上提供專用 HTTPS 位址。",
     namedAddress:
-      "為 aina 提供專用 HTTPS 地址 {name}。只有你的 tailnet 中的裝置才能存取。",
+      "為 aina 提供專用 HTTPS 位址 {name}。只有你的 tailnet 中的裝置才能存取。",
     ports: "Serve 連接埠已被占用",
     read: "無法讀取 Tailscale 狀態",
     payload: "狀態資料格式異常。",

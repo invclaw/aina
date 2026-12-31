@@ -24,7 +24,8 @@ export const machineActionsI18n = createAppI18n("machine-actions", {
     remove: "Couldn't remove {name}.",
     check: "Couldn't check {name}.",
     start: "Couldn't start the move.",
-    online: "{base} {host} has to be online to delete it.",
+    oldCopyOffline:
+      "The server moved from {source} to {target}. The old server data is still on {source}, locked so aina won't start a server from it. Keep it as a backup, or delete it once the new server works. {source} has to be online to delete it.",
     delete: "Couldn't delete the old server copy on {host}.",
     stopping: "Stopping running work",
     updating: "Updating aina on {host}",

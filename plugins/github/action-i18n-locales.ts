@@ -23,12 +23,12 @@ export const localeCatalogs = {
       "GitHub CLI 無法連線至 GitHub。請檢查網路或鑰匙圈，外掛程式會自動重試。（{error}）",
     cli: "GitHub CLI 不可用或尚未認證。請從 cli.github.com 安裝，執行 `gh auth login`，然後重新載入外掛程式。（{error}）",
     repos:
-      "尚未跟蹤任何 GitHub 存放庫。請建立一個檢出目錄的 origin 指向 GitHub 的 aina 專案，或透過外掛程式設定 extraRepos 新增存放庫。",
+      "尚未追蹤任何 GitHub 存放庫。請建立一個檢出目錄的 origin 指向 GitHub 的 aina 專案，或透過外掛程式設定 extraRepos 新增存放庫。",
     issuesFiltered: "沒有符合此篩選條件的議題。",
     pullsFiltered: "沒有符合此篩選條件的提取要求。",
-    issuesTracked: "跟蹤的存放庫中沒有議題。",
+    issuesTracked: "追蹤的存放庫中沒有議題。",
     pullsTracked: "追蹤的存放庫中沒有提取要求。",
-    tracked: "跟蹤的存放庫",
+    tracked: "追蹤的存放庫",
     project: "此專案的存放庫",
   },
 };
