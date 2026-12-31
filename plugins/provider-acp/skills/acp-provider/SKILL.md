@@ -253,6 +253,13 @@ entries take precedence, including entries in an enabled `acp-extensions`
 plugin. Remove the matching entry and restart to switch. Use
 `bin/bb-cursor login` for SDK login.
 
+The built-in Cursor CLI provider (`acp-cursor`) has been retired. Old threads
+stay readable and keep their provider ID. To use an installed `cursor-agent`,
+keep or add a `customAgents` entry with `id: "cursor"`, `command: "cursor-agent"`,
+`args: ["acp"]` and a display name. Set `nativeSkillRoots` explicitly for the
+skill directories you use. Custom Cursor entries no longer inherit directories
+or discover skills and commands from installed Cursor plugins automatically.
+
 The independent Antigravity plugin owns `acp-agy` and supports Full access
 only. Install and sign in to the official `agy` CLI on the execution host.
 `acp-agy` discovers account models from `agy models` with execution-context
@@ -269,7 +276,7 @@ Check `bin/bb-agy status` and use `bin/bb-agy repair` to reinstall the hook.
 
 - Required: `id` (lowercase letters, digits, and dashes; permanent),
   `displayName`, and `command`. The provider id is `acp-<id>`. An
-  entry with id `cursor`, `grok`, `dsh`, `opencode`, `omp`, `hermes-agent`,
+  entry with id `grok`, `dsh`, `opencode`, `omp`, `hermes-agent`,
   or `fx` replaces the shipped agent.
 - Launch: `args`, `env`, and `cwd`.
 - `modelCli` for CLI model listing and selection, `reasoningCli` for

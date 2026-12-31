@@ -36,3 +36,8 @@ The first local window starts at the merge of [#61](https://github.com/invclaw/a
 - Both passed 32 local checks and hosted quick checks. The extra full workflow failed on both PRs and their bases because TypeScript was missing.
 - The #90 preview selected 2 plugin test packages instead of 46 after shared-ui dropped its thread-view dependency. Fork checks and the exclusive queue remained. Measure the next real thread-view PR before claiming time savings.
 - Of 24 ordinary runs, 17 waited less than a second. All four waits over five minutes overlapped scheduled work. Keep the queue policy unless ordinary PRs repeatedly block each other on fork checks alone.
+
+## 2026-12-30 · Fast preference and CLI guide
+
+- [#113](https://github.com/invclaw/aina/pull/113) (`e10ceee970`, run `20261230T052629060Z-583c3630`) spent 643s on the full local server check. [Actions](https://github.com/invclaw/aina/actions/runs/52686721256/attempts/1) ran all 21 Harness files and the cross-plugin suite. The guide alone selected 16 shards and 42 plugin forks. The app alone selected eight shards and no forks. Keep full coverage for shared inputs ([#96](https://github.com/invclaw/aina/pull/96)).
+- The host skill test failed under umask 077 and passed under 022 on the base. Setting exact fixture modes passed both locally and still caught a lost executable bit. Check the next hosted run for the same catalog mismatch.

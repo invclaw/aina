@@ -1,7 +1,7 @@
-import { atom, useAtom, useStore } from "jotai";
-import { atomWithStorage } from "jotai/utils";
+import { atom, useAtom, useAtomValue, useStore } from "jotai";
+import { atomWithStorage, RESET } from "jotai/utils";
 import { atomFamily } from "jotai-family";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import {
   sessionOptionSelectionsSchema,
   type PermissionMode,
@@ -9,7 +9,10 @@ import {
   type ServiceTier,
   type SessionOptionSelections,
 } from "@bb/domain";
-import { createTabScopedStorage } from "@/lib/browser-storage";
+import {
+  createTabScopedStorage,
+  rawStringLocalStorage,
+} from "@/lib/browser-storage";
 import { getProjectScopedStorageKey } from "@/lib/project-scoped-storage";
 
 const MODEL_STORAGE_KEY = "bb.promptbox.model";
@@ -115,20 +118,10 @@ const modelAtomFamily = atomFamily((providerId: string) =>
     { getOnInit: true },
   ),
 );
-const providerServiceTierStorage = createTabScopedStorage<StoredServiceTier>(
-  {
-    parse: (value, initialValue) => value ?? initialValue,
-    serialize: (value) => value,
-  },
-  { persistInitialValue: true },
-);
-const serviceTierAtomFamily = atomFamily((providerId: string) =>
-  atomWithStorage<StoredServiceTier>(
-    getProviderSelectionStorageKey(SERVICE_TIER_STORAGE_KEY, providerId),
-    "",
-    providerServiceTierStorage,
-    { getOnInit: true },
-  ),
+const serviceTierAtomFamily = atomFamily((key: string) =>
+  atomWithStorage<StoredServiceTier>(key, "", rawStringLocalStorage, {
+    getOnInit: true,
+  }),
 );
 const reasoningLevelAtomFamily = atomFamily((providerId: string) =>
   atomWithStorage<StoredReasoningLevel>(
@@ -268,20 +261,58 @@ export function usePromptBoxModelPreference(
   return { setValue, value };
 }
 
-export function usePromptBoxServiceTierPreference(
-  providerId: string,
-): PersistedServiceTierSelectionField {
-  const selectionAtom = providerId
-    ? serviceTierAtomFamily(providerId)
+export function usePromptBoxServiceTierPreference({
+  providerId,
+  model,
+  thread,
+}: {
+  providerId: string;
+  model: string;
+  thread?: { id: string; switchingModel: boolean; confirmedTier?: ServiceTier };
+}): PersistedServiceTierSelectionField {
+  const store = useStore();
+  const key = getProviderSelectionStorageKey(
+    SERVICE_TIER_STORAGE_KEY,
+    providerId,
+  );
+  const modelKey = `model.${encodeURIComponent(model)}`;
+  const providerAtom = providerId
+    ? serviceTierAtomFamily(key)
     : emptyServiceTierAtom;
-  const [value, setAtomValue] = useAtom(selectionAtom);
+  const modelAtom =
+    providerId && model
+      ? serviceTierAtomFamily(`${key}.${modelKey}`)
+      : emptyServiceTierAtom;
+  const pendingAtom =
+    thread && model
+      ? serviceTierAtomFamily(
+          `${key}.thread.${encodeURIComponent(thread.id)}.${modelKey}`,
+        )
+      : null;
+
+  const fallback = useAtomValue(thread ? emptyServiceTierAtom : providerAtom);
+  const remembered = useAtomValue(
+    !thread || thread.switchingModel ? modelAtom : emptyServiceTierAtom,
+  );
+  const pending = useAtomValue(pendingAtom ?? emptyServiceTierAtom);
+
+  const confirmedTier = thread?.confirmedTier;
+  useEffect(() => {
+    if (pendingAtom && pending && pending === confirmedTier) {
+      store.set(pendingAtom, RESET);
+    }
+  }, [confirmedTier, pending, pendingAtom, store]);
+
   const setValue = useCallback(
     (nextValue: StoredServiceTier) => {
-      setAtomValue(nextValue);
+      if (!providerId) return;
+      store.set(providerAtom, nextValue);
+      if (model) store.set(modelAtom, nextValue);
+      if (pendingAtom) store.set(pendingAtom, nextValue);
     },
-    [setAtomValue],
+    [model, modelAtom, providerAtom, providerId, store, pendingAtom],
   );
-  return { setValue, value };
+  return { setValue, value: pending || remembered || fallback };
 }
 
 export function usePromptBoxReasoningLevelPreference(

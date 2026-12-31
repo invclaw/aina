@@ -151,7 +151,7 @@ jobs:
     name: Validate dependencies
     needs: plan
     if: ${{ needs.plan.outputs.dependencies == 'true' }}
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 20
     permissions:
       contents: read
@@ -164,10 +164,10 @@ jobs:
       # Cold installs share the job budget. A separate deadline can interrupt
       # a progressing download before the registry retries complete.
       - name: Validate frozen dependency installation
-        run: node scripts/ci-check-runner.mjs --check dependencies-frozen --force --roka
+        run: node scripts/ci-check-runner.mjs --check dependencies-frozen --force
       - name: Audit dependency vulnerabilities
         timeout-minutes: 2
-        run: node scripts/ci-check-runner.mjs --check dependencies-audit --force --roka
+        run: node scripts/ci-check-runner.mjs --check dependencies-audit --force
 
   windows-dependency-cache:
     name: Warm Windows dependencies
@@ -598,7 +598,7 @@ jobs:
     name: Lint and typecheck (ubuntu-latest, Node 22.x)
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).staticNeeded }}
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 20
     permissions:
       contents: read
@@ -641,12 +641,12 @@ jobs:
       - name: Check formatting
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check format --roka
+        run: node scripts/ci-check-runner.mjs --check format
 
       - name: Lint and typecheck
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check static --roka
+        run: node scripts/ci-check-runner.mjs --check static
 
       - name: Bound saved Turbo cache
         run: node scripts/prune-turbo-cache.mjs --dir .turbo/cache --max-size-mb 1024 --keep-run-summaries .turbo/runs
@@ -655,7 +655,7 @@ jobs:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).buildNeeded }}
     name: Checks (ubuntu-latest, Node 22.x)
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 30
 
     # `actions: read` is what lets the cache-usage check call the Actions API;
@@ -709,12 +709,12 @@ jobs:
         if: ${{ fromJSON(needs.plan.outputs.selection).sdkBuild }}
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check sdk-build --roka
+        run: node scripts/ci-check-runner.mjs --check sdk-build
 
       - name: Build
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check build --roka
+        run: node scripts/ci-check-runner.mjs --check build
 
       # Guards the JavaScript that blocks first paint in the web app, and the
       # thread route's static closure that blocks first thread paint. Heavy
@@ -724,7 +724,7 @@ jobs:
         if: ${{ fromJSON(needs.plan.outputs.selection).appBuild }}
         env:
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check bundle-budget --roka
+        run: node scripts/ci-check-runner.mjs --check bundle-budget
 
       # Exceeding the Actions cache quota is silent: GitHub evicts entries
       # without failing or warning anything, so the only symptom is caches
@@ -744,7 +744,7 @@ jobs:
     name: Tests (${{ matrix.shard }}, ubuntu-latest, Node 22.x)
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection)['tests'].include[0] != null }}
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: ${{ startsWith(matrix.shard, 'server-') && 60 || 30 }}
 
     strategy:
@@ -830,7 +830,7 @@ jobs:
           BB_TEST_DURATIONS_DIR: ${{ github.workspace }}/.test-durations
           VITEST_MAX_WORKERS: "2"
           CI_SELECTION: ${{ needs.plan.outputs.selection }}
-        run: node scripts/ci-check-runner.mjs --check "test:${{ matrix.shard }}" --roka
+        run: node scripts/ci-check-runner.mjs --check "test:${{ matrix.shard }}"
 
       - name: List query functions
         if: ${{ needs.plan.outputs.query-functions == 'true' && contains(matrix.filter, '--filter=@bb/db') }}
@@ -873,7 +873,7 @@ jobs:
     name: Render invariants (ubuntu-latest, Node 22.x)
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).renderInvariants }}
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 20
     permissions:
       contents: read
@@ -930,7 +930,7 @@ jobs:
           key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/render-invariants/package.json') }}
 
       - name: Check render invariants
-        run: node scripts/ci-check-runner.mjs --check render-invariants --force --roka
+        run: node scripts/ci-check-runner.mjs --check render-invariants --force
 
       - name: Bound saved Turbo cache
         run: node scripts/prune-turbo-cache.mjs --dir .turbo/cache --max-size-mb 1024
@@ -966,7 +966,7 @@ jobs:
       - name: Check query functions in changed files
         env:
           BASE_SHA: ${{ needs.plan.outputs.base }}
-        run: node scripts/ci-check-runner.mjs --check query-functions --base-sha "$BASE_SHA" --force --roka
+        run: node scripts/ci-check-runner.mjs --check query-functions --base-sha "$BASE_SHA" --force
 
   # Every other suite mocks the Agent SDK, so an upstream CLI release that
   # breaks the model probe passes CI silently. This runs it against a real,
@@ -976,7 +976,7 @@ jobs:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).forks }}
     name: Plugin Fork Check (${{ matrix.shard }}, ubuntu-latest, Node 22.x)
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 60
 
     strategy:
@@ -1048,7 +1048,7 @@ jobs:
         env:
           VITEST_MAX_WORKERS: "2"
           BASE_SHA: ${{ github.event_name == 'pull_request' && needs.plan.outputs.base || '' }}
-        run: node scripts/ci-check-runner.mjs --check "plugin-forks:${{ matrix.shard }}" --base-sha "$BASE_SHA" --force --roka
+        run: node scripts/ci-check-runner.mjs --check "plugin-forks:${{ matrix.shard }}" --base-sha "$BASE_SHA" --force
 
       - name: Upload fork dependency evidence
         if: ${{ !cancelled() && steps.selection.outputs.count != '0' }}
@@ -1069,7 +1069,7 @@ jobs:
     name: MCP gateway conformance
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).mcpGateway }}
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 20
     permissions:
       contents: read
@@ -1097,7 +1097,7 @@ jobs:
       - name: Run server and client conformance
         env:
           BB_MCP_CONFORMANCE_LOCK: ${{ runner.temp }}/mcp-client.lock
-        run: node scripts/ci-check-runner.mjs --check mcp-gateway --force --roka
+        run: node scripts/ci-check-runner.mjs --check mcp-gateway --force
 
   provider-model-listing:
     needs: plan
@@ -1176,7 +1176,7 @@ jobs:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.selection).packaging }}
     name: Package Smoke (ubuntu-24.04, Node 22.x)
-    runs-on: roka-ci
+    runs-on: roka-ci-4v
     timeout-minutes: 45
 
     steps:

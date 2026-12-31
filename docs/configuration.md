@@ -803,6 +803,35 @@ bb plugin config provider-acp set customAgents '[
 
 The enhanced Linux archives include Cursor SDK. A custom `cursor-sdk` entry takes precedence. Remove it and restart to switch to the bundled adapter. Sign in with `bin/bb-cursor login`.
 
+**Migrating from Cursor CLI.** The built-in `acp-cursor` provider has been
+retired. Existing threads keep their history and provider ID. They show the
+provider as unavailable unless that ID is registered again. They do not switch
+to Cursor SDK or Grok Build automatically.
+
+If you still use `cursor-agent acp`, keep your existing `cursor` entry or add
+this object to your `customAgents` array on a host with the CLI installed:
+
+```json
+{
+  "id": "cursor",
+  "displayName": "Cursor CLI",
+  "command": "cursor-agent",
+  "args": ["acp"],
+  "nativeSkillRoots": {
+    "user": [{ "path": ".cursor/skills", "recursive": true }],
+    "project": [
+      { "path": ".cursor/skills", "recursive": true, "ancestors": true }
+    ]
+  }
+}
+```
+
+Custom Cursor entries no longer inherit skill directories. Add any other
+directories you use, such as `.agents/skills`, `.claude/skills` or
+`.codex/skills`, to the relevant lists. Explicit roots cover skills in those
+directories. Automatic discovery of skills and commands from local and
+Marketplace Cursor plugins has been removed.
+
 The independent [Antigravity plugin](agy-acp.md) reserves `agy`. Configure the execution host CLI in its settings. aina migrates recognized older launch settings during upgrade.
 
 Each entry needs `id` (lowercase letters, digits, and dashes), `displayName`,

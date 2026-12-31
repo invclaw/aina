@@ -10,6 +10,9 @@ import { saveFile } from "@/lib/save-file";
 import { resetNativeShellForTests } from "@/lib/native-shell/native-shell";
 import { useVoiceInput } from "./useVoiceInput";
 
+vi.mock("@/hooks/queries/system-queries", () => ({
+  useSystemConfig: () => ({ data: { voiceTranscriptionEnabled: true } }),
+}));
 vi.mock("@/components/ui/app-toast", () => ({ appToast: { error: vi.fn() } }));
 vi.mock("@/lib/save-file", () => ({ saveFile: vi.fn() }));
 vi.mock("@/lib/audio-input-device-preference", () => ({
