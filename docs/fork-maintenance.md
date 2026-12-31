@@ -1,15 +1,19 @@
 # Release from main
 
-## Aina Linux Nightly
+## Aina Nightly
 
-[Linux Nightly](../.github/workflows/linux-nightly.yml) runs on GitHub-hosted
-Linux x64 at 18:00 UTC (02:00 the next day in Beijing). To run it on demand,
+[Nightly](../.github/workflows/linux-nightly.yml) runs on GitHub-hosted
+runners at 18:00 UTC (02:00 the next day in Beijing). To run it on demand,
 use `gh workflow run linux-nightly.yml -R invclaw/aina --ref main`.
-The workflow pins the event commit, skips an unchanged last Nightly, and
-runs the Linux release checks without the SDK or a service install. To test
-locally, fetch origin and run `node scripts/local-release.mjs --no-sdk`.
+The workflow pins the event commit, skips an unchanged last Nightly and
+allocates one dated tag for every platform. It runs the Linux x64 release
+checks without the SDK or a service install, and packages and smoke-tests the
+Windows x64 desktop installer in parallel. A dispatch from another branch
+builds both without publishing. To test Linux locally, fetch origin and run
+`node scripts/local-release.mjs --no-sdk`.
 
 Find **Linux Nightly** under [Releases](https://github.com/invclaw/aina/releases).
+The title stays Linux-specific because Linux updaters select Nightly releases by it.
 Download the Linux x64 archive and matching checksum, run
 `sha256sum -c <archive>.sha256`, and extract the archive in a fresh directory.
 Follow README.txt in the extracted directory. Preview builds can migrate data,
@@ -18,13 +22,21 @@ and defaults to Stable. In Settings → Updates, enable the Nightly switch
 or run `bb settings general linuxUpdateChannel nightly`. Use `stable` to switch
 back without downgrading. The SDK accepts `linuxUpdateChannel` in
 `system.updateGeneralSettings` alongside the other general settings.
-The choice applies to manual and automatic updates. Nightly currently
-publishes x64 only. If GitHub limits anonymous API calls, the updater tries
+The choice applies to manual and automatic updates. Linux Nightly updates
+cover x64 only. If GitHub limits anonymous API calls, the updater tries
 `gh api` as the service user. Sign in with `gh auth login` as that user or
 wait for the limit to reset. No token is stored in application settings.
 
-Only the publish job has write access. It checks the archive again, reserves
-a fresh dated tag and publishes a pre-release without changing Latest.
+The Windows installer and its checksum are for manual installation only. The
+installer is unsigned, so expect a SmartScreen warning. It uses the stable
+desktop identity and install location, and its update feed is
+`fork-desktop-latest`, so it never follows later Nightlies or upstream feeds.
+Nightly does not publish Windows update metadata or a macOS build.
+
+Only the publish job has write access. It requires the Linux build, checks the
+archive again and attaches the Windows installer only when that build passed,
+noting a missing installer in the release notes. It reserves a fresh dated tag
+and publishes a pre-release without changing Latest.
 A successful publication keeps the newest 14 automated Nightly releases and
 leaves Git tags intact. Inspect failed steps in Actions. A rerun after a tag
 collision needs a fresh build to allocate the next revision.

@@ -1,4 +1,4 @@
-name: Linux Nightly
+name: Nightly
 
 on:
   schedule:
@@ -13,12 +13,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    if: github.repository == 'invclaw/aina' && github.ref == 'refs/heads/main'
+  plan:
+    if: github.repository == 'invclaw/aina'
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 10
     outputs:
-      tag: ${{ steps.build.outputs.tag }}
+      tag: ${{ steps.tag.outputs.tag }}
       previous: ${{ steps.plan.outputs.previous }}
       expired: ${{ steps.plan.outputs.expired }}
     steps:
@@ -29,6 +29,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # Linux updaters select Nightly releases by this exact title.
           history=$(gh api 'repos/{owner}/{repo}/releases?per_page=100' | jq -c '
             map(select(.prerelease and (.draft | not) and .author.login == "github-actions[bot]"
               and .name == ("Linux Nightly " + .tag_name)))
@@ -50,27 +51,54 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/setup-workspace-tools
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         if: steps.plan.outputs.previous != github.sha
+        with:
+          node-version: 24.15.0
+          package-manager-cache: false
+      - name: Allocate the dated tag shared by every platform
+        id: tag
+        if: steps.plan.outputs.previous != github.sha
+        run: |
+          set -euo pipefail
+          args=(--ref "$GITHUB_SHA" --no-sdk --dry-run --json)
+          # Branch dispatches build without publishing.
+          [[ "$GITHUB_REF" == refs/heads/main ]] || args+=(--allow-non-main)
+          tag=$(node scripts/local-release.mjs "${args[@]}" | jq -r .tag)
+          [[ "$tag" =~ ^fork-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]{8}\.[1-9][0-9]*$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    name: Linux x64 runtime
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace-tools
         with:
           pnpm-version: "12.26.0"
           node-version: 24.15.0
       - name: Prepare user systemd
-        if: steps.plan.outputs.previous != github.sha
         run: bash scripts/fork-release/prepare-user-systemd.sh
       - name: Build and smoke-test the Linux x64 runtime
-        id: build
-        if: steps.plan.outputs.previous != github.sha
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
         run: |
           set -euo pipefail
-          node scripts/local-release.mjs --ref "$GITHUB_SHA" --no-sdk --output "$RUNNER_TEMP/runtime" --json > "$RUNNER_TEMP/report.json" || {
+          args=(--ref "$GITHUB_SHA" --tag "$TAG" --no-sdk --output "$RUNNER_TEMP/runtime" --json)
+          [[ "$GITHUB_REF" == refs/heads/main ]] || args+=(--allow-non-main)
+          node scripts/local-release.mjs "${args[@]}" > "$RUNNER_TEMP/report.json" || {
             cat "$RUNNER_TEMP/report.json"
             exit 1
           }
-          jq -e --arg sha "$GITHUB_SHA" '.ok and .sourceSha == $sha and .hostTarget.label == "linux-x64"' "$RUNNER_TEMP/report.json"
-          jq -r '"tag=" + .tag' "$RUNNER_TEMP/report.json" >> "$GITHUB_OUTPUT"
+          jq -e --arg sha "$GITHUB_SHA" --arg tag "$TAG" '.ok and .sourceSha == $sha and .tag == $tag and .hostTarget.label == "linux-x64"' "$RUNNER_TEMP/report.json"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        if: steps.build.outputs.tag != ''
         with:
           name: nightly-linux-x64
           path: ${{ runner.temp }}/runtime/*
@@ -78,9 +106,60 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  windows:
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    name: Windows x64 desktop
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+      # Same identity and feed as a Windows release, so the build never follows upstream feeds.
+      BB_DESKTOP_UPDATE_BASE_URL: https://github.com/${{ github.repository }}/releases/download/fork-desktop-latest/
+      BB_DESKTOP_RELEASE_CHANNEL: latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.15.0
+          package-manager-cache: false
+      - name: Set up pnpm
+        run: npm install --global pnpm@12.26.0
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Set fork desktop version
+        run: node scripts/fork-release/windows-desktop.mjs configure . "$env:RELEASE_TAG" "$env:GITHUB_SHA"
+      - name: Package Windows installer
+        env:
+          WIN_CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if ([bool]$env:WIN_CSC_LINK -ne [bool]$env:WIN_CSC_KEY_PASSWORD) { throw "Incomplete Windows signing configuration" }
+          pnpm exec turbo run desktop:build:win --filter=@bb/desktop --output-logs=errors-only
+      - name: Verify packaged desktop
+        run: pnpm exec turbo run smoke:packaged --filter=@bb/desktop --force --output-logs=errors-only
+      - name: Generate update metadata
+        run: pnpm --dir apps/desktop run desktop:version-feed
+      - name: Stage and verify Windows assets
+        run: node scripts/fork-release/windows-desktop.mjs stage . "$env:RELEASE_TAG" "$env:GITHUB_SHA" release
+      # Only the installer and its checksum: the update metadata stays out of Nightly.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: nightly-windows-x64
+          path: |
+            release/*.exe
+            release/*.exe.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
   publish:
-    needs: build
-    if: needs.build.outputs.tag != ''
+    needs: [plan, linux, windows]
+    # Linux updaters depend on every Nightly carrying the runtime; Windows is attached when it builds.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.linux.result == 'success' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
@@ -89,29 +168,46 @@ jobs:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
           name: nightly-linux-x64
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        if: needs.windows.result == 'success'
+        with:
+          name: nightly-windows-x64
       - name: Publish verified pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.build.outputs.tag }}
-          PREVIOUS: ${{ needs.build.outputs.previous }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
+          WINDOWS: ${{ needs.windows.result }}
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^fork-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]{8}\.[1-9][0-9]*$ ]]
           archive="bb-$TAG-linux-x64.tar.gz"
           sha256sum "$archive" | diff - "$archive.sha256"
+          assets=("$archive" "$archive.sha256")
+          # Linux updaters read the source from this first sentence.
           notes="Linux x64 preview from $GITHUB_SHA. Download manually and verify the SHA-256 checksum. Stable updates skip this build."
+          if [[ "$WINDOWS" == success ]]; then
+            installers=(*.exe)
+            test "${#installers[@]}" = 1
+            installer="${installers[0]}"
+            sha256sum -c "$installer.sha256"
+            assets+=("$installer" "$installer.sha256")
+            notes+=$'\n\n'"Windows x64 desktop installer from the same commit: unsigned, manual install only. It shares the install location of the stable desktop app and does not update itself to later Nightlies."
+          else
+            notes+=$'\n\n'"No Windows installer: the Windows build did not succeed for this commit."
+          fi
           if [[ -n "$PREVIOUS" ]]; then
             notes+=$'\n\n'"[Changes since last Nightly]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$PREVIOUS...$GITHUB_SHA)"
           fi
           gh api 'repos/{owner}/{repo}/git/refs' -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
-          gh release create "$TAG" "$archive" "$archive.sha256" --verify-tag --target "$GITHUB_SHA" \
+          gh release create "$TAG" "${assets[@]}" --verify-tag --target "$GITHUB_SHA" \
             --title "Linux Nightly $TAG" --notes "$notes" --prerelease --latest=false
       - name: Keep the newest 14 Nightly releases
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          EXPIRED: ${{ needs.build.outputs.expired }}
+          EXPIRED: ${{ needs.plan.outputs.expired }}
         run: |
           set -euo pipefail
           for id in $(jq -r '.[]' <<< "$EXPIRED"); do
