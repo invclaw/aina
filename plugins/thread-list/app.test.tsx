@@ -518,6 +518,10 @@ it("separates automation roots with descendants and dates, leaving continued thr
     },
   );
   const header = await screen.findByText("Automations");
+  const automationSection = header.closest("[data-sidebar-sticky-group]");
+  expect(automationSection?.parentElement?.className).toBe(
+    "space-y-4 max-md:pointer-coarse:space-y-8",
+  );
   expect(threadIds()).toEqual(["thr_normal"]);
   expect(header).toBeTruthy();
   fireEvent.click(

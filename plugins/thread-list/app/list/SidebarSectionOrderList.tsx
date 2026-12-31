@@ -7,6 +7,9 @@ import {
 import type { SidebarSectionId } from "../model/sidebar-section-id.js";
 import type { ReorderDndContextProps } from "@/components/ui/use-reorder-dnd";
 
+export const SIDEBAR_SECTION_LIST_CLASS =
+  "space-y-4 max-md:pointer-coarse:space-y-8";
+
 interface SidebarSectionOrderListProps {
   children: (sectionId: SidebarSectionId) => ReactNode;
   dndContextProps?: ReorderDndContextProps;
@@ -22,9 +25,7 @@ export function SidebarSectionOrderList({
 }: SidebarSectionOrderListProps) {
   const content = (
     <SortableContext items={[...order]} strategy={verticalListSortingStrategy}>
-      <div className="space-y-4 max-md:pointer-coarse:space-y-8">
-        {order.map(children)}
-      </div>
+      <div className={SIDEBAR_SECTION_LIST_CLASS}>{order.map(children)}</div>
     </SortableContext>
   );
 

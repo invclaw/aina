@@ -133,6 +133,7 @@ import {
   type BuiltInSidebarSectionOptionsById,
 } from "./BuiltInSidebarSection.js";
 import { ReorderableSidebarSectionOrderList } from "./ReorderableSidebarSectionOrderList.js";
+import { SIDEBAR_SECTION_LIST_CLASS } from "./SidebarSectionOrderList.js";
 import { useSidebarModeSectionOrder } from "./useSidebarModeSectionOrder.js";
 import { useReadStatusGrouping } from "./useReadStatusGrouping.js";
 import { haveSameOrder } from "../model/stored-order.js";
@@ -2025,41 +2026,71 @@ function ProjectListComponent({
       >
         <ProjectListShell>
           <SidebarDraftPresenceSync threads={loaded} />
-          <AutomationRows.Provider value={true}>
-            <AutomationThreadsSection
-              threads={automation}
-              compareThreads={sidebarThreadComparator}
-              selectedThreadId={selectedThreadId}
-              collapsedThreadIds={collapsedThreadIds}
-              collapsedEnvironmentIds={collapsedEnvironmentIds}
-              onProjectSelect={onProjectSelect}
-              onToggleThreadCollapsed={toggleThreadCollapsed}
-              onToggleEnvironmentCollapsed={toggleEnvironmentCollapsed}
-            />
-          </AutomationRows.Provider>
-          {checkingAncestry && (
-            <div
-              role="status"
-              className="pl-2 py-1 text-2xs text-muted-foreground"
-            >
-              {t("checkingThreadAncestry")}
-            </div>
-          )}
-          {providerKey && !contributedProjection ? (
-            <div
-              role="status"
-              className="pl-2 py-1 text-2xs text-muted-foreground"
-            >
-              {t("groupingUnavailableShowingCustom")}
-            </div>
-          ) : null}
-          <ActiveSidebarModeSections
-            mode={effectiveMode}
-            renderContribution={() =>
-              providerKey && contributedProjection ? (
-                <ContributedModeSections
-                  providerKey={providerKey}
-                  projection={contributedProjection}
+          <div className={SIDEBAR_SECTION_LIST_CLASS}>
+            <AutomationRows.Provider value={true}>
+              <AutomationThreadsSection
+                threads={automation}
+                compareThreads={sidebarThreadComparator}
+                selectedThreadId={selectedThreadId}
+                collapsedThreadIds={collapsedThreadIds}
+                collapsedEnvironmentIds={collapsedEnvironmentIds}
+                onProjectSelect={onProjectSelect}
+                onToggleThreadCollapsed={toggleThreadCollapsed}
+                onToggleEnvironmentCollapsed={toggleEnvironmentCollapsed}
+              />
+            </AutomationRows.Provider>
+            {checkingAncestry && (
+              <div
+                role="status"
+                className="pl-2 py-1 text-2xs text-muted-foreground"
+              >
+                {t("checkingThreadAncestry")}
+              </div>
+            )}
+            {providerKey && !contributedProjection ? (
+              <div
+                role="status"
+                className="pl-2 py-1 text-2xs text-muted-foreground"
+              >
+                {t("groupingUnavailableShowingCustom")}
+              </div>
+            ) : null}
+            <ActiveSidebarModeSections
+              mode={effectiveMode}
+              renderContribution={() =>
+                providerKey && contributedProjection ? (
+                  <ContributedModeSections
+                    providerKey={providerKey}
+                    projection={contributedProjection}
+                    threads={threads}
+                    effectivePinnedThreadIds={
+                      pinnedSidebarState.effectivePinnedThreadIds
+                    }
+                    status={threadListStatus}
+                    showPinnedSection={hasPinnedSection}
+                    pinnedSection={pinnedSection}
+                    pinnedReorderPending={isPinnedReorderPending}
+                    pinnedRootItems={pinnedSidebarState.rootItems}
+                    pinnedRootNodes={pinnedSidebarState.rootNodes}
+                    pinnedThreads={pinnedRootThreads}
+                    onReorderPinnedThread={handleReorderPinnedRoot}
+                    threadsSection={threadsSection}
+                    selectedThreadId={selectedThreadId}
+                    collapsedSectionIds={collapsedSidebarSectionIds}
+                    collapsedThreadIds={collapsedThreadIds}
+                    collapsedEnvironmentIds={collapsedEnvironmentIds}
+                    compareThreads={sidebarThreadComparator}
+                    renderSectionDisplayOptions={renderSectionDisplayOptions}
+                    isSectionDisplayOptionsOpen={isSectionDisplayOptionsOpen}
+                    onProjectSelect={onProjectSelect}
+                    onToggleCollapsed={toggleSidebarSectionCollapsed}
+                    onToggleThreadCollapsed={toggleThreadCollapsed}
+                    onToggleEnvironmentCollapsed={toggleEnvironmentCollapsed}
+                  />
+                ) : null
+              }
+              renderMachine={() => (
+                <MachineModeSections
                   threads={threads}
                   effectivePinnedThreadIds={
                     pinnedSidebarState.effectivePinnedThreadIds
@@ -2080,103 +2111,75 @@ function ProjectListComponent({
                   compareThreads={sidebarThreadComparator}
                   renderSectionDisplayOptions={renderSectionDisplayOptions}
                   isSectionDisplayOptionsOpen={isSectionDisplayOptionsOpen}
+                  onCreateThread={handleCreateProjectlessThread}
                   onProjectSelect={onProjectSelect}
                   onToggleCollapsed={toggleSidebarSectionCollapsed}
                   onToggleThreadCollapsed={toggleThreadCollapsed}
                   onToggleEnvironmentCollapsed={toggleEnvironmentCollapsed}
                 />
-              ) : null
-            }
-            renderMachine={() => (
-              <MachineModeSections
-                threads={threads}
-                effectivePinnedThreadIds={
-                  pinnedSidebarState.effectivePinnedThreadIds
-                }
-                status={threadListStatus}
-                showPinnedSection={hasPinnedSection}
-                pinnedSection={pinnedSection}
-                pinnedReorderPending={isPinnedReorderPending}
-                pinnedRootItems={pinnedSidebarState.rootItems}
-                pinnedRootNodes={pinnedSidebarState.rootNodes}
-                pinnedThreads={pinnedRootThreads}
-                onReorderPinnedThread={handleReorderPinnedRoot}
-                threadsSection={threadsSection}
-                selectedThreadId={selectedThreadId}
-                collapsedSectionIds={collapsedSidebarSectionIds}
-                collapsedThreadIds={collapsedThreadIds}
-                collapsedEnvironmentIds={collapsedEnvironmentIds}
-                compareThreads={sidebarThreadComparator}
-                renderSectionDisplayOptions={renderSectionDisplayOptions}
-                isSectionDisplayOptionsOpen={isSectionDisplayOptionsOpen}
-                onCreateThread={handleCreateProjectlessThread}
-                onProjectSelect={onProjectSelect}
-                onToggleCollapsed={toggleSidebarSectionCollapsed}
-                onToggleThreadCollapsed={toggleThreadCollapsed}
-                onToggleEnvironmentCollapsed={toggleEnvironmentCollapsed}
-              />
-            )}
-            renderChronological={() => (
-              <SectionModeSections
-                threads={threads}
-                environmentGrouping={groupThreadsByEnvironment}
-                effectivePinnedThreadIds={
-                  pinnedSidebarState.effectivePinnedThreadIds
-                }
-                status={threadListStatus}
-                showPinnedSection={hasPinnedSection}
-                sections={sections}
-                pinnedSection={pinnedSection}
-                pinnedReorderPending={isPinnedReorderPending}
-                pinnedRootItems={pinnedSidebarState.rootItems}
-                pinnedRootNodes={pinnedSidebarState.rootNodes}
-                pinnedThreads={pinnedRootThreads}
-                onReorderPinnedThread={handleReorderPinnedRoot}
-                threadsSection={threadsSection}
-                selectedThreadId={selectedThreadId}
-                collapsedSectionIds={collapsedSidebarSectionIds}
-                collapsedThreadIds={collapsedThreadIds}
-                collapsedEnvironmentIds={collapsedEnvironmentIds}
-                compareThreads={sidebarThreadComparator}
-                onProjectSelect={onProjectSelect}
-                onCreateThread={handleCreateProjectlessThread}
-                onCreateThreadInSection={handleCreateThreadInSection}
-                onRemoveSection={handleRemoveThreadSection}
-                onToggleCollapsed={toggleSidebarSectionCollapsed}
-                onToggleThreadCollapsed={toggleThreadCollapsed}
-                onToggleEnvironmentCollapsed={toggleEnvironmentCollapsed}
-              />
-            )}
-            renderProject={() => (
-              <ProjectModeSections
-                personalProjectId={personalProjectId}
-                projects={projects}
-                threads={threads}
-                effectivePinnedThreadIds={
-                  pinnedSidebarState.effectivePinnedThreadIds
-                }
-                status={threadListStatus}
-                showPinnedSection={hasPinnedSection}
-                pinnedSection={pinnedSection}
-                pinnedReorderPending={isPinnedReorderPending}
-                pinnedRootItems={pinnedSidebarState.rootItems}
-                pinnedRootNodes={pinnedSidebarState.rootNodes}
-                pinnedThreads={pinnedRootThreads}
-                onReorderPinnedThread={handleReorderPinnedRoot}
-                threadsSection={threadsSection}
-                selectedThreadId={selectedThreadId}
-                collapsedSectionIds={collapsedSidebarSectionIds}
-                collapsedThreadIds={collapsedThreadIds}
-                collapsedEnvironmentIds={collapsedEnvironmentIds}
-                compareThreads={sidebarThreadComparator}
-                onProjectSelect={onProjectSelect}
-                onCreateProjectThread={handleCreateProjectThread}
-                onToggleCollapsed={toggleSidebarSectionCollapsed}
-                onToggleThreadCollapsed={toggleThreadCollapsed}
-                onToggleEnvironmentCollapsed={toggleEnvironmentCollapsed}
-              />
-            )}
-          />
+              )}
+              renderChronological={() => (
+                <SectionModeSections
+                  threads={threads}
+                  environmentGrouping={groupThreadsByEnvironment}
+                  effectivePinnedThreadIds={
+                    pinnedSidebarState.effectivePinnedThreadIds
+                  }
+                  status={threadListStatus}
+                  showPinnedSection={hasPinnedSection}
+                  sections={sections}
+                  pinnedSection={pinnedSection}
+                  pinnedReorderPending={isPinnedReorderPending}
+                  pinnedRootItems={pinnedSidebarState.rootItems}
+                  pinnedRootNodes={pinnedSidebarState.rootNodes}
+                  pinnedThreads={pinnedRootThreads}
+                  onReorderPinnedThread={handleReorderPinnedRoot}
+                  threadsSection={threadsSection}
+                  selectedThreadId={selectedThreadId}
+                  collapsedSectionIds={collapsedSidebarSectionIds}
+                  collapsedThreadIds={collapsedThreadIds}
+                  collapsedEnvironmentIds={collapsedEnvironmentIds}
+                  compareThreads={sidebarThreadComparator}
+                  onProjectSelect={onProjectSelect}
+                  onCreateThread={handleCreateProjectlessThread}
+                  onCreateThreadInSection={handleCreateThreadInSection}
+                  onRemoveSection={handleRemoveThreadSection}
+                  onToggleCollapsed={toggleSidebarSectionCollapsed}
+                  onToggleThreadCollapsed={toggleThreadCollapsed}
+                  onToggleEnvironmentCollapsed={toggleEnvironmentCollapsed}
+                />
+              )}
+              renderProject={() => (
+                <ProjectModeSections
+                  personalProjectId={personalProjectId}
+                  projects={projects}
+                  threads={threads}
+                  effectivePinnedThreadIds={
+                    pinnedSidebarState.effectivePinnedThreadIds
+                  }
+                  status={threadListStatus}
+                  showPinnedSection={hasPinnedSection}
+                  pinnedSection={pinnedSection}
+                  pinnedReorderPending={isPinnedReorderPending}
+                  pinnedRootItems={pinnedSidebarState.rootItems}
+                  pinnedRootNodes={pinnedSidebarState.rootNodes}
+                  pinnedThreads={pinnedRootThreads}
+                  onReorderPinnedThread={handleReorderPinnedRoot}
+                  threadsSection={threadsSection}
+                  selectedThreadId={selectedThreadId}
+                  collapsedSectionIds={collapsedSidebarSectionIds}
+                  collapsedThreadIds={collapsedThreadIds}
+                  collapsedEnvironmentIds={collapsedEnvironmentIds}
+                  compareThreads={sidebarThreadComparator}
+                  onProjectSelect={onProjectSelect}
+                  onCreateProjectThread={handleCreateProjectThread}
+                  onToggleCollapsed={toggleSidebarSectionCollapsed}
+                  onToggleThreadCollapsed={toggleThreadCollapsed}
+                  onToggleEnvironmentCollapsed={toggleEnvironmentCollapsed}
+                />
+              )}
+            />
+          </div>
           {page?.hasNextPage && (
             <Button
               variant="ghost"
