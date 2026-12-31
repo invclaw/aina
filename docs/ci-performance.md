@@ -33,18 +33,17 @@ for that larger selection. Dependency installs share the job deadline.
 Linux server test shards and standalone plugin builds have a 60-minute
 job budget including setup.
 
-### Roka execution in Actions
+### Linux workspace checks in Actions
 
-In `ci.yml`, Linux jobs on `roka-ci` run shared checks directly in the
-disposable instance with `--roka`. This target requires a non-root self-hosted
-Linux Actions runner and verifies the Node and pnpm versions against
-`docker/local-ci/image.json`. The two-worker limit applies per job. The
-workflow still runs the selected shards and aggregates their results.
-Browser and desktop checks require display libraries, and the AppImage
-lifecycle check requires FUSE. Missing prerequisites fail the job.
+Choose a compatible Linux runner with `runs-on`. Shared workspace checks run
+directly on that runner, regardless of its label or provider. The job sets up
+Node and pnpm before the first check. The check runner verifies the non-root
+Linux environment and both tool versions against `docker/local-ci/image.json`.
+The two-worker budget applies per job. Browser and desktop checks require
+display libraries, and the AppImage lifecycle check requires FUSE.
 
-The Roka results cover the runner environment only. Local CI still uses
-the Docker image by default. A Docker failure never triggers native execution.
+Local CI uses the Docker image by default. The bb-box workflow explicitly
+requires Docker. A Docker failure never triggers native execution.
 
 ### Advisory coverage
 
