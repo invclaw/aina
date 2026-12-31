@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useState } from "react";
 import { Icon } from "@bb/shared-ui/icon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@bb/shared-ui/tooltip";
@@ -49,7 +50,7 @@ export function gitStatusErrorMessage(error: Error | null): string | null {
   return error instanceof experimental_PluginRpcCallError &&
     GIT_STATUS_REFUSAL_CODES.has(error.code)
     ? error.message
-    : "Git status unavailable.";
+    : actionI18n.t("status");
 }
 
 interface GetGitStatusDisplayOptions {

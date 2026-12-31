@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3216,
+  "total": 3161,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -2096,15 +2096,12 @@
     ],
     "plugins/environment-git-worktree/warm-pool-settings.tsx": [
       "[jsx-attr:aria-label] {} warm worktrees{}: worktree of {}",
-      "[jsx-attr:error] No longer a git project folder on this machine; untick it to stop making a worktree of it",
-      "[jsx-attr:followProjectLabel] Project ({})",
       "[jsx-attr:label] Warm worktrees",
       "[jsx-attr:label] {} warm worktrees",
       "[jsx-attr:label] {} warm worktrees on {}",
       "[jsx-text] Folder worktrees",
       "[jsx-text] Loading projects…",
-      "[jsx-text] No projects yet.",
-      "[return:sizeLabel] Off"
+      "[jsx-text] No projects yet."
     ],
     "plugins/environment-modal-sandbox/app.tsx": [
       "[jsx-attr:aria-label] Image",
@@ -2150,8 +2147,6 @@
     "plugins/environment-project-checkout/app.tsx": [
       "[hardcoded locale branch] locale === en"
     ],
-    "plugins/git/ui/changed-files.tsx": ["[prop:label] Open file in tab"],
-    "plugins/git/ui/commit/commit-action.ts": ["[prop:label] Commit"],
     "plugins/git/ui/commit/commit-store.ts": [
       "[toast] Commit created",
       "[toast] Commit queued",
@@ -2166,7 +2161,6 @@
       "[jsx-text] Create a commit from the current uncommitted changes."
     ],
     "plugins/git/ui/context-card/GitChangesContextCardRow.tsx": [
-      "[default:label] Changes",
       "[jsx-attr:label] Changes",
       "[jsx-attr:label] Changes · {} worktrees",
       "[jsx-attr:title] All changes in {} worktrees: {}",
@@ -2208,24 +2202,17 @@
       "[jsx-attr:aria-label] Worktree",
       "[jsx-text] Worktrees"
     ],
-    "plugins/git/ui/git-status-display.tsx": [
-      "[return:gitStatusErrorMessage] Git status unavailable."
-    ],
     "plugins/git/ui/info/CommitsInfoSection.tsx": [
       "[jsx-attr:label] Commits",
       "[jsx-attr:label] Files changed",
-      "[prop:label] Copy commit SHA",
-      "[prop:label] Open diff",
       "[toast] Commit SHA copied",
       "[toast] Failed to copy commit SHA"
     ],
     "plugins/git/ui/info/GitInfoRows.tsx": [
-      "[jsx-attr:errorMessage] Failed to copy value",
       "[jsx-attr:label] Copy checkout value",
       "[jsx-attr:label] Git status",
       "[jsx-attr:label] Git status",
-      "[jsx-attr:label] Merge base",
-      "[jsx-attr:successMessage] Value copied"
+      "[jsx-attr:label] Merge base"
     ],
     "plugins/git/ui/info/UncommittedChangesInfoSection.tsx": [
       "[jsx-attr:label] Uncommitted files"
@@ -2243,18 +2230,12 @@
       "[toast] Failed to update merge base branch"
     ],
     "plugins/git/ui/segment/ChangedFilesSegment.tsx": [
-      "[jsx-attr:ariaLabel] , {} paused",
-      "[jsx-attr:ariaLabel] Changed files: {}, {}",
-      "[jsx-attr:ariaLabel] Changed files: {}, {}{}",
-      "[jsx-attr:collapseLabel] Collapse changed files",
-      "[jsx-attr:collapseLabel] Collapse changed files",
       "[jsx-text] Changes by worktree · a row opens the Diff tab on it",
       "[jsx-text] Merge base",
       "[jsx-text] The total counts the worktrees aina can read now. A paused machine is listed, not counted."
     ],
     "plugins/git/ui/workspace-changes-list.tsx": [
-      "[jsx-attr:aria-label] Open {}",
-      "[jsx-attr:message] No changed files detected."
+      "[jsx-attr:aria-label] Open {}"
     ],
     "plugins/git/ui/worktrees.tsx": [
       "[jsx-text] Resume",
@@ -2264,7 +2245,6 @@
       "[jsx-text] files"
     ],
     "plugins/github/app.tsx": [
-      "[default:backLabel] Pull requests",
       "[jsx-attr:aria-label] Change issue #{} state, currently {}",
       "[jsx-attr:aria-label] Clear filter",
       "[jsx-attr:aria-label] Collapse",
@@ -2273,17 +2253,6 @@
       "[jsx-attr:aria-label] Repository",
       "[jsx-attr:aria-label] Syncing GitHub data",
       "[jsx-attr:aria-label] {} {} diff",
-      "[jsx-attr:backLabel] All PRs",
-      "[jsx-attr:message] GitHub CLI could not reach GitHub. Check your network or keychain; the plugin retries by itself. ({})",
-      "[jsx-attr:message] GitHub CLI is not available or not authenticated. Install it from cli.github.com, run `gh auth login`, then reload the plugin. ({})",
-      "[jsx-attr:message] No GitHub repos tracked yet. Create an aina project whose checkout has a GitHub origin remote, or add repos via the extraRepos plugin setting.",
-      "[jsx-attr:message] No open pull requests in {}.",
-      "[jsx-attr:message] No {} in the tracked repos.",
-      "[jsx-attr:message] No {} match this filter.",
-      "[jsx-attr:message] issues",
-      "[jsx-attr:message] issues",
-      "[jsx-attr:message] pull requests",
-      "[jsx-attr:message] pull requests",
       "[jsx-attr:placeholder] Description (markdown)",
       "[jsx-attr:placeholder] Filter — is:open assignee:@me label:bug, or plain text",
       "[jsx-attr:placeholder] Leave a comment…",
@@ -2377,8 +2346,6 @@
       "[jsx-text] · {} failing",
       "[jsx-text] ← Issues",
       "[jsx-text] ⚡ agent",
-      "[return:scopeLabel] the tracked repos",
-      "[return:scopeLabel] this project's repos",
       "[toast] #{} closed",
       "[toast] #{} reopened",
       "[toast] Assigned to #{}",
@@ -2467,7 +2434,6 @@
       "[jsx-text] Specific hosts"
     ],
     "plugins/mcp-gateway/src/approval-cards.tsx": [
-      "[call:setError] That choice is not offered. Pick another one.",
       "[jsx-attr:aria-label] Warnings",
       "[jsx-attr:label] Projects",
       "[jsx-attr:label] Threads",
@@ -2478,8 +2444,6 @@
       "[jsx-text] This request could not be displayed."
     ],
     "plugins/mcp-gateway/src/import/headers.tsx": [
-      "[call:setError] Could not check which keys to re-enter.",
-      "[call:setError] Could not save the keys.",
       "[jsx-text] . Each value goes to",
       "[jsx-text] . No values were copied from",
       "[jsx-text] Cancel",
@@ -2490,9 +2454,6 @@
       "[jsx-text] only; no agent sees it."
     ],
     "plugins/mcp-gateway/src/import/tab.tsx": [
-      "[call:setError] Could not list the machines.",
-      "[call:setError] Could not scan this machine.",
-      "[call:setError] Import failed.",
       "[jsx-attr:aria-label] Found on",
       "[jsx-attr:aria-label] Project directory",
       "[jsx-attr:placeholder] Absolute path on this machine",
@@ -2625,9 +2586,7 @@
       "[jsx-text] Start again",
       "[jsx-text] This sign-in request is invalid.",
       "[jsx-text] Use your own OAuth app in Settings",
-      "[jsx-text] aina keeps the token; the agent never sees it.",
-      "[var:title] Sign in to {}",
-      "[var:title] {} needs more access"
+      "[jsx-text] aina keeps the token; the agent never sees it."
     ],
     "plugins/mcp-gateway/src/sign-in-row.tsx": [
       "[jsx-text] Cancel",
@@ -2670,11 +2629,6 @@
     "plugins/mcp-gateway/src/who-can-use.tsx": [
       "[jsx-attr:aria-label] Projects",
       "[jsx-attr:aria-label] Who can use it",
-      "[jsx-attr:detail] Agents in these projects:",
-      "[jsx-attr:detail] Agents in {}, and nowhere else.",
-      "[jsx-attr:detail] Every agent, in every project.",
-      "[jsx-attr:detail] Pick them.",
-      "[jsx-attr:detail] Switch it on per project or thread.",
       "[jsx-attr:title] All projects",
       "[jsx-attr:title] Off until I turn it on",
       "[jsx-attr:title] Only some projects",
@@ -2740,7 +2694,6 @@
       "[jsx-attr:label] Show in files",
       "[jsx-attr:title] Copied",
       "[jsx-attr:title] Copy file path",
-      "[jsx-attr:unavailableReason] Resolve the file conflict below",
       "[label] Could not save — unsaved changes",
       "[label] Saving…",
       "[label] Unsaved changes",
@@ -2757,10 +2710,7 @@
       "[jsx-text] No files",
       "[jsx-text] No files match “{}”",
       "[jsx-text] Showing the first",
-      "[jsx-text] entries; this project is larger.",
-      "[prop:label] Copy absolute path",
-      "[prop:label] Copy filename",
-      "[prop:label] Copy relative path"
+      "[jsx-text] entries; this project is larger."
     ],
     "plugins/monaco-editor/lib/editor-commands.ts": ["[toast] Failed to copy"],
     "plugins/pdf-preview/app.tsx": [
@@ -3180,15 +3130,6 @@
       "[toast] Sent to main thread"
     ],
     "plugins/skills/skills-queries.ts": ["[toast] Failed to delete skill."],
-    "plugins/skills/SkillsCollection.tsx": [
-      "[jsx-attr:accessibleLabel] {} is included with {}",
-      "[prop:accessibleLabel] {} is aina Official",
-      "[prop:accessibleLabel] {} is imported from {}",
-      "[prop:accessibleLabel] {} is included with {}",
-      "[prop:accessibleLabel] {} is shared by {}",
-      "[return:includedPluginDescription] {} ({} plugin)",
-      "[return:includedPluginDescription] {} plugin, read by {}"
-    ],
     "plugins/storage-retention/app.tsx": [
       "[jsx-attr:aria-label] Actions for {}",
       "[jsx-attr:aria-label] Confirm cleanup",

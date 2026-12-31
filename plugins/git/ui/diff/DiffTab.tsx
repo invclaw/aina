@@ -1,3 +1,4 @@
+import { worktreeStateText } from "../worktrees.js";
 import { localeCatalogs } from "./DiffTab-locales.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -180,7 +181,7 @@ function WorktreeDiff({ worktree }: { worktree: Worktree }) {
           <span>
             {paused && worktree.host !== null
               ? t("hostPaused", { host: worktree.host.name })
-              : worktree.unavailable}
+              : worktreeStateText(worktree.unavailable)}
           </span>
           <span className="text-muted-foreground">
             {paused ? t("readsOnceResumed") : t("readsOnceAvailable")}

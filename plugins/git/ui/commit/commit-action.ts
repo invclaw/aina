@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import { useEffect, useMemo } from "react";
 import type {
   PluginThreadActionDataInput,
@@ -64,7 +65,7 @@ export const commitThreadAction: PluginThreadActionRegistration<CommitActionData
         return null;
       }
       return {
-        label: "Commit",
+        label: actionI18n.t("commit"),
         icon: "GitBranch",
         run: () =>
           openCommitDialog({

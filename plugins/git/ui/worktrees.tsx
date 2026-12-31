@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import {
   useCallback,
   useMemo,
@@ -387,6 +388,24 @@ export function WorktreeLabel({ worktree }: { worktree: Worktree }) {
   );
 }
 
+const stateKeys = new Map(
+  Object.entries({
+    "Machine removed": "stateMachineremoved",
+    Removed: "stateRemoved",
+    Failed: "stateFailed",
+    "Setting up": "stateSettingup",
+    Removing: "stateRemoving",
+    "Cleanup failed": "stateCleanupfailed",
+    Offline: "stateOffline",
+    Paused: "statePaused",
+    Pausing: "statePausing",
+    Resuming: "stateResuming",
+  } as const),
+);
+export function worktreeStateText(state: string) {
+  const key = stateKeys.get(state);
+  return key === undefined ? state : actionI18n.t(key);
+}
 export function WorktreeState({
   worktree,
   tally,
@@ -396,10 +415,11 @@ export function WorktreeState({
   tally: ChangeTally | undefined;
   showFiles?: boolean;
 }) {
+  actionI18n.useLocale();
   if (worktree.unavailable !== null) {
     return (
       <span className="shrink-0 text-muted-foreground">
-        {worktree.unavailable}
+        {worktreeStateText(worktree.unavailable)}
       </span>
     );
   }

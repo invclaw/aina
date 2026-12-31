@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import { useMemo } from "react";
 import {
   experimental_ThreadContextCardRow as ThreadContextCardRow,
@@ -27,7 +28,7 @@ import {
 } from "../worktrees.js";
 
 function ChangesRow({
-  label = "Changes",
+  label,
   tally,
   title,
   onOpen,
@@ -37,11 +38,12 @@ function ChangesRow({
   title: string;
   onOpen?: () => void;
 }) {
+  const actionText = actionI18n.useT();
   const panel = useAppPanel();
   return (
     <ThreadContextCardRow
       icon="FileDiff"
-      label={label}
+      label={label ?? actionText("changes")}
       title={title}
       trailing={
         <DiffStatsTally

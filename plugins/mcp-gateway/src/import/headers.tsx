@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import { useEffect, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,8 @@ export function ImportHeaders({
   connection: Connection;
   onChanged(connection: Connection): void;
 }) {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof rpcContract>();
   const [missing, setMissing] = useState<string[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -26,12 +29,12 @@ export function ImportHeaders({
         if (active) setMissing(names);
       })
       .catch(() => {
-        if (active) setError("Could not check which keys to re-enter.");
+        if (active) setError(translateAction("check"));
       });
     return () => {
       active = false;
     };
-  }, [rpc, connection]);
+  }, [translateAction, rpc, connection]);
   const save = async (): Promise<void> => {
     for (const name of missing) {
       const problem = keyProblem(name, values[name] ?? "");
@@ -57,7 +60,7 @@ export function ImportHeaders({
       setValues({});
       onChanged(updated);
     } catch {
-      setError("Could not save the keys.");
+      setError(translateAction("save"));
     } finally {
       setBusy(false);
     }

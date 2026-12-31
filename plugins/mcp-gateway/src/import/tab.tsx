@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import { useEffect, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,8 @@ interface Actions {
 }
 
 export function ImportTab(actions: Actions) {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof rpcContract>();
   const [machines, setMachines] = useState<ImportMachines | null>(null);
   const [error, setError] = useState("");
@@ -32,12 +35,12 @@ export function ImportTab(actions: Actions) {
         }
       })
       .catch(() => {
-        if (active) setError("Could not list the machines.");
+        if (active) setError(translateAction("machines"));
       });
     return () => {
       active = false;
     };
-  }, [rpc]);
+  }, [translateAction, rpc]);
   return (
     <div className="flex flex-col gap-3">
       <Label>
@@ -81,6 +84,8 @@ function MachineScan({
   busy,
   setBusy,
 }: Actions & { hostId: string }) {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof rpcContract>();
   const [path, setPath] = useState("");
   const [query, setQuery] = useState<{ projectPath: string | null }>({
@@ -105,21 +110,19 @@ function MachineScan({
       })
       .catch((e: unknown) => {
         if (active)
-          setError(
-            e instanceof Error ? e.message : "Could not scan this machine.",
-          );
+          setError(e instanceof Error ? e.message : translateAction("scan"));
       });
     return () => {
       active = false;
     };
-  }, [rpc, hostId, query]);
+  }, [translateAction, rpc, hostId, query]);
   const apply = async (): Promise<void> => {
     setBusy(true);
     setError("");
     try {
       onImported(await rpc.call("imports.apply", { hostId, ...query, keys }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Import failed.");
+      setError(e instanceof Error ? e.message : translateAction("import"));
     } finally {
       setBusy(false);
     }

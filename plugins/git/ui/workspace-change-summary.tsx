@@ -141,6 +141,9 @@ type WorkspaceChangedFilesSectionKind =
   | "untracked"
   | "committed";
 
+export function changedFilesKindPrefix(kind: WorkspaceChangedFilesSectionKind) {
+  return changeSummaryI18n.t(kind);
+}
 export const CHANGED_FILES_KIND_PREFIX: Record<
   WorkspaceChangedFilesSectionKind,
   string
