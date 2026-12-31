@@ -1,3 +1,4 @@
+import { threadListI18n } from "../i18n.js";
 import {
   useCallback,
   useEffect,
@@ -690,7 +691,7 @@ function getSelectionDragPreviewThread(
   thread: SidebarThread,
   count: number,
 ): SidebarThread & { displayTitle: string } {
-  const title = `${count} threads`;
+  const title = threadListI18n.t("dragThreads", { count });
   return { ...thread, title, titleFallback: title, displayTitle: title };
 }
 
@@ -698,7 +699,13 @@ function getGroupDragPreviewThread(
   thread: SidebarThread,
   groupThreads: readonly SidebarThread[],
 ): SidebarThread & { displayTitle: string } {
-  const title = `${thread.environment?.name ?? thread.environment?.branchName ?? "Worktree group"} (${groupThreads.length} threads)`;
+  const title = threadListI18n.t("dragGroup", {
+    name:
+      thread.environment?.name ??
+      thread.environment?.branchName ??
+      threadListI18n.t("dragFallback"),
+    count: groupThreads.length,
+  });
   return { ...thread, title, titleFallback: title, displayTitle: title };
 }
 

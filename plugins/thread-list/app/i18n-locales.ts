@@ -1,5 +1,8 @@
 export const localeCatalogs = {
   "zh-CN": {
+    dragThreads: "{count} 个会话",
+    dragGroup: "{name}（{count} 个会话）",
+    dragFallback: "工作树组",
     threads: "会话",
     pinned: "置顶",
     projects: "项目",
@@ -120,6 +123,9 @@ export const localeCatalogs = {
     providerPersonalWorkspace: "个人文件夹",
   },
   "zh-TW": {
+    dragThreads: "{count} 個對話",
+    dragGroup: "{name}（{count} 個對話）",
+    dragFallback: "工作樹組",
     threads: "對話",
     pinned: "釘選",
     projects: "專案",

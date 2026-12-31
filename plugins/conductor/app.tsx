@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { toast } from "sonner";
 import {
   definePluginApp,
@@ -82,6 +83,8 @@ function NewChatHeaderTitle({ subPath }: PluginNavPanelProps) {
 function useNewChatPageTitle({
   subPath,
 }: PluginNavPanelProps): ExperimentalPageTitle | null {
+  const translateAction = actionI18n.useT();
+
   const environmentId = environmentIdFromSubPath(subPath);
   const { threads, projects } = useSidebarThreads();
   const workspace =
@@ -91,7 +94,7 @@ function useNewChatPageTitle({
   if (workspace === null) return null;
   return {
     breadcrumbs: [{ label: workspace.projectName }, { label: workspace.label }],
-    windowTitle: `New chat · ${workspace.label}`,
+    windowTitle: translateAction("chat", { workspace: workspace.label }),
   };
 }
 
@@ -135,7 +138,7 @@ export default definePluginApp((app) => {
     experimental_item: (input) =>
       canForkToNewWorkspace(input.message, input.composer !== null, input.data)
         ? {
-            label: "Fork to new workspace",
+            label: actionI18n.t("fork"),
             async run() {
               await forkToNewWorkspace(input).catch((error: unknown) =>
                 reportFailure("Could not fork to a new workspace", error),

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3161,
+  "total": 3111,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -1817,8 +1817,7 @@
       "[jsx-attr:aria-label] Expand browser preview",
       "[jsx-attr:aria-label] Loading browser preview",
       "[jsx-attr:title] Expand",
-      "[jsx-text] browser-preview requires a valid session attribute, e.g.",
-      "[return:pageTitle] Headless browser"
+      "[jsx-text] browser-preview requires a valid session attribute, e.g."
     ],
     "plugins/bulk-reply/app.tsx": [
       "[jsx-attr:aria-label] Cancel reply",
@@ -1831,7 +1830,6 @@
       "[jsx-text] Reply to",
       "[jsx-text] To",
       "[jsx-text] working",
-      "[prop:label] Reply to {}",
       "[toast] Sent to {}"
     ],
     "plugins/composer/app.tsx": [
@@ -1843,17 +1841,12 @@
       "[jsx-attr:aria-label] Remove {}",
       "[jsx-attr:aria-label] Uploading {}",
       "[jsx-attr:aria-label] Uploading {}",
-      "[jsx-attr:imageAlt] Attached image",
       "[jsx-attr:title] Attached media preview",
       "[jsx-text] Uploading"
     ],
     "plugins/composer/src/editor/PromptMentionPillNodeView.tsx": [
       "[jsx-text] @mention",
       "[label] Open {}"
-    ],
-    "plugins/composer/src/PromptBoxInternal.tsx": [
-      "[call:showError] The copied image could not be attached",
-      "[var:attachmentUploadTitle] Uploading attachments..."
     ],
     "plugins/concurrency-limit/app.tsx": [
       "[jsx-attr:aria-label] Overall thread limit",
@@ -1910,11 +1903,7 @@
       "[toast] Could not run the workspace script.",
       "[toast] Could not run the workspace script: {}"
     ],
-    "plugins/conductor/app.tsx": [
-      "[jsx-text] New chat",
-      "[prop:label] Fork to new workspace",
-      "[prop:windowTitle] New chat · {}"
-    ],
+    "plugins/conductor/app.tsx": ["[jsx-text] New chat"],
     "plugins/connect/sections.tsx": [
       "[date-locale] toLocaleDateString: default",
       "[date-locale] toLocaleTimeString: default",
@@ -2017,7 +2006,6 @@
       "[jsx-attr:aria-label] Search notes",
       "[jsx-attr:aria-label] Vault",
       "[jsx-attr:aria-label] Vault host",
-      "[jsx-attr:errorHint] — use the tab's Open with menu to choose another viewer.",
       "[jsx-attr:label] Accept",
       "[jsx-attr:label] Ask for changes",
       "[jsx-attr:label] Copy",
@@ -2070,7 +2058,6 @@
       "[jsx-text] Use theirs",
       "[jsx-text] at the vault root",
       "[jsx-text] inside {}",
-      "[prop:placeholder] Start writing…",
       "[toast] Could not copy the document",
       "[toast] Could not create a note: {}",
       "[toast] Could not delete {}: {}",
@@ -3122,8 +3109,6 @@
       "[jsx-attr:title] Show full message",
       "[jsx-text] Replying to",
       "[jsx-text] This side chat tab is missing its thread reference.",
-      "[prop:label] Reply in side chat",
-      "[prop:label] Send to main thread",
       "[prop:title] Start side chat",
       "[toast] Failed to send to main thread: {}",
       "[toast] Failed to start side chat: {}",
@@ -3148,8 +3133,6 @@
       "[jsx-attr:aria-label] Storage breakdown",
       "[jsx-attr:aria-label] What is thread storage?",
       "[jsx-attr:aria-label] thread",
-      "[jsx-attr:badge] Checks hourly",
-      "[jsx-attr:badge] Off",
       "[jsx-attr:description] After this long in the archive, move them out of aina's database into files kept by this plugin. Restore them from Cold storage above.",
       "[jsx-attr:description] After this long with no activity.",
       "[jsx-attr:description] Archive, move to cold storage or delete inactive threads across all projects. Changes save automatically.",
@@ -3279,19 +3262,6 @@
       "[jsx-text] server",
       "[jsx-text] · {} failed",
       "[jsx-text] · {} with uncommitted changes",
-      "[prop:label] Open",
-      "[prop:title] Clear all archived thread files?",
-      "[prop:title] Delete {} large {} ({})?",
-      "[prop:title] Remove {} ({})?",
-      "[prop:title] Remove {} ({})?",
-      "[prop:title] Remove {} ({})?",
-      "[prop:title] Remove {} of orphaned storage?",
-      "[prop:title] Remove {}{} ({})?",
-      "[prop:title] Remove “{}” anyway ({})?",
-      "[prop:title] Stop and remove “{}” ({})?",
-      "[prop:title] file",
-      "[prop:title] files",
-      "[prop:title] not used in {}",
       "[toast] Couldn’t delete thread from cold storage",
       "[toast] Couldn’t load cold storage",
       "[toast] Couldn’t load cold storage",
@@ -3304,9 +3274,7 @@
       "[toast] Thread deleted from cold storage",
       "[toast] Thread restored",
       "[toast] {} completed",
-      "[toast] {} deleted",
-      "[var:title] Untitled thread",
-      "[var:title] Untitled thread"
+      "[toast] {} deleted"
     ],
     "plugins/tailscale/app.tsx": [
       "[jsx-attr:aria-label] Check again",
@@ -3338,15 +3306,7 @@
       "[jsx-attr:aria-label] Formatting",
       "[jsx-attr:aria-label] Mention a task or thread",
       "[jsx-text] Tasks",
-      "[jsx-text] Threads",
-      "[prop:label] Bold",
-      "[prop:label] Bullet list",
-      "[prop:label] Checklist",
-      "[prop:label] Code block",
-      "[prop:label] Heading",
-      "[prop:label] Inline code",
-      "[prop:label] Italic",
-      "[prop:label] Quote"
+      "[jsx-text] Threads"
     ],
     "plugins/tasks/shell/app-shell.tsx": [
       "[jsx-attr:description] Create a project to start tracking tasks and dispatching work to agents.",
@@ -3385,7 +3345,6 @@
       "[jsx-attr:aria-label] Agent"
     ],
     "plugins/tasks/views/activity/task-activity.tsx": [
-      "[call:setError] The comment posted, but {} attachment{} failed to upload — retry below.",
       "[jsx-attr:aria-label] Activity",
       "[jsx-attr:aria-label] Attach file",
       "[jsx-attr:aria-label] Comment",
@@ -3437,8 +3396,6 @@
       "[jsx-attr:aria-label] Edit labels",
       "[jsx-attr:aria-label] Edit labels",
       "[jsx-attr:aria-label] Move to project",
-      "[jsx-attr:noneLabel] Not linked",
-      "[jsx-attr:noneLabel] Unlink",
       "[jsx-attr:placeholder] Add labels…",
       "[jsx-attr:placeholder] Move to project…",
       "[jsx-text] Agents",
@@ -3489,8 +3446,7 @@
       "[jsx-text] Open a task card from a message to view it here.",
       "[jsx-text] Retry",
       "[jsx-text] Task not found — deleted, or its key changed",
-      "[jsx-text] {} · not found",
-      "[return:embedAriaLabel] {} — open in side panel"
+      "[jsx-text] {} · not found"
     ],
     "plugins/tasks/views/list/filter-bar.tsx": [
       "[jsx-attr:aria-label] Search tasks",
@@ -3516,10 +3472,7 @@
       "[jsx-text] New task"
     ],
     "plugins/tasks/views/list/lib.ts": [
-      "[date-locale] toLocaleDateString: en-US",
-      "[return:activeWorkLabel] Agent starting",
-      "[return:activeWorkLabel] Agent working",
-      "[return:activeWorkLabel] {} agents working"
+      "[date-locale] toLocaleDateString: en-US"
     ],
     "plugins/tasks/views/list/property-menus.tsx": [
       "[jsx-attr:aria-label] Change status, currently {}",
@@ -3547,7 +3500,6 @@
       "[jsx-text] Active"
     ],
     "plugins/tasks/views/manage/bb-project-link.tsx": [
-      "[default:noneLabel] Not linked",
       "[jsx-attr:aria-label] Linked aina project",
       "[jsx-text] Unavailable ·"
     ],
@@ -3705,8 +3657,6 @@
       "[jsx-attr:title] Specimen sheets + social grid",
       "[jsx-attr:title] Typography",
       "[jsx-attr:title] bundled with the app, not readable from disk",
-      "[jsx-attr:trailingLabel] Contrast",
-      "[jsx-attr:trailingLabel] Contrast",
       "[jsx-text] 14:18 · checks completed",
       "[jsx-text] Aa",
       "[jsx-text] Agent",
@@ -3797,13 +3747,7 @@
       "[toast] Reference sheet updated",
       "[var:title] Endless theme family",
       "[var:title] New thread",
-      "[var:title] Settings",
-      "[var:title] {} Sidebar override: {}"
-    ],
-    "plugins/thread-list/app/dnd/useSectionThreadDnd.ts": [
-      "[var:title] Worktree group",
-      "[var:title] {} ({} threads)",
-      "[var:title] {} threads"
+      "[var:title] Settings"
     ],
     "plugins/thread-list/app/list/ProjectList.tsx": ["[jsx-attr:label] Groups"],
     "plugins/thread-list/app/list/ThreadListVisibility.tsx": [

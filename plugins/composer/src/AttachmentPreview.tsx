@@ -1,3 +1,4 @@
+import { composerPluginI18n } from "./i18n.js";
 import { VideoThumbnail } from "@/components/ui/video-thumbnail";
 import { useEffect, useState } from "react";
 import {
@@ -120,6 +121,8 @@ export function AttachmentPreview({
   onExpandedImageIndexChange,
   onRemoveAttachment,
 }: AttachmentPreviewProps) {
+  const translateAction = composerPluginI18n.useT();
+
   const renderer = useComposerRenderer();
   const imageAttachments = attachments.filter(
     (attachment) =>
@@ -275,7 +278,9 @@ export function AttachmentPreview({
 
       <ImageLightbox
         imageSrc={currentAttachmentImage?.src ?? null}
-        imageAlt={currentAttachmentImage?.alt ?? "Attached image"}
+        imageAlt={
+          currentAttachmentImage?.alt ?? translateAction("attachedImage")
+        }
         title="Attached media preview"
         mediaType={currentAttachmentImage?.mediaType}
         hasMultipleImages={hasMultipleAttachmentImages}

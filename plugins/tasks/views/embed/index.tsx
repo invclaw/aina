@@ -1,3 +1,4 @@
+import { actionI18n } from "../../action-i18n.js";
 import { useCallback } from "react";
 import type {
   PluginMessageDirectiveProps,
@@ -114,13 +115,14 @@ function embedAriaLabel(task: Task): string {
   if (task.priority !== "none") {
     parts.push(`${PRIORITY_LABELS[task.priority].toLowerCase()} priority`);
   }
-  return `${parts.join(", ")} — open in side panel`;
+  return actionI18n.t("side", { parts: parts.join(", ") });
 }
 
 export function TaskDirectiveCard({ attributes }: PluginMessageDirectiveProps) {
   const navigate = useBbNavigate();
   const panel = experimental_useAppPanel();
   const taskKey = attributes.key?.trim() ?? "";
+  actionI18n.useLocale();
   const fallbackTitle = attributes.title?.trim() || null;
   const validKey = TASK_KEY_PATTERN.test(taskKey);
   const { state, retry } = useTaskEmbed(validKey ? taskKey : "");

@@ -1041,6 +1041,8 @@ export function PromptBoxInternal({
   history,
   voice,
 }: ExperimentalComposerInput) {
+  const translateAction = composerPluginI18n.useT();
+
   const { t: tComposer } = composerPluginI18n.useI18n();
   const placeholder = placeholderProp ?? tComposer("defaultPlaceholder");
   const compactWhen = compact?.when ?? null;
@@ -1941,7 +1943,7 @@ export function PromptBoxInternal({
                       window.location.href === href
                     )
                       rendererRef.current.showError(
-                        "The copied image could not be attached",
+                        translateAction("attachCopied"),
                       );
                   })
                   .finally(() => clearTimeout(timer));
@@ -3123,7 +3125,7 @@ export function PromptBoxInternal({
     setVoiceActionTransition("exiting");
     voice?.cancel();
   }, [voice]);
-  const attachmentUploadTitle = "Uploading attachments...";
+  const attachmentUploadTitle = translateAction("uploadingFiles");
   const effectiveSubmitTitle = isAttaching
     ? attachmentUploadTitle
     : !canSubmit && submitDisabledReason

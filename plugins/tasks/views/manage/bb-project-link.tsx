@@ -1,3 +1,4 @@
+import { actionI18n } from "../../action-i18n.js";
 import type { BbProjectOption } from "../../shared/contract.js";
 import {
   Select,
@@ -13,13 +14,14 @@ export function BbProjectLinkPicker({
   value,
   onChange,
   bbProjects,
-  noneLabel = "Not linked",
+  noneLabel,
 }: {
   value: string | null;
   onChange: (value: string | null) => void;
   bbProjects: readonly BbProjectOption[];
   noneLabel?: string;
 }) {
+  const actionText = actionI18n.useT();
   const unavailableSelection =
     value !== null && !bbProjects.some((project) => project.id === value)
       ? value
@@ -33,11 +35,14 @@ export function BbProjectLinkPicker({
         <SelectValue>
           {bbProjects.find((project) => project.id === value)?.name ??
             unavailableSelection ??
-            noneLabel}
+            noneLabel ??
+            actionText("none")}
         </SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={NO_LINK}>{noneLabel}</SelectItem>
+        <SelectItem value={NO_LINK}>
+          {noneLabel ?? actionText("none")}
+        </SelectItem>
         {unavailableSelection !== null ? (
           <SelectItem value={unavailableSelection}>
             Unavailable · {unavailableSelection}

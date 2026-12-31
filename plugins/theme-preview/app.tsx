@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import {
   definePluginApp,
   useBbNavigate,
@@ -2127,11 +2128,16 @@ function ColorSegment({
   policy: string;
   computed: Computed;
 }) {
+  const translateAction = actionI18n.useT();
+
   const color = computed[name];
   const hasContrast = policy !== "none";
   const ratio = hasContrast ? colorRatio(name, policy, computed) : null;
   const title = color?.sidebar
-    ? `${color.value}\nSidebar override: ${color.sidebar}`
+    ? translateAction("override", {
+        value: color.value,
+        sidebar: color.sidebar,
+      })
     : color?.value;
   const ratioLabel = ratio === null ? "—" : `${ratio.toFixed(2)}:1`;
   return (
@@ -2401,6 +2407,8 @@ function StyleSheetSection({
   computed: Computed;
   radii: Record<string, string>;
 }) {
+  const translateAction = actionI18n.useT();
+
   const paletteGroups = COLOR_GROUPS.filter(
     (group) => group.band === "palette",
   );
@@ -2424,7 +2432,11 @@ function StyleSheetSection({
             key={group.id}
             id={group.id}
             title={group.title}
-            trailingLabel={group.contrast !== "none" ? "Contrast" : undefined}
+            trailingLabel={
+              group.contrast !== "none"
+                ? translateAction("contrast")
+                : undefined
+            }
           >
             {group.tokens.map((token) => (
               <ColorSegment
@@ -2453,7 +2465,11 @@ function StyleSheetSection({
             key={group.id}
             id={group.id}
             title={group.title}
-            trailingLabel={group.contrast !== "none" ? "Contrast" : undefined}
+            trailingLabel={
+              group.contrast !== "none"
+                ? translateAction("contrast")
+                : undefined
+            }
           >
             {group.tokens.map((token) => (
               <ColorSegment

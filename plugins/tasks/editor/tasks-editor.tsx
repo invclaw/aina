@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import { useEffect, useRef, useState } from "react";
 import { Editor, isNodeSelection, type ChainedCommands } from "@tiptap/core";
 import { BubbleMenuPlugin } from "@tiptap/extension-bubble-menu";
@@ -125,7 +126,7 @@ interface MentionPopoverState {
 
 interface BubbleAction {
   id: string;
-  label: string;
+  label: (t: ReturnType<typeof actionI18n.useT>) => string;
   icon: IconSvgElement;
   isActive(editor: Editor): boolean;
   run(chain: ChainedCommands): ChainedCommands;
@@ -134,56 +135,56 @@ interface BubbleAction {
 const BUBBLE_ACTIONS: BubbleAction[] = [
   {
     id: "bold",
-    label: "Bold",
+    label: (t) => t("bold"),
     icon: TextBoldIcon,
     isActive: (editor) => editor.isActive("bold"),
     run: (chain) => chain.toggleBold(),
   },
   {
     id: "italic",
-    label: "Italic",
+    label: (t) => t("italic"),
     icon: TextItalicIcon,
     isActive: (editor) => editor.isActive("italic"),
     run: (chain) => chain.toggleItalic(),
   },
   {
     id: "code",
-    label: "Inline code",
+    label: (t) => t("inline"),
     icon: CodeIcon,
     isActive: (editor) => editor.isActive("code"),
     run: (chain) => chain.toggleCode(),
   },
   {
     id: "heading",
-    label: "Heading",
+    label: (t) => t("heading"),
     icon: Heading02Icon,
     isActive: (editor) => editor.isActive("heading", { level: 2 }),
     run: (chain) => chain.toggleHeading({ level: 2 }),
   },
   {
     id: "bulletList",
-    label: "Bullet list",
+    label: (t) => t("bullet"),
     icon: LeftToRightListBulletIcon,
     isActive: (editor) => editor.isActive("bulletList"),
     run: (chain) => chain.toggleBulletList(),
   },
   {
     id: "taskList",
-    label: "Checklist",
+    label: (t) => t("checklist"),
     icon: CheckListIcon,
     isActive: (editor) => editor.isActive("taskList"),
     run: (chain) => chain.toggleTaskList(),
   },
   {
     id: "codeBlock",
-    label: "Code block",
+    label: (t) => t("code"),
     icon: SourceCodeIcon,
     isActive: (editor) => editor.isActive("codeBlock"),
     run: (chain) => chain.toggleCodeBlock(),
   },
   {
     id: "blockquote",
-    label: "Quote",
+    label: (t) => t("quote"),
     icon: LeftToRightBlockQuoteIcon,
     isActive: (editor) => editor.isActive("blockquote"),
     run: (chain) => chain.toggleBlockquote(),
@@ -221,6 +222,7 @@ export function TasksEditor({
   onEditorReady,
   className,
 }: TasksEditorProps) {
+  const actionText = actionI18n.useT();
   const rootRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -553,7 +555,7 @@ export function TasksEditor({
               type="button"
               size="icon"
               variant="ghost"
-              aria-label={action.label}
+              aria-label={action.label(actionText)}
               aria-pressed={editor ? action.isActive(editor) : false}
               className={cn(
                 "size-7 text-muted-foreground",

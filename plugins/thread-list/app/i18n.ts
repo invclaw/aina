@@ -3,6 +3,9 @@ import { experimental_createPluginI18n } from "@get-bb/plugin-sdk/app";
 
 export const threadListI18n = experimental_createPluginI18n({
   en: {
+    dragThreads: "{count} threads",
+    dragGroup: "{name} ({count} threads)",
+    dragFallback: "Worktree group",
     threads: "Threads",
     pinned: "Pinned",
     projects: "Projects",
