@@ -918,6 +918,40 @@ await test("flags registered plugin ids that every locale file omits", (t) => {
   );
 });
 
+await test("skips copy that is never shown or is localized by id", (t) => {
+  const rootDir = createFixture({
+    "scripts/i18n-baseline.json": VALID_BASELINE,
+    "packages/domain/src/locale.ts": `export const SUPPORTED_LOCALES = [
+      { id: "en" }, { id: "zh-CN", completeness: "complete" },
+    ];`,
+    "plugins/fresh/locales/zh-CN.json": JSON.stringify({
+      commands: { open: { title: "x" } },
+    }),
+    "plugins/fresh/app.tsx": `
+      app.commands.register({ id: "open", title: "Open it", run });
+      app.composer.experimental_registerCommand({ id: "lost", title: "Lost it", run });
+      const item = { title: "Shown item", run };
+    `,
+    "plugins/fresh/app/model/fixtures.ts": 'const title = "Sample thread";',
+    "apps/app/src/meta.ts": `
+      const quiet = { errorMessage: "Never shown", showErrorToast: false };
+      const loud = { errorMessage: "Shown on failure", showErrorToast: true };
+      function kindForMessage() { return "generic"; }
+    `,
+  });
+  t.after(() => rmSync(rootDir, { recursive: true, force: true }));
+  assert.deepEqual(
+    runI18nCheck({ rootDir })
+      .failures.map((failure) => failure.replace(/^.*New /u, ""))
+      .sort(),
+    [
+      "[plugin-locale] commands.lost",
+      "[prop:errorMessage] Shown on failure",
+      "[prop:title] Shown item",
+    ],
+  );
+});
+
 await test("only line moves and reductions preserve the literal multiset", (t) => {
   const file = "apps/app/src/edit.tsx";
   const prefix = "Long text ".repeat(10);

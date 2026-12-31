@@ -33,7 +33,7 @@ const EXCLUDED_DIRS = new Set([
 ]);
 
 const EXCLUDED_FILE_RE =
-  /\.(test|spec|stories)\.[cm]?[jt]sx?$|\.snap$|\.d\.ts$/u;
+  /\.(test|spec|stories)\.[cm]?[jt]sx?$|\/fixtures\.[jt]sx?$|\.snap$|\.d\.ts$/u;
 
 const NON_UI_JSX_ELEMENTS = new Set([
   "code",
@@ -77,7 +77,7 @@ const COPY_JSX_ATTRS = new Set([
   "tooltip",
 ]);
 const COPY_FUNCTION_RE =
-  /(?:Label|Message|Tooltip|Placeholder|Title|Hint|Reason|Description|(?<!Search)Text|Copy)$/u;
+  /(?:Label|(?<!For)Message|Tooltip|Placeholder|Title|Hint|Reason|Description|(?<!Search)Text|Copy)$/u;
 const ERROR_SETTER_RE = /^(?:set|show)(?:[A-Z]\w*)?(?:Error|Message)$/u;
 
 const TOAST_OBJECT_NAMES = new Set(["toast", "appToast"]);
@@ -125,6 +125,7 @@ const KNOWN_EXTRA_CORE_NAMESPACES = new Set([
 const PLUGIN_REGISTRATION_SECTIONS = new Map([
   ["settings.define", "settings"],
   ["commands.register", "commands"],
+  ["composer.experimental_registerCommand", "commands"],
   ["slots.navPanel", "navPanels"],
 ]);
 
@@ -1169,6 +1170,14 @@ function readPluginLocaleKeys(rootDir, plugin, localeRegistry) {
   return keys;
 }
 
+function registrationSection(node, sf) {
+  if (!ts.isCallExpression(node)) return undefined;
+  const callee = node.expression.getText(sf).replace(/\s+/gu, "");
+  return PLUGIN_REGISTRATION_SECTIONS.get(
+    callee.split(".").slice(-2).join("."),
+  );
+}
+
 function scanPluginRegistrations(rel, fullPath, sf, localeKeys) {
   const hits = [];
   function report(node, section, key) {
@@ -1188,10 +1197,7 @@ function scanPluginRegistrations(rel, fullPath, sf, localeKeys) {
       ts.isPropertyAccessExpression(node.expression) &&
       node.arguments[0]
     ) {
-      const callee = node.expression.getText(sf).replace(/\s+/gu, "");
-      const section = PLUGIN_REGISTRATION_SECTIONS.get(
-        callee.split(".").slice(-2).join("."),
-      );
+      const section = registrationSection(node, sf);
       const arg = section && resolveConst(node.arguments[0], sf, fullPath);
       if (arg && ts.isObjectLiteralExpression(arg)) {
         for (const prop of arg.properties) {
@@ -1455,8 +1461,9 @@ function isDictionaryNode(node) {
   );
 }
 
-function isShownObjectField(prop, key) {
+function isShownObjectField(prop, key, sf) {
   if (!["label", "title", "body", "description"].includes(key)) return false;
+  if (registrationSection(prop.parent.parent, sf) === "commands") return false;
   const siblings = new Set(
     prop.parent.properties.map((sibling) =>
       sibling.name ? getPropertyKeyName(sibling.name) : null,
@@ -1466,6 +1473,18 @@ function isShownObjectField(prop, key) {
     (siblings.has("title") && siblings.has("body")) ||
     ["onSelect", "onClick", "onAction", "onPress", "run"].some((name) =>
       siblings.has(name),
+    )
+  );
+}
+
+function isSilencedErrorMessage(prop, key) {
+  return (
+    key === "errorMessage" &&
+    prop.parent.properties.some(
+      (sibling) =>
+        ts.isPropertyAssignment(sibling) &&
+        getPropertyKeyName(sibling.name) === "showErrorToast" &&
+        sibling.initializer.kind === ts.SyntaxKind.FalseKeyword,
     )
   );
 }
@@ -1542,7 +1561,11 @@ function scanUserVisibleLiteralsInFile(rel, sf) {
     }
     if (ts.isPropertyAssignment(node)) {
       const key = getPropertyKeyName(node.name);
-      if (key && (COPY_NAME_RE.test(key) || isShownObjectField(node, key)))
+      if (
+        key &&
+        !isSilencedErrorMessage(node, key) &&
+        (COPY_NAME_RE.test(key) || isShownObjectField(node, key, sf))
+      )
         scanValue(node.initializer, `prop:${key}`);
     } else if (ts.isVariableDeclaration(node)) {
       if (

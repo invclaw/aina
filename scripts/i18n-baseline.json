@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3828,
+  "total": 3807,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -1575,8 +1575,7 @@
       "[prop:errorMessage] Failed to add local source.",
       "[prop:errorMessage] Failed to create project.",
       "[prop:errorMessage] Failed to remove project.",
-      "[prop:errorMessage] Failed to update project.",
-      "[prop:errorMessage] Failed to upload attachment."
+      "[prop:errorMessage] Failed to update project."
     ],
     "apps/app/src/hooks/mutations/project-settings-mutations.ts": [
       "[prop:errorMessage] Failed to add folder.",
@@ -1599,33 +1598,17 @@
       "[prop:errorMessage] Failed to update experiments.",
       "[prop:errorMessage] Failed to update keyboard shortcuts."
     ],
-    "apps/app/src/hooks/mutations/thread-interaction-mutations.ts": [
-      "[prop:errorMessage] Failed to resolve pending interaction."
-    ],
     "apps/app/src/hooks/mutations/thread-runtime-mutations.ts": [
       "[prop:errorMessage] Failed to create thread.",
-      "[prop:errorMessage] Failed to delete queued message.",
-      "[prop:errorMessage] Failed to edit the message.",
-      "[prop:errorMessage] Failed to group queued messages.",
-      "[prop:errorMessage] Failed to reorder queued message.",
       "[prop:errorMessage] Failed to retry the turn.",
-      "[prop:errorMessage] Failed to send message.",
-      "[prop:errorMessage] Failed to send queued message.",
       "[prop:errorMessage] Failed to stop background task.",
-      "[prop:errorMessage] Failed to stop thread.",
-      "[prop:errorMessage] Failed to update queued message."
+      "[prop:errorMessage] Failed to stop thread."
     ],
     "apps/app/src/hooks/mutations/thread-state-mutations.ts": [
-      "[prop:errorMessage] Failed to archive thread and its child threads.",
       "[prop:errorMessage] Failed to delete thread.",
-      "[prop:errorMessage] Failed to mark thread read.",
-      "[prop:errorMessage] Failed to mark thread unread.",
       "[prop:errorMessage] Failed to restore environment.",
       "[prop:errorMessage] Failed to unarchive thread.",
       "[prop:errorMessage] Failed to update thread."
-    ],
-    "apps/app/src/hooks/queries/thread-detail-queries.ts": [
-      "[prop:errorMessage] Failed to load turn summary details."
     ],
     "apps/app/src/hooks/queries/thread-terminal-queries.ts": [
       "[prop:errorMessage] Failed to close terminal.",
@@ -2160,9 +2143,7 @@
     "packages/thread-view/src/build-thread-timeline.ts": [
       "[label] Provisioned thread",
       "[label] Provisioning thread failed",
-      "[label] Provisioning thread interrupted",
-      "[return:operationKindForMessage] generic",
-      "[return:operationKindForMessage] generic"
+      "[label] Provisioning thread interrupted"
     ],
     "packages/thread-view/src/error-display.ts": [
       "[return:genericErrorTitle] Provider error",
@@ -2539,7 +2520,6 @@
     "plugins/conductor/app.tsx": [
       "[jsx-text] New chat",
       "[prop:label] Fork to new workspace",
-      "[prop:title] Run workspace script",
       "[prop:windowTitle] New chat · {}"
     ],
     "plugins/connect/sections.tsx": [
@@ -2806,7 +2786,6 @@
     "plugins/environment-project-checkout/app.tsx": [
       "[hardcoded locale branch] locale === en"
     ],
-    "plugins/git/app.tsx": ["[prop:title] Toggle diff"],
     "plugins/git/ui/changed-files.tsx": ["[prop:label] Open file in tab"],
     "plugins/git/ui/commit/commit-action.ts": ["[prop:label] Commit"],
     "plugins/git/ui/commit/commit-store.ts": [
@@ -3699,8 +3678,7 @@
     ],
     "plugins/prompt-library/app.tsx": [
       "[hardcoded locale branch] locale === en",
-      "[prop:label] Prompts…",
-      "[prop:title] Search prompts"
+      "[prop:label] Prompts…"
     ],
     "plugins/provider-acp/app.tsx": [
       "[jsx-attr:aria-label] Add",
@@ -4102,7 +4080,6 @@
       "[toast] Tailscale Serve mapping removed",
       "[toast] aina is reachable on your tailnet"
     ],
-    "plugins/tasks/app.tsx": ["[prop:title] New task"],
     "plugins/tasks/components/staged-attachments.tsx": [
       "[jsx-attr:aria-label] Remove {}",
       "[jsx-attr:aria-label] Retry upload of {}",
@@ -4591,10 +4568,6 @@
       "[jsx-text] Done",
       "[label] Empty",
       "[label] Row action {}: {}"
-    ],
-    "plugins/thread-list/app/model/fixtures.ts": [
-      "[return:defaultDisplayTitle] Thread {}",
-      "[var:title] Thread"
     ],
     "plugins/thread-list/app/model/side-chats.tsx": [
       "[jsx-attr:aria-label] Unread side chat",
