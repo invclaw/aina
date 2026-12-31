@@ -1,8 +1,9 @@
 # Windows CI
 
-Aina keeps the Windows matrix disabled. Follow [Aina PR verification](ci-performance.md#aina-pr-verification)
-and record native coverage separately. The sections below document the
-Windows Server 2025 x64 jobs retained in `.github/workflows/ci.yml`.
+Follow [Aina PR verification](ci-performance.md#aina-pr-verification) and
+record which Windows Server 2025 x64 jobs actually ran. The
+[CI workflow](../.github/workflows/ci.yml) selects Windows jobs from the PR
+diff. A Linux pass cannot establish native Windows coverage.
 
 ## Host packages
 

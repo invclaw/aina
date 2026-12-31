@@ -17,6 +17,7 @@
 ## How you verified
 
 <!-- Paste or link the local CI report for this head. Note skipped checks and unverified platforms. -->
+<!-- For an unrelated CI infrastructure failure, link the job, explain the cause and identify the equivalent passing local check for this head and base. See docs/ci-performance.md#when-to-stop-retrying-ci. -->
 <!-- Use CONTRIBUTING.md to select evidence for your changes. Include regression tests, commands and relevant manual checks. -->
 <!-- For performance claims or changes to startup, hot paths or work that scales with data or events, include or link the before-and-after report required by CONTRIBUTING.md. -->
 

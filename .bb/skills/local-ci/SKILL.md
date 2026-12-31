@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Local equivalent CI
 
-Use this for [Aina PR verification](../../../docs/ci-performance.md#aina-pr-verification) before merging into `invclaw/aina:main`. The hosted quick checks run a subset of the checks defined in `scripts/lib/ci-checks.mjs`. The parity check compares definitions in the repository, including disabled workflows. Verify the actual hosted run separately.
+Use this for [Aina PR verification](../../../docs/ci-performance.md#aina-pr-verification) before merging into `invclaw/aina:main`. Check the actual results of both **PR quick checks** and **CI** in Actions. The parity check compares workflow definitions only.
 
 ## Steps
 
@@ -21,7 +21,7 @@ Use this for [Aina PR verification](../../../docs/ci-performance.md#aina-pr-veri
 
      For PRs, even `--full` and `--stage full` require valid mappings. Follow [CI selector maintenance](../../../docs/ci-selector-guidelines.md) to resolve gaps before retrying.
 
-     The default fast plan covers the selected local checks. Aina runs only [quick checks](../../../docs/ci-performance.md#aina-pr-verification) on GitHub. Use `--stage incremental` or `--stage full` for broader coverage. Add `--json` for a machine-readable preview. `--only <id[,id]>` limits a diagnostic preview or run.
+     The default fast plan covers the selected local checks. Use `--stage incremental` or `--stage full` for broader coverage. Add `--json` for a machine-readable preview. `--only <id[,id]>` limits a diagnostic preview or run.
 
 2. **Execute local equivalent CI**:
 
@@ -34,17 +34,18 @@ Use this for [Aina PR verification](../../../docs/ci-performance.md#aina-pr-veri
    - A clean checkout is required. Use `--native-diagnostics` only to investigate on a host without Docker (or for the host-only fork-maintenance scope); it does not claim Docker-equivalent coverage.
    - Heavy runs acquire a host-wide reservation shared by every worktree. A native run waits for the existing fixed `bb-local-verification` scope instead of interrupting its owner. Watch queue output or inspect it with `node scripts/ci-queue.mjs status`. Cancel with Ctrl-C; reservations are released on exit and stale owners are recovered before capacity is reassigned.
    - Valid receipts are reused only for checks marked resumable. `--no-resume` forces execution. Receipts are bound to the revision, base, tree, lockfile, image, mode, definition, effective worker configuration and declared outputs.
-   - When a check fails, fix the issue in the branch, commit, and rerun the same command until every check passes on the exact `HEAD` commit.
+   - Investigate each failure. Fix regressions caused by the change, commit the fixes together and verify the new head. Report any local check that still fails or lacks coverage.
    - Pass `--full` only when verifying a release candidate or overriding affected-only selection.
    - Write evidence with `--report-file report.md` (or `.json`). The report separates passed, skipped, reused and unverified work and records the revision, image, budget, queue wait and coverage gaps.
 
 3. **Domain review and SHA-bound PR evidence**:
    - If the change targets a PR that does not yet have a maintainer review for the current `HEAD` SHA, invoke the `domain-review` skill by name for that PR.
    - Match the report to the pushed head and check the hosted result separately. Reuse the saved report for the same revision instead of rerunning CI for publication. Refresh evidence if the revision changes. `--post-pr` checks for a clean tree and a matching remote PR head.
+   - Follow the [CI retry policy](../../../docs/ci-performance.md#when-to-stop-retrying-ci) for failed Actions jobs. Once an unrelated platform failure is confirmed and equivalent local checks pass on this head, record both results in the PR and stop retrying.
 
 4. **Merge (when requested/authorized)**:
    - Report any `Unverified Platform Coverage` items (Windows or macOS native checks and host-only checks that cannot run on Linux) clearly before merging platform-touching changes.
-   - Use the repository's normal merge method and pin the reviewed revision with `--match-head-commit <sha>`. The full hosted workflow is intentionally disabled. If GitHub blocks a merge, inspect the unmet requirements before proceeding.
+   - Use the repository's normal merge method and pin the reviewed revision with `--match-head-commit <sha>`. If a required check blocks the merge, report the blocker. Never bypass it.
 
 ## Image and queue operations
 
