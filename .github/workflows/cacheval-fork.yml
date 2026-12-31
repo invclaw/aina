@@ -14,9 +14,4 @@ jobs:
         with: { path: shared, key: fork-test-shared }
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with: { path: new, key: fork-test-new }
-      - run: echo "RESULT stage=pr1-write event=$GITHUB_EVENT_NAME ref=$GITHUB_REF backend=$ACTIONS_RESULTS_URL shared=$(cat shared/data 2>/dev/null || echo MISS) new=$(cat new/data 2>/dev/null || echo MISS)"
-      - run: mkdir -p shared new && echo fork > shared/data && echo fork > new/data
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with: { path: shared, key: fork-test-shared }
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with: { path: new, key: fork-test-new }
+      - run: echo "RESULT stage=pr1-read event=$GITHUB_EVENT_NAME ref=$GITHUB_REF backend=$ACTIONS_RESULTS_URL shared=$(cat shared/data 2>/dev/null || echo MISS) new=$(cat new/data 2>/dev/null || echo MISS)"
