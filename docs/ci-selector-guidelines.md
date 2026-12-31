@@ -37,11 +37,11 @@ files does not force the full Linux matrix.
 Data may add three categories, each as an exact path or a directory ending in
 `/`:
 
-| Category      | Checks                                                                           | Use for                                                                         |
-| ------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `repository`  | Turbo-affected tasks and repository checks                                       | Scripts, configuration, actions and patches. The default choice.                |
-| `maintenance` | Formatting, maintenance fixtures and repository checks. Turbo tasks are ignored. | Tooling that the fixed maintenance fixtures or its own workflow already verify. |
-| `docs`        | Formatting and repository checks                                                 | Documents that no build or test reads.                                          |
+| Category      | Checks                                                                      | Use for                                                                         |
+| ------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `repository`  | Turbo-affected tasks and repository checks                                  | Scripts, configuration, actions and patches. The default choice.                |
+| `maintenance` | Formatting, maintenance fixtures, repository checks and affected root lint. | Tooling that the fixed maintenance fixtures or its own workflow already verify. |
+| `docs`        | Formatting and repository checks                                            | Documents that no build or test reads.                                          |
 
 Data cannot name commands, exclusions, priorities or wildcards. A rule cannot
 overlap another rule or a built-in path, and a new rule must match a tracked or changed
@@ -56,7 +56,7 @@ Routine changes only add rules. A rule may be removed once no file needs it.
 2. Pick the smallest category whose checks cover those risks. When unsure, use
    `repository`. You can classify a new tool as `maintenance` without waiting
    for approval when established checks already cover it. At delivery, name
-   those checks and explain why skipping Turbo tasks is appropriate.
+   those checks and explain why skipping workspace package tasks is appropriate.
 3. Reuse an existing rule or directory. Add a directory rule only when its files
    share a responsibility and required checks, including a new tool directory
    that has one file so far. Use an exact rule for a file in a mixed directory
@@ -78,6 +78,12 @@ Package selection belongs to Turbo's task graph (`package.json` and
   tool's own graph instead.
 - Do not add ad-hoc path or plugin blocklists in selector scripts to skip
   checks; fix package boundaries or `turbo.json` inputs instead.
+
+Keep the root `//#lint:type-aware` task when Turbo selects it for a
+non-documentation change, including maintenance scripts mixed with fast
+owner checks. Declare its inputs in `turbo.json`. Root-only lint uses
+`--filter=//` and needs only root dependencies. A docs-only plan stays
+lightweight even if Turbo reports all root tasks as affected.
 
 ## Verify
 

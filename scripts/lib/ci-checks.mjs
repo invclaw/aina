@@ -702,10 +702,12 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       when: (ctx) => Boolean(ctx.selection.lightweight),
       skipReason: () => "not a standalone script or documentation change",
       reason: () => "standalone scripts or documentation changed",
-      resolve: () =>
+      resolve: (ctx) =>
         bash(
           [
-            "node scripts/check-format.mjs",
+            ...(ctx.selection.staticNeeded
+              ? []
+              : ["node scripts/check-format.mjs"]),
             "bash -n scripts/daily-security",
             "pnpm exec oxlint scripts/daily-security.test.mjs scripts/upstream-review{,.test}.mjs scripts/ci-status{,.test}.mjs scripts/local-ci{,.test}.mjs scripts/local-release{,.test}.mjs scripts/ci-checks{,.test}.mjs scripts/ci-parity{,.test}.mjs scripts/ci-queue{,.test}.mjs scripts/ci-receipts{,.test}.mjs scripts/ci-check-runner{,.test}.mjs scripts/ci-docker{,.test}.mjs scripts/ci-image.mjs scripts/check-i18n{,.test}.mjs scripts/check-ci-mappings.mjs scripts/lib/ci-paths.mjs scripts/ci-mappings.test.mjs",
           ].join(" && "),
@@ -716,7 +718,8 @@ export function buildCheckDefinitions({ repoRoot = process.cwd() } = {}) {
       id: "static",
       title: "Lint and typecheck",
       gate: "Required PR checks",
-      dependencyScope: "workspace",
+      dependencyScope: (ctx) =>
+        ctx.selection.staticFilters === "--filter=//" ? "root" : "workspace",
       actions: {
         workflow: ".github/workflows/ci.yml",
         job: "static-checks",
@@ -1538,11 +1541,16 @@ export function selectCiChecks({
         typeof check.profile === "function"
           ? check.profile(ctx)
           : check.profile;
+      const dependencyScope =
+        typeof check.dependencyScope === "function"
+          ? check.dependencyScope(ctx)
+          : check.dependencyScope;
       selected.push({
         ...check,
+        dependencyScope,
         profile,
         nativeIsolation: Boolean(
-          check.dependencyScope !== "none" || profile === "package",
+          dependencyScope !== "none" || profile === "package",
         ),
         semantic:
           typeof check.semantic === "function"

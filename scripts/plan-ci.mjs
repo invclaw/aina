@@ -244,12 +244,6 @@ function select() {
   const candidates = workspace.filter(
     (entry) => !["docs", "maintenance"].includes(entry.category),
   );
-  if (!values.full && workspace.length > 0 && candidates.length === 0)
-    return {
-      ...minimalPlan(withContract("Standalone maintenance or documentation")),
-      tests: testMatrix(shards.tests, new Set(contractTests)),
-      lightweight: true,
-    };
   const pathsIn = (...categories) =>
     candidates
       .filter((entry) => categories.includes(entry.category))
@@ -271,6 +265,19 @@ function select() {
       throw new Error("Invalid affected task");
     return { name: item.name, package: item.package.name };
   });
+  const rootLint =
+    workspace.some((entry) => entry.category !== "docs") &&
+    tasks.some(
+      (task) => task.package === "//" && task.name === "lint:type-aware",
+    );
+  if (!values.full && workspace.length > 0 && candidates.length === 0)
+    return {
+      ...minimalPlan(withContract("Standalone maintenance or documentation")),
+      tests: testMatrix(shards.tests, new Set(contractTests)),
+      lightweight: true,
+      staticNeeded: rootLint,
+      staticFilters: rootLint ? "--filter=//" : "",
+    };
   const serverTasks = new Map(
     items
       .filter((item) => item.package.name === "@bb/server")
@@ -468,6 +475,7 @@ function select() {
     ].filter((name) => name !== "//");
   const buildPackages = packagesFor(["build"]);
   const staticPackages = packagesFor(["lint", "lint:type-aware", "typecheck"]);
+  if (rootLint) staticPackages.push("//");
   const filtersFor = (packages) =>
     packages
       .sort()
