@@ -90,7 +90,7 @@ function queryPlan(cwd, base) {
     );
 }
 
-function fixture({ database = false } = {}) {
+function fixture({ database = false, rootLint = false } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), "ci-selection-"));
   onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
   const put = (path, contents) => {
@@ -108,6 +108,7 @@ function fixture({ database = false } = {}) {
     "package.json",
     JSON.stringify({
       name: "bb",
+      scripts: rootLint ? { "lint:type-aware": "oxlint scripts" } : {},
       private: true,
       packageManager: "pnpm@9.15.0",
     }),
@@ -128,6 +129,9 @@ function fixture({ database = false } = {}) {
         topo: { dependsOn: ["^topo"] },
         build: { dependsOn: ["^build"] },
         lint: {},
+        ...(rootLint
+          ? { "//#lint:type-aware": { inputs: ["scripts/**"] } }
+          : {}),
         typecheck: { dependsOn: ["topo"] },
       },
     }),
@@ -215,6 +219,40 @@ function fixture({ database = false } = {}) {
     },
   };
 }
+
+it("keeps root lint for a maintenance test without selecting workspace suites", () => {
+  const plan = fixture({ rootLint: true }).plan(
+    "scripts/check-product-name.test.mjs",
+    {
+      stage: "fast",
+    },
+  );
+  expect(plan.lightweight).toBe(true);
+  expect(plan.staticNeeded).toBe(true);
+  expect(plan.staticFilters).toBe("--filter=//");
+  expect(plan.tests.include).toEqual([]);
+  expect(plan.buildNeeded).toBe(false);
+});
+
+it.each(["fast", "incremental"])(
+  "keeps root lint alongside app checks in %s plans",
+  (stage) => {
+    const f = fixture({ rootLint: true });
+    f.put("scripts/check-product-name.test.mjs", "test('copy', () => {});");
+    const plan = f.plan("apps/app/src/index.ts", { stage });
+    expect(plan.staticFilters.split(" ")).toEqual(
+      expect.arrayContaining(["--filter=//", "--filter=@bb/app"]),
+    );
+  },
+);
+
+it("keeps prose-only plans free of static tasks", () => {
+  const plan = fixture({ rootLint: true }).plan(
+    "docs/ci-selector-guidelines.md",
+  );
+  expect(plan.staticNeeded).toBe(false);
+  expect(plan.lightweight).toBe(true);
+});
 
 it("selects app checks without provisioning unrelated Windows or package smoke jobs", () => {
   const plan = fixture().plan("apps/app/src/index.ts");

@@ -146,6 +146,32 @@ await test("lightweight maintenance changes select the shared scripts checks and
   );
 });
 
+await test("root lint keeps lightweight dependencies and runs once alongside formatting", () => {
+  const plan = selection({
+    lightweight: true,
+    staticNeeded: true,
+    staticFilters: "--filter=//",
+  });
+  for (const mode of ["local", "actions"]) {
+    const { checks } = select({
+      plan,
+      mode,
+      changedFiles: ["scripts/check-product-name.test.mjs"],
+    });
+    const lint = checks.find((check) => check.id === "static");
+    assert.equal(lint.dependencyScope, "root");
+    assert.ok(lint.commands[0].args.includes("--filter=//"));
+    assert.ok(lint.commands[0].args.includes("lint:type-aware"));
+    const commands = checks.flatMap((check) => check.commands);
+    assert.equal(
+      commands.filter((command) =>
+        command.args.join(" ").includes("scripts/check-format.mjs"),
+      ).length,
+      1,
+    );
+  }
+});
+
 await test("Actions selects the same logical static and build checks as local for a selection", () => {
   const plan = selection({
     staticNeeded: true,
