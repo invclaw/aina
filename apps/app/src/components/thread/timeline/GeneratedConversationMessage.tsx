@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import {
   memo,
   useCallback,
@@ -325,11 +326,11 @@ function generatedConversationEmptyText(
   switch (sourceKind) {
     case "agent":
     case "agent-recipient":
-      return "Sent an agent message";
+      return threadActionsI18n.t("agent");
     case "automation":
-      return "Ran an automation";
+      return threadActionsI18n.t("automation");
     case "system":
-      return "Sent an aina system message";
+      return threadActionsI18n.t("system");
   }
 }
 
@@ -530,6 +531,7 @@ export const GeneratedConversationMessage = memo(
   }: GeneratedConversationMessageProps) {
     const trimStartLength = text.length - text.trimStart().length;
     const messageText = text.trim();
+    threadActionsI18n.useTranslate();
     const messageMentions = useMemo(
       () =>
         shiftMentionsToTextRange({

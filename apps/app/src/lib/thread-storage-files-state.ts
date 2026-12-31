@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { useMemo } from "react";
 import type {
   ExperimentalThreadStorageFilesOptions,
@@ -27,7 +28,7 @@ function describeStorageError(error: Error): string {
       : null) ??
     getMutationErrorMessage({
       error,
-      fallbackMessage: "Failed to load thread storage",
+      fallbackMessage: threadActionsI18n.t("storage"),
       lifecycleOperation: "load_thread_storage",
     })
   );

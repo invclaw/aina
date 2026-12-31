@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3418,
+  "total": 3332,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -935,21 +935,6 @@
       "[jsx-attr:aria-label] Loading sidebar navigation",
       "[jsx-text] No thread list plugin is enabled."
     ],
-    "apps/app/src/components/thread/composer/useComposerAttachmentUploads.ts": [
-      "[prop:fallbackMessage] Request failed",
-      "[return:attachFailureMessage] Failed to attach {}: {}",
-      "[return:attachFailureMessage] Failed to attach: {}"
-    ],
-    "apps/app/src/components/thread/composer/useQueuedMessageActions.ts": [
-      "[prop:fallbackMessage] Failed to delete queued message",
-      "[prop:fallbackMessage] Failed to group queued messages",
-      "[prop:fallbackMessage] Failed to reorder queued message",
-      "[prop:fallbackMessage] Failed to send queued message",
-      "[prop:fallbackMessage] Failed to update queued message"
-    ],
-    "apps/app/src/components/thread/composer/useQueuedMessageEditHold.ts": [
-      "[prop:fallbackMessage] Failed to edit queued message"
-    ],
     "apps/app/src/components/thread/pending-interactions/PendingInteractionShell.tsx": [
       "[jsx-attr:aria-label] Hide details",
       "[jsx-attr:aria-label] Show details"
@@ -963,15 +948,7 @@
       "[jsx-text] Show 1 more line",
       "[jsx-text] Show less",
       "[jsx-text] Show {} more lines",
-      "[jsx-text] Tool:",
-      "[prop:fallbackMessage] Failed to resolve pending interaction",
-      "[prop:fallbackMessage] Failed to resolve plan review",
-      "[prop:title] Do you want to grant this permission?",
-      "[prop:title] Do you want to make these changes?",
-      "[prop:title] Do you want to run this command?"
-    ],
-    "apps/app/src/components/thread/terminal/pending-terminals.ts": [
-      "[prop:fallbackMessage] Failed to start terminal."
+      "[jsx-text] Tool:"
     ],
     "apps/app/src/components/thread/terminal/TerminalFindBar.tsx": [
       "[jsx-attr:aria-label] Close terminal find",
@@ -980,10 +957,7 @@
       "[jsx-attr:aria-label] Match case",
       "[jsx-attr:aria-label] Next match",
       "[jsx-attr:aria-label] Previous match",
-      "[jsx-text] Aa",
-      "[return:resultLabel] No results",
-      "[return:resultLabel] {} of {}",
-      "[return:resultLabel] {}+ results"
+      "[jsx-text] Aa"
     ],
     "apps/app/src/components/thread/terminal/TerminalLinkOpenDialog.tsx": [
       "[jsx-attr:aria-label] Link target",
@@ -1028,23 +1002,9 @@
       "[jsx-text] Copy Link",
       "[jsx-text] Open Link",
       "[jsx-text] Paste",
-      "[prop:errorMessage] Failed to copy",
-      "[prop:errorMessage] Failed to copy selection",
-      "[prop:successMessage] Selection copied",
       "[toast] Unable to read clipboard. Use your keyboard’s Paste action."
     ],
-    "apps/app/src/components/thread/terminal/useThreadTerminalController.ts": [
-      "[var:terminalBodyMessage] No terminals"
-    ],
     "apps/app/src/components/thread/ThreadActionsProvider.tsx": [
-      "[prop:fallbackMessage] Failed to archive environment threads",
-      "[prop:fallbackMessage] Failed to archive some threads",
-      "[prop:fallbackMessage] Failed to check thread state",
-      "[prop:fallbackMessage] Failed to mark thread read",
-      "[prop:fallbackMessage] Failed to mark thread unread",
-      "[prop:fallbackMessage] Failed to rename thread.",
-      "[prop:fallbackMessage] Failed to restore archived threads",
-      "[prop:label] Undo",
       "[toast-description] Archived {}",
       "[toast] Thread archived",
       "[toast] Threads archived"
@@ -1053,34 +1013,24 @@
       "[jsx-attr:aria-label] Archived thread"
     ],
     "apps/app/src/components/thread/ThreadWorkspaceOpenButton.tsx": [
-      "[jsx-attr:mobileTitle] Open Folder",
-      "[jsx-attr:primaryTooltip] Open in {}",
-      "[jsx-attr:triggerLabel] Choose another app to open folder",
-      "[jsx-attr:triggerTooltip] Choose another app",
-      "[prop:label] Open folder in {}",
-      "[prop:label] Open folder in {} ({})"
+      "[jsx-attr:mobileTitle] Open Folder"
     ],
     "apps/app/src/components/thread/timeline/conversation-message-overflow.tsx": [
       "[jsx-text] Show less",
       "[jsx-text] Show more"
     ],
     "apps/app/src/components/thread/timeline/ConversationAttachments.tsx": [
-      "[jsx-attr:imageAlt] Attached image",
       "[jsx-attr:title] Attached media preview"
     ],
     "apps/app/src/components/thread/timeline/ConversationMessageContent.tsx": [
       "[jsx-text] Sent attachments"
     ],
     "apps/app/src/components/thread/timeline/ConversationMessageMentions.tsx": [
-      "[jsx-text] · message",
-      "[var:title] {} · message"
+      "[jsx-text] · message"
     ],
     "apps/app/src/components/thread/timeline/GeneratedConversationMessage.tsx": [
       "[jsx-text] Automation",
-      "[jsx-text] Automation",
-      "[return:generatedConversationEmptyText] Ran an automation",
-      "[return:generatedConversationEmptyText] Sent an agent message",
-      "[return:generatedConversationEmptyText] Sent an aina system message"
+      "[jsx-text] Automation"
     ],
     "apps/app/src/components/thread/timeline/MessageActionBar.tsx": [
       "[jsx-attr:aria-label] Message actions",
@@ -1144,7 +1094,6 @@
       "[jsx-text] No diff available."
     ],
     "apps/app/src/components/thread/timeline/TimelineImageGallery.tsx": [
-      "[jsx-attr:imageAlt] Image",
       "[jsx-attr:title] Timeline image preview"
     ],
     "apps/app/src/components/thread/timeline/TimelineRowBodyPlaceholder.tsx": [
@@ -1153,15 +1102,7 @@
     "apps/app/src/components/thread/timeline/TimelineRowDetails.tsx": [
       "[jsx-attr:aria-label] Open image preview: {}",
       "[jsx-text] Image preview unavailable.",
-      "[jsx-text] Retry",
-      "[return:outputPreviewNoteText] Failed to load the full output ({}).",
-      "[return:outputPreviewNoteText] Loading the full output ({})…",
-      "[return:outputPreviewNoteText] Preview of {}. The full output exceeds the detail response limit.",
-      "[return:outputPreviewNoteText] Preview of {}. The full output is no longer available because its retention period ended.",
-      "[return:outputPreviewNoteText] Preview of {}. The full output loads when this finishes.",
-      "[var:imageAlt] Generated",
-      "[var:imageAlt] Viewed",
-      "[var:imageAlt] {} image: {}"
+      "[jsx-text] Retry"
     ],
     "apps/app/src/components/thread/timeline/TimelineSelectionMenu.tsx": [
       "[jsx-attr:aria-label] Selection actions"
@@ -1175,10 +1116,6 @@
       "[toast-description] Please try opening the link again.",
       "[toast] Failed to load message",
       "[toast] Message not found"
-    ],
-    "apps/app/src/components/thread/user-questions/UserQuestionInteractionContent.tsx": [
-      "[prop:fallbackMessage] Failed to submit answer",
-      "[prop:shortLabel] Question {}"
     ],
     "apps/app/src/components/tools/plugin-detail-table.tsx": [
       "[jsx-text] Show full description",
@@ -1288,12 +1225,7 @@
       "[jsx-attr:aria-label] Thread table of contents",
       "[jsx-attr:label] Agent messages",
       "[jsx-attr:label] Your messages",
-      "[jsx-attr:title] Thread: {}",
-      "[return:attachmentLabel] File attachment",
-      "[return:attachmentLabel] Image attachment",
-      "[return:attachmentLabel] Message",
-      "[return:attachmentLabel] {} attachments",
-      "[return:itemLabel] Message"
+      "[jsx-attr:title] Thread: {}"
     ],
     "apps/app/src/core-contributions/thread-info.tsx": [
       "[prop:tooltip] Thread info"
@@ -1349,24 +1281,15 @@
       "[return:environmentUnavailableLabel] Setting up"
     ],
     "apps/app/src/lib/provider-icon.ts": ["[prop:ariaLabel] ACP provider"],
-    "apps/app/src/lib/queued-message-wait.ts": [
-      "[return:queuedMessageFallbackTitle] Queued message",
-      "[return:queuedMessageFallbackTitle] Resume after aina restarted",
-      "[return:queuedMessageFallbackTitle] Retry failed turn from {}"
-    ],
     "apps/app/src/lib/save-file.ts": [
       "[toast-description] Could not start the download.",
       "[toast] Couldn't save {}"
-    ],
-    "apps/app/src/lib/thread-storage-files-state.ts": [
-      "[prop:fallbackMessage] Failed to load thread storage"
     ],
     "apps/app/src/lib/thread-tabs-sync.ts": [
       "[toast-description] Please try again.",
       "[toast] Couldn’t sync tabs"
     ],
     "apps/app/src/lib/ui-preferences/ui-preferences-sync.ts": [
-      "[prop:fallbackMessage] Changes stay on this device.",
       "[toast] Couldn’t sync UI preferences"
     ],
     "apps/app/src/views/MachineSettingsView.tsx": [
@@ -1484,55 +1407,26 @@
       "[label] Hide right panel",
       "[label] Show right panel"
     ],
-    "apps/app/src/views/thread-detail/thread-search.tsx": [
-      "[prop:title] Conversation search: {} matching message"
-    ],
     "apps/app/src/views/thread-detail/ThreadDetailPromptArea.tsx": [
       "[jsx-attr:cancelLabel] Stop editing sent message",
       "[jsx-attr:label] Editing message",
-      "[prop:compactPromptPlaceholder] Edit message",
-      "[prop:fallbackMessage] Failed to create thread",
-      "[prop:fallbackMessage] Failed to create thread.",
-      "[prop:fallbackMessage] Failed to send message",
-      "[prop:promptPlaceholder] Edit message",
-      "[prop:submitLabel] New thread",
-      "[prop:submitTitle] Create new thread (Enter)",
-      "[prop:submitTitle] Submit edit (Enter)",
       "[toast-description] The message left the queue before the edit was saved.",
-      "[toast] Your queued message edit is in the composer",
-      "[var:failureMessage] Failed to queue message",
-      "[var:failureMessage] Failed to send message"
-    ],
-    "apps/app/src/views/thread-detail/ThreadDetailSecondaryContent.tsx": [
-      "[jsx-attr:drawerLabel] Thread details"
+      "[toast] Your queued message edit is in the composer"
     ],
     "apps/app/src/views/thread-detail/ThreadDetailView.tsx": [
       "[jsx-attr:aria-label] Thread actions",
       "[jsx-text] Failed to load thread.",
       "[jsx-text] Not found",
       "[jsx-text] Not found",
-      "[jsx-text] in",
-      "[prop:errorMessage] Failed to copy file name",
-      "[prop:errorMessage] Failed to copy file path",
-      "[prop:label] Copy file name",
-      "[prop:label] Copy file path",
-      "[prop:label] Open folder in {}",
-      "[prop:label] Open folder in…",
-      "[prop:label] Open with built-in preview",
-      "[prop:label] Open with {}",
-      "[prop:successMessage] File name copied",
-      "[prop:successMessage] File path copied",
-      "[return:buildOpenTargetMenuItemLabel] Open in {}"
+      "[jsx-text] in"
     ],
     "apps/app/src/views/thread-detail/ThreadScreen.tsx": [
-      "[jsx-attr:ariaLabel] Failed turn",
       "[jsx-text] Continue",
       "[jsx-text] Not delivered",
       "[jsx-text] Resend",
       "[jsx-text] The agent never received this message.",
       "[jsx-text] The agent stopped before finishing this turn.",
       "[jsx-text] Turn failed",
-      "[prop:fallbackMessage] Failed to edit the message",
       "[toast-description] The message being edited is no longer available.",
       "[toast] The message being edited is no longer available.",
       "[toast] Your message edit is in the composer"

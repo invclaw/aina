@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { useCallback, useState } from "react";
 import type {
   WorkspaceOpenTarget,
@@ -41,6 +42,8 @@ export function ThreadWorkspaceOpenButton({
   preferredTarget,
   targets,
 }: ThreadWorkspaceOpenButtonProps) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const [pendingTargetId, setPendingTargetId] =
     useState<WorkspaceOpenTargetId | null>(null);
   const shortcut = useAppCommandShortcut("workspace.openPreferred");
@@ -64,8 +67,11 @@ export function ThreadWorkspaceOpenButton({
   const primaryAction: SplitButtonAction = {
     ariaKeyshortcuts: shortcut?.ariaKeyshortcuts,
     label: shortcut
-      ? `Open folder in ${preferredTarget.label} (${shortcut.label})`
-      : `Open folder in ${preferredTarget.label}`,
+      ? translateThreadActions("folderShortcut", {
+          target: preferredTarget.label,
+          shortcut: shortcut.label,
+        })
+      : translateThreadActions("folder", { target: preferredTarget.label }),
     onSelect: () => {
       void openTarget(preferredTarget, onOpenPreferredTarget);
     },
@@ -103,10 +109,12 @@ export function ThreadWorkspaceOpenButton({
           CHROME_SUBTLE_ICON_BUTTON_FOREGROUND_CLASS,
         )}
         primaryAction={primaryAction}
-        primaryTooltip={`Open in ${preferredTarget.label}`}
+        primaryTooltip={translateThreadActions("open", {
+          target: preferredTarget.label,
+        })}
         secondaryActions={secondaryActions}
-        triggerLabel="Choose another app to open folder"
-        triggerTooltip="Choose another app"
+        triggerLabel={translateThreadActions("choose")}
+        triggerTooltip={translateThreadActions("other")}
         mobileTitle="Open Folder"
       />
     </span>

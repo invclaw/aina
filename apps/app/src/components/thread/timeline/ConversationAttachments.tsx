@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { isVideoAttachment } from "@/lib/video-attachments";
 import { VideoThumbnail } from "@bb/shared-ui/video-thumbnail";
 import { useState } from "react";
@@ -113,6 +114,8 @@ export function ConversationAttachments({
   imageItems,
   projectId,
 }: ConversationAttachmentsProps) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const onOpenLocalFileLink =
     useThreadTimelineNavigation()?.onOpenLocalFileLink;
   const openAttachment = useAttachmentOpener();
@@ -270,7 +273,7 @@ export function ConversationAttachments({
         title="Attached media preview"
         mediaType={currentImageItem?.mediaType}
         imageSrc={currentImageItem?.src ?? null}
-        imageAlt={currentImageItem?.alt ?? "Attached image"}
+        imageAlt={currentImageItem?.alt ?? translateThreadActions("attached")}
         hasMultipleImages={hasMultipleImages}
         onPrevious={() => {
           setExpandedImageIndex(

@@ -1,5 +1,6 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { PendingInteractionShell } from "./PendingInteractionShell";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   assertNever,
   buildPendingInteractionApprovalResolution,
@@ -225,9 +226,11 @@ function PlanReviewRequestBanner({
   threadId,
   collapsedByDefault,
 }: PlanReviewRequestBannerProps) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const { errorMessage, loadingDecision, submitDecision, submitDisabled } =
     useApprovalDecisionSubmission({
-      fallbackMessage: "Failed to resolve plan review",
+      fallbackMessage: translateThreadActions("plan"),
       interaction,
       threadId,
     });
@@ -291,16 +294,15 @@ function ApprovalPendingInteractionBanner({
   threadId,
   collapsedByDefault,
 }: ApprovalPendingInteractionBannerProps) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const { errorMessage, loadingDecision, submitDecision, submitDisabled } =
     useApprovalDecisionSubmission({
-      fallbackMessage: "Failed to resolve pending interaction",
+      fallbackMessage: translateThreadActions("pending"),
       interaction,
       threadId,
     });
-  const view = useMemo(
-    () => buildApprovalSubject({ interaction, payload, subject }),
-    [interaction, payload, subject],
-  );
+  const view = buildApprovalSubject({ interaction, payload, subject });
 
   return (
     <PendingInteractionShell
@@ -585,7 +587,7 @@ function buildApprovalSubject({
           line.startsWith("Cwd: ") ? line.slice("Cwd: ".length) : line,
         );
       return {
-        title: payload.reason ?? "Do you want to run this command?",
+        title: payload.reason ?? threadActionsI18n.t("command"),
         body: command ? (
           <CommandPreview command={command} detailLines={detailLines} />
         ) : null,
@@ -599,8 +601,8 @@ function buildApprovalSubject({
         title:
           payload.reason ??
           (subject.kind === "file_change"
-            ? "Do you want to make these changes?"
-            : "Do you want to grant this permission?"),
+            ? threadActionsI18n.t("changes")
+            : threadActionsI18n.t("permission")),
         body:
           detailLines.length > 0 ? (
             <ApprovalDetailList

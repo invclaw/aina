@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { useState } from "react";
 import {
   assertNever,
@@ -84,7 +85,11 @@ function ImageWorkRowBody({ resolveImageViewSrc, row }: ImageWorkRowBodyProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const imageSrc = resolveImageViewSource({ resolveImageViewSrc, row });
   const imageName = row.path ? fileNameFromPath(row.path) : "";
-  const imageAlt = `${row.workKind === "image-generation" ? "Generated" : "Viewed"} image: ${imageName}`;
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+  const imageAlt = translateThreadActions(
+    row.workKind === "image-generation" ? "generated" : "viewed",
+    { name: imageName },
+  );
 
   const [resetKey, setResetKey] = useState({
     completedAt: row.completedAt,
@@ -148,15 +153,15 @@ function outputPreviewNoteText({
   const total = `${totalChars.toLocaleString()} characters`;
   switch (state) {
     case "streaming-preview":
-      return `Preview of ${total}. The full output loads when this finishes.`;
+      return threadActionsI18n.t("incomplete", { total });
     case "limited-preview":
-      return `Preview of ${total}. The full output exceeds the detail response limit.`;
+      return threadActionsI18n.t("limit", { total });
     case "expired-preview":
-      return `Preview of ${total}. The full output is no longer available because its retention period ended.`;
+      return threadActionsI18n.t("expired", { total });
     case "loading":
-      return `Loading the full output (${total})…`;
+      return threadActionsI18n.t("loading", { total });
     case "error":
-      return `Failed to load the full output (${total}).`;
+      return threadActionsI18n.t("failed", { total });
     case "complete":
     case "loaded":
       return null;

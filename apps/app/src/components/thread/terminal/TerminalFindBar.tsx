@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { useEffect, useRef, useState } from "react";
 import type { ISearchOptions, SearchAddon } from "@xterm/addon-search";
 import { Button } from "@bb/shared-ui/button";
@@ -24,9 +25,13 @@ function resultLabel(
   results: { resultIndex: number; resultCount: number },
 ): string {
   if (query === "") return "";
-  if (results.resultCount === 0) return "No results";
-  if (results.resultIndex < 0) return `${results.resultCount}+ results`;
-  return `${results.resultIndex + 1} of ${results.resultCount}`;
+  if (results.resultCount === 0) return threadActionsI18n.t("none");
+  if (results.resultIndex < 0)
+    return threadActionsI18n.t("results", { count: results.resultCount });
+  return threadActionsI18n.t("index", {
+    index: results.resultIndex + 1,
+    total: results.resultCount,
+  });
 }
 
 export function TerminalFindBar({
@@ -38,6 +43,7 @@ export function TerminalFindBar({
   focusRequest: number;
   onClose: () => void;
 }) {
+  threadActionsI18n.useTranslate();
   const [query, setQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [results, setResults] = useState({ resultIndex: -1, resultCount: 0 });

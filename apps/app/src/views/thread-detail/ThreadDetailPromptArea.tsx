@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { createCoreComposerActions } from "@/lib/plugin-composer-handle";
 import { withThreadCreationContext } from "@/lib/thread-creation-context";
 import { visibleQueuedMessages } from "@/lib/queued-system-notice";
@@ -521,6 +522,8 @@ export function ThreadDetailPromptArea({
   isForkAvailable = false,
   thread,
 }: ThreadDetailPromptAreaProps) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const navigate = useImmediateRouteNavigate();
   const defaultExecutionOptionsQuery = useThreadDefaultExecutionOptions(
     thread.id,
@@ -1355,7 +1358,7 @@ export function ThreadDetailPromptArea({
           } catch (error) {
             showMutationErrorToast({
               error,
-              fallbackMessage: "Failed to create thread.",
+              fallbackMessage: translateThreadActions("create"),
               lifecycleOperation: "create_thread",
             });
             throw error;
@@ -1375,6 +1378,7 @@ export function ThreadDetailPromptArea({
       return true;
     },
     [
+      translateThreadActions,
       createThread,
       effectiveSelectedModel,
       handoffSeed,
@@ -1411,7 +1415,7 @@ export function ThreadDetailPromptArea({
           throw new Error(
             getMutationErrorMessage({
               error: submitError,
-              fallbackMessage: "Failed to create thread",
+              fallbackMessage: translateThreadActions("createError"),
               lifecycleOperation: "create_thread",
             }),
           );
@@ -1439,8 +1443,8 @@ export function ThreadDetailPromptArea({
       const pluginSubmissionFields =
         pluginSubmission === undefined ? {} : { pluginSubmission };
       const failureMessage = isQueuingMessage
-        ? "Failed to queue message"
-        : "Failed to send message";
+        ? translateThreadActions("queueError")
+        : translateThreadActions("send");
       const failureLifecycleOperation = isQueuingMessage
         ? "queue_message"
         : "send_message";
@@ -1472,6 +1476,7 @@ export function ThreadDetailPromptArea({
       }
     },
     [
+      translateThreadActions,
       compactFirst,
       createHandoffThread,
       effectiveSelectedModel,
@@ -1532,7 +1537,7 @@ export function ThreadDetailPromptArea({
               } catch (nextError) {
                 throw reportMutationError({
                   error: nextError,
-                  fallbackMessage: "Failed to send message",
+                  fallbackMessage: translateThreadActions("send"),
                   lifecycleOperation: "send_message",
                 });
               }
@@ -1564,6 +1569,7 @@ export function ThreadDetailPromptArea({
       );
     },
     [
+      translateThreadActions,
       canSubmitModifierShortcut,
       followUpExecutionSelection,
       promptDraft,
@@ -1639,9 +1645,9 @@ export function ThreadDetailPromptArea({
       onSubmit: handleSend,
       ...(isHandoffSelection
         ? {
-            submitLabel: "New thread",
+            submitLabel: translateThreadActions("new"),
             submitIcon: "MessageSquarePlus",
-            submitTitle: "Create new thread (Enter)",
+            submitTitle: translateThreadActions("createTitle"),
           }
         : {}),
       compactPromptPlaceholder,
@@ -1652,6 +1658,7 @@ export function ThreadDetailPromptArea({
       threadRuntimeDisplayStatus: runtimeDisplayStatus,
     }),
     [
+      translateThreadActions,
       canSubmitModifierShortcut,
       compactPromptPlaceholder,
       handleModifierSubmit,
@@ -2199,7 +2206,7 @@ export function ThreadDetailPromptArea({
             },
           },
           canModifierSubmit: canSubmitSentMessageEdit,
-          compactPromptPlaceholder: "Edit message",
+          compactPromptPlaceholder: translateThreadActions("edit"),
           composerId: `${composerId}-sent-${operationId}`,
           draft: sentMessagePluginComposerHost,
           editFocusNonce,
@@ -2217,10 +2224,10 @@ export function ThreadDetailPromptArea({
           permissionReadOnly: true,
           pluginComposerHost: sentMessagePluginComposerHost,
           promptActions: inlinePromptActions,
-          promptPlaceholder: "Edit message",
+          promptPlaceholder: translateThreadActions("edit"),
           submit: handleSentMessageEditSubmit,
           submitMode: sentMessageEditSubmitMode,
-          submitTitle: "Submit edit (Enter)",
+          submitTitle: translateThreadActions("editTitle"),
           suppressPluginComposerCustomizations: true,
           textEffects: sentMessageComposerTextEffects,
           threadRuntimeDisplayStatus: runtimeDisplayStatus,
@@ -2230,6 +2237,7 @@ export function ThreadDetailPromptArea({
       hostElement,
     );
   }, [
+    translateThreadActions,
     bottomPermissionConfig,
     canSubmitSentMessageEdit,
     compactExecutionConfig,

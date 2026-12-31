@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import {
   RESTART_RESUME_RETRY_REASON,
   type QueuedMessagePayload,
@@ -110,14 +111,16 @@ export function queuedMessageFallbackTitle(args: {
   now: number;
   payload: QueuedMessagePayload;
 }): string {
-  if (args.payload.kind !== "retry") return "Queued message";
+  if (args.payload.kind !== "retry") return threadActionsI18n.t("queued");
   if (args.payload.reason === RESTART_RESUME_RETRY_REASON) {
-    return "Resume after aina restarted";
+    return threadActionsI18n.t("resume");
   }
-  return `Retry failed turn from ${formatScheduledTime({
-    now: args.now,
-    timestamp: args.createdAt,
-  })}`;
+  return threadActionsI18n.t("retry", {
+    time: formatScheduledTime({
+      now: args.now,
+      timestamp: args.createdAt,
+    }),
+  });
 }
 
 export function describeQueuedMessageWait(

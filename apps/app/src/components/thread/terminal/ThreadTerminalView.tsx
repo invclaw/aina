@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import {
   useCallback,
   useEffect,
@@ -1085,6 +1086,8 @@ export function ThreadTerminalView({
   onTitleChange,
   session,
 }: ThreadTerminalViewProps) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const isTouchDevice = useMediaQuery("(pointer: coarse)");
   const [controlActive, setControlActive] = useState(false);
   const controlActiveRef = useRef(false);
@@ -1170,11 +1173,11 @@ export function ThreadTerminalView({
     () =>
       createTerminalSelectionClipboardHandler((text) => {
         void copyToClipboardWithToast(text, {
-          successMessage: "Selection copied",
-          errorMessage: "Failed to copy selection",
+          successMessage: translateThreadActions("selection"),
+          errorMessage: translateThreadActions("selectionError"),
         });
       }),
-    [],
+    [translateThreadActions],
   );
 
   const reportTerminalSelection = useCallback(
@@ -1292,10 +1295,10 @@ export function ThreadTerminalView({
     (text: string, successMessage: string) => {
       void copyToClipboardWithToast(text, {
         successMessage,
-        errorMessage: "Failed to copy",
+        errorMessage: translateThreadActions("copy"),
       });
     },
-    [],
+    [translateThreadActions],
   );
 
   const pasteFromClipboard = useCallback(() => {

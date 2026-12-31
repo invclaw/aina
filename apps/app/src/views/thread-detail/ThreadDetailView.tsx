@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { createPluginPanelController } from "@/lib/plugin-panel-controller";
 import {
   openSearch,
@@ -233,7 +234,7 @@ type ThreadDetailViewProps =
   | ThreadDetailViewPaneProps;
 
 function buildOpenTargetMenuItemLabel(target: WorkspaceOpenTarget): string {
-  return `Open in ${target.label}`;
+  return threadActionsI18n.t("open", { target: target.label });
 }
 
 function ThreadDetailNotFound() {
@@ -274,6 +275,8 @@ export function ThreadDetailView(props: ThreadDetailViewProps) {
 function ThreadDetailViewInternal(
   props: ThreadRoutePathArgs & { timelineEnabled: boolean },
 ) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const { projectId, threadId, timelineEnabled } = props;
   const {
     isFocused,
@@ -1216,14 +1219,14 @@ function ThreadDetailViewInternal(
         items.push(
           {
             id: "builtin",
-            label: "Open with built-in preview",
+            label: translateThreadActions("preview"),
             onSelect: () => {
               handleOpenTimelineLocalFileLink(link, { viewer: "builtin" });
             },
           },
           ...matching.map((opener) => ({
             id: `${opener.pluginId}:${opener.id}`,
-            label: `Open with ${opener.title}`,
+            label: translateThreadActions("with", { name: opener.title }),
             onSelect: () => {
               handleOpenTimelineLocalFileLink(link, {
                 viewer: { pluginId: opener.pluginId, openerId: opener.id },
@@ -1238,21 +1241,21 @@ function ThreadDetailViewInternal(
       items.push(
         {
           id: "copy-path",
-          label: "Copy file path",
+          label: translateThreadActions("copyPath"),
           onSelect: () => {
             void copyToClipboardWithToast(link.path, {
-              successMessage: "File path copied",
-              errorMessage: "Failed to copy file path",
+              successMessage: translateThreadActions("path"),
+              errorMessage: translateThreadActions("pathFailed"),
             });
           },
         },
         {
           id: "copy-name",
-          label: "Copy file name",
+          label: translateThreadActions("copyName"),
           onSelect: () => {
             void copyToClipboardWithToast(getFileBasename(link.path), {
-              successMessage: "File name copied",
-              errorMessage: "Failed to copy file name",
+              successMessage: translateThreadActions("name"),
+              errorMessage: translateThreadActions("nameFailed"),
             });
           },
         },
@@ -1260,6 +1263,7 @@ function ThreadDetailViewInternal(
       return items;
     },
     [
+      translateThreadActions,
       fileOpenTargets,
       handleOpenTimelineLocalFileLink,
       openPathInFileTarget,
@@ -1351,7 +1355,9 @@ function ThreadDetailViewInternal(
       group: THREAD_HEADER_ACTIONS_GROUP,
       action: {
         icon: "FolderOpen",
-        label: `Open folder in ${preferredDirectoryTarget.label}`,
+        label: translateThreadActions("folder", {
+          target: preferredDirectoryTarget.label,
+        }),
         run: () => openWorkspaceInTarget(preferredDirectoryTarget.id),
       },
     });
@@ -1361,7 +1367,7 @@ function ThreadDetailViewInternal(
         group: THREAD_HEADER_ACTIONS_GROUP,
         action: {
           icon: "FolderOpen",
-          label: "Open folder in…",
+          label: translateThreadActions("folderIn"),
           choices: {
             items: directoryOpenTargets.map((target) => ({
               id: target.id,
