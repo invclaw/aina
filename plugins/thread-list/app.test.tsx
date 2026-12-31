@@ -487,7 +487,7 @@ it("groups Custom by date and keeps project labels on narrow screens", async () 
 });
 
 it("separates automation roots with descendants and dates, leaving continued threads in place", async () => {
-  renderList(
+  const view = renderList(
     { organizationMode: "chronological" },
     {
       sidebarThreads: {
@@ -527,6 +527,10 @@ it("separates automation roots with descendants and dates, leaving continued thr
   expect(document.querySelector("time")?.dateTime).toBe(
     new Date(1234).toISOString(),
   );
+  await view.experimental_setLocale("zh-CN");
+  expect(screen.getByText("自动化")).toBeTruthy();
+  await view.experimental_setLocale("zh-TW");
+  expect(screen.getByText("自動化")).toBeTruthy();
 });
 function renderActivity(icon = "animate-spin", shine = "animate-shine") {
   const { container: panel, getByText } = render(

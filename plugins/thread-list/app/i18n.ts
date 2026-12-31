@@ -114,6 +114,7 @@ export const threadListI18n = experimental_createPluginI18n({
     today: "Today",
     yesterday: "Yesterday",
     previous30Days: "Previous 30 days",
+    automations: "Automations",
     separateAutomationThreads: "Separate automation threads",
     checkingThreadAncestry: "Checking thread ancestry…",
     groupingUnavailableShowingCustom:
