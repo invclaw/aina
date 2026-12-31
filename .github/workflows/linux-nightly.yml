@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: aina-linux-nightly
+  group: aina-linux-nightly-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
