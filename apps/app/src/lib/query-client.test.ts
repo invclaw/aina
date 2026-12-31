@@ -54,7 +54,7 @@ describe("createAppQueryClient", () => {
         setPreferredLocale("zh-TW");
       });
       expect(await view.findByText("建立專案失敗。")).toBeDefined();
-      expect(view.getByText(/無法連線/u)).toBeDefined();
+      expect(view.getByText(/無法連上伺服器/u)).toBeDefined();
       act(() => {
         setPreferredLocale("en");
       });

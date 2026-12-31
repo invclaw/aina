@@ -36,7 +36,9 @@ function SecretRequestInteraction({
     "submit" | "cancel" | null
   >(null);
   const busy = pendingAction !== null;
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<{
+    key: "value" | "dotenv";
+  } | null>(null);
 
   if (!parsed.success) {
     return (
@@ -57,13 +59,13 @@ function SecretRequestInteraction({
   const submitValues = async () => {
     const validated = secretRequestResponseSchema.safeParse({ values });
     if (!validated.success) {
-      setFormError(translateAction("value"));
+      setFormError({ key: "value" });
       return;
     }
     try {
       reconcileDotenv("", validated.data.values);
     } catch {
-      setFormError(translateAction("dotenv"));
+      setFormError({ key: "dotenv" });
       return;
     }
     setFormError(null);
@@ -182,7 +184,7 @@ function SecretRequestInteraction({
           className="rounded-md border border-surface-destructive-border bg-surface-destructive px-2 py-1 text-xs text-destructive-text"
           aria-live="polite"
         >
-          {formError}
+          {translateAction(formError.key)}
         </p>
       ) : null}
 

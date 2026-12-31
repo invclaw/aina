@@ -879,14 +879,20 @@ function SharedPortsSection({
   );
   const [revokingHost, setRevokingHost] = useState<string | null>(null);
   const [revokingShare, setRevokingShare] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [errorState, setError] = useState<string | { key: "port" } | null>(
+    null,
+  );
+  const error =
+    errorState && typeof errorState === "object"
+      ? translateAction(errorState.key)
+      : errorState;
 
   const expose = useCallback(() => {
     const trimmed = portInput.trim();
     if (trimmed.length === 0 || exposing || revokingHost !== null) return;
     const port = Number(trimmed);
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      setError(translateAction("port"));
+      setError({ key: "port" });
       return;
     }
     setExposing(true);
@@ -902,7 +908,7 @@ function SharedPortsSection({
         setError(errorText(rpcError));
       },
     );
-  }, [translateAction, portInput, exposing, revokingHost, rpc]);
+  }, [portInput, exposing, revokingHost, rpc]);
 
   const unexpose = useCallback(
     (hostId: string, port: number) => {
@@ -1685,7 +1691,13 @@ function useConnectStatus() {
   const connectionState = useRealtimeConnectionState();
   const previousConnectionState = useRef(connectionState);
   const [status, setStatus] = useState<ConnectStatus | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadErrorState, setLoadError] = useState<
+    string | { key: "payload" } | null
+  >(null);
+  const loadError =
+    loadErrorState && typeof loadErrorState === "object"
+      ? translateAction(loadErrorState.key)
+      : loadErrorState;
   const latestStatusRequest = useRef(0);
 
   const refetch = useCallback(() => {
@@ -1698,7 +1710,7 @@ function useConnectStatus() {
           setStatus(next);
           setLoadError(null);
         } else {
-          setLoadError(translateAction("payload"));
+          setLoadError({ key: "payload" });
         }
       },
       (error: unknown) => {
@@ -1706,7 +1718,7 @@ function useConnectStatus() {
         setLoadError(errorText(error));
       },
     );
-  }, [translateAction, rpc]);
+  }, [rpc]);
 
   useEffect(() => {
     refetch();

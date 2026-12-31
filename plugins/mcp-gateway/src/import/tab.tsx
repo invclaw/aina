@@ -22,7 +22,11 @@ export function ImportTab(actions: Actions) {
 
   const rpc = useRpc<typeof rpcContract>();
   const [machines, setMachines] = useState<ImportMachines | null>(null);
-  const [error, setError] = useState("");
+  const [errorState, setError] = useState<string | { key: "machines" }>("");
+  const error =
+    errorState && typeof errorState === "object"
+      ? translateAction(errorState.key)
+      : errorState;
   const [hostId, setHostId] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
@@ -35,12 +39,12 @@ export function ImportTab(actions: Actions) {
         }
       })
       .catch(() => {
-        if (active) setError(translateAction("machines"));
+        if (active) setError({ key: "machines" });
       });
     return () => {
       active = false;
     };
-  }, [translateAction, rpc]);
+  }, [rpc]);
   return (
     <div className="flex flex-col gap-3">
       <Label>
@@ -93,7 +97,13 @@ function MachineScan({
   });
   const [scan, setScan] = useState<ImportScan | null>(null);
   const [keys, setKeys] = useState<string[]>([]);
-  const [error, setError] = useState("");
+  const [errorState, setError] = useState<string | { key: "scan" | "import" }>(
+    "",
+  );
+  const error =
+    errorState && typeof errorState === "object"
+      ? translateAction(errorState.key)
+      : errorState;
   useEffect(() => {
     let active = true;
     void rpc
@@ -109,20 +119,19 @@ function MachineScan({
         );
       })
       .catch((e: unknown) => {
-        if (active)
-          setError(e instanceof Error ? e.message : translateAction("scan"));
+        if (active) setError(e instanceof Error ? e.message : { key: "scan" });
       });
     return () => {
       active = false;
     };
-  }, [translateAction, rpc, hostId, query]);
+  }, [rpc, hostId, query]);
   const apply = async (): Promise<void> => {
     setBusy(true);
     setError("");
     try {
       onImported(await rpc.call("imports.apply", { hostId, ...query, keys }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : translateAction("import"));
+      setError(e instanceof Error ? e.message : { key: "import" });
     } finally {
       setBusy(false);
     }

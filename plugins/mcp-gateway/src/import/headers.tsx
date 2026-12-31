@@ -20,7 +20,13 @@ export function ImportHeaders({
   const [values, setValues] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [errorState, setError] = useState<string | { key: "check" | "save" }>(
+    "",
+  );
+  const error =
+    errorState && typeof errorState === "object"
+      ? translateAction(errorState.key)
+      : errorState;
   useEffect(() => {
     let active = true;
     void rpc
@@ -29,12 +35,12 @@ export function ImportHeaders({
         if (active) setMissing(names);
       })
       .catch(() => {
-        if (active) setError(translateAction("check"));
+        if (active) setError({ key: "check" });
       });
     return () => {
       active = false;
     };
-  }, [translateAction, rpc, connection]);
+  }, [rpc, connection]);
   const save = async (): Promise<void> => {
     for (const name of missing) {
       const problem = keyProblem(name, values[name] ?? "");
@@ -60,7 +66,7 @@ export function ImportHeaders({
       setValues({});
       onChanged(updated);
     } catch {
-      setError(translateAction("save"));
+      setError({ key: "save" });
     } finally {
       setBusy(false);
     }

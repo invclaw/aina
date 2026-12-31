@@ -122,7 +122,13 @@ export function ApprovalCard({
     [interaction.payload],
   );
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [errorState, setError] = useState<string | { key: "choice" } | null>(
+    null,
+  );
+  const error =
+    errorState && typeof errorState === "object"
+      ? translateAction(errorState.key)
+      : errorState;
   const [picked, setPicked] = useState<Picked>(() =>
     parsed.success
       ? initialPick(parsed.data.audience, parsed.data.digest)
@@ -141,7 +147,7 @@ export function ApprovalCard({
         )?.digest ?? null);
   const answer = async (decision: "approve" | "decline") => {
     if (decision === "approve" && approvedDigest === null) {
-      setError(translateAction("choice"));
+      setError({ key: "choice" });
       return;
     }
     setBusy(decision);

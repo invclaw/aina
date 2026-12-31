@@ -909,7 +909,13 @@ export function AccountPoolSettings() {
   const [statusIsCached, setStatusIsCached] = useState(status !== null);
   const [config, setConfig] = useState<AccountPoolConfig | null>(null);
   const [thresholdDraft, setThresholdDraft] = useState("");
-  const [thresholdError, setThresholdError] = useState<string | null>(null);
+  const [thresholdErrorState, setThresholdError] = useState<
+    string | { key: "threshold" } | null
+  >(null);
+  const thresholdError =
+    thresholdErrorState && typeof thresholdErrorState === "object"
+      ? translateAction(thresholdErrorState.key)
+      : thresholdErrorState;
   const [dialog, setDialog] = useState<DialogState>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<ReadonlyMap<string, boolean | null>>(
@@ -1075,7 +1081,7 @@ export function AccountPoolSettings() {
       percent <= 0 ||
       percent > 100
     ) {
-      setThresholdError(translateAction("threshold"));
+      setThresholdError({ key: "threshold" });
       return;
     }
     const value = percent / 100;

@@ -193,7 +193,13 @@ function useTailscaleStatus() {
   const rpc = useRpc<typeof tailscaleRpcContract>();
   const connectionState = useRealtimeConnectionState();
   const [status, setStatus] = useState<TailscaleStatus | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadErrorState, setLoadError] = useState<
+    string | { key: "payload" } | null
+  >(null);
+  const loadError =
+    loadErrorState && typeof loadErrorState === "object"
+      ? translateAction(loadErrorState.key)
+      : loadErrorState;
   const latest = useRef(0);
 
   const accept = useCallback((value: unknown) => {
@@ -211,14 +217,14 @@ function useTailscaleStatus() {
         if (request !== latest.current) return;
         const next = asStatus(result);
         setStatus(next);
-        setLoadError(next === null ? translateAction("payload") : null);
+        setLoadError(next === null ? { key: "payload" } : null);
       },
       (error: unknown) => {
         if (request !== latest.current) return;
         setLoadError(errorText(error));
       },
     );
-  }, [translateAction, rpc]);
+  }, [rpc]);
 
   useEffect(() => {
     refetch();

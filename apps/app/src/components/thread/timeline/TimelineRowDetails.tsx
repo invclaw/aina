@@ -146,22 +146,23 @@ function ImageWorkRowBody({ resolveImageViewSrc, row }: ImageWorkRowBodyProps) {
   );
 }
 
-function outputPreviewNoteText({
-  state,
-  totalChars,
-}: OutputPreviewNoteArgs): string | null {
-  const total = `${totalChars.toLocaleString()} characters`;
+function outputPreviewNoteText(
+  t: ReturnType<typeof threadActionsI18n.useTranslate>["t"],
+  locale: string,
+  { state, totalChars }: OutputPreviewNoteArgs,
+): string | null {
+  const total = totalChars.toLocaleString(locale);
   switch (state) {
     case "streaming-preview":
-      return threadActionsI18n.t("incomplete", { total });
+      return t("incomplete", { total });
     case "limited-preview":
-      return threadActionsI18n.t("limit", { total });
+      return t("limit", { total });
     case "expired-preview":
-      return threadActionsI18n.t("expired", { total });
+      return t("expired", { total });
     case "loading":
-      return threadActionsI18n.t("loading", { total });
+      return t("loading", { total });
     case "error":
-      return threadActionsI18n.t("failed", { total });
+      return t("failed", { total });
     case "complete":
     case "loaded":
       return null;
@@ -171,10 +172,11 @@ function outputPreviewNoteText({
 }
 
 function OutputPreviewNote({ fullOutput, row }: OutputPreviewNoteProps) {
+  const { t, locale } = threadActionsI18n.useTranslate();
   if (row.outputPreview === undefined) {
     return null;
   }
-  const text = outputPreviewNoteText({
+  const text = outputPreviewNoteText(t, locale, {
     state: fullOutput.state,
     totalChars: row.outputPreview.totalChars,
   });

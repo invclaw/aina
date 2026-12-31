@@ -46,13 +46,14 @@ export const threadActionsI18n = createAppI18n("thread-actions", {
     automation: "Ran an automation",
     system: "Sent an aina system message",
     image: "Image",
-    incomplete: "Preview of {total}. The full output loads when this finishes.",
+    incomplete:
+      "Preview of {total} characters. The full output loads when this finishes.",
     limit:
-      "Preview of {total}. The full output exceeds the detail response limit.",
+      "Preview of {total} characters. The full output exceeds the detail response limit.",
     expired:
-      "Preview of {total}. The full output is no longer available because its retention period ended.",
-    loading: "Loading the full output ({total})…",
-    failed: "Failed to load the full output ({total}).",
+      "Preview of {total} characters. The full output is no longer available because its retention period ended.",
+    loading: "Loading the full output ({total} characters)…",
+    failed: "Failed to load the full output ({total} characters).",
     question: "Question {index}",
     submit: "Failed to submit answer",
     queued: "Queued message",
