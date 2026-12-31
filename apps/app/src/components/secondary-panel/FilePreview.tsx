@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { SourceLoadingSkeleton } from "@/components/code/code-loading-skeletons";
 import {
   type CSSProperties,
@@ -277,25 +278,25 @@ function getFilePreviewToggleKind(
 function getToggleAriaLabel(kind: FilePreviewToggleKind): string {
   switch (kind) {
     case "csv":
-      return "CSV view mode";
+      return panelActionsI18n.t("csv");
     case "html":
-      return "HTML view mode";
+      return panelActionsI18n.t("html");
     case "markdown":
-      return "Markdown view mode";
+      return panelActionsI18n.t("markdown");
   }
 }
 
 function getFileContentsCopyLabel(kind: FilePreviewToggleKind | null): string {
   if (kind === "csv") {
-    return "Copy CSV";
+    return panelActionsI18n.t("copyCsv");
   }
   if (kind === "markdown") {
-    return "Copy markdown";
+    return panelActionsI18n.t("copyMarkdown");
   }
   if (kind === "html") {
-    return "Copy HTML source";
+    return panelActionsI18n.t("copyHtml");
   }
-  return "Copy file contents";
+  return panelActionsI18n.t("contents");
 }
 
 function getFilePreviewLineRange(
@@ -638,11 +639,13 @@ function FilePreviewBody({
   markdownLinkRouting,
   onSelectionAddToChat,
 }: FilePreviewBodyProps) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   if (state.kind === "loading") {
     return <SourceLoadingSkeleton />;
   }
   if (state.kind === "empty") {
-    return <FilePreviewMessage message="Empty file." />;
+    return <FilePreviewMessage message={translatePanelActions("empty")} />;
   }
   if (state.kind === "not-found") {
     return <FilePreviewMessage message={notFoundMessage} role="alert" />;
@@ -650,7 +653,7 @@ function FilePreviewBody({
   if (state.kind === "error") {
     return (
       <FilePreviewMessage
-        message={state.message ?? "Failed to load file"}
+        message={state.message ?? translatePanelActions("loadError")}
         role="alert"
       />
     );
@@ -722,6 +725,8 @@ function FilePreviewHeader({
   viewMode,
   onViewModeChange,
 }: FilePreviewHeaderProps) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const openShortcut = useAppCommandShortcut("workspace.openPreferred");
   const { ref: headerRef, width } = useElementWidth();
   const isCompactViewport = useIsCompactViewport();
@@ -927,8 +932,8 @@ function FilePreviewHeader({
                 <DropdownMenuItem
                   onSelect={() => {
                     void copyToClipboardWithToast(copyPath ?? path, {
-                      successMessage: "File path copied",
-                      errorMessage: "Failed to copy file path",
+                      successMessage: translatePanelActions("path"),
+                      errorMessage: translatePanelActions("pathError"),
                     });
                   }}
                 >
@@ -938,8 +943,8 @@ function FilePreviewHeader({
                   <DropdownMenuItem
                     onSelect={() => {
                       void copyToClipboardWithToast(rawContents, {
-                        successMessage: "Copied to clipboard",
-                        errorMessage: "Failed to copy file contents",
+                        successMessage: translatePanelActions("copied"),
+                        errorMessage: translatePanelActions("copyError"),
                       });
                     }}
                   >
@@ -1323,11 +1328,13 @@ function IframeFilePreview({
   loadState: IframeLoadState;
   onLoadStateChange: (state: IframeLoadState) => void;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   if (loadState === "error") {
     return (
       <div className="min-h-0 flex-1 overflow-hidden">
         <FilePreviewMessage
-          message="Failed to load HTML preview."
+          message={translatePanelActions("previewError")}
           role="alert"
         />
       </div>

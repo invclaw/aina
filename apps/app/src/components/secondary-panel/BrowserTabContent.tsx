@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import {
   useCallback,
   useEffect,
@@ -234,12 +235,12 @@ function browserPageLoadErrorTitle(args: {
   url: string;
 }): string {
   if (isLocalOnlyUrl(args.url)) {
-    return "Server not reachable";
+    return panelActionsI18n.t("unreachable");
   }
   if (args.errorText.includes("ERR_BLOCKED_BY_CLIENT")) {
-    return "Page blocked";
+    return panelActionsI18n.t("blocked");
   }
-  return "Page unavailable";
+  return panelActionsI18n.t("unavailable");
 }
 
 function BrowserChrome({

@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -339,6 +340,8 @@ export function PluginMoreFromAuthorSection({
   catalogEntries: readonly PluginCatalogSearchEntry[];
   onOpenPlugin: (pluginId: string) => void;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const authorKey = pluginMarketplaceAuthorKey(entry);
   const moreEntries = useMemo(
     () =>
@@ -375,7 +378,9 @@ export function PluginMoreFromAuthorSection({
               }
               description={candidate.description || undefined}
               trailingVisual={<ResourceRowDetailChevron />}
-              openLabel={`Open ${candidate.displayName} details`}
+              openLabel={translatePanelActions("openDetails", {
+                name: candidate.displayName,
+              })}
               onOpen={() => onOpenPlugin(catalogEntryDetailKey(candidate))}
             />
           );

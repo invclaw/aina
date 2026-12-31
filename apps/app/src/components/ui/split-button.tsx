@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { Fragment, type ReactElement, type ReactNode } from "react";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { buttonVariants } from "@bb/shared-ui/button";
@@ -76,13 +77,15 @@ function SplitButton({
   secondaryActions,
   disabled = false,
   className,
-  triggerLabel = "More actions",
+  triggerLabel = panelActionsI18n.t("more"),
   primaryTooltip,
   triggerTooltip,
   mobileTitle,
   defaultOpen,
   modal,
 }: SplitButtonProps) {
+  panelActionsI18n.useTranslate();
+
   const base = cn(
     buttonVariants({ variant: "outline", size: "sm" }),
     SPLIT_BUTTON_TOOLBAR_CLASS,

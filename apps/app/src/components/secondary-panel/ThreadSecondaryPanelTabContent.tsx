@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useMemo, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useEnvironment } from "@/hooks/queries/environment-queries";
@@ -304,6 +305,8 @@ function SwitchableHostScopedFilePreview({
 }: HostScopedFilePreviewTabContentProps & {
   onSwitchHost: (hostId: string) => void;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const hostsQuery = useHosts();
   const hosts = selectHosts(hostsQuery.data, "persistent");
   const hostName =
@@ -321,7 +324,7 @@ function SwitchableHostScopedFilePreview({
           selectedHostId={props.hostId}
         />
       }
-      notFoundMessage={`Not found on ${hostName}. Pick another machine above.`}
+      notFoundMessage={translatePanelActions("elsewhere", { host: hostName })}
     />
   );
 }

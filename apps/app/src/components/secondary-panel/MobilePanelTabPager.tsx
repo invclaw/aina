@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@bb/shared-ui/button";
 import { Icon } from "@bb/shared-ui/icon";
@@ -31,6 +32,8 @@ export function MobilePanelTabPager({
   tabs,
   newTabControl,
 }: MobilePanelTabPagerProps) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const suppressClickUntil = useRef(0);
   const navigationRef = useRef<HTMLDivElement>(null);
@@ -236,7 +239,9 @@ export function MobilePanelTabPager({
                       ? null
                       : {
                           onClose: displayedTab.onClose,
-                          closeLabel: `Close ${displayedTab.label}`,
+                          closeLabel: translatePanelActions("close", {
+                            label: displayedTab.label,
+                          }),
                         }
                   }
                 />

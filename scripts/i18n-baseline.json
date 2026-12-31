@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3567,
+  "total": 3496,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -285,11 +285,7 @@
       "[jsx-text] Open in",
       "[jsx-text] Open preview",
       "[jsx-text] Open with",
-      "[jsx-text] aina preview",
-      "[prop:errorMessage] Failed to copy file name",
-      "[prop:errorMessage] Failed to copy file path",
-      "[prop:successMessage] File name copied",
-      "[prop:successMessage] File path copied"
+      "[jsx-text] aina preview"
     ],
     "apps/app/src/components/plugin/management/AddPluginDialog.tsx": [
       "[jsx-attr:placeholder] https://github.com/owner/bb-plugin-name",
@@ -313,11 +309,6 @@
       "[jsx-attr:aria-label] {}'s avatar"
     ],
     "apps/app/src/components/plugin/management/PluginAuthorPage.tsx": [
-      "[jsx-attr:message] Author not found.",
-      "[jsx-attr:message] Loading author",
-      "[jsx-attr:message] Loading plugins",
-      "[jsx-attr:message] No plugins match these filters.",
-      "[jsx-attr:message] The author catalog is not available.",
       "[jsx-text] Browse plugins",
       "[jsx-text] Opens in a new tab",
       "[jsx-text] The latest search failed. The page shows saved catalog results.",
@@ -335,7 +326,6 @@
       "[jsx-attr:label] Marketplace",
       "[jsx-attr:label] More from this author",
       "[jsx-attr:label] Source",
-      "[jsx-attr:openLabel] Open {} details",
       "[jsx-attr:title] {} screenshots",
       "[jsx-text] Opens in a new tab",
       "[jsx-text] Overview"
@@ -351,7 +341,6 @@
       "[jsx-attr:aria-label] Update needs attention",
       "[jsx-attr:aria-label] Update outside the version range",
       "[jsx-attr:aria-label] Update {} to {}",
-      "[jsx-attr:summary] Other requirements",
       "[jsx-text] . It restored",
       "[jsx-text] Available",
       "[jsx-text] Retry",
@@ -366,10 +355,6 @@
     ],
     "apps/app/src/components/plugin/management/UpdatePluginDialog.tsx": [
       "[jsx-attr:aria-label] Retry update to {}",
-      "[jsx-attr:summary] Details",
-      "[jsx-attr:summary] Details — source, versions",
-      "[jsx-attr:summary] Details — source, versions, range",
-      "[jsx-attr:summary] Technical details",
       "[jsx-text] . It restored",
       "[jsx-text] A compatible update to {} is still available. Retry when you’re ready.",
       "[jsx-text] Close",
@@ -415,30 +400,17 @@
     "apps/app/src/components/plugin/PluginComposerPopup.tsx": [
       "[jsx-text] Close popup"
     ],
-    "apps/app/src/components/plugin/PluginDetailLoading.tsx": [
-      "[jsx-attr:message] Loading plugin"
-    ],
     "apps/app/src/components/plugin/PluginInstallJobsHost.tsx": [
-      "[prop:label] Cancel",
-      "[return:progressTitle] Cancelling installation…",
-      "[return:progressTitle] Installing plugin…",
-      "[return:progressTitle] Plugin installation queued",
       "[toast] Plugin install cancelled",
       "[toast] Plugin installation failed",
       "[toast] Plugin installed",
       "[toast] {} installed"
-    ],
-    "apps/app/src/components/plugin/PluginNotificationDescription.tsx": [
-      "[prop:label] Details",
-      "[return:PluginOpenActionLabel] Open plugin",
-      "[return:PluginOpenActionLabel] View details"
     ],
     "apps/app/src/components/plugin/PluginPanelActions.tsx": [
       "[jsx-text] This file opener is not available. The plugin may still be loading, or it has been disabled or removed — reopen the file to use the built-in preview.",
       "[jsx-text] This plugin tab is not available. The plugin may still be loading, or it has been disabled or removed."
     ],
     "apps/app/src/components/plugin/PluginPanelRightPanelHost.tsx": [
-      "[jsx-attr:drawerLabel] Right panel",
       "[label] Hide right panel",
       "[label] Show right panel"
     ],
@@ -797,26 +769,12 @@
       "[jsx-text] Stop",
       "[jsx-text] Take over",
       "[jsx-text] The in-app web browser runs in the bb desktop app. Open this thread there to browse the web.",
-      "[jsx-text] is controlling this tab",
-      "[return:browserPageLoadErrorTitle] Page blocked",
-      "[return:browserPageLoadErrorTitle] Page unavailable",
-      "[return:browserPageLoadErrorTitle] Server not reachable"
+      "[jsx-text] is controlling this tab"
     ],
     "apps/app/src/components/secondary-panel/BrowserTabDeck.tsx": [
       "[jsx-text] Copy link",
       "[jsx-text] Open in browser",
-      "[jsx-text] Try again",
-      "[prop:body] It was opened in aina on a different computer.",
-      "[prop:body] Switch to that window to keep browsing.",
-      "[prop:body] The tab opens again as soon as aina reconnects.",
-      "[prop:body] This tab is open in the bb desktop app.",
-      "[prop:body] aina couldn't reconnect. Try again in a moment.",
-      "[prop:successMessage] Link copied",
-      "[prop:title] Browser tabs need the desktop app",
-      "[prop:title] Can't reach this tab",
-      "[prop:title] Reconnecting to this tab",
-      "[prop:title] This tab is open in another aina window",
-      "[prop:title] This tab is open on another computer"
+      "[jsx-text] Try again"
     ],
     "apps/app/src/components/secondary-panel/FilePreview.tsx": [
       "[default:notFoundMessage] File not found.",
@@ -829,9 +787,6 @@
       "[jsx-attr:aria-label] {} CSV preview",
       "[jsx-attr:label] Open in editor",
       "[jsx-attr:label] Open in editor ({})",
-      "[jsx-attr:message] Empty file.",
-      "[jsx-attr:message] Failed to load HTML preview.",
-      "[jsx-attr:message] Failed to load file",
       "[jsx-attr:mobileTitle] File actions",
       "[jsx-text] Column {}",
       "[jsx-text] Copy file path",
@@ -850,27 +805,13 @@
       "[jsx-text] Refreshing file",
       "[jsx-text] Refreshing file",
       "[jsx-text] This file is too large to preview.",
-      "[jsx-text] This file type can't be previewed.",
-      "[prop:errorMessage] Failed to copy file contents",
-      "[prop:errorMessage] Failed to copy file path",
-      "[prop:successMessage] Copied to clipboard",
-      "[prop:successMessage] File path copied",
-      "[return:getFileContentsCopyLabel] Copy CSV",
-      "[return:getFileContentsCopyLabel] Copy HTML source",
-      "[return:getFileContentsCopyLabel] Copy file contents",
-      "[return:getFileContentsCopyLabel] Copy markdown",
-      "[return:getToggleAriaLabel] CSV view mode",
-      "[return:getToggleAriaLabel] HTML view mode",
-      "[return:getToggleAriaLabel] Markdown view mode"
+      "[jsx-text] This file type can't be previewed."
     ],
     "apps/app/src/components/secondary-panel/FilePreviewChrome.tsx": [
       "[jsx-attr:aria-label] Loading file preview",
-      "[label] Copy file path",
-      "[prop:errorMessage] Failed to copy file path",
-      "[prop:successMessage] File path copied"
+      "[label] Copy file path"
     ],
     "apps/app/src/components/secondary-panel/ImageTabLightboxContext.tsx": [
-      "[jsx-attr:imageAlt] Image preview",
       "[jsx-attr:title] Image preview"
     ],
     "apps/app/src/components/secondary-panel/info/info-list.tsx": [
@@ -889,8 +830,7 @@
     ],
     "apps/app/src/components/secondary-panel/MobilePanelTabPager.tsx": [
       "[jsx-attr:aria-label] Next tab",
-      "[jsx-attr:aria-label] Previous tab",
-      "[prop:closeLabel] Close {}"
+      "[jsx-attr:aria-label] Previous tab"
     ],
     "apps/app/src/components/secondary-panel/SidebarSplitContainer.tsx": [
       "[jsx-attr:aria-label] Resize right panel panes",
@@ -901,11 +841,7 @@
       "[jsx-attr:label] Machine",
       "[jsx-attr:label] Machine",
       "[jsx-attr:label] Machine",
-      "[jsx-attr:label] Machine",
-      "[prop:disabledReason] Offline"
-    ],
-    "apps/app/src/components/secondary-panel/ThreadSecondaryPanelTabContent.tsx": [
-      "[jsx-attr:notFoundMessage] Not found on {}. Pick another machine above."
+      "[jsx-attr:label] Machine"
     ],
     "apps/app/src/components/secondary-panel/WorktreePicker.tsx": [
       "[jsx-attr:label] Worktree",
@@ -1021,11 +957,9 @@
       "[jsx-attr:aria-label] Loading footer customization"
     ],
     "apps/app/src/components/sidebar/PluginThreadList.tsx": [
-      "[prop:label] Reload",
       "[toast-description] The {} plugin's thread list stopped working.",
       "[toast-description] The {} plugin's thread list stopped working; showing {} until you reload it.",
-      "[toast] {} crashed",
-      "[var:title] Thread list"
+      "[toast] {} crashed"
     ],
     "apps/app/src/components/sidebar/SidebarNavigationHeader.tsx": [
       "[toast-description] {} ({}) stopped working, so aina drew the {} header instead.",
@@ -1318,7 +1252,6 @@
     ],
     "apps/app/src/components/tools/PluginCapabilities.tsx": [
       "[jsx-attr:aria-label] Background services",
-      "[jsx-attr:detail] Next {}",
       "[jsx-attr:label] Capabilities",
       "[jsx-attr:label] Reload",
       "[jsx-attr:label] Reloading…",
@@ -1333,7 +1266,6 @@
     ],
     "apps/app/src/components/tools/PluginDetail.tsx": [
       "[jsx-attr:aria-label] Marketplace to install {} from",
-      "[jsx-attr:detail] remove the installed “{}” to install this one.",
       "[jsx-attr:label] Copy plugin path: {}",
       "[jsx-attr:label] View listing",
       "[jsx-attr:label] {} actions",
@@ -1393,7 +1325,6 @@
       "[jsx-attr:aria-label] Close table preview",
       "[jsx-attr:aria-label] Expand table",
       "[jsx-attr:aria-label] Video",
-      "[jsx-attr:imageAlt] Expanded image",
       "[jsx-attr:label] Copy code",
       "[jsx-attr:title] Expanded image preview",
       "[jsx-attr:title] Open in {}",
@@ -1416,9 +1347,6 @@
       "[jsx-attr:aria-label] Sidebar"
     ],
     "apps/app/src/components/ui/sidebar.tsx": ["[jsx-text] Toggle Sidebar"],
-    "apps/app/src/components/ui/split-button.tsx": [
-      "[default:triggerLabel] More actions"
-    ],
     "apps/app/src/core-contributions/child-threads.tsx": [
       "[jsx-attr:label] Child threads"
     ],
@@ -1445,11 +1373,6 @@
     ],
     "apps/app/src/hooks/useLocalFileLinkOpener.ts": [
       "[toast] Failed to open file locally"
-    ],
-    "apps/app/src/hooks/usePluginAttention.ts": [
-      "[return:pluginAttentionLabel] {} is {}",
-      "[return:pluginAttentionLabel] {} is {}: {}",
-      "[return:pluginAttentionLabel] {} plugins are not running"
     ],
     "apps/app/src/hooks/usePluginCachePruneCommand.ts": [
       "[toast-description] Deleted {} unused cached plugin version{}.",
@@ -1499,9 +1422,6 @@
       "[toast] Couldn't open application link"
     ],
     "apps/app/src/lib/clipboard.ts": [
-      "[default:errorMessage] Failed to copy",
-      "[default:errorMessage] Failed to copy",
-      "[default:successMessage] Copied",
       "[toast] Copied text; image could not be copied"
     ],
     "apps/app/src/lib/define-split.tsx": [
@@ -1616,9 +1536,6 @@
       "[jsx-text] Loading…",
       "[jsx-text] Recent",
       "[jsx-text] Retry loading"
-    ],
-    "apps/app/src/views/RootComposeSecondaryContent.tsx": [
-      "[jsx-attr:drawerLabel] Right panel"
     ],
     "apps/app/src/views/RootComposeView.tsx": [
       "[jsx-text] Failed to load projects."

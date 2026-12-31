@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useCallback } from "react";
 import { z } from "zod";
 import { useCopiedFeedback } from "@bb/shared-ui/copy-button";
@@ -204,8 +205,8 @@ async function copyTextAndImageToClipboard(
 export async function copyToClipboardWithToast(
   text: string,
   {
-    successMessage = "Copied",
-    errorMessage = "Failed to copy",
+    successMessage = panelActionsI18n.t("success"),
+    errorMessage = panelActionsI18n.t("error"),
     imageUrl,
   }: CopyToClipboardOptions = {},
 ): Promise<boolean> {
@@ -231,9 +232,11 @@ export interface ClipboardCopyOptions extends CopyToClipboardOptions {
 export function useClipboardCopy({
   text,
   successMessage = null,
-  errorMessage = "Failed to copy",
+  errorMessage = panelActionsI18n.t("error"),
   imageUrl,
 }: ClipboardCopyOptions) {
+  panelActionsI18n.useTranslate();
+
   const { copied, markCopied } = useCopiedFeedback();
 
   const copy = useCallback(async () => {

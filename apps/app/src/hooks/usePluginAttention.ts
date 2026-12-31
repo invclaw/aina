@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import type { PluginShellSummary } from "@bb/server-contract";
 
 type PluginAttentionSubject = Pick<
@@ -25,13 +26,16 @@ export function pluginsNeedingAttention<T extends PluginAttentionSubject>(
 export function pluginAttentionLabel(
   plugins: readonly PluginAttentionSubject[],
 ): string {
-  if (plugins.length !== 1) return `${plugins.length} plugins are not running`;
+  if (plugins.length !== 1)
+    return panelActionsI18n.t("count", { count: plugins.length });
   const [plugin] = plugins;
   const name = plugin.name ?? plugin.id;
-  const word =
-    plugin.status === "incompatible" ? "incompatible" : "not running";
+  const incompatible = plugin.status === "incompatible";
   const detail = plugin.statusDetail ?? "";
   return detail.length > 0 && detail.length <= 80
-    ? `${name} is ${word}: ${detail}`
-    : `${name} is ${word}`;
+    ? panelActionsI18n.t(
+        incompatible ? "incompatibleDetail" : "stoppedDetail",
+        { name, detail },
+      )
+    : panelActionsI18n.t(incompatible ? "incompatible" : "stopped", { name });
 }

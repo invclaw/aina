@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { usePluginCollectionParams } from "./usePluginCollectionParams";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
@@ -69,6 +70,8 @@ export function PluginAuthorPage({
   onUninstall?: (entry: PluginCatalogSearchEntry) => void;
   onOpenPlugin: (pluginId: string, trigger: HTMLButtonElement) => void;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const {
     searchParams,
     query,
@@ -190,15 +193,21 @@ export function PluginAuthorPage({
         </div>
 
         {catalogQuery.isPending ? (
-          <ResourceListState state="loading" message="Loading author" />
+          <ResourceListState
+            state="loading"
+            message={translatePanelActions("author")}
+          />
         ) : catalogQuery.isError && entries.length === 0 ? (
           <ResourceListState
             state="error"
-            message="The author catalog is not available."
+            message={translatePanelActions("catalog")}
             onRetry={() => void catalogQuery.refetch()}
           />
         ) : author === null ? (
-          <ResourceListState state="empty" message="Author not found." />
+          <ResourceListState
+            state="empty"
+            message={translatePanelActions("missing")}
+          />
         ) : (
           <section className="space-y-6">
             <PluginCollectionToolbar
@@ -216,11 +225,14 @@ export function PluginAuthorPage({
               </p>
             ) : null}
             {searchPending ? (
-              <ResourceListState state="loading" message="Loading plugins" />
+              <ResourceListState
+                state="loading"
+                message={translatePanelActions("plugins")}
+              />
             ) : visibleEntries.length === 0 ? (
               <ResourceListState
                 state="empty"
-                message="No plugins match these filters."
+                message={translatePanelActions("noMatch")}
               />
             ) : (
               <PluginCatalogGrid
