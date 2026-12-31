@@ -37,6 +37,7 @@ import {
   buildTimelineViewRows,
   createTimelineViewRowsCache,
   findActiveLatestBundleId,
+  formatTimelineProvisioningDetail,
   parseSentThreadMessage,
   workRowGlyph,
   workRowPluginGlyph,
@@ -1003,16 +1004,17 @@ const ConversationRowContent = memo(function ConversationRowContent({
 });
 
 function TimelineUnreadDivider() {
+  const translate = useThreadTimelineTextTranslate();
   return (
     <div
       role="separator"
-      aria-label="New messages"
+      aria-label={translate("unreadDivider.ariaLabel")}
       className={cn(
         "flex items-center gap-2 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-timeline-accent",
       )}
       data-testid="thread-unread-divider"
     >
-      <span className="shrink-0">New</span>
+      <span className="shrink-0">{translate("unreadDivider.label")}</span>
       <span className="h-px min-w-0 flex-1 bg-timeline-accent" aria-hidden />
     </div>
   );
@@ -1092,6 +1094,7 @@ function TimelineExpandableBodyContent({
 }: TimelineExpandableBodyProps) {
   const { resolveImageViewSrc } = useTimelineRendererStaticContext();
   const workspaceRootPath = useThreadTimelineNavigation()?.workspaceRootPath;
+  const timelineTextTranslate = useThreadTimelineTextTranslate();
 
   switch (row.kind) {
     case "bundle-summary":
@@ -1148,7 +1151,15 @@ function TimelineExpandableBodyContent({
       }
       return row.detail ? (
         <TimelineSystemDetailBlock
-          detail={row.detail}
+          detail={
+            row.systemKind === "operation" &&
+            row.operationKind === "thread-provisioning"
+              ? formatTimelineProvisioningDetail(
+                  row.detail,
+                  timelineTextTranslate,
+                )
+              : row.detail
+          }
           streaming={row.status === "pending"}
         />
       ) : null;
