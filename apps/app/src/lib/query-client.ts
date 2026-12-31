@@ -123,6 +123,9 @@ export function createAppQueryClient(
 
         showMutationErrorToast({
           error,
+          errorKey:
+            meta.errorKey ??
+            (meta.errorMessage === undefined ? "request" : undefined),
           fallbackMessage: meta.errorMessage ?? mutationErrorsI18n.t("request"),
           lifecycleOperation: meta.lifecycleOperation,
         });

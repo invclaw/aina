@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { lifecycleI18n } from "./i18n/lifecycle";
 import { mutationErrorsI18n } from "./i18n/mutation-errors";
 import { extractErrorMessage, toRecord } from "@bb/core-ui";
 import { appToast } from "@/components/ui/app-toast";
@@ -24,6 +26,7 @@ function isMutationErrorKey(key: unknown): key is MutationErrorKey {
   );
 }
 interface MutationErrorMeta {
+  errorKey?: MutationErrorKey;
   errorMessage?: string;
   lifecycleOperation?: LifecycleErrorOperation;
   showErrorToast?: boolean;
@@ -109,6 +112,7 @@ export function getMutationErrorMeta(
   );
 
   return {
+    ...(isMutationErrorKey(key) ? { errorKey: key } : {}),
     ...(errorMessage ? { errorMessage } : {}),
     ...(lifecycleOperation ? { lifecycleOperation } : {}),
     ...(showErrorToast === undefined ? {} : { showErrorToast }),
@@ -150,11 +154,32 @@ export function shouldShowMutationErrorToast(error: unknown): boolean {
   return !isAbortLikeError(error);
 }
 
+function MutationText({ messageKey }: { messageKey: MutationErrorKey }) {
+  const { t } = mutationErrorsI18n.useTranslate();
+  return t(messageKey).replace(TRAILING_PERIOD_PATTERN, "");
+}
+
+function LifecycleText({
+  error,
+  operation,
+  field,
+}: {
+  error: unknown;
+  operation: LifecycleErrorOperation | undefined;
+  field: "title" | "body";
+}) {
+  lifecycleI18n.useTranslate();
+  return describeLifecycleError({ error, operation })?.[field];
+}
+
 export function showMutationErrorToast({
+  errorKey,
   error,
   fallbackMessage,
   lifecycleOperation,
-}: MutationErrorMessageOptions): void {
+}: MutationErrorMessageOptions & {
+  errorKey?: MutationErrorKey | undefined;
+}): void {
   if (!shouldShowMutationErrorToast(error)) {
     return;
   }
@@ -164,8 +189,9 @@ export function showMutationErrorToast({
     operation: lifecycleOperation,
   });
   if (lifecycleDescription) {
-    appToast.error(lifecycleDescription.title, {
-      description: lifecycleDescription.body,
+    const props = { error, operation: lifecycleOperation };
+    appToast.error(createElement(LifecycleText, { ...props, field: "title" }), {
+      description: createElement(LifecycleText, { ...props, field: "body" }),
     });
     return;
   }
@@ -179,9 +205,12 @@ export function showMutationErrorToast({
     message === GENERIC_REQUEST_FAILED_MESSAGE ||
     message === mutationErrorsI18n.t("request")
   ) {
-    appToast.error(mutationErrorsI18n.t("requestTitle"), {
-      description: mutationErrorsI18n.t("retryHint"),
-    });
+    appToast.error(
+      createElement(MutationText, { messageKey: "requestTitle" }),
+      {
+        description: createElement(MutationText, { messageKey: "retryHint" }),
+      },
+    );
     return;
   }
 
@@ -190,8 +219,14 @@ export function showMutationErrorToast({
     "",
   );
   appToast.error(
-    title,
-    message === title ? undefined : { description: message },
+    errorKey ? createElement(MutationText, { messageKey: errorKey }) : title,
+    message === title
+      ? undefined
+      : {
+          description: isNetworkTransportError(error)
+            ? createElement(MutationText, { messageKey: "network" })
+            : message,
+        },
   );
 }
 

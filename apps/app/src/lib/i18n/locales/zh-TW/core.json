@@ -303,7 +303,8 @@
     "changes": "變更",
     "diff": "變更",
     "info": "資訊",
-    "showPanel": "顯示{panel}面板"
+    "showPanel": "顯示{panel}面板",
+    "threadInfo": "對話資訊"
   },
   "components-plugin-plugins-i18n": {
     "addPluginDirectDesc": "從 npm、Git 儲存庫或本機路徑安裝外掛。",

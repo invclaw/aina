@@ -303,7 +303,8 @@
     "changes": "变更",
     "diff": "变更",
     "info": "信息",
-    "showPanel": "显示{panel}面板"
+    "showPanel": "显示{panel}面板",
+    "threadInfo": "会话信息"
   },
   "components-plugin-plugins-i18n": {
     "addPluginDirectDesc": "从 npm、Git 仓库或本地路径安装插件。",
