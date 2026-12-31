@@ -3185,7 +3185,7 @@ async function initializeRuntime(args: InitializeRuntimeArgs): Promise<void> {
 async function runDesktopApp(): Promise<void> {
   const applicationName = app.isPackaged
     ? DESKTOP_RELEASE_INFO.applicationName
-    : "bb-dev";
+    : "aina-dev";
   app.setName(applicationName);
   installAboutPanel(applicationName);
 
@@ -3277,11 +3277,7 @@ async function runDesktopApp(): Promise<void> {
     },
   });
 
-  app.setAppUserModelId(
-    DESKTOP_RELEASE_CHANNEL === "nightly"
-      ? "dev.bb.desktop.nightly"
-      : "dev.bb.desktop",
-  );
+  app.setAppUserModelId(DESKTOP_RELEASE_INFO.appId);
   if (app.isPackaged) {
     await hostToolchain.refresh();
     Object.assign(process.env, hostToolchain.environment());

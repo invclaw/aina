@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, rm, mkdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import {
@@ -28,7 +28,7 @@ await test("fork desktop versions advance within an upstream version", () => {
 });
 
 await test("Windows publication rejects changed bytes, wrong sources, and incomplete bundles", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "bb-windows-artifact-"));
+  const dir = await mkdtemp(join(tmpdir(), "aina-windows-artifact-"));
   try {
     const assets = writeDesktopFixture(dir, tag, source);
     assert.deepEqual(
@@ -50,6 +50,7 @@ await test("Windows publication rejects changed bytes, wrong sources, and incomp
 const ghFixture = String.raw`#!/usr/bin/env node
 const fs=require('node:fs'),path=require('node:path');
 const args=process.argv.slice(2),root=process.env.FIXTURE_ROOT;
+const channel=process.env.FIXTURE_CHANNEL==='nightly'?'nightly':'latest',aliasName=channel==='nightly'?'fork-desktop-nightly':'fork-desktop-latest',metadataName=channel==='nightly'?'nightly.yml':'latest.yml';
 fs.appendFileSync(path.join(root,'calls'),JSON.stringify(args)+'\n');
 const value=k=>args[args.indexOf(k)+1],alias=path.join(root,'alias');
 if(args[0]==='api') {
@@ -58,17 +59,17 @@ if(args[0]==='api') {
  if(!fs.existsSync(alias)){process.stdout.write(JSON.stringify({status:'404',message:'Not Found'}));process.exit(1)}
  process.stdout.write(JSON.stringify({id:1,draft:false,assets:fs.readdirSync(alias).map(name=>({name}))}));
 } else if(args[0]==='release'&&args[1]==='download'){
- const from=args[2]==='fork-desktop-latest'?alias:path.join(root,'immutable'),to=value('--dir');
+ const from=args[2]===aliasName?alias:path.join(root,'immutable'),to=value('--dir');
  fs.mkdirSync(to,{recursive:true});
  for(let i=0;i<args.length;i++)if(args[i]==='--pattern')fs.copyFileSync(path.join(from,args[++i]),path.join(to,args[i]));
 } else if(args[1]==='create'){fs.mkdirSync(alias,{recursive:true})}
 else if(args[1]==='upload'){
  if(process.env.FIXTURE_FAIL_WATERMARK==='1'){
-  const files=args.filter(a=>a.includes('/bb-fork-windows-watermark'));
+  const files=args.filter(a=>a.includes('/aina-fork-windows-watermark'));
   if(files.length){for(const file of files){const target=path.join(alias,path.basename(file));if(args.includes('--clobber')&&fs.existsSync(target))fs.unlinkSync(target)}process.exit(1)}
  }
 
- if(process.env.FIXTURE_FAIL_MANIFEST==='1'&&args.some(a=>a.endsWith('/bb-fork-windows.json')))process.exit(1);
+ if(process.env.FIXTURE_FAIL_MANIFEST==='1'&&args.some(a=>a.endsWith('/aina-fork-windows.json')))process.exit(1);
  for(const arg of args.slice(3))if(fs.existsSync(arg)&&fs.statSync(arg).isFile())fs.copyFileSync(arg,path.join(alias,path.basename(arg)));
 }
 `;
@@ -81,7 +82,7 @@ for (const scenario of [
   "wrong-immutable-source",
 ])
   await test(`Windows update promotion: ${scenario}`, async () => {
-    const root = await mkdtemp(join(tmpdir(), "bb-windows-publish-"));
+    const root = await mkdtemp(join(tmpdir(), "aina-windows-publish-"));
     try {
       await mkdir(join(root, "bin"));
       await writeFile(join(root, "bin/gh"), ghFixture, { mode: 0o755 });
@@ -112,7 +113,7 @@ for (const scenario of [
           encoding: "utf8",
           env: {
             ...process.env,
-            PATH: join(root, "bin") + ":" + process.env.PATH,
+            PATH: join(root, "bin") + delimiter + process.env.PATH,
             GH_REPO: "example/fork",
             FIXTURE_ROOT: root,
             ...(scenario === "network-error" ? { FIXTURE_API_ERROR: "1" } : {}),
@@ -127,17 +128,17 @@ for (const scenario of [
         assert.equal(result.status, 0, result.stderr);
         await verifyDesktopArtifacts(join(root, "alias"), tag, source);
         assert.deepEqual(
-          await readFile(join(root, "alias", "bb-fork-windows.json")),
-          await readFile(join(root, "immutable", "bb-fork-windows.json")),
+          await readFile(join(root, "alias", "aina-fork-windows.json")),
+          await readFile(join(root, "immutable", "aina-fork-windows.json")),
         );
         const uploads = calls.filter((a) => a[1] === "upload");
         assert.equal(uploads.length, 4);
         assert.ok(
-          uploads[0].some((a) => a.includes("bb-fork-windows-watermark-")),
+          uploads[0].some((a) => a.includes("aina-fork-windows-watermark-")),
         );
         assert.ok(uploads[1].some((a) => a.endsWith(".exe")));
         assert.ok(
-          uploads.at(-1).some((a) => a.endsWith("bb-fork-windows.json")),
+          uploads.at(-1).some((a) => a.endsWith("aina-fork-windows.json")),
         );
       } else {
         assert.equal(
@@ -154,8 +155,61 @@ for (const scenario of [
     }
   });
 
+await test("Windows nightly promotion keeps its own metadata and feed alias", async () => {
+  const root = await mkdtemp(join(tmpdir(), "aina-windows-nightly-"));
+  try {
+    await mkdir(join(root, "bin"));
+    await writeFile(join(root, "bin/gh"), ghFixture, { mode: 0o755 });
+    writeDesktopFixture(join(root, "local"), tag, source, {
+      channel: "nightly",
+    });
+    writeDesktopFixture(join(root, "immutable"), tag, source, {
+      channel: "nightly",
+    });
+    const result = spawnSync(
+      process.execPath,
+      [
+        resolve("scripts/fork-release/publish-windows-feed.mjs"),
+        join(root, "local"),
+        tag,
+        source,
+      ],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: join(root, "bin") + delimiter + process.env.PATH,
+          GH_REPO: "example/fork",
+          FIXTURE_ROOT: root,
+          FIXTURE_CHANNEL: "nightly",
+          BB_DESKTOP_RELEASE_CHANNEL: "nightly",
+        },
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    await verifyDesktopArtifacts(join(root, "alias"), tag, source, "nightly");
+    const uploads = (await readFile(join(root, "calls"), "utf8"))
+      .trim()
+      .split("\n")
+      .map(JSON.parse)
+      .filter((args) => args[1] === "upload");
+    assert.ok(
+      uploads.some((args) =>
+        args.some((arg) => String(arg).endsWith("nightly.yml")),
+      ),
+    );
+    assert.ok(
+      uploads.every(
+        (args) => !args.some((arg) => String(arg).endsWith("latest.yml")),
+      ),
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 await test("an interrupted metadata promotion reserves its version against an older job", async () => {
-  const root = await mkdtemp(join(tmpdir(), "bb-windows-interrupted-"));
+  const root = await mkdtemp(join(tmpdir(), "aina-windows-interrupted-"));
   try {
     await mkdir(join(root, "bin"));
     await writeFile(join(root, "bin/gh"), ghFixture, { mode: 0o755 });
@@ -176,7 +230,7 @@ await test("an interrupted metadata promotion reserves its version against an ol
           encoding: "utf8",
           env: {
             ...process.env,
-            PATH: join(root, "bin") + ":" + process.env.PATH,
+            PATH: join(root, "bin") + delimiter + process.env.PATH,
             GH_REPO: "example/fork",
             FIXTURE_ROOT: root,
             ...(fail ? { FIXTURE_FAIL_MANIFEST: "1" } : {}),
@@ -192,7 +246,7 @@ await test("an interrupted metadata promotion reserves its version against an ol
       "1.0.0-fork.20261030.3",
     );
     assert.equal(
-      await readVersion("bb-fork-windows.json"),
+      await readVersion("aina-fork-windows.json"),
       "1.0.0-fork.20261030.1",
     );
     const older = invoke(2, false);
@@ -214,7 +268,7 @@ await test("an interrupted metadata promotion reserves its version against an ol
 });
 
 await test("a failed newer watermark upload preserves an earlier incomplete promotion", async () => {
-  const root = await mkdtemp(join(tmpdir(), "bb-windows-watermark-"));
+  const root = await mkdtemp(join(tmpdir(), "aina-windows-watermark-"));
   try {
     await mkdir(join(root, "bin"));
     await writeFile(join(root, "bin/gh"), ghFixture, { mode: 0o755 });
@@ -235,7 +289,7 @@ await test("a failed newer watermark upload preserves an earlier incomplete prom
           encoding: "utf8",
           env: {
             ...process.env,
-            PATH: join(root, "bin") + ":" + process.env.PATH,
+            PATH: join(root, "bin") + delimiter + process.env.PATH,
             GH_REPO: "example/fork",
             FIXTURE_ROOT: root,
             ...(failure === "manifest" ? { FIXTURE_FAIL_MANIFEST: "1" } : {}),

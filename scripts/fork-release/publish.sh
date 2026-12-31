@@ -56,7 +56,7 @@ For Apple Silicon (macOS 13+), download the unsigned DMG and its SHA-256. This b
 
 This release also includes self-hosted Linux runtimes and a Windows x64 desktop installer. For Linux, choose linux-x64 for x86_64 or linux-arm64 for aarch64, verify the archive checksum, extract it, then run bin/bb-app or bin/bb --help. For Windows, verify the .exe checksum and run the per-user installer. Windows builds without a configured signing certificate are unsigned.
 
-The Windows desktop uses the fork-desktop-latest update channel in this fork. Its prerelease version includes the fork date and revision; it does not update from upstream desktop feeds. Windows provenance and SHA-256 hashes are recorded in bb-fork-windows.json.
+The Windows desktop uses the fork-desktop-latest update channel in this fork. Its prerelease version includes the fork date and revision; it does not update from upstream desktop feeds. Windows provenance and SHA-256 hashes are recorded in aina-fork-windows.json.
 
 Node, the web app, server, host daemon, CLI and built-in plugins are included. No source checkout, pnpm or compilation is needed on the target machine.
 

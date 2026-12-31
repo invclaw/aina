@@ -12,8 +12,23 @@ import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { checkSource } from "./sdk-artifact.mjs";
 
-export const desktopManifestName = "bb-fork-windows.json";
-const metadataNames = ["latest.yml", "desktop-version-windows.json"];
+export const desktopManifestName = "aina-fork-windows.json";
+const metadataFileNames = {
+  latest: "latest.yml",
+  nightly: "nightly.yml",
+};
+const versionFeedName = "desktop-version-windows.json";
+
+export function desktopMetadataFileName(channel) {
+  if (channel !== "latest" && channel !== "nightly")
+    throw new Error(`Unknown Windows release channel: ${String(channel)}`);
+  return metadataFileNames[channel];
+}
+
+export function resolveWindowsReleaseChannel(env = process.env) {
+  const raw = env.BB_DESKTOP_RELEASE_CHANNEL?.trim();
+  return raw === undefined || raw.length === 0 ? "latest" : raw;
+}
 const digest = (bytes, algorithm = "sha256", encoding = "hex") =>
   createHash(algorithm).update(bytes).digest(encoding);
 
@@ -50,14 +65,21 @@ function assetName(name) {
   return name;
 }
 
-export async function verifyDesktopArtifacts(directory, tag, source) {
+export async function verifyDesktopArtifacts(
+  directory,
+  tag,
+  source,
+  channel = "latest",
+) {
   assert.match(source, /^[a-f0-9]{40}$/u);
+  desktopMetadataFileName(channel);
   const manifest = JSON.parse(
     await readFile(join(directory, desktopManifestName), "utf8"),
   );
   assert.equal(manifest.schemaVersion, 1);
   assert.equal(manifest.tag, tag);
   assert.equal(manifest.source, source);
+  assert.equal(manifest.channel, channel);
   assert.equal(manifest.version, desktopVersion(tag));
   assert.equal(manifest.platform, "windows");
   assert.equal(manifest.arch, "x64");
@@ -74,7 +96,8 @@ export async function verifyDesktopArtifacts(directory, tag, source) {
   assert.deepEqual(
     [...names].sort(),
     [
-      ...metadataNames,
+      desktopMetadataFileName(channel),
+      versionFeedName,
       executable,
       `${executable}.sha256`,
       `${executable}.blockmap`,
@@ -92,11 +115,11 @@ export async function verifyDesktopArtifacts(directory, tag, source) {
     `${digest(bytes)}  ${executable}`,
   );
   const feed = JSON.parse(
-    await readFile(join(directory, "desktop-version-windows.json"), "utf8"),
+    await readFile(join(directory, versionFeedName), "utf8"),
   );
   assert.equal(feed.version, manifest.version);
   assert.equal(feed.platform, "windows");
-  assert.equal(feed.channel, "latest");
+  assert.equal(feed.channel, channel);
   assert.equal(feed.path, executable);
   assert.equal(feed.sha512, digest(bytes, "sha512", "base64"));
   assert.equal(feed.files.length, 1);
@@ -120,11 +143,12 @@ async function configure(repo, tag, source) {
   process.stdout.write(`${version}\n`);
 }
 
-async function stage(repo, output, tag, source) {
+async function stage(repo, output, tag, source, channel = "latest") {
   const directory = join(repo, "apps/desktop/release");
   const require = createRequire(join(repo, "apps/desktop/package.json"));
   const { parse } = require("yaml");
-  const yaml = parse(await readFile(join(directory, "latest.yml"), "utf8"));
+  const metadataFileName = desktopMetadataFileName(channel);
+  const yaml = parse(await readFile(join(directory, metadataFileName), "utf8"));
   assert.equal(yaml.version, desktopVersion(tag));
   assert.equal(yaml.files.length, 1);
   const executable = assetName(yaml.path);
@@ -134,14 +158,20 @@ async function stage(repo, output, tag, source) {
   assert.equal(yaml.files[0].size, bytes.length);
   assert.equal(yaml.files[0].sha512, yaml.sha512);
   await mkdir(output, { recursive: true });
-  for (const name of [...metadataNames, executable, `${executable}.blockmap`])
+  for (const name of [
+    metadataFileName,
+    versionFeedName,
+    executable,
+    `${executable}.blockmap`,
+  ])
     await copyFile(join(directory, name), join(output, name));
   await writeFile(
     join(output, `${executable}.sha256`),
     `${digest(bytes)}  ${executable}\n`,
   );
   const names = [
-    ...metadataNames,
+    metadataFileName,
+    versionFeedName,
     executable,
     `${executable}.blockmap`,
     `${executable}.sha256`,
@@ -159,6 +189,7 @@ async function stage(repo, output, tag, source) {
         tag,
         source,
         version: desktopVersion(tag),
+        channel,
         platform: "windows",
         arch: "x64",
         files,
@@ -167,7 +198,7 @@ async function stage(repo, output, tag, source) {
       2,
     ) + "\n",
   );
-  await verifyDesktopArtifacts(output, tag, source);
+  await verifyDesktopArtifacts(output, tag, source, channel);
   assert.deepEqual(
     (await readdir(output)).sort(),
     [...names, desktopManifestName].sort(),
@@ -179,18 +210,20 @@ if (
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
   const [command, directory, tag, source, output] = process.argv.slice(2);
+  const channel = resolveWindowsReleaseChannel();
   if (!directory || !tag || !source)
     throw new Error(
       "Usage: windows-desktop.mjs configure|stage|verify <directory> <tag> <source> [output]",
     );
   if (command === "configure") await configure(resolve(directory), tag, source);
   else if (command === "stage" && output)
-    await stage(resolve(directory), resolve(output), tag, source);
+    await stage(resolve(directory), resolve(output), tag, source, channel);
   else if (command === "verify") {
     const { assets } = await verifyDesktopArtifacts(
       resolve(directory),
       tag,
       source,
+      channel,
     );
     process.stdout.write(assets.join("\n") + "\n");
   } else throw new Error("Unknown Windows desktop command");

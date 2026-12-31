@@ -33,6 +33,11 @@ Download the Linux x64 or ARM64 archive from
 adjacent `.sha256` file, extract it and run `bin/bb-app`. Each release lists the
 architectures it includes.
 
+For Windows x64, download the aina Nightly installer from the
+[fork-desktop-nightly release](https://github.com/invclaw/aina/releases/tag/fork-desktop-nightly),
+verify it against the adjacent `.sha256` file, and run it. It installs per user
+as **aina Nightly** beside any stable aina build and updates from its own feed.
+
 For previous **invclaw/bb** builds, see the original fork’s
 [release notes](https://github.com/invclaw/bb/releases/latest).
 The desktop downloads and `bb-app` npm package below are published by upstream.

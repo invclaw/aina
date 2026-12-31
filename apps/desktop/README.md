@@ -1,8 +1,8 @@
 # @bb/desktop
 
-macOS, Linux, and Windows Electron shell for bb. The desktop app loads the existing bb
-web UI and uses the packaged `bb-app` launcher for server and host-daemon
-lifecycle.
+macOS, Linux, and Windows Electron shell for aina. The desktop app loads the
+existing aina web UI and uses the packaged `bb-app` launcher for server and
+host-daemon lifecycle.
 
 ## Development
 
@@ -144,9 +144,10 @@ pnpm exec turbo run desktop:build:win --filter=@bb/desktop
 pnpm exec turbo run smoke:packaged --filter=@bb/desktop
 ```
 
-`desktop:build:win` writes `release/bb-<version>-x64.exe`, a one-click per-user
-NSIS installer that installs to `%LOCALAPPDATA%\Programs\bb` (`bb-nightly` on
-the nightly channel) without elevation, plus `latest.yml` for electron-updater.
+`desktop:build:win` writes `release/aina-<version>-x64.exe`, a one-click
+per-user NSIS installer that installs to `%LOCALAPPDATA%\Programs\aina`
+(`aina-nightly` on the nightly channel) without elevation, plus `latest.yml`
+for electron-updater.
 Without a signing certificate the installer is unsigned, so Windows SmartScreen
 warns before running it. electron-builder signs it when `WIN_CSC_LINK` (a
 base64 `.pfx`) and `WIN_CSC_KEY_PASSWORD` are set; the release workflows pass
@@ -289,11 +290,11 @@ nightly channel stays below `latest` until the next scheduled run.
 
 The nightly desktop is a separate installation:
 
-- product name: `bb Nightly`
-- bundle identifier: `dev.bb.desktop.nightly`
-- Linux binary name: `bb-nightly`, so it never shadows stable `bb` on PATH
-- app/update release: `desktop-nightly`
-- Windows install directory: `%LOCALAPPDATA%\Programs\bb-nightly`
+- product name: `aina Nightly`
+- bundle identifier: `dev.invclaw.aina.nightly`
+- Linux binary name: `aina-nightly`, so it never shadows stable `aina` on PATH
+- app/update release: `fork-desktop-nightly`
+- Windows install directory: `%LOCALAPPDATA%\Programs\aina-nightly`
 - update metadata: `nightly-mac.yml`, `nightly-linux.yml`, and `nightly.yml`
   (Windows)
 - version feeds: `desktop-version.json` (macOS),
@@ -356,8 +357,8 @@ while the Electron updater only flips the toast to "ready to install" after a
 signed update has actually downloaded. Local dev builds skip Electron auto-update
 unless `BB_DESKTOP_AUTO_UPDATE=1` is set.
 
-`bb Nightly` follows the equivalent isolated `desktop-nightly` release and
-`nightly-mac.yml`; it never reads or moves the stable feed. The scheduled
+`aina Nightly` follows the equivalent isolated `fork-desktop-nightly` release
+and `nightly.yml`; it never reads or moves the stable feed. The scheduled
 workflow requires the complete signing/notarization secret set before
 publishing nightly desktop assets.
 

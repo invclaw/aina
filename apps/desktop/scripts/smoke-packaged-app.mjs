@@ -53,7 +53,7 @@ function createDesktopVersionFeed(platform, version) {
     platform,
     version,
     releaseDate: new Date(0).toISOString(),
-    releaseName: `bb desktop ${version}`,
+    releaseName: `aina desktop ${version}`,
     releaseNotes: null,
     minimumSystemVersion: null,
     files: [
@@ -72,7 +72,7 @@ function createDesktopVersionFeed(platform, version) {
 function renderSmokePage(expectedDesktopPlatform, expectedDesktopVersion) {
   return `<!doctype html>
 <meta charset="utf-8">
-<title>bb packaged desktop smoke</title>
+<title>aina packaged desktop smoke</title>
 <main>packaged desktop smoke</main>
 <script>
 (async () => {
@@ -312,7 +312,9 @@ async function smokePackagedApp() {
     productName: releaseConfig.applicationName,
     releaseDir,
   });
-  const smokeRoot = await mkdtemp(join(tmpdir(), "bb-desktop-packaged-smoke-"));
+  const smokeRoot = await mkdtemp(
+    join(tmpdir(), "aina-desktop-packaged-smoke-"),
+  );
   const dataDir = join(smokeRoot, "data");
   const userDataDir = join(smokeRoot, "user-data");
   const smokeServer = await startSmokeServer({

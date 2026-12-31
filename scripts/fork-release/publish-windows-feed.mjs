@@ -5,19 +5,24 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   desktopManifestName,
+  desktopMetadataFileName,
   desktopVersion,
   compareDesktopVersions,
+  resolveWindowsReleaseChannel,
   verifyDesktopArtifacts,
 } from "./windows-desktop.mjs";
 
 const [directoryArg, tag, source] = process.argv.slice(2);
 const repo = process.env.GH_REPO;
 assert.match(repo ?? "", /^[\w.-]+\/[\w.-]+$/u);
+const channel = resolveWindowsReleaseChannel();
+const metadataFileName = desktopMetadataFileName(channel);
 const directory = resolve(directoryArg);
 const { assets: expectedAssets } = await verifyDesktopArtifacts(
   directory,
   tag,
   source,
+  channel,
 );
 const gh = (args) =>
   execFileSync("gh", args, {
@@ -25,7 +30,7 @@ const gh = (args) =>
     stdio: ["ignore", "pipe", "pipe"],
   });
 async function publish() {
-  const temp = await mkdtemp(join(tmpdir(), "bb-windows-release-"));
+  const temp = await mkdtemp(join(tmpdir(), "aina-windows-release-"));
   try {
     const exact = join(temp, "immutable");
     gh([
@@ -42,10 +47,12 @@ async function publish() {
       exact,
       tag,
       source,
+      channel,
     );
-    const watermarkPrefix = "bb-fork-windows-watermark-";
+    const watermarkPrefix = "aina-fork-windows-watermark-";
     const watermarkName = `${watermarkPrefix}${manifest.version}.json`;
-    const alias = "fork-desktop-latest";
+    const alias =
+      channel === "nightly" ? "fork-desktop-nightly" : "fork-desktop-latest";
     const response = spawnSync(
       "gh",
       ["api", `repos/${repo}/releases/tags/${alias}`],
@@ -83,7 +90,7 @@ async function publish() {
           (name) =>
             name === desktopManifestName ||
             (typeof name === "string" &&
-              /^bb-fork-windows-watermark-[0-9][a-zA-Z0-9._-]*\.json$/u.test(
+              /^aina-fork-windows-watermark-[0-9][a-zA-Z0-9._-]*\.json$/u.test(
                 name,
               )),
         );
@@ -140,9 +147,11 @@ async function publish() {
         source,
         "--draft",
         "--title",
-        "BB fork Windows desktop updates",
+        channel === "nightly"
+          ? "aina Nightly Windows desktop updates"
+          : "aina Windows desktop updates",
         "--notes",
-        `Windows update channel. Immutable release: ${tag}; source ${source}.`,
+        `Windows ${channel} update channel. Immutable release: ${tag}; source ${source}.`,
       ]);
     }
     const watermark = { tag, source, version: manifest.version };
@@ -156,7 +165,7 @@ async function publish() {
     for (const names of [
       [watermarkName],
       binaries,
-      ["latest.yml", "desktop-version-windows.json"],
+      [metadataFileName, "desktop-version-windows.json"],
       [desktopManifestName],
     ]) {
       const isWatermark = names[0] === watermarkName;
@@ -184,7 +193,7 @@ async function publish() {
       "--draft=false",
       "--latest=false",
       "--notes",
-      `Windows update channel ${manifest.version}, source ${source}. Immutable release: https://github.com/${repo}/releases/tag/${tag}`,
+      `Windows ${channel} update channel ${manifest.version}, source ${source}. Immutable release: https://github.com/${repo}/releases/tag/${tag}`,
     ]);
     const readback = join(temp, "readback");
     gh([
@@ -197,7 +206,7 @@ async function publish() {
       readback,
       ...[...assets, watermarkName].flatMap((name) => ["--pattern", name]),
     ]);
-    await verifyDesktopArtifacts(readback, tag, source);
+    await verifyDesktopArtifacts(readback, tag, source, channel);
     assert.deepEqual(
       await readFile(join(readback, desktopManifestName)),
       await readFile(join(exact, desktopManifestName)),
@@ -215,5 +224,5 @@ async function publish() {
 }
 await publish();
 function metadata(name) {
-  return name === "latest.yml" || name === "desktop-version-windows.json";
+  return name === metadataFileName || name === "desktop-version-windows.json";
 }
