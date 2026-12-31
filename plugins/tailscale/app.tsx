@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -61,7 +62,7 @@ function servedView(status: TailscaleStatus): View {
   if (status.https === null) {
     return {
       tone: "muted",
-      title: "Checking the address…",
+      title: actionI18n.t("checking"),
       body: null,
       primary: remove,
     };
@@ -69,7 +70,7 @@ function servedView(status: TailscaleStatus): View {
   if (status.https.result === "other-server") {
     return {
       tone: "bad",
-      title: "Reaches a different aina server",
+      title: actionI18n.t("different"),
       body: status.https.error,
       primary: remove,
     };
@@ -77,7 +78,7 @@ function servedView(status: TailscaleStatus): View {
   if (status.https.result === "no-answer") {
     return {
       tone: "warn",
-      title: "Set up, but not answering yet",
+      title: actionI18n.t("waiting"),
       body: status.https.error,
       primary: remove,
     };
@@ -85,14 +86,14 @@ function servedView(status: TailscaleStatus): View {
   if (status.serve?.funnel === true) {
     return {
       tone: "warn",
-      title: "Public on the internet (Funnel is on)",
+      title: actionI18n.t("public"),
       body: status.message,
       primary: remove,
     };
   }
   return {
     tone: "ok",
-    title: "Reachable on your tailnet",
+    title: actionI18n.t("private"),
     body: null,
     primary: remove,
   };
@@ -103,59 +104,59 @@ function viewOf(status: TailscaleStatus): View {
     case "not-installed":
       return {
         tone: "muted",
-        title: "Install Tailscale",
-        body: "Install Tailscale on the machine running this aina server, then sign in.",
+        title: actionI18n.t("install"),
+        body: actionI18n.t("installBody"),
         primary: adminLink(status, "Download Tailscale"),
       };
     case "not-running":
       return {
         tone: "muted",
-        title: "Connect Tailscale",
+        title: actionI18n.t("connect"),
         body: status.message,
         primary: null,
       };
     case "logged-out":
       return {
         tone: "muted",
-        title: "Sign in to Tailscale",
-        body: "Sign in to Tailscale on the machine running this aina server.",
+        title: actionI18n.t("login"),
+        body: actionI18n.t("loginBody"),
         primary: null,
       };
     case "needs-approval":
       return {
         tone: "warn",
-        title: "Approve this machine",
-        body: "This machine is waiting for approval in your tailnet.",
+        title: actionI18n.t("approve"),
+        body: actionI18n.t("approveBody"),
         primary: adminLink(status, "Open machines"),
       };
     case "needs-magicdns":
       return {
         tone: "warn",
-        title: "Turn on MagicDNS",
-        body: "Tailscale needs MagicDNS to give this machine a ts.net name.",
+        title: actionI18n.t("dns"),
+        body: actionI18n.t("dnsBody"),
         primary: adminLink(status, "Open DNS settings"),
       };
     case "needs-https":
       return {
         tone: "warn",
-        title: "Turn on HTTPS certificates",
-        body: "Tailscale needs HTTPS certificates to serve aina at an https:// address. They're in the same DNS settings.",
+        title: actionI18n.t("https"),
+        body: actionI18n.t("httpsBody"),
         primary: adminLink(status, "Open DNS settings"),
       };
     case "not-served":
       return {
         tone: "muted",
-        title: "Not set up",
+        title: actionI18n.t("setup"),
         body:
           status.dnsName === null
-            ? "Gives aina a private HTTPS address on your tailnet."
-            : `Gives aina a private HTTPS address at ${status.dnsName}. Only devices on your tailnet can open it.`,
+            ? actionI18n.t("address")
+            : actionI18n.t("namedAddress", { name: status.dnsName }),
         primary: { kind: "setup" },
       };
     case "conflict":
       return {
         tone: "bad",
-        title: "Serve ports are in use",
+        title: actionI18n.t("ports"),
         body: status.message,
         primary: null,
       };
@@ -164,7 +165,7 @@ function viewOf(status: TailscaleStatus): View {
     case "error":
       return {
         tone: "bad",
-        title: "Couldn't read Tailscale",
+        title: actionI18n.t("read"),
         body: status.message,
         primary: null,
       };
@@ -187,6 +188,8 @@ function StatusDot({ tone }: { tone: Tone }) {
 }
 
 function useTailscaleStatus() {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof tailscaleRpcContract>();
   const connectionState = useRealtimeConnectionState();
   const [status, setStatus] = useState<TailscaleStatus | null>(null);
@@ -208,14 +211,14 @@ function useTailscaleStatus() {
         if (request !== latest.current) return;
         const next = asStatus(result);
         setStatus(next);
-        setLoadError(next === null ? "Unexpected status payload." : null);
+        setLoadError(next === null ? translateAction("payload") : null);
       },
       (error: unknown) => {
         if (request !== latest.current) return;
         setLoadError(errorText(error));
       },
     );
-  }, [rpc]);
+  }, [translateAction, rpc]);
 
   useEffect(() => {
     refetch();
@@ -352,6 +355,7 @@ function CopyAddressButton({ url }: { url: string }) {
 }
 
 function TailscaleSettingsSection() {
+  actionI18n.useLocale();
   const { status, loadError, run, refetch } = useTailscaleStatus();
 
   if (loadError !== null) {

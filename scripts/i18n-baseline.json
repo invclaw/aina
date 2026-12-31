@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3286,
+  "total": 3216,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -1589,9 +1589,6 @@
       "[return:formatThinkingStatusLabel] Thinking…"
     ],
     "plugins/account-pool/settings-section.tsx": [
-      "[call:setThresholdError] Must be above 0% and at most 100%.",
-      "[date-locale] DateTimeFormat: default",
-      "[date-locale] DateTimeFormat: default",
       "[jsx-attr:aria-label] Account priority",
       "[jsx-attr:aria-label] Anthropic API key",
       "[jsx-attr:aria-label] Claude authorization code",
@@ -1623,7 +1620,6 @@
       "[jsx-attr:title] Set priority",
       "[jsx-attr:title] Sign in again to {}",
       "[jsx-attr:title] Sign in to {}",
-      "[jsx-attr:triggerAriaLabel] Account selection",
       "[jsx-text] API key",
       "[jsx-text] Account id",
       "[jsx-text] Active",
@@ -1705,18 +1701,6 @@
       "[jsx-text] used",
       "[jsx-text] · other accounts preferred from",
       "[jsx-text] · refreshing…",
-      "[return:accountSelectionDescription] Always start on the highest account in the list that has room, so the pool returns to it as soon as it recovers.",
-      "[return:accountSelectionDescription] Keep using the current account until it nears a limit or fails, then move down the list. Earlier accounts aren't used again when they recover.",
-      "[return:accountSelectionDescription] Start on the account whose weekly quota resets soonest, so it gets used before it's lost. Accounts with no known reset go last.",
-      "[return:accountSelectionDescription] Start on the account with the fewest active conversations, then the one with the most weekly quota to spare.",
-      "[return:resetLabel] resets in {}",
-      "[return:resetLabel] resets {}",
-      "[return:windowLongLabel] Secondary limit",
-      "[return:windowLongLabel] Usage limit",
-      "[return:windowLongLabel] Weekly",
-      "[return:windowLongLabel] {} day",
-      "[return:windowLongLabel] {} hour",
-      "[return:windowLongLabel] {} minute",
       "[return:windowShortLabel] LIMIT 2"
     ],
     "plugins/agent-annotations/app.tsx": [
@@ -1883,8 +1867,7 @@
       "[jsx-text] Loading limits…",
       "[jsx-text] No hosts available.",
       "[jsx-text] Saved",
-      "[jsx-text] Saving…",
-      "[var:validationMessage] Use a whole number from 0 to {}, or leave blank."
+      "[jsx-text] Saving…"
     ],
     "plugins/conductor/app/fork.ts": [
       "[toast] Could not fork to a new workspace.",
@@ -1933,8 +1916,6 @@
       "[prop:windowTitle] New chat · {}"
     ],
     "plugins/connect/sections.tsx": [
-      "[call:setError] Port must be an integer between 1 and 65535",
-      "[call:setLoadError] Unexpected status payload.",
       "[date-locale] toLocaleDateString: default",
       "[date-locale] toLocaleTimeString: default",
       "[jsx-attr:alt] QR code to pair the bb mobile app",
@@ -1945,11 +1926,8 @@
       "[jsx-attr:aria-label] Revoke all ({}) shared ports on {}",
       "[jsx-attr:aria-label] Sign-in code",
       "[jsx-attr:aria-label] {}, {} shared ports",
-      "[jsx-attr:expandLabel] Show details",
       "[jsx-attr:label] Copy pairing code",
       "[jsx-attr:label] Copy share URL for port {}",
-      "[jsx-attr:note] Remote devices can't reach this aina right now. Local access is unaffected.",
-      "[jsx-attr:note] Turning off keeps this aina signed in to your bb account.",
       "[jsx-attr:placeholder] Port",
       "[jsx-attr:placeholder] XXXX–XXXX",
       "[jsx-attr:placeholder] XXXX–XXXX",
@@ -2022,25 +2000,7 @@
       "[jsx-text] unknown reason",
       "[jsx-text] will stop working on all devices until you turn remote access back on. This aina stays signed in to your bb account.",
       "[jsx-text] you.",
-      "[jsx-text] · {} viewing remotely",
-      "[prop:linkLabel] Get a new code",
-      "[prop:linkLabel] Get a new code",
-      "[prop:linkLabel] Get a new code",
-      "[prop:linkLabel] Get a new code",
-      "[prop:linkLabel] Open the dashboard",
-      "[prop:linkLabel] Open the dashboard",
-      "[prop:linkLabel] Open the dashboard",
-      "[prop:linkLabel] Open the dashboard",
-      "[return:machineCodeErrorText] Couldn't reach getbb.app for a pairing code. aina keeps trying.",
-      "[return:machineCodeErrorText] This aina is signed out of your bb account, so it can't pair a phone.",
-      "[return:machineCodeErrorText] Your {} account has reached its device limit. Revoke a device you no longer use in the dashboard to pair this phone.",
-      "[return:retryHint] retrying automatically",
-      "[return:retryHint] retrying in {}s",
-      "[return:retryHint] retrying…",
-      "[return:signInStartErrorText] Couldn't reach getbb.app to start sign-in. Check your connection, then try again.",
-      "[return:signInStartErrorText] The bb account plugin is off. Turn it on under Plugins, then try again.",
-      "[return:signInStartErrorText] Too many sign-in attempts from this network. Wait a minute, then try again.",
-      "[return:signInStartErrorText] getbb.app couldn't start sign-in right now. Try again in a minute."
+      "[jsx-text] · {} viewing remotely"
     ],
     "plugins/docs/app.tsx": [
       "[jsx-attr:aria-label] Add vault",
@@ -3121,13 +3081,10 @@
       "[jsx-text] Unavailable",
       "[jsx-text] Unavailable",
       "[jsx-text] Unknown",
-      "[jsx-text] Version",
-      "[return:capabilityLabel] Ready",
-      "[return:capabilityLabel] Unavailable"
+      "[jsx-text] Version"
     ],
     "plugins/provider-codex/app.tsx": [
       "[jsx-attr:aria-label] Tool arguments",
-      "[jsx-attr:detail] MCP server · tool call approval",
       "[jsx-text] Allow",
       "[jsx-text] Allow for this session",
       "[jsx-text] Allow for this session",
@@ -3152,8 +3109,7 @@
     ],
     "plugins/provider-codex/src/goal-card.tsx": [
       "[jsx-attr:label] Goal",
-      "[jsx-text] No goal objective.",
-      "[prop:failureMessage] Failed to clear Goal."
+      "[jsx-text] No goal objective."
     ],
     "plugins/provider-pi/app.tsx": [
       "[jsx-text] Cancel",
@@ -3161,8 +3117,7 @@
       "[jsx-text] No",
       "[jsx-text] Submit",
       "[jsx-text] This request could not be displayed.",
-      "[jsx-text] Yes",
-      "[prop:shortLabel] Select"
+      "[jsx-text] Yes"
     ],
     "plugins/provider-usage/settings.tsx": [
       "[date-locale] toLocaleString: default",
@@ -3181,7 +3136,6 @@
       "[hardcoded locale branch] locale === en"
     ],
     "plugins/push-notifications/app.tsx": [
-      "[call:setMessage] Test sent to connected {} clients with notification permission.",
       "[jsx-text] Allow notifications",
       "[jsx-text] Channel settings apply to this aina server. Each browser needs permission. Click a notification to open its thread.",
       "[jsx-text] Enable",
@@ -3198,8 +3152,6 @@
       "[prop:label] Send later…"
     ],
     "plugins/secrets/app.tsx": [
-      "[call:setFormError] Every secret must be a non-empty single-line value no larger than 16 KiB.",
-      "[call:setFormError] One value cannot be represented safely in a dotenv assignment.",
       "[jsx-attr:aria-label] Hide",
       "[jsx-attr:aria-label] Show",
       "[jsx-text] Add secrets",
@@ -3416,7 +3368,6 @@
       "[var:title] Untitled thread"
     ],
     "plugins/tailscale/app.tsx": [
-      "[call:setLoadError] Unexpected status payload.",
       "[jsx-attr:aria-label] Check again",
       "[jsx-attr:label] Copy address",
       "[jsx-text] Check again",
@@ -3427,27 +3378,6 @@
       "[jsx-text] Set up outside aina, so aina won't remove it",
       "[jsx-text] Stays on if aina stops or this plugin is turned off. Remove turns it off.",
       "[jsx-text] · forwards to",
-      "[prop:body] Gives aina a private HTTPS address at {}. Only devices on your tailnet can open it.",
-      "[prop:body] Gives aina a private HTTPS address on your tailnet.",
-      "[prop:body] Install Tailscale on the machine running this aina server, then sign in.",
-      "[prop:body] Sign in to Tailscale on the machine running this aina server.",
-      "[prop:body] Tailscale needs HTTPS certificates to serve aina at an https:// address. They're in the same DNS settings.",
-      "[prop:body] Tailscale needs MagicDNS to give this machine a ts.net name.",
-      "[prop:body] This machine is waiting for approval in your tailnet.",
-      "[prop:title] Approve this machine",
-      "[prop:title] Checking the address…",
-      "[prop:title] Connect Tailscale",
-      "[prop:title] Couldn't read Tailscale",
-      "[prop:title] Install Tailscale",
-      "[prop:title] Not set up",
-      "[prop:title] Public on the internet (Funnel is on)",
-      "[prop:title] Reachable on your tailnet",
-      "[prop:title] Reaches a different aina server",
-      "[prop:title] Serve ports are in use",
-      "[prop:title] Set up, but not answering yet",
-      "[prop:title] Sign in to Tailscale",
-      "[prop:title] Turn on HTTPS certificates",
-      "[prop:title] Turn on MagicDNS",
       "[toast] Couldn't remove the Tailscale Serve mapping",
       "[toast] Couldn't set up Tailscale Serve",
       "[toast] Removing aina's Tailscale Serve mapping…",

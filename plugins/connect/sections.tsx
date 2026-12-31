@@ -91,7 +91,7 @@ type ConnectPairErrorCode =
 
 interface PairErrorCopy {
   lead: string;
-  linkLabel: string;
+  linkKey: "newCode" | "dashboardLink";
   tail: string;
 }
 
@@ -107,42 +107,42 @@ function loginPollDelay(failures: number): number {
 const PAIR_ERROR_COPY: Record<ConnectPairErrorCode, PairErrorCopy> = {
   invalid_code: {
     lead: "That code is invalid or has expired.",
-    linkLabel: "Get a new code",
+    linkKey: "newCode",
     tail: " — they only last 10 minutes.",
   },
   expired_code: {
     lead: "That code has expired.",
-    linkLabel: "Get a new code",
+    linkKey: "newCode",
     tail: " — they only last 10 minutes.",
   },
   already_used: {
     lead: "That code was already used.",
-    linkLabel: "Get a new code",
+    linkKey: "newCode",
     tail: " — each code works once.",
   },
   network: {
     lead: "Couldn't reach getbb.app.",
-    linkLabel: "Open the dashboard",
+    linkKey: "dashboardLink",
     tail: " — check your connection, then try again.",
   },
   unauthorized: {
     lead: "getbb.app rejected the new pairing.",
-    linkLabel: "Get a new code",
+    linkKey: "newCode",
     tail: " and try again.",
   },
   profile_unavailable: {
     lead: "This aina saved the pairing, but getbb.app hasn't returned your account yet.",
-    linkLabel: "Open the dashboard",
+    linkKey: "dashboardLink",
     tail: " — aina keeps retrying, and remote access starts once it does.",
   },
   superseded: {
     lead: "Another sign-in or a sign-out replaced this one.",
-    linkLabel: "Open the dashboard",
+    linkKey: "dashboardLink",
     tail: " — check which account this aina uses under bb account.",
   },
   account_unavailable: {
     lead: "The bb account plugin is off.",
-    linkLabel: "Open the dashboard",
+    linkKey: "dashboardLink",
     tail: " — turn bb account on under Plugins, then try again.",
   },
 };
@@ -269,9 +269,11 @@ function formatSince(sinceMs: number): string {
 }
 
 function retryHint(nextRetryAt: number | null): string {
-  if (nextRetryAt === null) return "retrying automatically";
+  if (nextRetryAt === null) return connectI18n.t("automaticRetry");
   const seconds = Math.max(0, Math.round((nextRetryAt - Date.now()) / 1000));
-  return seconds > 0 ? `retrying in ${seconds}s` : "retrying…";
+  return seconds > 0
+    ? connectI18n.t("retryIn", { seconds })
+    : connectI18n.t("retryingNow");
 }
 
 function hostOf(url: string): string {
@@ -588,7 +590,7 @@ function PairForm({
             rel="noreferrer"
             className="font-semibold underline underline-offset-2"
           >
-            {copy.linkLabel}
+            {t(copy.linkKey)}
           </UrlLink>
           {copy.tail}
         </div>
@@ -621,15 +623,15 @@ function loginFailureDetail(
 
 function signInStartErrorText(error: unknown): string {
   if (isUnavailableError(error)) {
-    return "The bb account plugin is off. Turn it on under Plugins, then try again.";
+    return connectI18n.t("accountOff");
   }
   switch (accountErrorCode(error)) {
     case "rate_limited":
-      return "Too many sign-in attempts from this network. Wait a minute, then try again.";
+      return connectI18n.t("tooMany");
     case "unavailable":
-      return "getbb.app couldn't start sign-in right now. Try again in a minute.";
+      return connectI18n.t("startFailure");
     default:
-      return "Couldn't reach getbb.app to start sign-in. Check your connection, then try again.";
+      return connectI18n.t("connection");
   }
 }
 
@@ -866,6 +868,8 @@ function SharedPortsSection({
   shares: ConnectStatus["shares"];
   dimmed: boolean;
 }) {
+  const translateAction = connectI18n.useT();
+
   const rpc = useRpc<typeof connectRpcContract>();
   const [portInput, setPortInput] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -882,7 +886,7 @@ function SharedPortsSection({
     if (trimmed.length === 0 || exposing || revokingHost !== null) return;
     const port = Number(trimmed);
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      setError("Port must be an integer between 1 and 65535");
+      setError(translateAction("port"));
       return;
     }
     setExposing(true);
@@ -898,7 +902,7 @@ function SharedPortsSection({
         setError(errorText(rpcError));
       },
     );
-  }, [portInput, exposing, revokingHost, rpc]);
+  }, [translateAction, portInput, exposing, revokingHost, rpc]);
 
   const unexpose = useCallback(
     (hostId: string, port: number) => {
@@ -1538,6 +1542,8 @@ function ConnectedContent({
   onChanged: () => void;
   onTurnedOff: () => void;
 }) {
+  const translateAction = connectI18n.useT();
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
@@ -1557,7 +1563,7 @@ function ConnectedContent({
 
       <TurnOffControls
         status={status}
-        note="Turning off keeps this aina signed in to your bb account."
+        note={translateAction("signedIn")}
         onChanged={onChanged}
         onTurnedOff={onTurnedOff}
       />
@@ -1574,6 +1580,8 @@ function ReconnectingContent({
   onChanged: () => void;
   onTurnedOff: () => void;
 }) {
+  const translateAction = connectI18n.useT();
+
   const why = [status.lastError, retryHint(status.nextRetryAt)]
     .filter((part): part is string => part !== null && part.length > 0)
     .join(" · ");
@@ -1586,7 +1594,7 @@ function ReconnectingContent({
           Reconnecting…
         </span>
         <ExpandableText
-          expandLabel="Show details"
+          expandLabel={translateAction("showDetails")}
           className="min-w-0 text-xs text-warning-text/80"
         >
           {why}
@@ -1606,7 +1614,7 @@ function ReconnectingContent({
 
       <TurnOffControls
         status={status}
-        note="Remote devices can't reach this aina right now. Local access is unaffected."
+        note={translateAction("remote")}
         onChanged={onChanged}
         onTurnedOff={onTurnedOff}
       />
@@ -1671,6 +1679,8 @@ function OffContent({
 }
 
 function useConnectStatus() {
+  const translateAction = connectI18n.useT();
+
   const rpc = useRpc<typeof connectRpcContract>();
   const connectionState = useRealtimeConnectionState();
   const previousConnectionState = useRef(connectionState);
@@ -1688,7 +1698,7 @@ function useConnectStatus() {
           setStatus(next);
           setLoadError(null);
         } else {
-          setLoadError("Unexpected status payload.");
+          setLoadError(translateAction("payload"));
         }
       },
       (error: unknown) => {
@@ -1696,7 +1706,7 @@ function useConnectStatus() {
         setLoadError(errorText(error));
       },
     );
-  }, [rpc]);
+  }, [translateAction, rpc]);
 
   useEffect(() => {
     refetch();
@@ -1885,11 +1895,11 @@ function machineCodeErrorText(
 ): string {
   switch (code) {
     case "machine_limit":
-      return `Your ${dashboardHost} account has reached its device limit. Revoke a device you no longer use in the dashboard to pair this phone.`;
+      return connectI18n.t("limit", { host: dashboardHost });
     case "not_paired":
-      return "This aina is signed out of your bb account, so it can't pair a phone.";
+      return connectI18n.t("signedOut");
     case "network":
-      return "Couldn't reach getbb.app for a pairing code. aina keeps trying.";
+      return connectI18n.t("pairingFailure");
   }
 }
 

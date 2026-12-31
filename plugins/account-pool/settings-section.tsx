@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import {
   useCallback,
   useEffect,
@@ -189,20 +190,32 @@ function windowShortLabel(window: LimitWindow): string {
 }
 function windowLongLabel(window: LimitWindow): string {
   if (window.windowMinutes === null)
-    return window.slot === "primary" ? "Usage limit" : "Secondary limit";
-  if (window.windowMinutes === 7 * 24 * 60) return "Weekly";
+    return window.slot === "primary"
+      ? actionI18n.t("usage")
+      : actionI18n.t("secondary");
+  if (window.windowMinutes === 7 * 24 * 60) return actionI18n.t("weekly");
   if (window.windowMinutes % 1_440 === 0)
-    return `${window.windowMinutes / 1_440} day`;
+    return actionI18n.t("days", { count: window.windowMinutes / 1_440 });
   if (window.windowMinutes % 60 === 0)
-    return `${window.windowMinutes / 60} hour`;
-  return `${window.windowMinutes} minute`;
+    return actionI18n.t("hours", { count: window.windowMinutes / 60 });
+  return actionI18n.t("minutes", { count: window.windowMinutes });
 }
 function resetLabel(timestamp: number | null): string {
   if (timestamp === null) return "";
   const minutes = Math.max(1, Math.round((timestamp - Date.now()) / 60_000));
   if (minutes < 1_440)
-    return `resets in ${minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`}`;
-  return `resets ${new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(timestamp)}`;
+    return minutes >= 60
+      ? actionI18n.t("resetHours", {
+          hours: Math.floor(minutes / 60),
+          minutes: minutes % 60,
+        })
+      : actionI18n.t("resetMinutes", { minutes });
+  return actionI18n.t("resetDate", {
+    date: new Intl.DateTimeFormat(actionI18n.getLocale(), {
+      month: "short",
+      day: "numeric",
+    }).format(timestamp),
+  });
 }
 const STATUS_CACHE_KEY = "account-pool:status";
 
@@ -231,7 +244,7 @@ function statusPresentation(account: AccountSummary): {
 } {
   if (account.status === "held")
     return {
-      label: `Held${account.heldUntil === null ? "" : ` · retry at ${new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(account.heldUntil)}`}`,
+      label: `Held${account.heldUntil === null ? "" : ` · retry at ${new Intl.DateTimeFormat(actionI18n.getLocale(), { hour: "2-digit", minute: "2-digit" }).format(account.heldUntil)}`}`,
       dot: "bg-warning",
     };
   if (account.status === "exhausted") {
@@ -860,13 +873,13 @@ const ACCOUNT_SELECTION_TITLES: Record<AccountSelection, string> = {
 function accountSelectionDescription(order: AccountSelection): string {
   switch (order) {
     case "stay":
-      return "Keep using the current account until it nears a limit or fails, then move down the list. Earlier accounts aren't used again when they recover.";
+      return actionI18n.t("sequential");
     case "first":
-      return "Always start on the highest account in the list that has room, so the pool returns to it as soon as it recovers.";
+      return actionI18n.t("priority");
     case "spread":
-      return "Start on the account with the fewest active conversations, then the one with the most weekly quota to spare.";
+      return actionI18n.t("balance");
     case "expiring-first":
-      return "Start on the account whose weekly quota resets soonest, so it gets used before it's lost. Accounts with no known reset go last.";
+      return actionI18n.t("expiry");
   }
 }
 
@@ -888,6 +901,8 @@ function CardRow({
 }
 
 export function AccountPoolSettings() {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof accountPoolRpcContract>();
   const navigate = useBbNavigate();
   const [status, setStatus] = useState<PoolStatus | null>(readCachedStatus);
@@ -1060,7 +1075,7 @@ export function AccountPoolSettings() {
       percent <= 0 ||
       percent > 100
     ) {
-      setThresholdError("Must be above 0% and at most 100%.");
+      setThresholdError(translateAction("threshold"));
       return;
     }
     const value = percent / 100;
@@ -1221,7 +1236,7 @@ export function AccountPoolSettings() {
               <ChoiceDropdownSetting
                 label="Account selection"
                 description="Which account new conversations start on. Ongoing conversations keep their account until the provider refuses it."
-                triggerAriaLabel="Account selection"
+                triggerAriaLabel={translateAction("selection")}
                 disabled={config === null}
                 options={accountSelectionSchema.options.map((option) => ({
                   key: option,

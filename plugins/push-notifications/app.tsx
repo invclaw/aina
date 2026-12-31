@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useEffect, useRef, useState } from "react";
 import {
   definePluginApp,
@@ -84,6 +85,8 @@ function NotificationDelivery() {
 }
 
 function NotificationSettings() {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof pushNotificationsRpcContract>();
   const { values } = useSettings();
   const channel = clientChannel();
@@ -128,9 +131,7 @@ function NotificationSettings() {
     setMessage(null);
     try {
       await rpc.call("notifications.test", { channel });
-      setMessage(
-        `Test sent to connected ${channel} clients with notification permission.`,
-      );
+      setMessage(translateAction("test", { channel }));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
     } finally {

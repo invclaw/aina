@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   definePluginApp,
@@ -47,6 +48,8 @@ function draftsFor(view: ConfigurationView): Record<string, string> {
 }
 
 function ConcurrencyLimitSettings() {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof concurrencyLimitRpcContract>();
   const [view, setView] = useState<ConfigurationView | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -145,7 +148,7 @@ function ConcurrencyLimitSettings() {
   }
 
   const disabled = saveState === "saving";
-  const validationMessage = `Use a whole number from 0 to ${MAX_LIMIT_VALUE}, or leave blank.`;
+  const validationMessage = translateAction("limit", { max: MAX_LIMIT_VALUE });
 
   return (
     <div className="w-full space-y-5">

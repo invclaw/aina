@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useMemo, useState } from "react";
 import {
   definePluginApp,
@@ -23,6 +24,8 @@ function SecretRequestInteraction({
   submit,
   cancel,
 }: PluginPendingInteractionProps) {
+  const translateAction = actionI18n.useT();
+
   const parsed = useMemo(
     () => secretRequestPayloadSchema.safeParse(interaction.payload),
     [interaction.payload],
@@ -54,17 +57,13 @@ function SecretRequestInteraction({
   const submitValues = async () => {
     const validated = secretRequestResponseSchema.safeParse({ values });
     if (!validated.success) {
-      setFormError(
-        "Every secret must be a non-empty single-line value no larger than 16 KiB.",
-      );
+      setFormError(translateAction("value"));
       return;
     }
     try {
       reconcileDotenv("", validated.data.values);
     } catch {
-      setFormError(
-        "One value cannot be represented safely in a dotenv assignment.",
-      );
+      setFormError(translateAction("dotenv"));
       return;
     }
     setFormError(null);
