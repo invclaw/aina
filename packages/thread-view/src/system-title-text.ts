@@ -43,7 +43,7 @@ export const EXACT_SYSTEM_TITLE_KEYS: Readonly<
   "Stopped — host daemon restarted": "system.interrupted.daemonRestarted",
   "Stopped — provider turn stopped responding":
     "system.interrupted.turnUnresponsive",
-  "Stopped because the bb server restarted":
+  "Stopped because the aina server restarted":
     "system.interrupted.serverRestarted",
   "Stopped because the machine was removed":
     "system.interrupted.machineRemoved",

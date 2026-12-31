@@ -1398,7 +1398,7 @@ describe("localized timeline titles", () => {
       "system.compaction.completed": "已压缩上下文",
       "system.contextClear.completed": "已清空上下文",
       "system.interrupted.manual": "已手动停止",
-      "system.error.rateLimit": "已达到提供方速率限制",
+      "system.error.rateLimit": "已达到提供商速率限制",
       "system.reconnect.progress": "正在重新连接… {attempt}/{total}",
       "system.warning.modelFallback": "模型回退：{from} → {to}",
       "status.error": "错误",
@@ -1463,7 +1463,7 @@ describe("localized timeline titles", () => {
     expect(
       buildTimelineRowTitle(rateLimitError, { ...DEFAULT_OPTIONS, translate })
         .plain,
-    ).toBe("已达到提供方速率限制 （错误）");
+    ).toBe("已达到提供商速率限制 （错误）");
 
     const reconnect: TimelineSystemRow = {
       ...baseRow("sys-5"),

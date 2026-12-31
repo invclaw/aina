@@ -412,7 +412,7 @@ export const EN_TIMELINE_TEXT = {
     "Stopped because the machine was removed",
   "system.interrupted.manual": "Stopped manually",
   "system.interrupted.serverRestarted":
-    "Stopped because the bb server restarted",
+    "Stopped because the aina server restarted",
   "system.interrupted.turnUnresponsive":
     "Stopped — provider turn stopped responding",
   "system.operation.foldersMissing": "Folders missing on this machine",
