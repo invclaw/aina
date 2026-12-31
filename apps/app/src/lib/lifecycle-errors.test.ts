@@ -1,3 +1,10 @@
+import { settleLazyModules } from "@/test/lazy-modules";
+import { appI18next, loadCoreLocaleBundle } from "./i18n/i18next";
+import {
+  getMutationErrorMeta,
+  getMutationErrorMessage,
+} from "./mutation-errors";
+
 import { describe, expect, it } from "vitest";
 import type { LifecycleApiError } from "@bb/server-contract";
 import { HttpError } from "./api";
@@ -358,12 +365,6 @@ describe("describeLifecycleError", () => {
   });
 });
 
-import { appI18next, loadCoreLocaleBundle } from "./i18n/i18next";
-import {
-  getMutationErrorMeta,
-  getMutationErrorMessage,
-} from "./mutation-errors";
-
 it("uses the current app language for pending mutations and lifecycle errors", async () => {
   const original = appI18next.language;
   const meta = { errorKey: "createThread" };
@@ -375,11 +376,11 @@ it("uses the current app language for pending mutations and lifecycle errors", a
       lifecycleOperation: "send_message",
     });
   try {
-    await loadCoreLocaleBundle("zh-CN");
+    await settleLazyModules(loadCoreLocaleBundle("zh-CN"));
     await appI18next.changeLanguage("zh-CN");
     expect(getMutationErrorMeta(meta).errorMessage).toBe("创建会话失败。");
     expect(message()).toBe("发送消息失败。环境仍在启动中。");
-    await loadCoreLocaleBundle("zh-TW");
+    await settleLazyModules(loadCoreLocaleBundle("zh-TW"));
     await appI18next.changeLanguage("zh-TW");
     expect(getMutationErrorMeta(meta).errorMessage).toBe("建立對話失敗。");
     expect(message()).toBe("傳送訊息失敗。環境仍在啟動中。");

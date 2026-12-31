@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3496,
+  "total": 3418,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -473,15 +473,8 @@
       "[jsx-text] Reply to the agent…",
       "[jsx-text] opus"
     ],
-    "apps/app/src/components/promptbox/banner/CollapsibleActiveStackCard.tsx": [
-      "[jsx-attr:collapseLabel] Collapse {}"
-    ],
-    "apps/app/src/components/promptbox/banner/CollapsibleStackCard.tsx": [
-      "[jsx-attr:controlsAriaLabel] {} controls"
-    ],
     "apps/app/src/components/promptbox/banner/LazyQueuedMessagesList.tsx": [
       "[jsx-attr:aria-label] Loading queued messages",
-      "[jsx-attr:ariaLabel] Queued messages",
       "[jsx-text] Queue"
     ],
     "apps/app/src/components/promptbox/banner/MobileAppUpdateBanner.tsx": [
@@ -494,14 +487,7 @@
       "[jsx-text] Install",
       "[jsx-text] Installing…",
       "[jsx-text] Update",
-      "[jsx-text] Updating…",
-      "[return:providerCliBlockedReason] Install",
-      "[return:providerCliBlockedReason] Update",
-      "[return:providerCliBlockedReason] {} {} before starting a thread.",
-      "[return:versionRequirementCopy] A newer version is required.",
-      "[return:versionRequirementCopy] Installed {}; a newer version is required.",
-      "[return:versionRequirementCopy] Installed {}; version {} or newer is required.",
-      "[return:versionRequirementCopy] Version {} or newer is required."
+      "[jsx-text] Updating…"
     ],
     "apps/app/src/components/promptbox/banner/QueuedMessageSendTimeDialog.tsx": [
       "[jsx-text] Cancel",
@@ -510,7 +496,6 @@
       "[jsx-text] Remove send time",
       "[jsx-text] Save",
       "[jsx-text] Saving…",
-      "[prop:fallbackMessage] Failed to change when the queued message sends",
       "[toast] Send time removed",
       "[toast] Sending {}"
     ],
@@ -524,7 +509,6 @@
       "[jsx-attr:aria-label] Reorder queued message {}",
       "[jsx-attr:aria-label] Toggle queued messages",
       "[jsx-attr:aria-label] {} attachments",
-      "[jsx-attr:ariaLabel] Queued messages",
       "[jsx-attr:cancelLabel] Stop editing queued message",
       "[jsx-attr:label] Collapse queued messages",
       "[jsx-attr:label] Editing queued message {}",
@@ -542,38 +526,24 @@
       "[label] Send queued message {} now",
       "[label] Sending…",
       "[label] Steer queued message {} when ready",
-      "[label] Steer when ready",
-      "[return:queuedMessageSenderLabel] Agent"
+      "[label] Steer when ready"
     ],
     "apps/app/src/components/promptbox/banner/ThreadBackgroundCommandsCard.tsx": [
-      "[jsx-attr:aria-label] Output of {}",
       "[jsx-attr:aria-label] Stop {}: {}",
       "[jsx-attr:aria-label] What {} is doing",
-      "[jsx-attr:collapseLabel] Collapse {}",
       "[jsx-attr:title] Model: {}",
       "[jsx-attr:title] Model: {}",
       "[jsx-text] Nothing printed yet",
       "[jsx-text] Said",
       "[jsx-text] Stop",
-      "[jsx-text] Waiting for",
-      "[prop:groupLabel] Background agents",
-      "[prop:groupLabel] Background commands",
-      "[prop:groupLabel] Background scripts",
-      "[return:backgroundActivityAriaLabel] {}: {} · Model {}",
-      "[return:backgroundActivityGroupLabel] Background activity",
-      "[return:compactBackgroundActivityLabel] Running {} background activities",
-      "[return:compactBackgroundActivityLabel] Running {} {}{}"
+      "[jsx-text] Waiting for"
     ],
     "apps/app/src/components/promptbox/banner/ThreadMachineStatus.tsx": [
-      "[jsx-attr:ariaLabel] Machine status",
-      "[jsx-attr:collapseLabel] Collapse machine status",
       "[jsx-text] Resume",
-      "[jsx-text] Retry",
-      "[prop:fallbackMessage] Could not resume the machine."
+      "[jsx-text] Retry"
     ],
     "apps/app/src/components/promptbox/banner/ThreadModelFallbackCard.tsx": [
       "[jsx-attr:aria-label] Dismiss model fallback",
-      "[jsx-attr:ariaLabel] Model fallback",
       "[jsx-text] Model fallback",
       "[jsx-text] Switched from",
       "[jsx-text] to"
@@ -587,10 +557,6 @@
       "[jsx-attr:aria-label] Working",
       "[jsx-attr:aria-label] {} active {}",
       "[jsx-attr:aria-label] {} active {}, needs input: {}: {}",
-      "[jsx-attr:ariaLabel] Child threads",
-      "[jsx-attr:ariaLabel] Thread context before sending",
-      "[jsx-attr:ariaLabel] Thread history",
-      "[jsx-attr:collapseLabel] Collapse {}",
       "[jsx-attr:label] Collapse {} {}",
       "[jsx-attr:label] Restore environment",
       "[jsx-attr:label] Unarchive",
@@ -601,23 +567,16 @@
     "apps/app/src/components/promptbox/banner/ThreadPromptModeCard.tsx": [
       "[jsx-attr:label] Plan",
       "[jsx-attr:title] Plan",
-      "[jsx-text] No prompt text.",
-      "[prop:failureMessage] Failed to exit Plan mode."
+      "[jsx-text] No prompt text."
     ],
     "apps/app/src/components/promptbox/banner/ThreadTodoCard.tsx": [
-      "[jsx-attr:aria-label] To-do list: {}",
-      "[jsx-attr:ariaLabel] To-do list",
-      "[jsx-attr:collapseLabel] Collapse to-do list"
+      "[jsx-attr:aria-label] To-do list: {}"
     ],
     "apps/app/src/components/promptbox/banner/ThreadWorkflowCard.tsx": [
-      "[jsx-attr:aria-label] Workflow: {}",
-      "[jsx-attr:ariaLabel] Workflow",
-      "[jsx-attr:collapseLabel] Collapse workflow {}",
-      "[return:agentProgressLabel] {}/{} agents"
+      "[jsx-attr:aria-label] Workflow: {}"
     ],
     "apps/app/src/components/promptbox/banner/ThreadWorkflowStack.tsx": [
       "[jsx-attr:aria-label] {} workflows running. Show all",
-      "[jsx-attr:ariaLabel] Workflows",
       "[jsx-attr:label] Collapse {} workflows"
     ],
     "apps/app/src/components/promptbox/CompactBeforeSendChip.tsx": [
@@ -632,14 +591,7 @@
       "[jsx-text] The prompt cache expired. The next send compacts {} tokens first. Click to keep full history",
       "[jsx-text] This thread sat idle past its prompt cache, so your next message re-processes all {} tokens, which is slower and costs more."
     ],
-    "apps/app/src/components/promptbox/composer-host-state.ts": [
-      "[return:blockedReason] Finish voice input first.",
-      "[return:blockedReason] This composer can't submit right now.",
-      "[return:blockedReason] Type a message first.",
-      "[return:blockedReason] Uploading attachments..."
-    ],
     "apps/app/src/components/promptbox/ComposerBox.tsx": [
-      "[prop:label] Reload",
       "[toast-description] The {} plugin's composer stopped working.",
       "[toast-description] The {} plugin's composer stopped working; showing {} until you reload it.",
       "[toast] Composer",
@@ -657,12 +609,9 @@
       "[jsx-text] Download",
       "[jsx-text] Retry",
       "[jsx-text] Retrying…",
-      "[jsx-text] Voice input failed",
-      "[var:errorMessage] Transcription did not finish"
+      "[jsx-text] Voice input failed"
     ],
     "apps/app/src/components/promptbox/MicrophonePreferences.tsx": [
-      "[call:setError] Allow mic access in your settings.",
-      "[call:setError] Can't open this mic. Choose another.",
       "[jsx-attr:aria-label] Live microphone preview",
       "[jsx-attr:aria-label] Microphone",
       "[jsx-text] Connecting to microphone…",
@@ -689,22 +638,14 @@
       "[jsx-attr:title] {} needs configuration",
       "[jsx-text] Configure",
       "[jsx-text] Set up machine access",
-      "[jsx-text] Sign in",
-      "[prop:fallbackMessage] Attachment upload failed",
-      "[prop:fallbackMessage] Attachments could not be moved to the selected project",
-      "[prop:fallbackMessage] Thread creation context preparation failed",
-      "[var:environmentSetupRequiredReason] {} needs setting up.",
-      "[var:setupMessage] Select an environment.",
-      "[var:submitDisabledReason] Enter a prompt or attach a file."
+      "[jsx-text] Sign in"
     ],
     "apps/app/src/components/promptbox/ThreadEnvironmentSummary.tsx": [
       "[jsx-attr:aria-label] New thread in this environment",
       "[jsx-attr:aria-label] Thread details: {}",
       "[jsx-attr:label] Environment",
       "[jsx-attr:label] Project",
-      "[jsx-text] New thread in this environment",
-      "[prop:errorMessage] Failed to copy value",
-      "[prop:successMessage] Value copied"
+      "[jsx-text] New thread in this environment"
     ],
     "apps/app/src/components/promptbox/VoiceInputTextarea.tsx": [
       "[jsx-attr:aria-label] Cancel recording",
@@ -726,13 +667,6 @@
       "[jsx-text] Recording",
       "[jsx-text] Send",
       "[jsx-text] Transcribing"
-    ],
-    "apps/app/src/components/provider-cli/provider-cli-install-store.ts": [
-      "[prop:label] View log",
-      "[return:exitDescription] Command exited after signal {}",
-      "[return:exitDescription] Command exited with code {}",
-      "[return:exitDescription] unknown",
-      "[var:failureMessage] Command finished without reporting success."
     ],
     "apps/app/src/components/secondary-panel/BrowserAddressInput.tsx": [
       "[jsx-attr:placeholder] Enter a URL"
@@ -1364,13 +1298,6 @@
     "apps/app/src/core-contributions/thread-info.tsx": [
       "[prop:tooltip] Thread info"
     ],
-    "apps/app/src/hooks/useAudioInputDevices.ts": [
-      "[return:audioInputDeviceLabel] Microphone {}",
-      "[return:resolveAudioInputDeviceErrorMessage] Microphone devices unavailable",
-      "[return:resolveAudioInputDeviceErrorMessage] Microphone devices unavailable",
-      "[return:resolveAudioInputDeviceErrorMessage] Microphone permission denied",
-      "[return:resolveAudioInputDeviceErrorMessage] No microphones found"
-    ],
     "apps/app/src/hooks/useLocalFileLinkOpener.ts": [
       "[toast] Failed to open file locally"
     ],
@@ -1395,27 +1322,10 @@
       "[toast] Plugin update failed"
     ],
     "apps/app/src/hooks/useVoiceInput.ts": [
-      "[call:setCaptureError] Microphone disconnected during recording. Choose another microphone.",
-      "[call:setCaptureError] Microphone disconnected. Switching to an available microphone…",
-      "[call:setCaptureError] Microphone is not providing audio. Check your microphone or choose another.",
-      "[call:showError] No audio was captured",
-      "[call:showError] Recording too short (minimum 1 second)",
-      "[call:showError] Voice recording failed",
-      "[return:resolveRecordingErrorMessage] Failed to start voice recording",
-      "[return:resolveRecordingErrorMessage] Microphone is unavailable or already in use",
-      "[return:resolveRecordingErrorMessage] Microphone permission denied",
-      "[return:resolveRecordingErrorMessage] No microphone was found",
-      "[return:resolveRecordingErrorMessage] Selected microphone was not found",
-      "[return:resolveRecordingErrorMessage] Voice capture was aborted",
-      "[return:resolveRecordingErrorMessage] Voice input failed",
       "[toast-description] It's saved in its composer so you can retry.",
       "[toast] Couldn't transcribe your recording",
       "[toast] Voice input failed",
       "[toast] Voice input failed"
-    ],
-    "apps/app/src/hooks/voice-input-support.ts": [
-      "[return:voiceUnsupportedMessage] Voice input is not supported in this browser",
-      "[return:voiceUnsupportedMessage] Voice input needs an HTTPS connection to this server"
     ],
     "apps/app/src/lib/application-url.ts": [
       "[toast-description] Check that the destination app is installed.",

@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useId } from "react";
 import { isSettledWorkflowAgentState } from "@bb/domain";
 import type { TimelineWorkflowWorkRow } from "@bb/server-contract";
@@ -26,7 +27,10 @@ function agentProgressLabel(workflow: TimelineWorkflowWorkRow): string | null {
   const settled = agents.filter((agent) =>
     isSettledWorkflowAgentState(agent.state),
   ).length;
-  return `${settled}/${agents.length} agents`;
+  return composerActionsI18n.t("progress", {
+    done: settled,
+    total: agents.length,
+  });
 }
 
 interface ThreadWorkflowCardProps {
@@ -81,6 +85,8 @@ export function ThreadWorkflowCard({
   isExpanded,
   onToggle,
 }: ThreadWorkflowCardProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const bodyId = useId();
   const toggleId = useId();
   const { triggerRef, collapseRef, onTriggerClick, onCollapseClick } =
@@ -91,7 +97,7 @@ export function ThreadWorkflowCard({
   const name = workflow.workflowName ?? workflow.description;
   return (
     <PromptStackCard
-      ariaLabel="Workflow"
+      ariaLabel={translateComposerActions("workflow")}
       className="overflow-hidden"
       style={{ minHeight: PROMPT_STACK_CARD_ROW_HEIGHT }}
     >
@@ -116,7 +122,7 @@ export function ThreadWorkflowCard({
         labelledBy={toggleId}
         isExpanded={isExpanded}
         collapsedBorder="none"
-        collapseLabel={`Collapse workflow ${name}`}
+        collapseLabel={translateComposerActions("collapseWorkflow", { name })}
         collapseRef={collapseRef}
         onCollapse={onCollapseClick}
       >

@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useThreads } from "@/hooks/queries/thread-queries";
 import { createCoreComposerActions } from "@/lib/plugin-composer-handle";
 import {
@@ -446,7 +447,9 @@ export function resolveNewThreadBlocker({
   const setupMessage =
     environmentSetupRequiredReason ||
     environmentProviderInputsBlocker ||
-    (submissionEnvironmentUnavailable ? "Select an environment." : null);
+    (submissionEnvironmentUnavailable
+      ? composerActionsI18n.t("environment")
+      : null);
   if (setupMessage) return { message: setupMessage, reason: "project_setup" };
   if (promptInputEmpty) return pending("Enter a prompt or attach a file.");
   return null;
@@ -674,7 +677,7 @@ async function uploadNewThreadAttachments({
           setAttachmentError(
             getMutationErrorMessage({
               error,
-              fallbackMessage: "Attachment upload failed",
+              fallbackMessage: composerActionsI18n.t("upload"),
             }),
           );
         }
@@ -726,8 +729,7 @@ async function moveDraftToProject({
         setAttachmentError(
           getMutationErrorMessage({
             error,
-            fallbackMessage:
-              "Attachments could not be moved to the selected project",
+            fallbackMessage: composerActionsI18n.t("move"),
           }),
         );
         return "refused";
@@ -774,7 +776,7 @@ async function submitNewThreadRequest({
       setAttachmentError(
         getMutationErrorMessage({
           error,
-          fallbackMessage: "Thread creation context preparation failed",
+          fallbackMessage: composerActionsI18n.t("prepare"),
         }),
       );
       throw error;
@@ -810,6 +812,8 @@ export function NewThreadComposer({
   focusRequest,
   children,
 }: NewThreadComposerProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const navigate = useNavigate();
   const navigateRoute = useImmediateRouteNavigate();
   const [localPromptBoxFocusRequest, setLocalPromptBoxFocusRequest] = useState<
@@ -1526,7 +1530,9 @@ export function NewThreadComposer({
     setupRequiredProvider === null
       ? null
       : (configurationPlugin?.statusDetail ??
-        `${setupRequiredProvider.displayName} needs setting up.`);
+        translateComposerActions("setup", {
+          name: setupRequiredProvider.displayName,
+        }));
   const serverAccess = systemConfigQuery.data?.serverAccess;
   const machineServerAccessReason =
     selectedEnvironmentProvider?.machineProviderId == null
@@ -1987,7 +1993,7 @@ export function NewThreadComposer({
   const submissionBlockerReason = submissionBlocker?.reason ?? null;
   const submitDisabledReason =
     submissionReadinessReason ??
-    (promptInputEmpty ? "Enter a prompt or attach a file." : null);
+    (promptInputEmpty ? translateComposerActions("enter") : null);
   const submitDraft = useCallback(
     async (
       blockedReason: string | null,

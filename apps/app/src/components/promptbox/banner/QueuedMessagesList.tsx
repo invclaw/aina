@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import {
   memo,
   useCallback,
@@ -499,7 +500,7 @@ function queuedMessageSenderLabel(
   return (
     senderThreadMetadataById.get(queuedMessage.senderThreadId ?? "")?.title ??
     queuedMessage.senderThreadId ??
-    "Agent"
+    composerActionsI18n.t("agent")
   );
 }
 
@@ -1299,6 +1300,8 @@ export function QueuedMessagesList({
   onExpandedChange,
   threadStatus,
 }: QueuedMessagesListProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const senderThreadMetadataById = useSenderThreadMetadataById();
   const processingLabel =
     processingAction === "edit"
@@ -1737,7 +1740,7 @@ export function QueuedMessagesList({
   return (
     <PromptStackCard
       rootRef={surfaceRef}
-      ariaLabel="Queued messages"
+      ariaLabel={translateComposerActions("queue")}
       style={{ height: surfaceHeight }}
       className={cn(
         "relative z-10 flex min-h-0 flex-col overflow-hidden bg-surface-raised-solid shadow-lift",

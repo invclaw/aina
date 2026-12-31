@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import type { ThreadTimelineActivePromptMode } from "@bb/domain";
 import { CollapsibleStackCard } from "@/components/promptbox/banner/CollapsibleStackCard";
 
@@ -10,6 +11,8 @@ export function ThreadPromptModeCard({
   activePromptMode,
   onExitPlanMode,
 }: ThreadPromptModeCardProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   if (activePromptMode?.mode !== "plan") {
     return null;
   }
@@ -26,7 +29,7 @@ export function ThreadPromptModeCard({
         ? {
             dismiss: {
               label: "Exit plan mode",
-              failureMessage: "Failed to exit Plan mode.",
+              failureMessage: translateComposerActions("plan"),
               onDismiss: onExitPlanMode,
             },
           }

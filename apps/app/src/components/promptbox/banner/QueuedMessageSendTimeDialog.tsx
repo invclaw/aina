@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useEffect, useState, type FormEvent } from "react";
 import type { ThreadQueuedMessage } from "@bb/domain";
 import { Button } from "@bb/shared-ui/button";
@@ -103,7 +104,7 @@ async function saveQueuedMessageSendTime({
     setError(
       getMutationErrorMessage({
         error: saveError,
-        fallbackMessage: "Failed to change when the queued message sends",
+        fallbackMessage: composerActionsI18n.t("schedule"),
         lifecycleOperation: "update_queued_message",
       }),
     );

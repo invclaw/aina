@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useCallback, useEffect, useState } from "react";
 
 export interface AudioInputDeviceOption {
@@ -26,18 +27,18 @@ function resolveAudioInputDeviceErrorMessage(error: unknown): string {
     switch (error.name) {
       case "NotAllowedError":
       case "SecurityError":
-        return "Microphone permission denied";
+        return composerActionsI18n.t("denied");
       case "NotFoundError":
       case "DevicesNotFoundError":
-        return "No microphones found";
+        return composerActionsI18n.t("missing");
       default:
-        return "Microphone devices unavailable";
+        return composerActionsI18n.t("devices");
     }
   }
   if (error instanceof Error && error.message.trim().length > 0) {
     return error.message.trim();
   }
-  return "Microphone devices unavailable";
+  return composerActionsI18n.t("devices");
 }
 
 function audioInputDeviceLabel(
@@ -45,7 +46,9 @@ function audioInputDeviceLabel(
   index: number,
 ): string {
   const label = device.label.trim();
-  return label.length > 0 ? label : `Microphone ${index + 1}`;
+  return label.length > 0
+    ? label
+    : composerActionsI18n.t("microphone", { index: index + 1 });
 }
 
 export function audioInputDeviceOptions(
@@ -79,8 +82,8 @@ function stopMediaStream(stream: MediaStream | null): void {
 }
 
 interface AudioInputDeviceStateSetters {
-  setDevices: (devices: AudioInputDeviceOption[]) => void;
-  setErrorMessage: (errorMessage: string | null) => void;
+  setDevices: (devices: MediaDeviceInfo[]) => void;
+  setErrorMessage: (errorMessage: { error: unknown } | null) => void;
   setHasDeviceAccess: (hasDeviceAccess: boolean) => void;
   setIsLoading: (isLoading: boolean) => void;
   setIsSupported: (isSupported: boolean) => void;
@@ -119,10 +122,10 @@ async function refreshAudioInputDevices(
     ) {
       setHasDeviceAccess(true);
     }
-    setDevices(audioInputDeviceOptions(availableDevices));
+    setDevices(availableDevices);
     setErrorMessage(null);
   } catch (error) {
-    setErrorMessage(resolveAudioInputDeviceErrorMessage(error));
+    setErrorMessage({ error });
   } finally {
     stopMediaStream(permissionStream);
     setIsLoading(false);
@@ -130,8 +133,11 @@ async function refreshAudioInputDevices(
 }
 
 export function useAudioInputDevices() {
-  const [devices, setDevices] = useState<AudioInputDeviceOption[]>([]);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  composerActionsI18n.useTranslate();
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [errorMessage, setErrorMessage] = useState<{ error: unknown } | null>(
+    null,
+  );
   const [hasDeviceAccess, setHasDeviceAccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isSupported, setIsSupported] = useState(
@@ -175,9 +181,12 @@ export function useAudioInputDevices() {
   }, [refresh]);
 
   return {
-    devices,
+    devices: audioInputDeviceOptions(devices),
     hasDeviceAccess,
-    errorMessage,
+    errorMessage:
+      errorMessage === null
+        ? null
+        : resolveAudioInputDeviceErrorMessage(errorMessage.error),
     isLoading,
     isSupported,
     refresh,

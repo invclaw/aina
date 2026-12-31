@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 export type VoiceUnsupportedReason = "insecure-origin" | "unsupported-browser";
 
 export interface VoiceSupportEnvironment {
@@ -29,8 +30,8 @@ export function voiceUnsupportedMessage(
   reason: VoiceUnsupportedReason | null,
 ): string {
   return reason === "insecure-origin"
-    ? "Voice input needs an HTTPS connection to this server"
-    : "Voice input is not supported in this browser";
+    ? composerActionsI18n.t("https")
+    : composerActionsI18n.t("unsupported");
 }
 
 export function readVoiceSupportEnvironment(): VoiceSupportEnvironment {

@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import {
   createContext,
   useCallback,
@@ -735,6 +736,8 @@ export function ComposerRendererHostProvider({
 }
 
 export function ComposerBox(props: ComposerBoxProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const replacement = useComposerReplacement();
   const bootSettled = usePluginFrontendsSettled();
   const loadFailed = usePluginFrontendLoadFailed();
@@ -754,11 +757,14 @@ export function ComposerBox(props: ComposerBoxProps) {
           fallback === null
             ? `The ${crashedPluginId} plugin's composer stopped working.`
             : `The ${crashedPluginId} plugin's composer stopped working; showing ${fallback.title} until you reload it.`,
-        action: { label: "Reload", onClick: handleReload },
+        action: {
+          label: translateComposerActions("reload"),
+          onClick: handleReload,
+        },
         duration: Number.POSITIVE_INFINITY,
       });
     },
-    [fallback, handleReload, registration?.title],
+    [translateComposerActions, fallback, handleReload, registration?.title],
   );
 
   if (registration === null) {

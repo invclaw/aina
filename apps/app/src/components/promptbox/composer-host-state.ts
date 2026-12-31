@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import type {
   ExperimentalComposerAttachments,
   ExperimentalComposerSubmission,
@@ -34,13 +35,13 @@ function blockedReason({
     submission.disabled === true ||
     (submission.enter.requiresInput && !hasInput);
   if (!blocked) return null;
-  if (isAttaching) return "Uploading attachments...";
+  if (isAttaching) return composerActionsI18n.t("uploading");
   if (submission.disabledReason !== undefined) return submission.disabledReason;
-  if (voiceActive) return "Finish voice input first.";
+  if (voiceActive) return composerActionsI18n.t("voice");
   if (isSubmitting) return "Submitting...";
   return hasInput
-    ? "This composer can't submit right now."
-    : "Type a message first.";
+    ? composerActionsI18n.t("blocked")
+    : composerActionsI18n.t("empty");
 }
 
 export function composerHostState(

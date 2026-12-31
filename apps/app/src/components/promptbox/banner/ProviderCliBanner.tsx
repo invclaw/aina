@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { Button } from "@bb/shared-ui/button";
 import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { ProviderRequirementBanner } from "./ProviderRequirementBanner";
@@ -17,15 +18,18 @@ function versionRequirementCopy(
   minimumSupportedVersion: string | null,
 ): string {
   if (currentVersion !== null && minimumSupportedVersion !== null) {
-    return `Installed ${currentVersion}; version ${minimumSupportedVersion} or newer is required.`;
+    return composerActionsI18n.t("minimum", {
+      current: currentVersion,
+      min: minimumSupportedVersion,
+    });
   }
   if (currentVersion !== null) {
-    return `Installed ${currentVersion}; a newer version is required.`;
+    return composerActionsI18n.t("newer", { current: currentVersion });
   }
   if (minimumSupportedVersion !== null) {
-    return `Version ${minimumSupportedVersion} or newer is required.`;
+    return composerActionsI18n.t("requires", { min: minimumSupportedVersion });
   }
-  return "A newer version is required.";
+  return composerActionsI18n.t("update");
 }
 
 export function providerCliBlockedReason({
@@ -35,7 +39,9 @@ export function providerCliBlockedReason({
   displayName: string;
   installed: boolean;
 }): string {
-  return `${installed ? "Update" : "Install"} ${displayName} before starting a thread.`;
+  return composerActionsI18n.t(installed ? "updateCli" : "installCli", {
+    name: displayName,
+  });
 }
 
 export function ProviderCliBanner({
@@ -47,6 +53,7 @@ export function ProviderCliBanner({
   actionRunning,
   onAction,
 }: ProviderCliBannerProps) {
+  composerActionsI18n.useTranslate();
   const blockedReason = providerCliBlockedReason({ displayName, installed });
   return (
     <ProviderRequirementBanner
