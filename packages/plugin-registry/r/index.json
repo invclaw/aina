@@ -142,11 +142,19 @@
       "type": "registry:ui"
     },
     {
+      "name": "dropdown-menu-locales",
+      "type": "registry:ui"
+    },
+    {
       "name": "empty-state",
       "type": "registry:ui"
     },
     {
       "name": "expandable-text",
+      "type": "registry:ui"
+    },
+    {
+      "name": "expandable-text-locales",
       "type": "registry:ui"
     },
     {
@@ -175,6 +183,10 @@
     },
     {
       "name": "info-list-row",
+      "type": "registry:ui"
+    },
+    {
+      "name": "info-list-row-locales",
       "type": "registry:ui"
     },
     {
@@ -219,6 +231,10 @@
     },
     {
       "name": "mcp-elicitation-form",
+      "type": "registry:ui"
+    },
+    {
+      "name": "mcp-elicitation-form-locales",
       "type": "registry:ui"
     },
     {
@@ -283,6 +299,10 @@
     },
     {
       "name": "popover",
+      "type": "registry:ui"
+    },
+    {
+      "name": "popover-locales",
       "type": "registry:ui"
     },
     {
@@ -411,6 +431,10 @@
     },
     {
       "name": "select",
+      "type": "registry:ui"
+    },
+    {
+      "name": "select-locales",
       "type": "registry:ui"
     },
     {
@@ -595,6 +619,10 @@
     },
     {
       "name": "workflow-progress",
+      "type": "registry:ui"
+    },
+    {
+      "name": "workflow-progress-locales",
       "type": "registry:ui"
     }
   ]

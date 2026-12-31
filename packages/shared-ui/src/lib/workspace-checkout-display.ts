@@ -1,4 +1,22 @@
+import { createSharedTranslator, getDocumentLocale } from "./document-locale";
+import { localeCatalogs } from "./workspace-checkout-display-locales.js";
 import type { GitCheckoutRef } from "@bb/domain";
+const controlI18n = createSharedTranslator(
+  "shared-ui-workspace-checkout-display",
+  {
+    en: {
+      checkout: "Checkout",
+      shaCopied: "Commit SHA copied",
+      shaCopy: "Copy commit SHA",
+      shaError: "Failed to copy commit SHA",
+      branch: "Branch",
+      branchCopied: "Branch name copied",
+      branchCopy: "Copy branch name",
+      branchError: "Failed to copy branch name",
+    },
+    ...localeCatalogs,
+  },
+);
 
 const SHORT_SHA_LENGTH = 7;
 
@@ -8,7 +26,7 @@ export interface WorkspaceCheckoutDisplay {
   copySuccessMessage: string | null;
   copyValue: string | null;
   label: string;
-  rowLabel: "Branch" | "Checkout";
+  rowLabel: string;
   title: string;
 }
 
@@ -23,15 +41,16 @@ function shortSha(sha: string): string {
 export function formatWorkspaceCheckoutDisplay({
   checkout,
 }: FormatWorkspaceCheckoutDisplayArgs): WorkspaceCheckoutDisplay {
+  const locale = getDocumentLocale();
   switch (checkout.kind) {
     case "branch":
       return {
-        copyErrorMessage: "Failed to copy branch name",
-        copyLabel: "Copy branch name",
-        copySuccessMessage: "Branch name copied",
+        copyErrorMessage: controlI18n.translate(locale, "branchError"),
+        copyLabel: controlI18n.translate(locale, "branchCopy"),
+        copySuccessMessage: controlI18n.translate(locale, "branchCopied"),
         copyValue: checkout.branchName,
         label: checkout.branchName,
-        rowLabel: "Branch",
+        rowLabel: controlI18n.translate(locale, "branch"),
         title: `Copy branch name: ${checkout.branchName}`,
       };
     case "detached":
@@ -42,17 +61,17 @@ export function formatWorkspaceCheckoutDisplay({
           copySuccessMessage: null,
           copyValue: null,
           label: "detached HEAD",
-          rowLabel: "Checkout",
+          rowLabel: controlI18n.translate(locale, "checkout"),
           title: "Detached HEAD",
         };
       }
       return {
-        copyErrorMessage: "Failed to copy commit SHA",
-        copyLabel: "Copy commit SHA",
-        copySuccessMessage: "Commit SHA copied",
+        copyErrorMessage: controlI18n.translate(locale, "shaError"),
+        copyLabel: controlI18n.translate(locale, "shaCopy"),
+        copySuccessMessage: controlI18n.translate(locale, "shaCopied"),
         copyValue: checkout.headSha,
         label: `detached ${shortSha(checkout.headSha)}`,
-        rowLabel: "Checkout",
+        rowLabel: controlI18n.translate(locale, "checkout"),
         title: `Detached HEAD: ${checkout.headSha}`,
       };
     case "unborn":
@@ -65,7 +84,7 @@ export function formatWorkspaceCheckoutDisplay({
           checkout.branchName !== null
             ? `${checkout.branchName} (empty)`
             : "empty repo",
-        rowLabel: "Checkout",
+        rowLabel: controlI18n.translate(locale, "checkout"),
         title:
           checkout.branchName !== null
             ? `Empty branch: ${checkout.branchName}`
@@ -78,7 +97,7 @@ export function formatWorkspaceCheckoutDisplay({
         copySuccessMessage: null,
         copyValue: null,
         label: "unknown checkout",
-        rowLabel: "Checkout",
+        rowLabel: controlI18n.translate(locale, "checkout"),
         title: `Unknown checkout: ${checkout.reason}`,
       };
   }

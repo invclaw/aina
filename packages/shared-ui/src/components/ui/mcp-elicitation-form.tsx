@@ -1,3 +1,5 @@
+import { createSharedTranslator } from "../../lib/document-locale";
+import { localeCatalogs } from "./mcp-elicitation-form-locales.js";
 import { useMemo, useState } from "react";
 import {
   UrlLink,
@@ -15,6 +17,12 @@ import {
   McpElicitationField,
   type McpFormDraftValue,
 } from "./mcp-elicitation-field";
+const controlI18n = createSharedTranslator("shared-ui-mcp-elicitation-form", {
+  en: {
+    server: "MCP server",
+  },
+  ...localeCatalogs,
+});
 
 type McpElicitationSubmissionState =
   | { status: "ready" }
@@ -158,6 +166,8 @@ export function McpElicitationForm({
   submit,
   cancel,
 }: PluginPendingInteractionProps) {
+  const { t: uiText } = controlI18n.useTranslate();
+
   const navigate = useBbNavigate();
   const elicitation = useMemo(
     () => parseMcpElicitation(interaction.payload),
@@ -236,7 +246,7 @@ export function McpElicitationForm({
         <>
           <McpServerHeading
             serverName={elicitation.serverName}
-            detail="MCP server"
+            detail={uiText("server")}
           />
           {elicitation.message !== interaction.title ? (
             <p className="whitespace-pre-wrap break-words text-sm text-foreground">

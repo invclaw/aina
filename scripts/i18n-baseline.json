@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3332,
+  "total": 3311,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -1472,17 +1472,12 @@
       "[default:label] Copy to clipboard"
     ],
     "packages/shared-ui/src/components/ui/dialog.tsx": ["[jsx-text] Close"],
-    "packages/shared-ui/src/components/ui/dropdown-menu.tsx": [
-      "[jsx-attr:srLabel] Menu"
-    ],
     "packages/shared-ui/src/components/ui/expandable-text.tsx": [
-      "[default:expandLabel] Show more",
       "[jsx-text] Show less"
     ],
     "packages/shared-ui/src/components/ui/info-list-row.tsx": [
       "[date-locale] toLocaleDateString: default",
-      "[jsx-attr:aria-label] More actions",
-      "[jsx-attr:menuTitle] Actions"
+      "[jsx-attr:aria-label] More actions"
     ],
     "packages/shared-ui/src/components/ui/mcp-elicitation-field.tsx": [
       "[jsx-attr:aria-label] Clear {}",
@@ -1493,7 +1488,6 @@
     ],
     "packages/shared-ui/src/components/ui/mcp-elicitation-form.tsx": [
       "[jsx-attr:aria-label] Form fields",
-      "[jsx-attr:detail] MCP server",
       "[jsx-text] Accept",
       "[jsx-text] Decline",
       "[jsx-text] Open link again",
@@ -1519,9 +1513,6 @@
       "[default:searchPlaceholder] Search plugins",
       "[jsx-attr:aria-label] plugin",
       "[jsx-attr:aria-label] plugins"
-    ],
-    "packages/shared-ui/src/components/ui/popover.tsx": [
-      "[jsx-attr:srLabel] Options"
     ],
     "packages/shared-ui/src/components/ui/question-form.tsx": [
       "[jsx-attr:placeholder] Type your own answer…",
@@ -1552,34 +1543,12 @@
       "[jsx-text] {}–{} of {}"
     ],
     "packages/shared-ui/src/components/ui/sdk-clipboard-copy.ts": [
-      "[default:errorMessage] Failed to copy",
-      "[default:successMessage] Copied",
       "[toast] Failed to copy"
     ],
-    "packages/shared-ui/src/components/ui/select.tsx": [
-      "[return:readTriggerLabel] Options",
-      "[return:readTriggerLabel] Options"
-    ],
     "packages/shared-ui/src/components/ui/sheet.tsx": ["[jsx-text] Close"],
-    "packages/shared-ui/src/components/ui/workflow-progress.tsx": [
-      "[return:phaseProgressLabel] not started"
-    ],
     "packages/shared-ui/src/lib/schedule-time.ts": [
       "[hardcoded locale branch] locale === en",
       "[hardcoded locale branch] locale === en"
-    ],
-    "packages/shared-ui/src/lib/workspace-checkout-display.ts": [
-      "[prop:copyErrorMessage] Failed to copy branch name",
-      "[prop:copyErrorMessage] Failed to copy commit SHA",
-      "[prop:copyLabel] Copy branch name",
-      "[prop:copyLabel] Copy commit SHA",
-      "[prop:copySuccessMessage] Branch name copied",
-      "[prop:copySuccessMessage] Commit SHA copied",
-      "[prop:rowLabel] Branch",
-      "[prop:rowLabel] Checkout",
-      "[prop:rowLabel] Checkout",
-      "[prop:rowLabel] Checkout",
-      "[prop:rowLabel] Checkout"
     ],
     "packages/thread-view/src/build-thread-timeline.ts": [
       "[label] Provisioned thread",

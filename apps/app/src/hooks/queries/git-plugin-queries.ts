@@ -1,3 +1,4 @@
+import { useDocumentLocale } from "@bb/shared-ui/lib/document-locale";
 import { GIT_PLUGIN_ID } from "@bb/domain";
 import {
   formatWorkspaceCheckoutDisplay,
@@ -32,6 +33,7 @@ const useGitWorkspaceStatus = createGitStatusHook(useGitStatusQuery);
 export function useEnvironmentCheckoutDisplay(
   environmentId: string | null,
 ): WorkspaceCheckoutDisplay | undefined {
+  useDocumentLocale();
   const workspace = useGitWorkspaceStatus(environmentId).workspace;
   return workspace === undefined
     ? undefined

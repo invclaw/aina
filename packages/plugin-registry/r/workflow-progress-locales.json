@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "workflow-progress-locales",
+  "type": "registry:ui",
+  "title": "workflow-progress-locales",
+  "description": "BB ui \"workflow-progress-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/workflow-progress-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": {\n    idle: \"尚未开始\",\n  },\n  \"zh-TW\": {\n    idle: \"尚未開始\",\n  },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/workflow-progress-locales.ts"
+    }
+  ]
+}

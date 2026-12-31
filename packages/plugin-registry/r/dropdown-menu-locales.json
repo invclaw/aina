@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "dropdown-menu-locales",
+  "type": "registry:ui",
+  "title": "dropdown-menu-locales",
+  "description": "BB ui \"dropdown-menu-locales\" — vendored from the BB app's own source (version-matched to this BB release).",
+  "files": [
+    {
+      "path": "registry/components/ui/dropdown-menu-locales.ts",
+      "content": "export const localeCatalogs = {\n  \"zh-CN\": {\n    menu: \"菜单\",\n  },\n  \"zh-TW\": {\n    menu: \"選單\",\n  },\n};\n",
+      "type": "registry:ui",
+      "target": "components/ui/dropdown-menu-locales.ts"
+    }
+  ]
+}
