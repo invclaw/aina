@@ -21,7 +21,7 @@ import {
   type ScheduleOptionId,
 } from "@bb/shared-ui/lib/schedule-time";
 import { appToast } from "@/components/ui/app-toast";
-import { getMutationErrorMessage } from "@/lib/mutation-errors";
+import { useMutationErrorMessage } from "@/lib/mutation-errors";
 import type { QueuedMessageSendTimeRequest } from "@/components/promptbox/banner/LazyQueuedMessagesList";
 
 interface QueuedMessageSendTimeDialogProps {
@@ -71,6 +71,8 @@ function initialSelection(
       };
 }
 
+type SendTimeError = string | { error: unknown } | null;
+
 async function saveQueuedMessageSendTime({
   sendAt,
   queuedMessage,
@@ -84,7 +86,7 @@ async function saveQueuedMessageSendTime({
   onBusyChange: (busy: boolean) => void;
   onDone: () => void;
   onChangeSendTime: (request: QueuedMessageSendTimeRequest) => Promise<void>;
-  setError: (error: string | null) => void;
+  setError: (error: SendTimeError) => void;
 }): Promise<void> {
   onBusyChange(true);
   setError(null);
@@ -101,13 +103,7 @@ async function saveQueuedMessageSendTime({
         : `Sending ${formatScheduleTime(sendAt, Date.now())}`,
     );
   } catch (saveError: unknown) {
-    setError(
-      getMutationErrorMessage({
-        error: saveError,
-        fallbackMessage: composerActionsI18n.t("schedule"),
-        lifecycleOperation: "update_queued_message",
-      }),
-    );
+    setError({ error: saveError });
   } finally {
     onBusyChange(false);
   }
@@ -130,7 +126,9 @@ function QueuedMessageSendTimeForm({
   const [selection, setSelection] = useState(() =>
     initialSelection(queuedMessage.sendAt, now),
   );
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SendTimeError>(null);
+  const { t } = composerActionsI18n.useTranslate();
+  const errorMessage = useMutationErrorMessage();
   const preview = resolveScheduleOption(
     selection.optionId,
     selection.custom,
@@ -178,7 +176,15 @@ function QueuedMessageSendTimeForm({
         <ScheduleTimeFields
           custom={selection.custom}
           disabled={busy}
-          error={error}
+          error={
+            error === null || typeof error === "string"
+              ? error
+              : errorMessage({
+                  error: error.error,
+                  fallbackMessage: t("schedule"),
+                  lifecycleOperation: "update_queued_message",
+                })
+          }
           now={now}
           onCustomChange={(custom) => {
             setSelection((current) => ({ ...current, custom }));

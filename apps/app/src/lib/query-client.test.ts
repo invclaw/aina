@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { HttpError } from "./api";
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { createRpcQueryHooks } from "@get-bb/plugin-sdk/internal/rpc-query-host";
 import { MutationObserver, QueryObserver } from "@tanstack/react-query";
@@ -66,6 +67,54 @@ describe("createAppQueryClient", () => {
       setPreferredLocale(original);
     }
   });
+  it("updates both parts of a lifecycle failure while the toast stays open", async () => {
+    const original = getLocalePreference();
+    const client = createAppQueryClient();
+    const { AppToastContent } = await vi.importActual<
+      typeof import("@/components/ui/app-toast")
+    >("@/components/ui/app-toast");
+    const body = {
+      code: "environment_not_ready",
+      message: "Environment unavailable",
+      details: { environmentStatus: "creating", hasPath: false },
+    };
+    const error = new HttpError({
+      body,
+      code: body.code,
+      message: body.message,
+      status: 409,
+    });
+    await settleLazyModules(loadCoreLocaleBundle("zh-CN"));
+    try {
+      setPreferredLocale("en");
+      const mutation = new MutationObserver(client, {
+        meta: { errorKey: "send", lifecycleOperation: "send_message" },
+        mutationFn: () => Promise.reject(error),
+      });
+      await expect(mutation.mutate()).rejects.toBe(error);
+      const [title, options] = toastMocks.error.mock.lastCall ?? [];
+      const view = render(
+        createElement(AppToastContent, {
+          tone: "error",
+          title,
+          description: options.description,
+        }),
+      );
+      expect(view.getByText("Failed to send message")).toBeDefined();
+      expect(view.getByText("Environment is still starting.")).toBeDefined();
+      act(() => {
+        setPreferredLocale("zh-CN");
+      });
+      expect(await view.findByText("发送消息失败")).toBeDefined();
+      expect(view.getByText("环境仍在启动中。")).toBeDefined();
+      view.unmount();
+    } finally {
+      client.clear();
+      toastMocks.error.mockClear();
+      setPreferredLocale(original);
+    }
+  });
+
   it("refetches active failed queries after a mobile history restore", async () => {
     const queryClient = createAppQueryClient({
       defaultOptions: {

@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, useCallback } from "react";
 import { lifecycleI18n } from "./i18n/lifecycle";
 import { mutationErrorsI18n } from "./i18n/mutation-errors";
 import { extractErrorMessage, toRecord } from "@bb/core-ui";
@@ -119,17 +119,23 @@ export function getMutationErrorMeta(
   };
 }
 
-export function getMutationErrorMessage({
-  error,
-  fallbackMessage,
-  lifecycleOperation,
-}: MutationErrorMessageOptions): string {
-  const lifecycleErrorDescription = describeLifecycleError({
-    error,
-    operation: lifecycleOperation,
-  });
+export function getMutationErrorMessage(
+  { error, fallbackMessage, lifecycleOperation }: MutationErrorMessageOptions,
+  translateLifecycle = lifecycleI18n.t,
+  translateMutation = mutationErrorsI18n.t,
+): string {
+  const lifecycleErrorDescription = describeLifecycleError(
+    {
+      error,
+      operation: lifecycleOperation,
+    },
+    translateLifecycle,
+  );
   if (lifecycleErrorDescription) {
-    return formatLifecycleErrorDescription(lifecycleErrorDescription);
+    return formatLifecycleErrorDescription(
+      lifecycleErrorDescription,
+      translateLifecycle,
+    );
   }
 
   const httpError = asHttpError(error);
@@ -138,7 +144,7 @@ export function getMutationErrorMessage({
   }
 
   if (isNetworkTransportError(error)) {
-    return mutationErrorsI18n.t("network");
+    return translateMutation("network");
   }
 
   const extractedMessage = extractErrorMessage(error);
@@ -148,6 +154,16 @@ export function getMutationErrorMessage({
 
   const normalizedMessage = normalizeMessage(extractedMessage);
   return normalizedMessage.length > 0 ? normalizedMessage : fallbackMessage;
+}
+
+export function useMutationErrorMessage() {
+  const { t: translateLifecycle } = lifecycleI18n.useTranslate();
+  const { t: translateMutation } = mutationErrorsI18n.useTranslate();
+  return useCallback(
+    (options: MutationErrorMessageOptions) =>
+      getMutationErrorMessage(options, translateLifecycle, translateMutation),
+    [translateLifecycle, translateMutation],
+  );
 }
 
 export function shouldShowMutationErrorToast(error: unknown): boolean {
@@ -168,8 +184,8 @@ function LifecycleText({
   operation: LifecycleErrorOperation | undefined;
   field: "title" | "body";
 }) {
-  lifecycleI18n.useTranslate();
-  return describeLifecycleError({ error, operation })?.[field];
+  const { t } = lifecycleI18n.useTranslate();
+  return describeLifecycleError({ error, operation }, t)?.[field];
 }
 
 export function showMutationErrorToast({
