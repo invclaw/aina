@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import type { Host } from "@bb/domain";
 import { Button } from "@bb/shared-ui/button";
 import {
@@ -19,8 +20,8 @@ export function serverMachineRemoveDisabledReason(
   serverMoveEnabled: boolean,
 ): string {
   return serverMoveEnabled
-    ? "The server machine can't be removed. Move the server to another machine first."
-    : "The server machine can't be removed.";
+    ? machineActionsI18n.t("moveFirst")
+    : machineActionsI18n.t("cannotRemove");
 }
 
 export function machineRemovalConsequences(host: Host): string {
@@ -71,6 +72,8 @@ export function MachineRemoveDialog({
   onOpenChange: (open: boolean) => void;
   onRemoved?: (host: Host) => void;
 }) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const removeHost = useRemoveHost();
   const force = target !== null && canForceRemoveMachine(target);
 
@@ -111,7 +114,9 @@ export function MachineRemoveDialog({
             <p className="text-sm text-destructive" role="alert">
               {getMutationErrorMessage({
                 error: removeHost.error,
-                fallbackMessage: `Couldn't remove ${target.name}.`,
+                fallbackMessage: translateMachineActions("remove", {
+                  name: target.name,
+                }),
               })}
             </p>
           ) : null}

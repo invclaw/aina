@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { ExpandableText } from "@bb/shared-ui/expandable-text";
 import type { ReactNode } from "react";
 import type { SystemExecutionOptionsModelLoadError } from "@bb/server-contract";
@@ -25,13 +26,13 @@ export function formatModelLoadErrorReason({
 }: Pick<FormatModelLoadErrorTextArgs, "error">): string | null {
   switch (error.code) {
     case "provider_unavailable":
-      return "Provider plugin failed to load";
+      return machineActionsI18n.t("provider");
     case "missing_executable":
-      return "CLI not found";
+      return machineActionsI18n.t("cli");
     case "auth_required":
-      return "Not signed in";
+      return machineActionsI18n.t("signedOut");
     case "timeout":
-      return "Timed out";
+      return machineActionsI18n.t("timeout");
     case "failed":
       return error.detail;
   }
@@ -58,6 +59,8 @@ export function ModelLoadErrorMessage({
   providerLabel,
   installUrl,
 }: ModelLoadErrorMessageProps): ReactNode {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const helpUrl = error.code === "missing_executable" ? installUrl : undefined;
   const handleHelpLinkClick = useUrlAnchorClickHandler(helpUrl);
   const reason = formatModelLoadErrorReason({ error });
@@ -72,7 +75,10 @@ export function ModelLoadErrorMessage({
         {formatModelLoadErrorSummary({ providerLabel })}
       </span>
       {reason === null ? null : (
-        <ExpandableText expandLabel="Show details" className="mt-1 opacity-80">
+        <ExpandableText
+          expandLabel={translateMachineActions("details")}
+          className="mt-1 opacity-80"
+        >
           {helpUrl === undefined ? (
             reason
           ) : (
@@ -89,7 +95,10 @@ export function ModelLoadErrorMessage({
         </ExpandableText>
       )}
       {signInGuidance === null ? null : (
-        <ExpandableText expandLabel="Show details" className="mt-1 opacity-80">
+        <ExpandableText
+          expandLabel={translateMachineActions("details")}
+          className="mt-1 opacity-80"
+        >
           {signInGuidance}
         </ExpandableText>
       )}

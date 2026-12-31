@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { useEffect } from "react";
 import type { Host } from "@bb/domain";
 import { Button } from "@bb/shared-ui/button";
@@ -21,6 +22,8 @@ export function MachineReconnectDialog({
   target: Host | null;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const reconnectHost = useReconnectHost();
   const hostId = target?.id ?? null;
   const { mutate, reset } = reconnectHost;
@@ -37,7 +40,7 @@ export function MachineReconnectDialog({
   const errorMessage = reconnectHost.isError
     ? getMutationErrorMessage({
         error: reconnectHost.error,
-        fallbackMessage: "Couldn't prepare a reconnect command.",
+        fallbackMessage: translateMachineActions("reconnect"),
       })
     : null;
 

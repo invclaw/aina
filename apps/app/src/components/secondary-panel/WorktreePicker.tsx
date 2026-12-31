@@ -1,3 +1,4 @@
+import { worktreeStateI18n } from "@/lib/i18n/worktree-state";
 import { useMemo } from "react";
 import { OptionPicker, type PickerOption } from "@bb/shared-ui/option-picker";
 import type { ThreadWorktree } from "@/lib/thread-worktrees";
@@ -13,6 +14,7 @@ export function WorktreePicker({
   selectedId,
   worktrees,
 }: WorktreePickerProps) {
+  const { t } = worktreeStateI18n.useTranslate();
   const options = useMemo<readonly PickerOption<string>[]>(
     () =>
       worktrees.map((worktree) => ({
@@ -20,9 +22,9 @@ export function WorktreePicker({
         label: worktree.tag,
         ...(worktree.unavailableLabel === null
           ? {}
-          : { disabled: true, disabledReason: worktree.unavailableLabel }),
+          : { disabled: true, disabledReason: t(worktree.unavailableLabel) }),
       })),
-    [worktrees],
+    [worktrees, t],
   );
   const selected =
     worktrees.find((worktree) => worktree.id === selectedId) ?? worktrees[0];

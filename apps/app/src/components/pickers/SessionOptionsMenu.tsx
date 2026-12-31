@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { Fragment } from "react";
 import type { ThreadSessionOption } from "@bb/domain";
 import type { ThreadTimelineSessionOption } from "@bb/server-contract";
@@ -172,7 +173,7 @@ export function sessionOptionsTriggerLabel(
   }
   const only = sections.length === 1 ? sections[0] : undefined;
   return only === undefined
-    ? "Options"
+    ? machineActionsI18n.t("options")
     : `${only.label}: ${only.selectedLabel}`;
 }
 

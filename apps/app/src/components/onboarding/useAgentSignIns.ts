@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   OnboardingFailureDetail,
@@ -115,6 +116,8 @@ export function useAgentSignIns({
   terminals: AgentSignInTerminals;
   refetchStates: RefetchProviderStates;
 }) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const [signIns, setSignIns] = useState<ReadonlyMap<string, SignInSession>>(
     () => new Map(),
   );
@@ -340,7 +343,9 @@ export function useAgentSignIns({
     const request = bumpRequest(providerId);
     setStartingProviderIds((ids) => withKey(ids, providerId));
     record(providerId, "started");
-    const title = `Sign in to ${state.displayName}`;
+    const title = translateMachineActions("signInTo", {
+      name: state.displayName,
+    });
     await terminals.closeAbandoned({ hostId, title });
     let session: TerminalSession;
     try {

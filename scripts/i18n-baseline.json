@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3640,
+  "total": 3567,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -15,13 +15,6 @@
       "[jsx-text] This browser signed in over HTTPS, so it can't use that sign-in on this plain HTTP address. Open the HTTPS address, or sign in again here.",
       "[jsx-text] This phone isn't signed in to this aina anymore. Open the app's Settings → Servers and choose Sign in again.",
       "[jsx-text] and it signs in for you, or enter a code below."
-    ],
-    "apps/app/src/components/access/redeem-pairing.ts": [
-      "[return:pairingCodeMessage] That code is wrong, expired or already used. Make a new code and try again.",
-      "[return:pairingCodeMessage] This sign-in was made over HTTPS. Open the HTTPS address, or sign in again here.",
-      "[return:pairingCodeMessage] Too many wrong codes. Wait a few minutes, then try again.",
-      "[return:pairingErrorMessage] Could not reach this aina. Try again.",
-      "[return:pairingErrorMessage] Sign-in failed. Try again."
     ],
     "apps/app/src/components/app-update/AppUpdateHost.tsx": [
       "[toast] Couldn't dismiss the update result"
@@ -64,19 +57,10 @@
     "apps/app/src/components/commands/PaletteInputBand.tsx": [
       "[prop:placeholder] Search commands…"
     ],
-    "apps/app/src/components/commands/PaletteModeChip.tsx": [
-      "[jsx-attr:ariaLabel] {} search",
-      "[prop:tooltip] {} (Esc)"
-    ],
     "apps/app/src/components/commands/ThreadSearchPalettePlaceholder.tsx": [
       "[prop:placeholder] Search title, project, or message…"
     ],
-    "apps/app/src/components/dialogs/LazyRemotePathBrowser.tsx": [
-      "[jsx-attr:message] Loading folders…"
-    ],
     "apps/app/src/components/dialogs/ProjectMachineSetupDialog.tsx": [
-      "[call:setValidationMessage] Choose a folder.",
-      "[call:setValidationMessage] That folder no longer exists on {}.",
       "[jsx-attr:aria-label] Change clone destination",
       "[jsx-attr:aria-label] Clone destination",
       "[jsx-attr:aria-label] Setup method",
@@ -96,8 +80,7 @@
       "[jsx-text] on",
       "[jsx-text] {} doesn't have this project yet. Pick how to get it there — this happens once.",
       "[jsx-text] {} doesn't have this project yet. Point at the project folder on {} — this happens once.",
-      "[jsx-text] … This can take a while.",
-      "[prop:fallbackMessage] Couldn't set up {} on {}."
+      "[jsx-text] … This can take a while."
     ],
     "apps/app/src/components/dialogs/ProjectPathDialog.tsx": [
       "[prop:placeholder] C:\\path\\to\\project"
@@ -111,8 +94,7 @@
       "[jsx-attr:title] Remove source?"
     ],
     "apps/app/src/components/dialogs/ProviderCliInstallLogDialog.tsx": [
-      "[jsx-attr:label] Copy setup log",
-      "[jsx-attr:successMessage] {} setup log copied"
+      "[jsx-attr:label] Copy setup log"
     ],
     "apps/app/src/components/dialogs/RenameDialogContent.tsx": [
       "[hardcoded locale branch] locale === en",
@@ -149,8 +131,7 @@
       "[jsx-text] Try again",
       "[jsx-text] Waiting for the machine to reconnect…",
       "[jsx-text] reconnected",
-      "[jsx-text] the machine",
-      "[prop:fallbackMessage] Couldn't prepare a reconnect command."
+      "[jsx-text] the machine"
     ],
     "apps/app/src/components/machines/MachineRemoveDialog.tsx": [
       "[jsx-text] 's access to this server.",
@@ -161,10 +142,7 @@
       "[jsx-text] This revokes",
       "[jsx-text] and",
       "[jsx-text] is not connected. Removing it now skips environment cleanup on the machine: files and worktrees left on its disk are not deleted, and its environments become read-only history. The machine provider's removal still runs. Use this only if the machine is gone or will not come back.",
-      "[jsx-text] more",
-      "[prop:fallbackMessage] Couldn't remove {}.",
-      "[return:serverMachineRemoveDisabledReason] The server machine can't be removed.",
-      "[return:serverMachineRemoveDisabledReason] The server machine can't be removed. Move the server to another machine first."
+      "[jsx-text] more"
     ],
     "apps/app/src/components/machines/MachineServerAccessNotice.tsx": [
       "[jsx-text] Set up machine access"
@@ -186,9 +164,7 @@
       "[jsx-text] Starting…",
       "[jsx-text] Stop all and move",
       "[jsx-text] Your threads, settings and plugin data move to",
-      "[jsx-text] after the move.",
-      "[prop:fallbackMessage] Couldn't check {}.",
-      "[prop:fallbackMessage] Couldn't start the move."
+      "[jsx-text] after the move."
     ],
     "apps/app/src/components/machines/OldServerCopySection.tsx": [
       "[jsx-attr:title] Old server copy",
@@ -200,22 +176,10 @@
       "[jsx-text] This permanently deletes the database, settings and plugin data",
       "[jsx-text] is not affected.",
       "[jsx-text] kept when the server moved to",
-      "[prop:fallbackMessage] Couldn't delete the old server copy on {}.",
-      "[return:oldServerCopyDescription] {} {} has to be online to delete it.",
       "[toast] Deleted the old server copy on {}",
       "[toast] No old server copy was left on {}"
     ],
-    "apps/app/src/components/machines/server-move.ts": [
-      "[return:serverMoveStepLabel] Checking the new address",
-      "[return:serverMoveStepLabel] Exporting server data",
-      "[return:serverMoveStepLabel] Sending data to {}",
-      "[return:serverMoveStepLabel] Starting the new server",
-      "[return:serverMoveStepLabel] Stopping running work",
-      "[return:serverMoveStepLabel] Switching machines over",
-      "[return:serverMoveStepLabel] Updating aina on {}"
-    ],
     "apps/app/src/components/machines/ServerMoveOverlayController.tsx": [
-      "[prop:fallbackMessage] Couldn't cancel the move.",
       "[toast] Server moved to {}"
     ],
     "apps/app/src/components/machines/ServerMoveOverlayView.tsx": [
@@ -229,27 +193,7 @@
       "[jsx-text] Close",
       "[jsx-text] Keep waiting",
       "[jsx-text] Open the new address",
-      "[jsx-text] Skipped",
-      "[return:overlayDescription] Every machine and app is switching over to {}. The move can't be cancelled now.",
-      "[return:overlayDescription] Opening the server at {}…",
-      "[return:overlayDescription] The move stopped before it finished.",
-      "[return:overlayDescription] The server keeps running here. If {} took over anyway, stop the server there.",
-      "[return:overlayDescription] The server keeps running where it was.",
-      "[return:overlayDescription] The server on {} is starting. This page opens {} as soon as it answers.",
-      "[return:overlayDescription] The server on {} is starting. This page reconnects as soon as it answers.",
-      "[return:overlayDescription] The server restarted before the move to {} finished, so nothing switched over.",
-      "[return:overlayDescription] aina is copying the server to {}.",
-      "[return:overlayDescription] {} didn't confirm that it took over, so this server stays up but read-only. aina keeps checking and finishes the move as soon as {} answers.",
-      "[return:overlayDescription] {} is switching over to the new server. This page opens it as soon as it's ready.",
-      "[return:overlayTitle] Couldn't confirm the switch to {}",
-      "[return:overlayTitle] Couldn't move the server to {}",
-      "[return:overlayTitle] Moving server to {}",
-      "[return:overlayTitle] Reconnecting to {}…",
-      "[return:overlayTitle] Server move abandoned",
-      "[return:overlayTitle] Server move cancelled",
-      "[return:overlayTitle] Server move stopped",
-      "[return:overlayTitle] Server moved to {}",
-      "[return:overlayTitle] Starting the server on {}…"
+      "[jsx-text] Skipped"
     ],
     "apps/app/src/components/notifications/NotificationCenterPanel.tsx": [
       "[jsx-attr:aria-label] Copy notification",
@@ -277,14 +221,6 @@
       "[return:operationFailureReason] other",
       "[return:operationFailureReason] permission"
     ],
-    "apps/app/src/components/onboarding/useAgentSignIns.ts": [
-      "[var:title] Sign in to {}"
-    ],
-    "apps/app/src/components/pickers/machine-provider-inputs.tsx": [
-      "[prop:blockedReason] {} input control crashed.",
-      "[var:blockedReason] Configure {}.",
-      "[var:blockedReason] {} needs its plugin's control."
-    ],
     "apps/app/src/components/pickers/MachinePicker.tsx": [
       "[jsx-attr:aria-label] Machine",
       "[jsx-attr:aria-label] Machine",
@@ -297,14 +233,6 @@
       "[jsx-text] last seen",
       "[jsx-text] this machine"
     ],
-    "apps/app/src/components/pickers/model-load-error-message.tsx": [
-      "[jsx-attr:expandLabel] Show details",
-      "[jsx-attr:expandLabel] Show details",
-      "[return:formatModelLoadErrorReason] CLI not found",
-      "[return:formatModelLoadErrorReason] Not signed in",
-      "[return:formatModelLoadErrorReason] Provider plugin failed to load",
-      "[return:formatModelLoadErrorReason] Timed out"
-    ],
     "apps/app/src/components/pickers/ModelReasoningMenuSplit.tsx": [
       "[jsx-attr:label] Loading model picker"
     ],
@@ -312,7 +240,6 @@
       "[jsx-attr:aria-label] Environment",
       "[jsx-attr:aria-label] Reuse an existing environment",
       "[jsx-attr:aria-label] Search environments",
-      "[jsx-attr:heading] Reuse an existing environment",
       "[jsx-attr:label] Search environments",
       "[jsx-attr:mobileTitle] Environment",
       "[jsx-attr:placeholder] Search environments",
@@ -321,8 +248,7 @@
       "[jsx-text] more"
     ],
     "apps/app/src/components/pickers/SessionOptionsMenu.tsx": [
-      "[jsx-text] from the next turn",
-      "[return:sessionOptionsTriggerLabel] Options"
+      "[jsx-text] from the next turn"
     ],
     "apps/app/src/components/plugin/AppFileExternalNavigationDispatcher.tsx": [
       "[toast-description] The file target is not available on its declared host.",
@@ -1638,8 +1564,6 @@
       "[jsx-text] Unavailable while offline",
       "[jsx-text] Up to date",
       "[jsx-text] to fix",
-      "[prop:fallbackMessage] Couldn't change the permission limit for {}.",
-      "[prop:fallbackMessage] Couldn't rename the machine.",
       "[toast] Update retry requested for {}"
     ],
     "apps/app/src/views/PluginPanelView.tsx": [
@@ -1647,11 +1571,8 @@
     ],
     "apps/app/src/views/ProjectDetailSettingsView.tsx": [
       "[jsx-attr:aria-label] Set up on {}",
-      "[jsx-attr:badge] main",
-      "[jsx-attr:badge] primary",
       "[jsx-attr:description] Deleting {} removes the project and every thread in it, including archived ones. Checkouts stay on disk.",
       "[jsx-attr:description] Not set up on this machine",
-      "[jsx-attr:error] Not found on this machine.",
       "[jsx-attr:label] Created",
       "[jsx-attr:label] Git remote",
       "[jsx-attr:label] Machines",
@@ -1684,15 +1605,7 @@
       "[jsx-text] Show fewer machines",
       "[jsx-text] This project no longer exists.",
       "[jsx-text] needs setup",
-      "[jsx-text] {} of {}",
-      "[prop:disabledReason] A project needs at least one checkout.",
-      "[prop:disabledReason] Bring this machine online to change its folder.",
-      "[prop:disabledReason] Bring this machine online to change its folder.",
-      "[prop:label] Change folder",
-      "[prop:label] Change folder",
-      "[prop:label] Remove checkout",
-      "[prop:label] Remove folder",
-      "[prop:label] Rename"
+      "[jsx-text] {} of {}"
     ],
     "apps/app/src/views/RootComposeMobileRecents.tsx": [
       "[jsx-attr:aria-label] Hide threads under {}",

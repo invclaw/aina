@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import type { ComponentProps } from "react";
 import { EmptyState } from "@bb/shared-ui/empty-state";
 import { defineSplit } from "@/lib/define-split";
@@ -13,7 +14,7 @@ export const LazyRemotePathBrowser = defineSplit<
     <EmptyState
       icon="Spinner"
       iconMotion="spin"
-      message="Loading folders…"
+      message={machineActionsI18n.t("loading")}
       className="px-2 py-3"
     />
   ),

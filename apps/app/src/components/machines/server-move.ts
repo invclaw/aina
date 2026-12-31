@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { toRecord } from "@bb/core-ui";
 import type { Host, LastServerMove, ServerMoveStepId } from "@bb/domain";
 import {
@@ -67,19 +68,19 @@ export function serverMoveStepLabel(
 ): string {
   switch (stepId) {
     case "stop-work":
-      return "Stopping running work";
+      return machineActionsI18n.t("stopping");
     case "update-target":
-      return `Updating aina on ${targetHostName}`;
+      return machineActionsI18n.t("updating", { host: targetHostName });
     case "export":
-      return "Exporting server data";
+      return machineActionsI18n.t("exporting");
     case "transfer":
-      return `Sending data to ${targetHostName}`;
+      return machineActionsI18n.t("sending", { host: targetHostName });
     case "start-target":
-      return "Starting the new server";
+      return machineActionsI18n.t("starting");
     case "verify-address":
-      return "Checking the new address";
+      return machineActionsI18n.t("verifying");
     case "switch":
-      return "Switching machines over";
+      return machineActionsI18n.t("switching");
   }
 }
 

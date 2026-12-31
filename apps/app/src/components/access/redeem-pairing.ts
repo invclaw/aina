@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import {
   BB_DESKTOP_PAIR_SERVER_NOT_DEVICE_TARGET,
   type BbDesktopApi,
@@ -32,11 +33,11 @@ export async function redeemPairingCode(
 function pairingCodeMessage(code: string | null | undefined): string | null {
   switch (code) {
     case "invalid_pairing_code":
-      return "That code is wrong, expired or already used. Make a new code and try again.";
+      return machineActionsI18n.t("invalid");
     case "pairing_rate_limited":
-      return "Too many wrong codes. Wait a few minutes, then try again.";
+      return machineActionsI18n.t("attempts");
     case "credential_requires_https":
-      return "This sign-in was made over HTTPS. Open the HTTPS address, or sign in again here.";
+      return machineActionsI18n.t("https");
     default:
       return null;
   }
@@ -47,10 +48,10 @@ export function pairingErrorMessage(error: unknown): string {
     return pairingCodeMessage(error.code) ?? error.message;
   }
   const httpError = asHttpError(error);
-  if (httpError === null) return "Could not reach this aina. Try again.";
+  if (httpError === null) return machineActionsI18n.t("reach");
   return (
     pairingCodeMessage(httpError.code) ??
     getHttpErrorMessage(httpError) ??
-    "Sign-in failed. Try again."
+    machineActionsI18n.t("signin")
   );
 }

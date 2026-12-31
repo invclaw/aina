@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type {
   ServerMoveStatus,
@@ -66,6 +67,7 @@ export function ServerMoveOverlayView({
   onClose,
   presentation = "overlay",
 }: ServerMoveOverlayViewProps) {
+  machineActionsI18n.useTranslate();
   const titleId = useId();
   const descriptionId = useId();
   const { move } = content;
@@ -272,24 +274,24 @@ function overlayTitle(content: VisibleServerMoveOverlayContent): string {
   const name = content.move.targetHostName;
   switch (content.kind) {
     case "progress":
-      return `Moving server to ${name}`;
+      return machineActionsI18n.t("moving", { name });
     case "recovery":
-      return `Couldn't confirm the switch to ${name}`;
+      return machineActionsI18n.t("confirm", { name });
     case "waiting":
-      return `Starting the server on ${name}…`;
+      return machineActionsI18n.t("launch", { name });
     case "redirecting":
-      return `Server moved to ${name}`;
+      return machineActionsI18n.t("moved", { name });
     case "reconnecting":
-      return `Reconnecting to ${name}…`;
+      return machineActionsI18n.t("reconnecting", { name });
     case "ended":
       if (isAbandonedSwitch(content.move)) {
-        return "Server move abandoned";
+        return machineActionsI18n.t("abandoned");
       }
       return content.move.state === "cancelled"
-        ? "Server move cancelled"
-        : `Couldn't move the server to ${name}`;
+        ? machineActionsI18n.t("cancelled")
+        : machineActionsI18n.t("failed", { name });
     case "abandoned":
-      return "Server move stopped";
+      return machineActionsI18n.t("stopped");
   }
 }
 
@@ -298,28 +300,30 @@ function overlayDescription(content: VisibleServerMoveOverlayContent): string {
   switch (content.kind) {
     case "progress":
       return content.move.state === "switching"
-        ? `Every machine and app is switching over to ${name}. The move can't be cancelled now.`
-        : `aina is copying the server to ${name}.`;
+        ? machineActionsI18n.t("switchingAll", { name })
+        : machineActionsI18n.t("copying", { name });
     case "recovery":
-      return `${name} didn't confirm that it took over, so this server stays up but read-only. aina keeps checking and finishes the move as soon as ${name} answers.`;
+      return machineActionsI18n.t("pending", { name });
     case "waiting":
       return content.destinationState === "activating"
-        ? `${name} is switching over to the new server. This page opens it as soon as it's ready.`
-        : `The server on ${name} is starting. This page opens ${content.move.serverUrl} as soon as it answers.`;
+        ? machineActionsI18n.t("waiting", { name })
+        : machineActionsI18n.t("openingSoon", {
+            name,
+            url: content.move.serverUrl,
+          });
     case "redirecting":
-      return `Opening the server at ${content.move.serverUrl}…`;
+      return machineActionsI18n.t("opening", { url: content.move.serverUrl });
     case "reconnecting":
-      return `The server on ${name} is starting. This page reconnects as soon as it answers.`;
+      return machineActionsI18n.t("waitingReconnect", { name });
     case "ended":
       if (isAbandonedSwitch(content.move)) {
-        return `The server keeps running here. If ${name} took over anyway, stop the server there.`;
+        return machineActionsI18n.t("stillHere", { name });
       }
       return content.move.state === "cancelled"
-        ? "The server keeps running where it was."
-        : (content.move.error?.message ??
-            "The move stopped before it finished.");
+        ? machineActionsI18n.t("original")
+        : (content.move.error?.message ?? machineActionsI18n.t("interrupted"));
     case "abandoned":
-      return `The server restarted before the move to ${name} finished, so nothing switched over.`;
+      return machineActionsI18n.t("restarted", { name });
   }
 }
 
