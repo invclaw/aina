@@ -6,7 +6,7 @@ description: "Inspect or change the sidebar thread list's layout preferences: or
 # Thread list preferences
 
 The Thread list plugin owns the sidebar's layout state. Read it with
-`bb thread-list prefs list --json`; keys are `showProviderIcons`, `showRowMetadata`, `showEmptyProjects`, `threadLifecycles`, `organizationMode`,
+`bb thread-list prefs list --json`; keys are `showProviderIcons`, `showRowMetadata`, `showProjectNames`, `showEmptyProjects`, `threadLifecycles`, `organizationMode`,
 `dateGrouping`, `separateAutomationThreads`, `environmentGrouping`, `groupByReadStatus`, `chronologicalSort`, `sortDirection`, `sectionOrder`,
 `manualSectionOrder`, `machineSectionOrder`, `contributionGroupOrder`, `hiddenGroups` (including the
 built-in `threads` group), `rowActions`,
@@ -104,6 +104,10 @@ Organize → Rows → Metadata adds a line under each thread's title where plugi
 draw metadata, such as GitHub PR Status's pull request number. Rows grow to
 two lines only when a plugin shows something for them. `showRowMetadata` defaults to `false`; use
 `bb thread-list prefs set showRowMetadata true` to turn it on.
+
+Organize → Rows → Project names toggles the project name badge on thread rows in
+Custom and automation views. `showProjectNames` defaults to `true`; use
+`bb thread-list prefs set showProjectNames false` to hide them.
 
 Organize → Groups → By read status lists threads that show the unread dot above
 the rest, keeping the selected sort within each group. `groupByReadStatus`

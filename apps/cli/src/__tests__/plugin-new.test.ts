@@ -141,7 +141,7 @@ describe("bb plugin new dependency install", () => {
     );
     const warnings = warned.join("\n");
     expect(warnings).toContain(
-      `@get-bb/plugin-sdk ${PLUGIN_SDK_VERSION} — this bb's SDK version — was not found on npm`,
+      `@get-bb/plugin-sdk ${PLUGIN_SDK_VERSION} — this aina's SDK version — was not found on npm`,
     );
     expect(warnings).toContain("npm pack");
   });
@@ -152,7 +152,7 @@ describe("bb plugin new dependency install", () => {
     await runPluginNew(["missing-package"]);
 
     expect(warned.join("\n")).toContain(
-      `@get-bb/plugin-sdk ${PLUGIN_SDK_VERSION} — this bb's SDK version — was not found on npm`,
+      `@get-bb/plugin-sdk ${PLUGIN_SDK_VERSION} — this aina's SDK version — was not found on npm`,
     );
   });
 

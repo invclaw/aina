@@ -12,6 +12,7 @@ import {
   ThreadSecondaryPanelDrawerPlaceholder,
 } from "@/components/secondary-panel/lazySecondaryPanelComponents";
 import { useOptionalPaneContext } from "./PaneContext";
+import { useThreadHeaderStyle } from "@/lib/thread-header-style-preference";
 
 type ThreadSecondaryPanelProps = Omit<
   ComponentProps<typeof LazyThreadSecondaryPanel>,
@@ -68,6 +69,7 @@ function ThreadDetailSecondaryContentBody({
   secondaryPanel,
 }: ThreadDetailSecondaryContentProps) {
   const paneContext = useOptionalPaneContext();
+  const threadHeaderStyle = useThreadHeaderStyle();
   const composerHost = usePluginComposerHost();
   const { renderBrowserDeck, ...threadSecondaryPanelProps } = secondaryPanel;
   const threadInfo = useMemo(
@@ -100,6 +102,7 @@ function ThreadDetailSecondaryContentBody({
         drawerFallback={drawerFallback}
         mainPanelId="thread-detail-timeline-panel"
         mainHeader={header}
+        floatingHeader={threadHeaderStyle === "floating"}
         main={main}
         collapse={{
           active: isConversationCollapsed,

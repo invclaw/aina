@@ -17,5 +17,6 @@
   "no-direct-modal-primitive": {},
   "no-undefined-theme-utility": {},
   "no-raw-button-unsized-icon": {},
+  "no-hardcoded-svg-icon-color": {},
   "vitest-shared-worker-projects": {}
 }

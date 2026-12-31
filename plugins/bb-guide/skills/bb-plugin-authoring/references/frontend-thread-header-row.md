@@ -42,9 +42,20 @@ thread's side panel. A crash removes only that row for that thread.
 
 `app.slots.experimental_threadHeaderTitle({ id, component })` replaces the
 thread title text in the header of every thread pane, split panes included.
-The component receives the same `{ threadId, projectId, environment }` as a
-header row (`ExperimentalThreadHeaderTitleProps`). Use it when a header row
-already shows the thread title, for example a breadcrumb instead:
+The component receives `{ threadId, projectId, environment }` plus optional
+chrome context and controls (`ExperimentalThreadHeaderTitleProps`):
+
+- `headerStyle`: `"floating"` when the pane uses the translucent floating glass
+  header, or `"bar"` for the classic full-width header bar.
+- `threadTitle`: resolved display title of the thread (useful for tooltips or
+  fallback text).
+- `isSecondaryPanelOpen`: whether the thread's right-hand secondary panel or
+  compact drawer is currently open.
+- `onToggleSecondaryPanel`: callback routed through bb's core panel toggle
+  handler so a floating header pill can open or close the secondary panel.
+
+Use it when a header row already shows the thread title, or to render a compact
+header pill or breadcrumb instead:
 
 ```tsx
 app.slots.experimental_threadHeaderTitle({

@@ -8,6 +8,10 @@ unit=bb-ci-regression
 units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 case "${1:-}" in
   enable)
+    if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1 || [ -f .git ]; then
+      echo "Refusing to enable $unit from a linked git worktree or non-repository ($PWD); run from the persistent main checkout." >&2
+      exit 1
+    fi
     mkdir -p "$units"
     cat > "$units/$unit.service" <<SERVICE
 [Unit]
@@ -39,7 +43,7 @@ TIMER
     ;;
   tick|incremental|full)
     mkdir -p "$state"
-    exec flock -n "$state/lock" nice -n 15 ionice -c 3 node scripts/ci-schedule.mjs "$state" "$1"
+    exec flock -n "$state/lock" nice -n 15 ionice -c 3 node scripts/ci-bootstrap.mjs "$state" "$1"
     ;;
   *) echo "Usage: $0 enable|disable|status|tick|incremental|full" >&2; exit 2 ;;
 esac

@@ -192,6 +192,7 @@ export function createLauncherAppUpdateController(
         runner: args.runner,
         signal: abortController.signal,
         version: target.version,
+        ...(target.fork ? { fork: target.fork } : {}),
       });
     }
     if (args.repoRoot === null || args.current.kind !== "source") {
@@ -254,6 +255,9 @@ export function createLauncherAppUpdateController(
                 target.version,
               ),
               version: target.version,
+              ...(target.fork?.source
+                ? { forkSource: target.fork.source }
+                : {}),
             }
           : { commit: target.commit, kind: "source", version: targetVersion };
       await recordPrepareFailure(

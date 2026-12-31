@@ -16,11 +16,11 @@ export const EN_ONBOARDING_MESSAGES = {
 
   "button.back": "Back",
   "button.continue": "Continue",
-  "button.startUsingBb": "Start using bb",
+  "button.startUsingBb": "Start using aina",
 
   "step.agent.title": "Connect a coding agent",
   "step.agent.description":
-    "Agents run on your machine. bb needs one installed and signed in.",
+    "Agents run on your machine. aina needs one installed and signed in.",
   "agent.waitingForComputer": "Waiting for this computer to connect…",
   "agent.onMachine": "On {machine}",
   "agent.ready": "Ready",
@@ -44,7 +44,7 @@ export const EN_ONBOARDING_MESSAGES = {
   "agent.checkFailed": "Couldn't load agent",
   "agent.thisComputer": "this computer",
   "agent.listHostUnavailable":
-    "Can't reach {machine}. Make sure bb is running there, then retry.",
+    "Can't reach {machine}. Make sure aina is running there, then retry.",
   "agent.listFailed": "Couldn't load agents",
   "agent.installFailed": "Couldn't install. Check your connection and retry.",
   "agent.showDetails": "Show details",
@@ -68,7 +68,7 @@ export const EN_ONBOARDING_MESSAGES = {
   "agent.signInSuffix": ".",
   "agent.sendCodeFailed": "Couldn't send the code. Try again.",
   "agent.acpHint":
-    "Don't see your agent? bb picks up other ACP agents once you have them installed.",
+    "Don't see your agent? aina picks up other ACP agents once you have them installed.",
 
   "step.projects.title": "Add your projects",
   "step.projects.description":
@@ -76,9 +76,9 @@ export const EN_ONBOARDING_MESSAGES = {
   "projects.importOne": "Import 1 project",
   "projects.importMany": "Import {count} projects",
   "projects.scanning": "Looking for git repos you've touched recently…",
-  "projects.scanError": "bb couldn't scan this computer for git repos.",
+  "projects.scanError": "aina couldn't scan this computer for git repos.",
   "projects.empty":
-    "bb didn't find a git repo you've worked in over the last 30 days.",
+    "aina didn't find a git repo you've worked in over the last 30 days.",
   "projects.tryAgain": "Try again",
   "projects.scanAgain": "Scan again",
   "projects.chooseFolder": "Choose a folder",
@@ -91,29 +91,29 @@ export const EN_ONBOARDING_MESSAGES = {
     "The scan ran out of time, so some repos may be missing.",
   "projects.addUnlistedFolder": "Add a folder that isn't listed",
 
-  "step.plugins.title": "Make bb yours",
+  "step.plugins.title": "Make aina yours",
   "step.plugins.description":
-    "Customize almost everything in bb with plugins. Turn on a few, change them anytime.",
-  "plugins.officialAuthor": "BB Official",
+    "Customize almost everything in aina with plugins. Turn on a few, change them anytime.",
+  "plugins.officialAuthor": "aina Official",
   "plugins.notAvailable": "Not available on this server.",
   "plugins.enableAria": "Enable {name}",
   "plugins.turnOn": "Turn on {name}",
   "plugins.turnOff": "Turn off {name}",
   "plugins.updateFailed": "Failed to update {name}.",
 
-  "step.devices.title": "Use bb away from this computer",
+  "step.devices.title": "Use aina away from this computer",
   "step.devices.description":
     "Start a task at your desk, then check on it from anywhere. Change these later in Settings.",
-  "devices.whereYouUseBb": "Where you use bb",
+  "devices.whereYouUseBb": "Where you use aina",
   "devices.whereAgentsRun": "Where agents run",
   "devices.addAnotherMachine": "Add another machine",
   "devices.addMachineButton": "Add a machine",
   "devices.closeAddMachineAria": "Close adding a machine",
   "devices.closeTooltip": "Close",
   "devices.thisComputerDesc":
-    "This computer is your bb server. Add laptops or cloud machines that connect to it and run agents. Manage machines anytime in Settings > Machines.",
+    "This computer is your aina server. Add laptops or cloud machines that connect to it and run agents. Manage machines anytime in Settings > Machines.",
   "devices.namedComputerDesc":
-    "This computer, {hostName}, is your bb server. Add laptops or cloud machines that connect to it and run agents. Manage machines anytime in Settings > Machines.",
+    "This computer, {hostName}, is your aina server. Add laptops or cloud machines that connect to it and run agents. Manage machines anytime in Settings > Machines.",
 } as const;
 
 export type OnboardingMessages = Record<

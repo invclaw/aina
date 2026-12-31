@@ -449,7 +449,7 @@ async function createCodexHttpError({
     return new AiServiceFailure(
       "service_unavailable",
       "codex_service_unavailable",
-      `${prefix}: chatgpt.com answered with a Cloudflare challenge that bb cannot solve. Retry, or choose another service in Settings → AI services.`,
+      `${prefix}: chatgpt.com answered with a Cloudflare challenge that aina cannot solve. Retry, or choose another service in Settings → AI services.`,
     );
   }
   const providerMessage = isHtmlResponse(response)

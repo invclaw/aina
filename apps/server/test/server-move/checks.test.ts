@@ -276,7 +276,7 @@ describe("server move checks", () => {
         afterDelete.response.items.find(
           (item) => item.id === "target-has-server-data",
         )?.title,
-      ).toBe("Desktop already has bb server data");
+      ).toBe("Desktop already has aina server data");
     }));
 
   it("requires an address other machines can reach in direct mode", () => {
@@ -459,7 +459,7 @@ describe("server move checks", () => {
       ]);
     }));
 
-  it("blocks a target that runs a newer bb than this server", () =>
+  it("blocks a target that runs a newer aina than this server", () =>
     withTestHarness(async (harness) => {
       seedHost(harness.deps, { id: OLD, name: "Laptop" });
       seedPrimaryHost(harness.deps, OLD);
@@ -487,9 +487,9 @@ describe("server move checks", () => {
       ).toEqual({
         id: "target-newer-version",
         severity: "blocker",
-        title: "Desktop runs a newer bb than this server",
+        title: "Desktop runs a newer aina than this server",
         detail:
-          "Desktop runs bb 0.0.1 and this server runs bb 0.0.0-test. Update the server to bb 0.0.1 first, then check again.",
+          "Desktop runs aina 0.0.1 and this server runs aina 0.0.0-test. Update the server to aina 0.0.1 first, then check again.",
       });
     }));
 

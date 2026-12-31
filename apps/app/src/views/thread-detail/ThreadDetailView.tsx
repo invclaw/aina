@@ -1,5 +1,10 @@
 import { createPluginPanelController } from "@/lib/plugin-panel-controller";
-import { SearchButton, searchId } from "./thread-search";
+import {
+  openSearch,
+  SEARCH_TITLE,
+  SearchButton,
+  searchId,
+} from "./thread-search";
 import { AppPanelTabsPublisher } from "@/lib/app-panel-tabs";
 import {
   useAppPanelController,
@@ -53,6 +58,7 @@ import { PageShell } from "@/components/ui/page-shell.js";
 import { RouteLoadingSkeleton } from "@/components/ui/route-loading-skeleton";
 import { ThreadTimelineLoadingSkeleton } from "@/components/thread/timeline/ThreadTimelineLoadingSkeleton";
 import { HEADER_ICON_BUTTON_CLASS } from "@/components/layout/AppPageHeader";
+import { useThreadHeaderStyle } from "@/lib/thread-header-style-preference";
 import type {
   JsonValue,
   PluginThreadActionsInlineItem,
@@ -280,6 +286,7 @@ function ThreadDetailViewInternal(
   useFixedPanelTabsStorageMaintenance();
   const isCompactViewport = useIsCompactViewport();
   const isPointerCoarse = usePointerCoarse();
+  const threadHeaderStyle = useThreadHeaderStyle();
   const threadContextCardEnabled = !(isCompactViewport && isPointerCoarse);
   const {
     hasThreadDetailBootstrapSettled,
@@ -1393,64 +1400,102 @@ function ThreadDetailViewInternal(
       <ThreadDetailHeader
         actionsMenu={({
           includeResponsiveActions,
+          isFloatingHeader,
           headerActions,
           requestRename,
           onCloseAutoFocus,
-        }) => (
-          <ThreadActionsMenu
-            thread={thread}
-            trigger={(triggerProps) => (
-              <Button
-                {...triggerProps}
-                type="button"
-                variant="ghost"
-                size="icon"
-                className={cn(
-                  triggerProps.className,
-                  "rounded-md p-0",
-                  "data-[state=open]:bg-state-active data-[state=open]:text-foreground",
-                  HEADER_ICON_BUTTON_CLASS,
-                )}
-                aria-label="Thread actions"
-                onClick={(event) => {
-                  triggerProps.onClick?.(event);
-                  event.stopPropagation();
-                }}
-              >
-                <Icon
-                  name="MoreHorizontal"
-                  className={COARSE_POINTER_ICON_SIZE_CLASS}
-                />
-              </Button>
-            )}
-            inline={
-              includeResponsiveActions
-                ? [
-                    ...responsiveWorkspaceActions,
-                    ...headerActions.map(
-                      ({ key, action }): PluginThreadActionsInlineItem => ({
-                        key,
-                        group: THREAD_HEADER_ACTIONS_GROUP,
-                        action: { ...action, run: () => action.run() },
-                      }),
-                    ),
-                  ]
-                : []
-            }
-            requestRename={requestRename}
-            onCloseAutoFocus={onCloseAutoFocus}
-          />
-        )}
+          floatingTrigger,
+        }) => {
+          const floatingActions: PluginThreadActionsInlineItem[] =
+            isFloatingHeader
+              ? [
+                  {
+                    key: "thread-header/find-in-conversation",
+                    group: THREAD_HEADER_ACTIONS_GROUP,
+                    action: {
+                      icon: "Search",
+                      label: SEARCH_TITLE,
+                      run: () => {
+                        openSearch(
+                          thread.id,
+                          createPluginPanelController(searchId, () => panel),
+                        );
+                      },
+                    },
+                  },
+                ]
+              : [];
+          const usesFloatingTrigger =
+            isFloatingHeader && floatingTrigger !== undefined;
+          return (
+            <ThreadActionsMenu
+              thread={thread}
+              align={usesFloatingTrigger ? "center" : "end"}
+              sideOffset={usesFloatingTrigger ? 6 : undefined}
+              trigger={(triggerProps) => (
+                <Button
+                  {...triggerProps}
+                  type="button"
+                  variant="ghost"
+                  size={usesFloatingTrigger ? undefined : "icon"}
+                  className={cn(
+                    triggerProps.className,
+                    usesFloatingTrigger
+                      ? "h-auto min-w-0 max-w-full cursor-pointer rounded-full p-0 font-normal hover:bg-transparent active:scale-100"
+                      : [
+                          "rounded-md p-0",
+                          "data-[state=open]:bg-state-active data-[state=open]:text-foreground",
+                          HEADER_ICON_BUTTON_CLASS,
+                        ],
+                  )}
+                  aria-label="Thread actions"
+                  onClick={(event) => {
+                    triggerProps.onClick?.(event);
+                    event.stopPropagation();
+                  }}
+                >
+                  {usesFloatingTrigger ? (
+                    floatingTrigger
+                  ) : (
+                    <Icon
+                      name="MoreHorizontal"
+                      className={COARSE_POINTER_ICON_SIZE_CLASS}
+                    />
+                  )}
+                </Button>
+              )}
+              inline={
+                includeResponsiveActions
+                  ? [
+                      ...floatingActions,
+                      ...responsiveWorkspaceActions,
+                      ...headerActions.map(
+                        ({ key, action }): PluginThreadActionsInlineItem => ({
+                          key,
+                          group: THREAD_HEADER_ACTIONS_GROUP,
+                          action: { ...action, run: () => action.run() },
+                        }),
+                      ),
+                    ]
+                  : []
+              }
+              requestRename={requestRename}
+              onCloseAutoFocus={onCloseAutoFocus}
+            />
+          );
+        }}
         environmentId={thread.environmentId ?? null}
         isSecondaryPanelOpen={isSecondaryPanelOpen}
         onClosePane={onRequestClose ?? undefined}
         onToggleSecondaryPanel={toggleSecondaryPanel}
         pluginActions={
           <>
-            <SearchButton
-              threadId={thread.id}
-              panel={createPluginPanelController(searchId, () => panel)}
-            />
+            {threadHeaderStyle === "floating" ? null : (
+              <SearchButton
+                threadId={thread.id}
+                panel={createPluginPanelController(searchId, () => panel)}
+              />
+            )}
             <PluginThreadHeaderActions
               threadId={thread.id}
               projectId={thread.projectId}

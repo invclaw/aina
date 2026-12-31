@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-bb--prompt-library",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Search previous prompts, star favorites, and insert them into the composer.",
@@ -42,7 +42,7 @@
     "@types/react-dom": "^19.3.0",
     "better-sqlite3": "13.0.3",
     "cron-parser": "^5.10.7",
-    "hono": "4.13.23",
+    "hono": "4.13.28",
     "jsdom": "^29.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

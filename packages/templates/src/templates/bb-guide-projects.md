@@ -136,7 +136,7 @@ Folders:
                                           local CLI machine)
 
   A folder must exist on the machine, and must not be the checkout, inside
-  it, or contain it. bb reads the list before every turn, so adding,
+  it, or contain it. aina reads the list before every turn, so adding,
   changing, or removing a folder changes a running thread's write access at
   its next turn. The agent's instructions list each folder and whether it is a git
   repository; they are written when the agent session starts, so a running
@@ -148,7 +148,7 @@ Folders:
   Codex grant the folders in their sandboxes. ACP agents receive them as
   additional directories when the agent supports it; agents that can
   restore their session are rebuilt before the next turn when the list
-  changes, and bb refuses ACP file writes outside the list in accept-edits.
+  changes, and aina refuses ACP file writes outside the list in accept-edits.
   An ACP agent's own tools are otherwise governed by that agent's
   permissions. Pi runs with full access, so the list only informs it.
 

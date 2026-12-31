@@ -853,6 +853,137 @@ describe("useThreadCreationOptions", () => {
     expect(result.current.serviceTier).toBe("default");
   });
 
+  it("updates the current and new threads without changing other threads", async () => {
+    const { wrapper } = createQueryClientTestHarness();
+    const useFollowUp = (threadId: string, initialServiceTier: string) =>
+      useThreadCreationOptions({
+        scope: "component-local",
+        threadId,
+        initialProviderId: GLOBAL_PROVIDER_ID,
+        initialModel: "global-model",
+        initialServiceTier,
+      });
+    const { result, unmount } = renderHook(
+      () => ({
+        first: useFollowUp("one", "default"),
+        second: useFollowUp("two", "default"),
+        create: useThreadCreationOptions({
+          scope: "new-thread",
+          initialProviderId: GLOBAL_PROVIDER_ID,
+        }),
+      }),
+      { wrapper },
+    );
+    await waitFor(() =>
+      expect(result.current.first.supportsServiceTier).toBe(true),
+    );
+    act(() => result.current.first.setServiceTier("fast"));
+    expect(result.current.first.serviceTier).toBe("fast");
+    expect(result.current.second.serviceTier).toBe("default");
+    expect(
+      result.current.second.executionInputSources.serviceTier,
+    ).toBeUndefined();
+    expect(result.current.create.serviceTier).toBe("fast");
+    expect(result.current.create.executionInputSources.serviceTier).toBe(
+      "client-preference",
+    );
+
+    act(() => result.current.create.setServiceTier("default"));
+    expect(result.current.first.serviceTier).toBe("fast");
+    unmount();
+
+    const reopened = renderHook(
+      ({ threadId, tier }) => useFollowUp(threadId, tier),
+      {
+        wrapper: createQueryClientTestHarness().wrapper,
+        initialProps: { threadId: "one", tier: "default" },
+      },
+    );
+    await waitFor(() =>
+      expect(reopened.result.current.serviceTier).toBe("fast"),
+    );
+    expect(reopened.result.current.executionInputSources.serviceTier).toBe(
+      "client-preference",
+    );
+    reopened.rerender({ threadId: "two", tier: "default" });
+    expect(reopened.result.current.serviceTier).toBe("default");
+    reopened.rerender({ threadId: "three", tier: "fast" });
+    expect(reopened.result.current.serviceTier).toBe("fast");
+    act(() => reopened.result.current.setServiceTier("default"));
+    reopened.rerender({ threadId: "one", tier: "fast" });
+    expect(reopened.result.current.serviceTier).toBe("fast");
+    reopened.rerender({ threadId: "three", tier: "fast" });
+    expect(reopened.result.current.serviceTier).toBe("default");
+  });
+
+  it("keeps a pending speed with its model and accepts subsequent confirmed thread settings", async () => {
+    const { result, rerender } = renderHook(
+      ({ threadId, model, tier }) =>
+        useThreadCreationOptions({
+          scope: "component-local",
+          threadId,
+          initialProviderId: GLOBAL_PROVIDER_ID,
+          initialModel: model,
+          initialServiceTier: tier,
+        }),
+      {
+        wrapper: createQueryClientTestHarness().wrapper,
+        initialProps: {
+          threadId: "one",
+          model: "global-model",
+          tier: "default",
+        },
+      },
+    );
+    await waitFor(() =>
+      expect(result.current.selectedModel).toBe("global-model"),
+    );
+    act(() => result.current.setSelectedModel("project-model"));
+    act(() => result.current.setServiceTier("fast"));
+    rerender({ threadId: "two", model: "global-model", tier: "default" });
+    rerender({ threadId: "one", model: "global-model", tier: "default" });
+    expect(result.current.serviceTier).toBe("default");
+    act(() => result.current.setSelectedModel("project-model"));
+    expect(result.current.serviceTier).toBe("fast");
+    rerender({ threadId: "one", model: "project-model", tier: "fast" });
+    expect(result.current.serviceTier).toBe("fast");
+    rerender({ threadId: "two", model: "global-model", tier: "default" });
+    act(() => result.current.setSelectedModel("project-model"));
+    expect(result.current.serviceTier).toBe("fast");
+    rerender({ threadId: "one", model: "project-model", tier: "default" });
+    expect(result.current.serviceTier).toBe("default");
+  });
+
+  it("restores model speed choices in new threads and uses the provider default for an untried model", async () => {
+    const open = () =>
+      renderHook(
+        () =>
+          useThreadCreationOptions({
+            scope: "new-thread",
+            initialProviderId: GLOBAL_PROVIDER_ID,
+          }),
+        { wrapper: createQueryClientTestHarness().wrapper },
+      );
+    const { result, unmount } = open();
+    await waitFor(() =>
+      expect(result.current.selectedModel).toBe("global-model"),
+    );
+    act(() => result.current.setServiceTier("fast"));
+    act(() => result.current.setSelectedModel("project-model"));
+    expect(result.current.serviceTier).toBe("fast");
+    act(() => result.current.setServiceTier("default"));
+    act(() => result.current.setSelectedModel("global-model"));
+    expect(result.current.serviceTier).toBe("fast");
+    unmount();
+
+    const reloaded = open();
+    await waitFor(() =>
+      expect(reloaded.result.current.serviceTier).toBe("fast"),
+    );
+    act(() => reloaded.result.current.setSelectedModel("project-model"));
+    expect(reloaded.result.current.serviceTier).toBe("default");
+  });
+
   it("remembers the new-thread service tier per provider", async () => {
     window.localStorage.setItem("bb.promptbox.provider", GLOBAL_PROVIDER_ID);
     vi.mocked(sdk.system.executionOptions).mockImplementation(async (args) =>
@@ -1022,9 +1153,40 @@ describe("useThreadCreationOptions", () => {
     await waitFor(() => expect(result.current.serviceTierOptions).toEqual([]));
     expect(result.current.supportsServiceTier).toBe(true);
     expect(result.current.serviceTier).toBe("default");
+    expect(result.current.executionInputSources.serviceTier).toBeDefined();
 
     act(() => result.current.setSelectedModel(tiered.model));
     await waitFor(() => expect(result.current.serviceTier).toBe("ultrafast"));
+  });
+
+  it("overrides an inherited Fast default for a new thread on an unsupported model", async () => {
+    const base = executionOptionsResponse();
+    vi.mocked(sdk.system.executionOptions).mockResolvedValue({
+      ...base,
+      models: base.models.map((model) =>
+        model.model === "project-model"
+          ? { ...model, supportedServiceTiers: [] }
+          : model,
+      ),
+    });
+    const { result } = renderHook(
+      () =>
+        useThreadCreationOptions({
+          scope: "new-thread",
+          initialProviderId: GLOBAL_PROVIDER_ID,
+          initialModel: "global-model",
+          initialServiceTier: "fast",
+        }),
+      { wrapper: createQueryClientTestHarness().wrapper },
+    );
+    await waitFor(() => expect(result.current.serviceTier).toBe("fast"));
+    expect(result.current.executionInputSources.serviceTier).toBeUndefined();
+
+    act(() => result.current.setSelectedModel("project-model"));
+    expect(result.current.serviceTier).toBe("default");
+    expect(result.current.executionInputSources.serviceTier).toBeDefined();
+    act(() => result.current.setSelectedModel("global-model"));
+    expect(result.current.serviceTier).toBe("fast");
   });
 
   it("hides fast mode and resolves a saved fast choice to default while disallowed", async () => {

@@ -179,6 +179,19 @@ it("checks both sides of plugin renames and falls back to full coverage for shar
     "plugins/alpha",
     "plugins/beta",
   ]);
+  write("apps/app/src/app.css", "body{}\n");
+  commit();
+  expect(affectedPluginForks(root, base, plugins)).toEqual([
+    "plugins/alpha",
+    "plugins/beta",
+  ]);
+  const appOnlyBase = git("rev-parse", "HEAD");
+  write("apps/app/src/index.ts", "export const ui = 1;\n");
+  commit();
+  expect(affectedPluginForks(root, appOnlyBase, plugins)).toEqual([]);
+  write("apps/app/package.json", '{"name":"@bb/app"}\n');
+  commit();
+  expect(affectedPluginForks(root, appOnlyBase, plugins)).toEqual(plugins);
   write("packages/plugin-sdk/source.ts", "export const shared = true;");
   commit();
   expect(affectedPluginForks(root, base, plugins)).toEqual(plugins);

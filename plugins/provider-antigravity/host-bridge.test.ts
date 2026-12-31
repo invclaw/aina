@@ -71,6 +71,8 @@ vi.mock("@get-bb/plugin-sdk/process", () => ({
   experimental_execHostFile: executeHostFile,
 }));
 
+const { rewriteLaunchSpec, withAgyMaintenance } = await import("./host.js");
+
 const assets = {
   entry: "/runtime/antigravity-acp/agy-entry.mjs",
   pluginDir: "/runtime/antigravity-acp/plugin",
@@ -115,8 +117,7 @@ function maintenanceLine(method: string): string {
   });
 }
 
-it("runs the provider adapter with BB's own Node runtime and keeps ELECTRON_RUN_AS_NODE off normal Node launch", async () => {
-  const { rewriteLaunchSpec } = await import("./host.js");
+it("runs the provider adapter with BB's own Node runtime and keeps ELECTRON_RUN_AS_NODE off normal Node launch", () => {
   const rewritten = JSON.parse(
     rewriteLaunchSpec(launchLine(), assets, {
       electron: false,
@@ -133,8 +134,7 @@ it("runs the provider adapter with BB's own Node runtime and keeps ELECTRON_RUN_
   ).toBeUndefined();
 });
 
-it("passes the deterministic baseline peer through the real launch spec", async () => {
-  const { rewriteLaunchSpec } = await import("./host.js");
+it("passes the deterministic baseline peer through the real launch spec", () => {
   vi.stubEnv("AGY_ACP_BASELINE_PEER", "/tmp/agy-peer.mjs");
   try {
     const rewritten = JSON.parse(
@@ -151,8 +151,7 @@ it("passes the deterministic baseline peer through the real launch spec", async 
   }
 });
 
-it("does not derive a baseline peer from state-directory marker files", async () => {
-  const { rewriteLaunchSpec } = await import("./host.js");
+it("does not derive a baseline peer from state-directory marker files", () => {
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-stray-state-"));
   fs.writeFileSync(path.join(stateDir, "baseline-peer"), "/tmp/stray-peer.mjs");
   vi.stubEnv("AGY_ACP_STATE_DIR", stateDir);
@@ -172,8 +171,7 @@ it("does not derive a baseline peer from state-directory marker files", async ()
   }
 });
 
-it("re-injects ELECTRON_RUN_AS_NODE for the adapter when BB runs under Electron", async () => {
-  const { rewriteLaunchSpec } = await import("./host.js");
+it("re-injects ELECTRON_RUN_AS_NODE for the adapter when BB runs under Electron", () => {
   const rewritten = JSON.parse(
     rewriteLaunchSpec(launchLine(), assets, {
       electron: true,
@@ -187,8 +185,7 @@ it("re-injects ELECTRON_RUN_AS_NODE for the adapter when BB runs under Electron"
   });
 });
 
-it("leaves unrelated launch commands and a missing adapter alone", async () => {
-  const { rewriteLaunchSpec } = await import("./host.js");
+it("leaves unrelated launch commands and a missing adapter alone", () => {
   const other = rewriteLaunchSpec(launchLine("other-agent"), assets);
   expect(JSON.parse(other).params.providerOptions.acpLaunchSpec.command).toBe(
     "other-agent",
@@ -197,7 +194,6 @@ it("leaves unrelated launch commands and a missing adapter alone", async () => {
 });
 
 it("serves provider health and usage from the adapter runtime", async () => {
-  const { withAgyMaintenance } = await import("./host.js");
   const lines: string[] = [];
   const delegate: ProviderBridgeEntry = {
     experimental_apiVersion: 1,
@@ -228,7 +224,6 @@ it("serves provider health and usage from the adapter runtime", async () => {
 });
 
 it("keeps the provider healthy when the hook bundle is incomplete", async () => {
-  const { rewriteLaunchSpec, withAgyMaintenance } = await import("./host.js");
   executeHostFile.mockResolvedValueOnce({
     stdout: JSON.stringify({
       status: "ready",
@@ -303,7 +298,6 @@ it("keeps the provider healthy when the hook bundle is incomplete", async () => 
 });
 
 it("keeps the provider health error actionable when the adapter is missing", async () => {
-  const { withAgyMaintenance } = await import("./host.js");
   const lines: string[] = [];
   const bridge = withAgyMaintenance(
     { experimental_apiVersion: 1, handleLine() {} },

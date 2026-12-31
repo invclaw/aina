@@ -191,13 +191,13 @@ describe("machine enroll", () => {
     const defaultDir = join(h.dir, ".bb");
     h.env.BB_DATA_DIR = defaultDir;
     await expect(h.run()).rejects.toThrow(
-      "cannot use the default BB data directory",
+      "cannot use the default aina data directory",
     );
     await mkdir(defaultDir);
     await writeFile(join(defaultDir, "host-id"), "host_other\n");
     h.env.BB_ENROLLMENT = JSON.stringify({ ...bundle(), reconnect: true });
     await expect(h.run()).rejects.toThrow(
-      "cannot use the default BB data directory",
+      "cannot use the default aina data directory",
     );
     expect(h.fetchFn).not.toHaveBeenCalled();
     await writeFile(join(defaultDir, "host-id"), "host_test\n");

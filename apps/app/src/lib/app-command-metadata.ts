@@ -88,7 +88,7 @@ export const APP_COMMAND_GROUPS: readonly AppCommandGroup[] = [
       paletteHiddenCommand(
         "palette.open",
         "Open quick palette",
-        "Search and run bb commands from the keyboard.",
+        "Search and run aina commands from the keyboard.",
       ),
       command("window.new", "New window", "Open another bb desktop window."),
       command(
@@ -117,11 +117,11 @@ export const APP_COMMAND_GROUPS: readonly AppCommandGroup[] = [
         "Back to app",
         "Return from Settings, Plugins, Skills, or a plugin page with its own sidebar to the app.",
       ),
-      command("settings.open", "Open settings", "Open bb settings."),
+      command("settings.open", "Open settings", "Open aina settings."),
       command(
         "settings.openServers",
         "Open server settings",
-        "Open settings to add or manage bb servers.",
+        "Open settings to add or manage aina servers.",
       ),
       paletteHiddenCommand(
         "settings.search",
@@ -233,7 +233,7 @@ export const APP_COMMAND_GROUPS: readonly AppCommandGroup[] = [
       command(
         "dataDirectory.open",
         "Open data directory",
-        "Reveal the bb data directory in the system file manager.",
+        "Reveal the aina data directory in the system file manager.",
       ),
       command(
         "notifications.open",
@@ -243,7 +243,7 @@ export const APP_COMMAND_GROUPS: readonly AppCommandGroup[] = [
       command(
         "plugins.enterSafeMode",
         "Turn on plugin safe mode",
-        "Stop every plugin you installed, keeping each plugin's enabled setting. Plugins included with bb keep running.",
+        "Stop every plugin you installed, keeping each plugin's enabled setting. Plugins included with aina keep running.",
       ),
       command(
         "plugins.exitSafeMode",
@@ -253,7 +253,7 @@ export const APP_COMMAND_GROUPS: readonly AppCommandGroup[] = [
       command(
         "plugins.pruneCache",
         "Clean up plugin cache",
-        "Delete cached plugin versions that no installed plugin uses, such as versions left by earlier bb releases.",
+        "Delete cached plugin versions that no installed plugin uses, such as versions left by earlier aina releases.",
       ),
     ],
   },
@@ -354,7 +354,7 @@ export const APP_COMMAND_GROUPS: readonly AppCommandGroup[] = [
         paletteHiddenCommand(
           id,
           `Choose answer ${index + 1}`,
-          `Choose visible answer ${index + 1} when bb asks a question.`,
+          `Choose visible answer ${index + 1} when aina asks a question.`,
         ),
       ),
       paletteHiddenCommand(

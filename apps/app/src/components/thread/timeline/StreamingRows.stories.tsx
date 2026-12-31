@@ -265,6 +265,7 @@ function conversationRowFromStep(
   return {
     ...base,
     role: "assistant",
+    phase: "final",
     turnRequest: null,
   };
 }
@@ -393,6 +394,7 @@ function AssistantContentStreaming({
     createdAt: 1,
     kind: "conversation",
     role: "assistant",
+    phase: step < ASSISTANT_STREAMING_CHUNKS.length ? "in-progress" : "final",
     text: assistantText,
     attachments: null,
     turnRequest: null,

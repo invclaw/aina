@@ -119,7 +119,7 @@ export const connectCredentialOutputSchema = z
 export const accountRpcContract = defineRpcContract({
   [STATUS_METHOD]: {
     experimental_description:
-      "This bb's getbb.app account. revision increases on every change.",
+      "This aina's getbb.app account. revision increases on every change.",
     input: emptyInputSchema,
     output: accountStatusSchema,
   },

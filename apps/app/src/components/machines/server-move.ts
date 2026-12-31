@@ -69,7 +69,7 @@ export function serverMoveStepLabel(
     case "stop-work":
       return "Stopping running work";
     case "update-target":
-      return `Updating bb on ${targetHostName}`;
+      return `Updating aina on ${targetHostName}`;
     case "export":
       return "Exporting server data";
     case "transfer":

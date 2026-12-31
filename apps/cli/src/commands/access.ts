@@ -68,7 +68,7 @@ async function signInWithPairingCode(
 function describeRequireSignIn(requireSignIn: boolean): string {
   return requireSignIn
     ? "Sign-in is required: every browser, phone and computer other than the server machine signs in with a pairing code."
-    : "Sign-in is not required: anyone who can reach this bb can use it without signing in.";
+    : "Sign-in is not required: anyone who can reach this aina can use it without signing in.";
 }
 
 export function registerAccessCommands(
@@ -78,13 +78,13 @@ export function registerAccessCommands(
   const access = program
     .command("access")
     .description(
-      "Sign other devices in to this bb, and list or sign out signed-in devices",
+      "Sign other devices in to this aina, and list or sign out signed-in devices",
     );
 
   access
     .command("pair")
     .description(
-      "Make a one-time code (10 minutes) that signs another browser, phone or CLI in to this bb",
+      "Make a one-time code (10 minutes) that signs another browser, phone or CLI in to this aina",
     )
     .option(
       "--url <origin>",
@@ -109,7 +109,7 @@ export function registerAccessCommands(
         console.log(`Pairing code: ${pairing.code}`);
         console.log(`Expires: ${formatTime(pairing.expiresAt)}`);
         console.log(
-          "Open bb on the other device and enter this code, or run `bb access login --code <code>` there.",
+          "Open aina on the other device and enter this code, or run `bb access login --code <code>` there.",
         );
         if (link !== null) console.log(`Sign-in link: ${link}`);
       }),
@@ -187,7 +187,7 @@ export function registerAccessCommands(
                 : session.via === "machine"
                   ? "an enrolled machine's credential"
                   : session.via === "open"
-                    ? "no sign-in needed, because this bb doesn't require one (`bb access require-sign-in on` changes that)"
+                    ? "no sign-in needed, because this aina doesn't require one (`bb access require-sign-in on` changes that)"
                     : null;
         console.log(
           via === null
@@ -271,7 +271,7 @@ export function registerAccessCommands(
 
   access
     .command("list")
-    .description("List the devices signed in to this bb")
+    .description("List the devices signed in to this aina")
     .option("--json", "Print machine-readable JSON output")
     .action(
       action(async (opts: JsonOptions) => {
@@ -306,7 +306,7 @@ export function registerAccessCommands(
 
   access
     .command("revoke <id>")
-    .description("Sign a device out of this bb (see `bb access list`)")
+    .description("Sign a device out of this aina (see `bb access list`)")
     .option("--json", "Print machine-readable JSON output")
     .action(
       action(async (id: string, opts: JsonOptions) => {

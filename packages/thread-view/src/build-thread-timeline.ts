@@ -3,6 +3,7 @@ import type {
   ThreadContextWindowUsage,
   ThreadTimelineSessionOption,
   TimelineActivityIntent,
+  TimelineAssistantMessagePhase,
   TimelineConversationAttachments,
   TimelineFileChange,
   TimelineParentChange,
@@ -564,6 +565,7 @@ function buildTimelineOperationDetail(
 function convertMessage(
   message: EventProjectionMessage,
   options: BuildTimelineRowsOptions,
+  assistantPhase: TimelineAssistantMessagePhase,
 ): TimelineSourceRow[] {
   switch (message.kind) {
     case "user":
@@ -590,6 +592,7 @@ function convertMessage(
           ...buildTimelineRowBase(message, options.rowIdPrefix),
           kind: "conversation",
           role: "assistant",
+          phase: assistantPhase,
           messageSeq: message.sourceSeqEnd,
           text: message.text,
           attachments: null,
@@ -1177,10 +1180,11 @@ function isRootOwnedHumanSteerRow(row: TimelineRow): boolean {
 function materializeTimelineMessages(
   messages: readonly EventProjectionMessage[],
   options: BuildTimelineRowsOptions,
+  assistantPhase: TimelineAssistantMessagePhase,
 ): TimelineRow[] {
   const rows: TimelineRow[] = [];
   for (const message of messages) {
-    appendRows(rows, convertMessage(message, options));
+    appendRows(rows, convertMessage(message, options, assistantPhase));
   }
   return rows;
 }
@@ -1189,12 +1193,18 @@ function materializeTimelinePlan(
   item: TimelineRowPlan,
   options: BuildTimelineRowsOptions,
 ): TimelineRow[] {
-  if (item.kind === "message") return convertMessage(item.message, options);
+  if (item.kind === "message") {
+    return convertMessage(item.message, options, item.assistantPhase);
+  }
   return [
     options.includeNestedRows
       ? {
           ...item.row,
-          children: materializeTimelineMessages(item.messages, options),
+          children: materializeTimelineMessages(
+            item.messages,
+            options,
+            "commentary",
+          ),
         }
       : item.row,
   ];
@@ -1417,7 +1427,11 @@ export function buildThreadTimelineTurnDetailsFromEvents(
   if (matchingSummary) {
     return {
       kind: "matched",
-      rows: materializeTimelineMessages(matchingSummary.messages, options),
+      rows: materializeTimelineMessages(
+        matchingSummary.messages,
+        options,
+        "commentary",
+      ),
     };
   }
   if (plan.some((item) => item.kind === "summary")) {

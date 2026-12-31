@@ -18,7 +18,7 @@ and still prints the readable message on stderr:
 
   {"ok": false, "error": {"code": "unknown_option", "message": "...", "hint": "..."}}
 
-`hint` is present only when bb knows the fix: the flag to add, the nearest
+`hint` is present only when aina knows the fix: the flag to add, the nearest
 command or option, or the usage line. Codes for mistakes in the invocation:
 unknown_command, unknown_option, missing_required, unexpected_argument,
 invalid_value, missing_command. A failed server request uses the server's error

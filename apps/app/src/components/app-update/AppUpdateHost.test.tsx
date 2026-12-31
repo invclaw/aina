@@ -105,7 +105,7 @@ describe("AppUpdateHost", () => {
     renderHost();
 
     await waitFor(() => {
-      expect(appToast.success).toHaveBeenCalledWith("Updated bb to 1.1.0");
+      expect(appToast.success).toHaveBeenCalledWith("Updated aina to 1.1.0");
     });
     await waitFor(() => {
       expect(sdk.system.acknowledgeAppUpdate).toHaveBeenCalledWith({

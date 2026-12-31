@@ -18,7 +18,8 @@ export const searchPanels = new Map<
   string,
   { focus(): void; move(direction: 1 | -1): void }
 >();
-const title = "Find in conversation";
+export const SEARCH_TITLE = "Find in conversation";
+const title = SEARCH_TITLE;
 const actionId = "find";
 const Panel = lazyComponent(() => import("./ConversationSearch"));
 
@@ -27,7 +28,10 @@ const tab = {
   context: { kind: "thread" },
   availability: "action",
 } as const;
-function openSearch(threadId: string, panel: ExperimentalPanelController) {
+export function openSearch(
+  threadId: string,
+  panel: ExperimentalPanelController,
+) {
   if (panel.openTab({ tab })) searchPanels.get(threadId)?.focus();
 }
 export function SearchButton({

@@ -55,7 +55,8 @@ export const commandPaletteI18n = createAppI18n("command-palette", {
     chooseAnswerN: "Choose answer {index}",
     openThreadNDesc: "Open visible sidebar thread {index}.",
     focusPaneNDesc: "Focus chat pane {index} in reading order.",
-    chooseAnswerNDesc: "Choose visible answer {index} when bb asks a question.",
+    chooseAnswerNDesc:
+      "Choose visible answer {index} when aina asks a question.",
   },
 });
 

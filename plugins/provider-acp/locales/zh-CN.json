@@ -1,7 +1,7 @@
 {
   "manifest": {
     "name": "ACP 服务商",
-    "description": "使用兼容 ACP 协议的智能体运行 bb 会话（支持 Grok Build、opencode、omp 等）。"
+    "description": "使用兼容 ACP 协议的智能体运行 aina 会话（支持 Grok Build、opencode、omp 等）。"
   },
   "settings": {
     "preferBundledAgy": {

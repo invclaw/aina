@@ -141,9 +141,22 @@ export type TimelineUserConversationRow = z.infer<
   typeof timelineUserConversationRowSchema
 >;
 
+export const timelineAssistantMessagePhaseValues = [
+  "in-progress",
+  "commentary",
+  "final",
+] as const;
+export const timelineAssistantMessagePhaseSchema = z.enum(
+  timelineAssistantMessagePhaseValues,
+);
+export type TimelineAssistantMessagePhase = z.infer<
+  typeof timelineAssistantMessagePhaseSchema
+>;
+
 export const timelineAssistantConversationRowSchema =
   timelineConversationRowBaseSchema.extend({
     role: z.literal("assistant"),
+    phase: timelineAssistantMessagePhaseSchema,
     turnRequest: z.null(),
   });
 

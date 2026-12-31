@@ -385,7 +385,7 @@ export default async function plugin(bb: BbPluginApi): Promise<void> {
       name: "ai",
       summary:
         "Manage bb cloud AI for titles, commit messages, and voice input",
-      description: `bb cloud writes thread titles and commit messages and transcribes voice input for signed-in bb accounts. It is on by default; turn it off with \`bb ai off\`. Choose which tasks use it with \`bb settings ai-services set\`.`,
+      description: `bb cloud writes thread titles and commit messages and transcribes voice input for signed-in aina accounts. It is on by default; turn it off with \`bb ai off\`. Choose which tasks use it with \`bb settings ai-services set\`.`,
       commands: {
         status: cliCommand({
           summary: "Show whether bb cloud is on and ready, and today's usage",
@@ -436,7 +436,7 @@ export default async function plugin(bb: BbPluginApi): Promise<void> {
           },
         }),
         off: cliCommand({
-          summary: "Turn bb cloud off; bb sends nothing to getbb.app",
+          summary: "Turn bb cloud off; aina sends nothing to getbb.app",
           options: { json: JSON_OPTION },
           async run(input) {
             const view = await setEnabled(false);
@@ -444,7 +444,7 @@ export default async function plugin(bb: BbPluginApi): Promise<void> {
               exitCode: 0,
               stdout: input.options.json
                 ? JSON.stringify(view)
-                : "bb cloud is off. bb no longer sends prompts or diffs to getbb.app. Run `bb ai on` to turn it back on.",
+                : "bb cloud is off. aina no longer sends prompts or diffs to getbb.app. Run `bb ai on` to turn it back on.",
             };
           },
         }),

@@ -25,7 +25,7 @@ export function usePromptVoice(
   promptBoxRef: RefObject<PromptBoxHandle | null>,
   draft: PromptVoiceDraftTarget | undefined,
   recordingKey: string | null,
-): PromptVoiceConfig {
+): PromptVoiceConfig | undefined {
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -66,7 +66,7 @@ export function usePromptVoice(
   const stop = useCallback(() => stopVoiceInput("insert"), [stopVoiceInput]);
   const send = useCallback(() => stopVoiceInput("send"), [stopVoiceInput]);
 
-  return useMemo<PromptVoiceConfig>(
+  const config = useMemo<PromptVoiceConfig>(
     () => ({
       state: voiceInput.state,
       delivery: voiceInput.delivery,
@@ -100,4 +100,5 @@ export function usePromptVoice(
       voiceInput.cancel,
     ],
   );
+  return voiceInput.showControls ? config : undefined;
 }

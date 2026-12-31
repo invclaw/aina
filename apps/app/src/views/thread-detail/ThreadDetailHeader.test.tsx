@@ -10,9 +10,11 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { ReactElement, ReactNode, Ref } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getDefaultStore } from "jotai";
 import { TooltipProvider } from "@bb/shared-ui/tooltip";
 import { ThreadDetailHeader } from "./ThreadDetailHeader";
+import { threadHeaderStyleAtom } from "@/lib/thread-header-style-preference";
 import { PaneContext, type PaneContextValue } from "./PaneContext";
 import { ThreadTitleMentionResourcesProvider } from "@/components/thread/ThreadTitleMentions";
 import { makeThreadListEntry } from "@bb/test-helpers/domain-fixtures";
@@ -62,18 +64,22 @@ vi.mock("@/components/thread/ThreadActionsProvider", () => ({
 vi.mock("@/components/layout/AppPageHeader", () => ({
   HEADER_ICON_BUTTON_CLASS: "header-icon-button",
   HEADER_PANE_ACTION_ICON_BUTTON_CLASS: "header-pane-action-button",
+  FLOATING_HEADER_GLASS_PILL_CLASS: "floating-header-glass-pill",
+  FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS: "floating-header-glass-icon-button",
   AppPageHeader: ({
     actions,
     center,
     className,
     headerRef,
+    variant = "bar",
   }: {
     actions?: ReactNode;
     center?: ReactNode;
     className?: string;
     headerRef?: Ref<HTMLElement>;
+    variant?: "bar" | "floating";
   }) => (
-    <header ref={headerRef} className={className}>
+    <header ref={headerRef} data-header-variant={variant} className={className}>
       {center}
       {actions}
     </header>
@@ -205,11 +211,16 @@ const PANE_CONTEXT: PaneContextValue = {
   navigateInPane: vi.fn(),
 };
 
+beforeEach(() => {
+  getDefaultStore().set(threadHeaderStyleAtom, "bar");
+});
+
 afterEach(() => {
   cleanup();
   resetThreadActionRegistryForTest();
   resetPluginSlotStoreForTest();
   resetAllCrashedPluginSlotsForTest();
+  getDefaultStore().set(threadHeaderStyleAtom, "floating");
   viewportState.isCompactViewport = false;
   viewportState.isPointerCoarse = false;
   mocks.renameThreadAsync.mockReset();
@@ -1118,6 +1129,9 @@ describe("experimental_threadHeaderTitle", () => {
       threadId: THREAD_ID,
       projectId: "proj_header",
       environment: { id: "env_header" },
+      headerStyle: "bar",
+      threadTitle: "Core title",
+      isSecondaryPanelOpen: false,
     });
     expect(screen.queryByText("Core title")).toBeNull();
     expect(title.closest("p")).toBeNull();
@@ -1207,5 +1221,191 @@ describe("experimental_threadHeaderTitle", () => {
 
     fireEvent.pointerDown(screen.getByText("› feature-x"), { button: 0 });
     expect(beginPaneDrag).toHaveBeenCalledOnce();
+  });
+});
+
+describe("floating thread header style", () => {
+  it("routes center floating pill to thread actions menu and right glass button to secondary panel toggle", () => {
+    getDefaultStore().set(threadHeaderStyleAtom, "floating");
+    const onToggleSecondaryPanel = vi.fn();
+    const onOpenMenu = vi.fn();
+    const menuArgs: ThreadDetailHeaderActionsMenuArgs[] = [];
+
+    render(
+      <AppCommandProvider>
+        <PaneContext.Provider value={PANE_CONTEXT}>
+          <ThreadDetailHeader
+            environmentId="env_header"
+            actionsMenu={(args) => {
+              menuArgs.push(args);
+              return (
+                <button
+                  type="button"
+                  aria-label="Thread actions"
+                  onClick={onOpenMenu}
+                >
+                  {args.floatingTrigger ?? "···"}
+                </button>
+              );
+            }}
+            isSecondaryPanelOpen={false}
+            onToggleSecondaryPanel={onToggleSecondaryPanel}
+            thread={HEADER_THREAD}
+            threadTitle="Floating title"
+            workspaceOpenButton={<button type="button">Open IDE</button>}
+          />
+        </PaneContext.Provider>
+      </AppCommandProvider>,
+    );
+
+    const header = screen.getByRole("banner");
+    expect(header.dataset.headerVariant).toBe("floating");
+    const pill = screen.getByTestId("floating-thread-header-pill");
+    expect(pill).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Open IDE" })).toBeNull();
+    expect(menuArgs.at(-1)?.includeResponsiveActions).toBe(true);
+    expect(menuArgs.at(-1)?.isFloatingHeader).toBe(true);
+    expect(menuArgs.at(-1)?.floatingTrigger).toBeDefined();
+
+    const menuButton = screen.getByRole("button", { name: "Thread actions" });
+    expect(pill.contains(menuButton)).toBe(true);
+    expect(menuButton.textContent).toContain("Floating title");
+    fireEvent.click(menuButton);
+    expect(onOpenMenu).toHaveBeenCalledOnce();
+    expect(onToggleSecondaryPanel).not.toHaveBeenCalled();
+
+    const panelToggle = screen.getByRole("button", {
+      name: "Show right panel",
+    });
+    expect(panelToggle.className).toContain(
+      "floating-header-glass-icon-button",
+    );
+    expect(pill.contains(panelToggle)).toBe(false);
+    fireEvent.click(panelToggle);
+    expect(onToggleSecondaryPanel).toHaveBeenCalledOnce();
+  });
+
+  it("wraps experimental_threadHeaderTitle inside the floating center menu trigger without nested secondary-panel click handlers", () => {
+    getDefaultStore().set(threadHeaderStyleAtom, "floating");
+    const onToggleSecondaryPanel = vi.fn();
+    const onOpenMenu = vi.fn();
+    setPluginSlotRegistrations(
+      "model-mascot",
+      collectPluginAppRegistrations(
+        definePluginApp((app) => {
+          app.slots.experimental_threadHeaderTitle({
+            id: "mascot-pill",
+            component: (props: ExperimentalThreadHeaderTitleProps) => (
+              <span
+                data-testid="mascot-header-trigger"
+                data-style={props.headerStyle}
+                data-title={props.threadTitle}
+                data-has-panel-toggle={String(
+                  props.onToggleSecondaryPanel !== undefined,
+                )}
+              >
+                Claude
+              </span>
+            ),
+          });
+        }),
+      ),
+    );
+
+    render(
+      <AppCommandProvider>
+        <PaneContext.Provider value={PANE_CONTEXT}>
+          <ThreadDetailHeader
+            environmentId="env_header"
+            actionsMenu={(args) => (
+              <button
+                type="button"
+                aria-label="Thread actions"
+                onClick={onOpenMenu}
+              >
+                {args.floatingTrigger ?? "···"}
+              </button>
+            )}
+            isSecondaryPanelOpen={false}
+            onToggleSecondaryPanel={onToggleSecondaryPanel}
+            thread={HEADER_THREAD}
+            threadTitle="Mascot thread"
+          />
+        </PaneContext.Provider>
+      </AppCommandProvider>,
+    );
+
+    const mascot = screen.getByTestId("mascot-header-trigger");
+    expect(mascot.dataset.style).toBe("floating");
+    expect(mascot.dataset.title).toBe("Mascot thread");
+    expect(mascot.dataset.hasPanelToggle).toBe("false");
+    expect(
+      screen.getByTestId("floating-thread-header-pill").className,
+    ).not.toContain("floating-header-glass-pill");
+
+    fireEvent.click(mascot);
+    expect(onOpenMenu).toHaveBeenCalledOnce();
+    expect(onToggleSecondaryPanel).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show right panel" }));
+    expect(onToggleSecondaryPanel).toHaveBeenCalledOnce();
+  });
+
+  it("hides the floating right panel toggle on desktop when the secondary panel is open", () => {
+    getDefaultStore().set(threadHeaderStyleAtom, "floating");
+    const { container } = render(
+      <AppCommandProvider>
+        <PaneContext.Provider value={PANE_CONTEXT}>
+          <ThreadDetailHeader
+            environmentId="env_header"
+            actionsMenu={(args) => (
+              <button type="button" aria-label="Thread actions">
+                {args.floatingTrigger ?? "···"}
+              </button>
+            )}
+            isSecondaryPanelOpen
+            onToggleSecondaryPanel={vi.fn()}
+            thread={HEADER_THREAD}
+            threadTitle="Open panel thread"
+          />
+        </PaneContext.Provider>
+      </AppCommandProvider>,
+    );
+
+    const toggle = container.querySelector('button[aria-expanded="true"]');
+    expect(toggle?.classList.contains("hidden")).toBe(true);
+  });
+
+  it("reserves space for the split-workspace window panel toggle in floating header mode", () => {
+    getDefaultStore().set(threadHeaderStyleAtom, "floating");
+    const { container } = render(
+      <AppCommandProvider>
+        <PaneContext.Provider
+          value={{
+            ...PANE_CONTEXT,
+            isSplitPane: true,
+            reservesWindowPanelToggle: true,
+          }}
+        >
+          <ThreadDetailHeader
+            environmentId="env_header"
+            actionsMenu={(args) => (
+              <button type="button" aria-label="Thread actions">
+                {args.floatingTrigger ?? "···"}
+              </button>
+            )}
+            isSecondaryPanelOpen={false}
+            onToggleSecondaryPanel={vi.fn()}
+            thread={HEADER_THREAD}
+            threadTitle="Split floating thread"
+          />
+        </PaneContext.Provider>
+      </AppCommandProvider>,
+    );
+
+    const actions = container.querySelector(
+      "[data-thread-header-pane-actions]",
+    );
+    expect(actions?.querySelector("span[aria-hidden]")).not.toBeNull();
   });
 });

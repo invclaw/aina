@@ -39,6 +39,7 @@ beforeEach(() => {
   vi.mocked(useVoiceInput).mockReturnValue({
     state: "idle",
     microphoneWarning: null,
+    showControls: true,
     isSupported: true,
     unsupportedReason: null,
     stream: null,

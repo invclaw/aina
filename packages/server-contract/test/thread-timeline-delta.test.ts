@@ -40,6 +40,7 @@ function message(id: string, text: string, sourceSeqEnd = 1): TimelineRow {
     id,
     kind: "conversation",
     role: "assistant",
+    phase: "final",
     threadId: "thr_x",
     turnId: "turn_x",
     sourceSeqStart: 1,

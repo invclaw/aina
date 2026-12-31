@@ -612,7 +612,7 @@ it("reads changes only for base commits that touch the branch's paths", async ()
   expect(new Set(rawReads).size).toBe(3);
 });
 
-it("keeps renamed files compact when comparing squash patches", async () => {
+it("keeps renamed files compact when comparing squash patches independently of the UI deadline", async () => {
   const repo = await copyInitialRepository(
     await makeTempDir("bb-status-squash-rename-"),
   );
@@ -643,10 +643,17 @@ it("keeps renamed files compact when comparing squash patches", async () => {
   });
   await runGit(["checkout", "--force", "feature"], { cwd: repo });
 
-  const status = await readUntilSquashChecked(repo);
-
-  expect(status.mergeBase).toMatchObject({
-    squashMergeCheckComplete: true,
-    aheadCount: 0,
-  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const status = await new WorkspaceReads(repo, tmpdir()).getStatus({
+      freshness: fresh(),
+      mergeBaseBranch: "main",
+    });
+    expect(status.mergeBase).toMatchObject({
+      squashMergeCheckComplete: true,
+      aheadCount: 0,
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 }, 60_000);

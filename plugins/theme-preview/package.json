@@ -1,16 +1,16 @@
 {
   "name": "bb-plugin-theme-preview",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "Preview and validate bb themes across representative app screens, components, overlays, style tokens, and contrast checks.",
+  "description": "Preview and validate aina themes across representative app screens, components, overlays, style tokens, and contrast checks.",
   "engines": {
     "bb": ">=0.0",
     "bbPluginSdk": ">=0.4.6"
   },
   "bb": {
     "name": "Theme Preview",
-    "description": "Preview and validate bb themes across representative app screens, components, overlays, style tokens, and contrast checks.",
+    "description": "Preview and validate aina themes across representative app screens, components, overlays, style tokens, and contrast checks.",
     "branding": {
       "icon": "Palette"
     },
@@ -47,7 +47,7 @@
     "@types/react-dom": "^19.3.0",
     "better-sqlite3": "13.0.3",
     "cron-parser": "^5.10.7",
-    "hono": "4.13.23",
+    "hono": "4.13.28",
     "jsdom": "^29.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

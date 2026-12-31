@@ -127,4 +127,48 @@ describe("index.html pre-paint script", () => {
       document.documentElement.getAttribute("data-provider-icon-color"),
     ).toBe("monochrome");
   });
+
+  it.each([
+    {
+      device: "iPhone",
+      userAgent:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1",
+      platform: "iPhone",
+      maxTouchPoints: 5,
+      expected: "resizes-visual",
+    },
+    {
+      device: "iPad with a desktop user agent",
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Safari/605.1.15",
+      platform: "MacIntel",
+      maxTouchPoints: 5,
+      expected: "resizes-visual",
+    },
+    {
+      device: "Android",
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36",
+      platform: "Linux armv8l",
+      maxTouchPoints: 5,
+      expected: "resizes-content",
+    },
+  ])(
+    "uses $expected for the keyboard on $device",
+    ({ userAgent, platform, maxTouchPoints, expected }) => {
+      vi.stubGlobal("navigator", { userAgent, platform, maxTouchPoints });
+      try {
+        runInlineScripts();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+
+      expect(
+        document.querySelector<HTMLMetaElement>('meta[name="viewport"]')
+          ?.content,
+      ).toBe(
+        `width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=${expected}`,
+      );
+    },
+  );
 });

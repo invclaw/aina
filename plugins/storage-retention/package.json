@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-bb--storage-retention",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Inspect machine storage and automatically archive, move to cold storage, or delete old threads.",
   "private": true,
   "type": "module",

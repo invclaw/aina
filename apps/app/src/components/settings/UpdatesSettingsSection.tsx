@@ -90,6 +90,9 @@ import {
   useCancelScheduledAppUpdate,
   useSetAutoAppUpdate,
 } from "@/hooks/mutations/app-update-mutations";
+import { useUpdateGeneralSettings } from "@/hooks/mutations/settings-mutations";
+import { invalidateAppUpdateStatus } from "@/hooks/cache-owners/app-update-cache-owner";
+import { invalidateSystemVersion } from "@/hooks/cache-owners/system-version-cache-owner";
 import { useAppUpdateStatus } from "@/hooks/queries/app-update-queries";
 import { useRetryHostUpdate } from "@/hooks/mutations/host-mutations";
 import { useStartPluginUpdates } from "@/hooks/useStartPluginUpdates";
@@ -139,13 +142,16 @@ const updatesSettingsI18n = createAppI18n(
   {
     en: {
       updatePreferencesTitle: "Update preferences",
+      nightlyLabel: "Use the Nightly update channel",
+      nightlyDesc:
+        "Off uses Stable. Nightly previews may be unstable. Switching back waits for Stable to catch up.",
       autoUpdateDesc:
-        "Checks every hour and restarts bb into a new version once no thread has run for 15 minutes.",
+        "Checks every hour and restarts aina into a new version once no thread has run for 15 minutes.",
       showProviderClisLabel: "Show provider CLI updates in the sidebar",
       showProviderClisDesc:
-        "Turn this off if your agent CLIs are updated outside bb. This page still lists their updates.",
+        "Turn this off if your agent CLIs are updated outside aina. This page still lists their updates.",
       autoUpdateServerLabel: "Restart and update the server automatically",
-      autoUpdateBbLabel: "Restart and update bb automatically",
+      autoUpdateBbLabel: "Restart and update aina automatically",
       providerClisTitle: "Provider CLIs",
       noMachinesAvailable: "No machines available.",
       serverTag: "Server",
@@ -574,7 +580,7 @@ function ReleaseNotesToggleButton({
       type="button"
       aria-expanded={expanded}
       aria-controls={expanded ? panelId : undefined}
-      aria-label={`Changelog for bb ${version}`}
+      aria-label={`Changelog for aina ${version}`}
       className="inline-flex w-fit shrink-0 cursor-pointer items-center gap-0.5 rounded-sm text-xs text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none aria-expanded:text-foreground"
       onClick={onToggle}
     >
@@ -677,7 +683,7 @@ export function BbAppUpdateRows({
         <RowStateControl
           state="restart-required"
           buttonLabel="Relaunch"
-          actionLabel="Relaunch bb to finish updating"
+          actionLabel="Relaunch aina to finish updating"
           onClick={() => onRelaunchDesktop?.()}
         />,
       );
@@ -863,7 +869,7 @@ function ScheduledUpdateSplitButton({
       primaryAction={{ label: "Update now", onSelect: onUpdateNow }}
       primaryTooltip="Restart into the update without waiting for threads"
       triggerLabel="More update options"
-      mobileTitle="Update bb"
+      mobileTitle="Update aina"
       secondaryActions={[
         {
           id: "skip-version",
@@ -980,7 +986,7 @@ function InAppUpdateRow({
           failure === null ? undefined : (RETRY_ACTION_ICON as IconName)
         }
         actionTooltip={failure === null ? undefined : "Retry"}
-        actionLabel="Download the update and restart bb"
+        actionLabel="Download the update and restart aina"
         loading={applyPending}
         onClick={onApply}
       />
@@ -991,7 +997,7 @@ function InAppUpdateRow({
       updateButton,
       <FailureIndicator
         reason="Last update failed"
-        openLabel="View the failed bb update"
+        openLabel="View the failed aina update"
         openTooltip="View details"
         onOpen={onShowResult === null ? undefined : () => onShowResult(failure)}
       />,
@@ -1419,7 +1425,7 @@ function MachineRowNote({
   if (daemon === "updating") {
     return (
       <>
-        <RowStateCaption state="in-progress">Updating bb</RowStateCaption>
+        <RowStateCaption state="in-progress">Updating aina</RowStateCaption>
         <RowStateControl live state="in-progress" />
       </>
     );
@@ -1660,10 +1666,16 @@ const SHOW_PROVIDER_CLI_UPDATES_LABEL =
 
 export function UpdatePreferencesSection({
   autoAppUpdate,
+  nightly,
   showProviderCliUpdates,
   onShowProviderCliUpdatesChange,
 }: {
   autoAppUpdate: AutoAppUpdatePreference | null;
+  nightly?: {
+    checked: boolean;
+    disabled: boolean;
+    onCheckedChange: (enabled: boolean) => void;
+  } | null;
   showProviderCliUpdates: boolean;
   onShowProviderCliUpdatesChange: (show: boolean) => void;
 }) {
@@ -1675,6 +1687,14 @@ export function UpdatePreferencesSection({
       title={t("updatePreferencesTitle")}
     >
       <div className="space-y-5">
+        {nightly && (
+          <SettingsWithControl
+            label={t("nightlyLabel")}
+            description={t("nightlyDesc")}
+          >
+            <Switch {...nightly} aria-label={t("nightlyLabel")} />
+          </SettingsWithControl>
+        )}
         {autoAppUpdate === null ? null : (
           <SettingsWithControl
             label={autoAppUpdate.label}
@@ -2098,7 +2118,7 @@ function blockedPluginReason(
 ): string {
   const version = item.version;
   return item.reasons.length === 0
-    ? `${version} isn’t compatible with this bb`
+    ? `${version} isn’t compatible with this aina`
     : `${version}: ${item.reasons.join("; ")}`;
 }
 
@@ -2163,7 +2183,7 @@ function PluginUpdateRow({
               reason={
                 failure.detail.length > 0
                   ? failure.detail
-                  : `bb couldn’t activate ${failure.label} and restored ${plugin.version}.`
+                  : `aina couldn’t activate ${failure.label} and restored ${plugin.version}.`
               }
             />
             <RowStateControl
@@ -2333,7 +2353,9 @@ export function UpdatesSettingsSection() {
   const queryClient = useQueryClient();
   const inventory = useUpdateInventory();
   const { localDaemonHostId } = useHostDaemon();
-  const serverPrimaryHostId = useSystemConfig().data?.primaryHostId ?? null;
+  const config = useSystemConfig().data;
+  const serverPrimaryHostId = config?.primaryHostId ?? null;
+  const settingsMutation = useUpdateGeneralSettings();
   const { desktopApi, desktopInfo, isDesktop } = useDesktopUpdateInfo();
   const retryHostUpdate = useRetryHostUpdate();
   const isChecking = useSyncExternalStore(
@@ -2624,6 +2646,30 @@ export function UpdatesSettingsSection() {
         />
       )}
       <UpdatePreferencesSection
+        nightly={
+          appUpdate?.support.kind === "supported" &&
+          appUpdate.support.mode === "fork" &&
+          config
+            ? {
+                checked:
+                  config.generalSettings.linuxUpdateChannel === "nightly",
+                disabled:
+                  settingsMutation.isPending ||
+                  appUpdate.scheduled != null ||
+                  appUpdate.activity.phase !== "idle",
+                onCheckedChange: (enabled) =>
+                  settingsMutation.mutate(
+                    { linuxUpdateChannel: enabled ? "nightly" : "stable" },
+                    {
+                      onSuccess: () => {
+                        invalidateAppUpdateStatus({ queryClient });
+                        invalidateSystemVersion({ queryClient });
+                      },
+                    },
+                  ),
+              }
+            : null
+        }
         autoAppUpdate={
           appUpdate !== undefined &&
           (appUpdate.support.kind === "supported" ||

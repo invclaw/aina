@@ -2,11 +2,11 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/e40bda56-54a4-47f8-a417-6bbadf2e5b40">
     <source media="(prefers-color-scheme: light)" srcset="https://github.com/user-attachments/assets/4d9d02fb-c179-449b-a38a-041955143232">
-    <img alt="bb" src="https://github.com/user-attachments/assets/4d9d02fb-c179-449b-a38a-041955143232" width="128">
+    <img alt="aina" src="https://github.com/user-attachments/assets/4d9d02fb-c179-449b-a38a-041955143232" width="128">
   </picture>
 </p>
 
-# bb
+# aina
 
 [Releases](https://github.com/invclaw/aina/releases) · [Vision](docs/VISION.md) · [路线图 / Roadmap](docs/ROADMAP.md) · [开发原则 / Development](docs/DEVELOPMENT.md) · [Issues](https://github.com/invclaw/aina/issues)
 
@@ -15,18 +15,23 @@ Our builds identify themselves as **aina**. The `bb` command, `~/.bb` data and
 plugin APIs keep their names so existing bb plugins keep working, and `aina` runs
 the same CLI as `bb`. We evaluate upstream changes individually.
 
-bb is an agentic IDE that builds itself. It can control, customize, and automate
+aina is an agentic IDE that builds itself. It can control, customize, and automate
 itself, laying the groundwork for your own software factory.
 
 Every surface — the desktop app, web app, CLI, and HTTP API — is a first-class
-way to drive bb. Work runs in threads you can follow live, steer at any point,
+way to drive aina. Work runs in threads you can follow live, steer at any point,
 or hand off to another agent.
 
 <p align="center">
   <img alt="bb desktop app showing a code review thread, dispatch panel, and task board" src="assets/app-screenshot.png" width="800">
 </p>
 
-## Use bb
+## Install
+
+Download the Linux x64 or ARM64 archive from
+[aina releases](https://github.com/invclaw/aina/releases), check it against the
+adjacent `.sha256` file, extract it and run `bin/bb-app`. Each release lists the
+architectures it includes.
 
 For previous **invclaw/bb** builds, see the original fork’s
 [release notes](https://github.com/invclaw/bb/releases/latest).

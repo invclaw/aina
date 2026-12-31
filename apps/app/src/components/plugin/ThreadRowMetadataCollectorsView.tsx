@@ -95,6 +95,12 @@ function ListableThreads({
         ...sidebar,
         ...mountedByPlacement.metadata.filter((thread) => !ids.has(thread.id)),
       ],
+      "before-project": [
+        ...sidebar,
+        ...mountedByPlacement["before-project"].filter(
+          (thread) => !ids.has(thread.id),
+        ),
+      ],
       "before-title": [
         ...sidebar,
         ...mountedByPlacement["before-title"].filter(

@@ -40,6 +40,33 @@ describe("render invariants", () => {
     });
   });
 
+  it("uses equal side insets when a long draft expands the composer", async () => {
+    await inThread(context.fixture.timelineThreadId, async ({ page }) => {
+      const editor = page.locator(COMPOSER);
+      await editor.fill("输入一段需要自动换行的文字".repeat(20));
+      try {
+        await page
+          .locator(
+            `[data-promptbox]:not([data-promptbox-compact]):has(${COMPOSER})`,
+          )
+          .waitFor();
+        const insets = await editor.evaluate((el) => {
+          const region = el.closest("[data-promptbox-input-region]");
+          if (!region) throw new Error("Missing composer input region");
+          const outer = region.getBoundingClientRect();
+          const inner = el.getBoundingClientRect();
+          return {
+            left: inner.left - outer.left,
+            right: outer.right - inner.right,
+          };
+        });
+        expect(insets.right).toBeCloseTo(insets.left, 0);
+      } finally {
+        await editor.fill("");
+      }
+    });
+  });
+
   it("typing in the composer renders nothing outside the composer box", async () => {
     await inThread(context.fixture.timelineThreadId, async (session) => {
       await typeAfterFirstCharacter(session, COMPOSER);

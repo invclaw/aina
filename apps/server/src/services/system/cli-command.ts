@@ -410,7 +410,7 @@ export function createCliCommandService(
     async install() {
       if (!(await isBbLauncher(launcherPath))) {
         throw blocked(
-          `The bb command launcher at ${launcherPath} is missing. Restart bb, then try again.`,
+          `The bb command launcher at ${launcherPath} is missing. Restart aina, then try again.`,
         );
       }
       await (windows ? installWindows(context) : installUnix(context));

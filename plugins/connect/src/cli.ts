@@ -23,14 +23,14 @@ import type { ConnectTunnel } from "./tunnel.js";
 import type { ConnectStatus, ShareListing } from "./types.js";
 
 const DESCRIPTION = [
-  "Remote access via getbb.app — this bb becomes reachable at https://<handle>.getbb.app.",
+  "Remote access via getbb.app — this aina becomes reachable at https://<handle>.getbb.app.",
   "Share HTTP ports from any enrolled host (owner session only).",
   "",
-  "  1. Sign this bb in to your bb account:",
+  "  1. Sign this aina in to your bb account:",
   "       bb account login",
   "     (or paste a dashboard code: bb connect --code <code>, which also turns",
   "     remote access back on)",
-  "  2. Remote access starts on its own and stays up while bb is running.",
+  "  2. Remote access starts on its own and stays up while aina is running.",
   "",
   "`bb connect off` turns remote access off and keeps the account signed in;",
   "`bb connect on` turns it back on; `bb account logout` forgets the pairing.",
@@ -58,9 +58,9 @@ const PAIR_ERROR_TEXT: Record<string, string> = {
   unauthorized:
     "getbb.app rejected the new pairing — get a new code from the getbb.app dashboard and try again",
   profile_unavailable:
-    "this bb saved the pairing, but getbb.app didn't return your account yet — bb keeps retrying, and remote access starts once it does (see `bb account status`)",
+    "this aina saved the pairing, but getbb.app didn't return your account yet — aina keeps retrying, and remote access starts once it does (see `bb account status`)",
   superseded:
-    "another sign-in or a sign-out replaced this one — run `bb account status` to see which account this bb uses",
+    "another sign-in or a sign-out replaced this one — run `bb account status` to see which account this aina uses",
 };
 
 function shareLine(share: ShareListing): string {
@@ -97,7 +97,7 @@ function asJson(value: unknown): string {
 
 function notPairedError(): PluginCliError {
   return new PluginCliError(
-    "this bb isn't signed in to a bb account — run `bb account login`",
+    "this aina isn't signed in to a bb account — run `bb account login`",
     { code: "not_paired" },
   );
 }
@@ -164,7 +164,7 @@ export function registerConnectCli(args: {
     defineCli({
       name: "connect",
       summary:
-        "Expose this bb at https://<handle>.getbb.app once it is signed in to your bb account",
+        "Expose this aina at https://<handle>.getbb.app once it is signed in to your bb account",
       description: DESCRIPTION,
       root: cliCommand({
         summary:
@@ -174,7 +174,7 @@ export function registerConnectCli(args: {
             type: "string",
             placeholder: "code",
             description:
-              "One-time pairing code from the getbb.app dashboard; signs this bb in to your bb account",
+              "One-time pairing code from the getbb.app dashboard; signs this aina in to your bb account",
           },
           server: {
             type: "string",
@@ -225,7 +225,7 @@ export function registerConnectCli(args: {
             exitCode: 0,
             stdout:
               `Paired as ${status.handle} — reachable at ${status.url}\n` +
-              "This bb is signed in to your bb account (see `bb account status`); the server holds the tunnel while bb is running.\n",
+              "This aina is signed in to your bb account (see `bb account status`); the server holds the tunnel while aina is running.\n",
           };
         },
       }),
@@ -246,7 +246,7 @@ export function registerConnectCli(args: {
         off: cliCommand({
           summary: "Turn remote access off and stay signed in",
           description:
-            "Closes the tunnel until `bb connect on`. This bb stays signed in to your bb account; `bb account logout` forgets the pairing.",
+            "Closes the tunnel until `bb connect on`. This aina stays signed in to your bb account; `bb account logout` forgets the pairing.",
           options: { json: JSON_OPTION },
           run: async (input) => {
             const status = await remoteAccess.set(false);
@@ -254,7 +254,7 @@ export function registerConnectCli(args: {
               exitCode: 0,
               stdout: input.options.json
                 ? asJson(status)
-                : "Remote access is off. This bb stays signed in to your bb account; run `bb connect on` to turn it back on, or `bb account logout` to forget the pairing.\n",
+                : "Remote access is off. This aina stays signed in to your bb account; run `bb connect on` to turn it back on, or `bb account logout` to forget the pairing.\n",
             };
           },
         }),
@@ -381,7 +381,7 @@ export function registerConnectCli(args: {
           },
         }),
         servers: cliCommand({
-          summary: "List every bb server on this account",
+          summary: "List every aina server on this account",
           options: { json: JSON_OPTION },
           run: async (input) => {
             const identity = tunnel.getIdentity();

@@ -15,7 +15,7 @@ const zhCnOnboardingMessages: OnboardingMessages = {
 
   "button.back": "上一步",
   "button.continue": "继续",
-  "button.startUsingBb": "开始使用 bb",
+  "button.startUsingBb": "开始使用 aina",
 
   "step.agent.title": "连接编程 Agent",
   "step.agent.description": "Agent 运行在你的电脑上，请至少安装并登录一个。",
@@ -42,7 +42,7 @@ const zhCnOnboardingMessages: OnboardingMessages = {
   "agent.checkFailed": "无法加载 Agent",
   "agent.thisComputer": "这台电脑",
   "agent.listHostUnavailable":
-    "无法连接到 {machine}。请确认 bb 正在该机器上运行后重试。",
+    "无法连接到 {machine}。请确认 aina 正在该机器上运行后重试。",
   "agent.listFailed": "无法加载 Agent 列表",
   "agent.installFailed": "安装失败，请检查网络连接后重试。",
   "agent.showDetails": "查看详情",
@@ -66,14 +66,14 @@ const zhCnOnboardingMessages: OnboardingMessages = {
   "agent.signInSuffix": " 完成登录。",
   "agent.sendCodeFailed": "发送授权码失败，请重试。",
   "agent.acpHint":
-    "没看到常用的 Agent？安装其他支持 ACP 的 Agent 后，bb 会自动识别。",
+    "没看到常用的 Agent？安装其他支持 ACP 的 Agent 后，aina 会自动识别。",
 
   "step.projects.title": "添加你的项目",
   "step.projects.description": "选择最近 30 天内使用过的本地 Git 仓库。",
   "projects.importOne": "导入 1 个项目",
   "projects.importMany": "导入 {count} 个项目",
   "projects.scanning": "正在扫描最近使用过的 Git 仓库…",
-  "projects.scanError": "bb 无法扫描这台电脑上的 Git 仓库。",
+  "projects.scanError": "aina 无法扫描这台电脑上的 Git 仓库。",
   "projects.empty": "未找到最近 30 天内使用过的本地 Git 仓库。",
   "projects.tryAgain": "重试",
   "projects.scanAgain": "重新扫描",
@@ -86,29 +86,29 @@ const zhCnOnboardingMessages: OnboardingMessages = {
   "projects.truncated": "扫描超时，部分仓库可能未显示。",
   "projects.addUnlistedFolder": "手动添加未列出的文件夹",
 
-  "step.plugins.title": "定制你的 bb",
+  "step.plugins.title": "定制你的 aina",
   "step.plugins.description":
-    "通过插件自由扩展 bb 的能力。可以先开启几个常用插件，随时都能更改。",
-  "plugins.officialAuthor": "BB 官方",
+    "通过插件自由扩展 aina 的能力。可以先开启几个常用插件，随时都能更改。",
+  "plugins.officialAuthor": "aina 官方",
   "plugins.notAvailable": "当前服务端不可用。",
   "plugins.enableAria": "启用 {name}",
   "plugins.turnOn": "开启 {name}",
   "plugins.turnOff": "关闭 {name}",
   "plugins.updateFailed": "更新 {name} 失败。",
 
-  "step.devices.title": "跨设备随时使用 bb",
+  "step.devices.title": "跨设备随时使用 aina",
   "step.devices.description":
     "在电脑前发起任务，随时随地查看进度与接力。这些选项稍后可在“设置”中随时更改。",
-  "devices.whereYouUseBb": "访问 bb 的方式",
+  "devices.whereYouUseBb": "访问 aina 的方式",
   "devices.whereAgentsRun": "运行 Agent 的机器",
   "devices.addAnotherMachine": "添加另一台机器",
   "devices.addMachineButton": "添加机器",
   "devices.closeAddMachineAria": "关闭添加机器面板",
   "devices.closeTooltip": "关闭",
   "devices.thisComputerDesc":
-    "当前电脑是你的 bb 服务端。你可以添加其他笔记本或云主机连接过来运行 Agent，随时可在“设置 > 机器”中管理。",
+    "当前电脑是你的 aina 服务端。你可以添加其他笔记本或云主机连接过来运行 Agent，随时可在“设置 > 机器”中管理。",
   "devices.namedComputerDesc":
-    "当前电脑（{hostName}）是你的 bb 服务端。你可以添加其他笔记本或云主机连接过来运行 Agent，随时可在“设置 > 机器”中管理。",
+    "当前电脑（{hostName}）是你的 aina 服务端。你可以添加其他笔记本或云主机连接过来运行 Agent，随时可在“设置 > 机器”中管理。",
 };
 
 export default zhCnOnboardingMessages;

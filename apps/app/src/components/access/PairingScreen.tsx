@@ -57,11 +57,11 @@ function NativeShellSignIn({ shell }: { shell: NativeShell }) {
     <main className="flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm space-y-1 rounded-lg border border-border bg-card p-5">
         <h1 className="text-base font-semibold">
-          {renewFailed ? "Sign in again from the app" : "Reconnecting to bb…"}
+          {renewFailed ? "Sign in again from the app" : "Reconnecting to aina…"}
         </h1>
         {renewFailed && (
           <p className="text-sm text-subtle-foreground">
-            This phone isn't signed in to this bb anymore. Open the app's
+            This phone isn't signed in to this aina anymore. Open the app's
             Settings → Servers and choose Sign in again.
           </p>
         )}
@@ -119,7 +119,7 @@ function CodePairingScreen({ reason }: PairingScreenProps) {
         className="w-full max-w-sm space-y-4 rounded-lg border border-border bg-card p-5"
       >
         <div className="space-y-1">
-          <h1 className="text-base font-semibold">Sign in to this bb</h1>
+          <h1 className="text-base font-semibold">Sign in to this aina</h1>
           <p className="text-sm text-subtle-foreground">
             On the server machine run <code>bb access pair</code>, or open
             Settings → Devices on a device that is already signed in, then enter

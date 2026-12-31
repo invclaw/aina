@@ -16,9 +16,13 @@ if [[ "${TURBO_CACHE_RESTORE_OUTCOME:-success}" != "success" && "${TURBO_CACHE_R
 fi
 
 started=$SECONDS
+# Keep native builds within the Linux job budget. pnpm manages downloads.
+if [[ "${RUNNER_OS:-}" == Linux ]]; then
+  export pnpm_config_child_concurrency="${pnpm_config_child_concurrency:-2}"
+fi
 # pnpm 12 has no --fetch-retries* flags; --config.<setting> sets them for this command.
-pnpm install --frozen-lockfile --prefer-offline --fetch-timeout=30000 \
-  --config.fetch-retries=2 --config.fetch-retry-mintimeout=1000 \
+pnpm install --frozen-lockfile --prefer-offline --fetch-timeout=120000 \
+  --config.fetch-retries=3 --config.fetch-retry-mintimeout=1000 \
   --config.fetch-retry-maxtimeout=5000 "$@"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   echo "Dependency installation: $((SECONDS - started))s; pnpm restore: ${PNPM_CACHE_RESTORE_OUTCOME:-not requested}; Turbo restore: ${TURBO_CACHE_RESTORE_OUTCOME:-not requested}." >> "$GITHUB_STEP_SUMMARY"

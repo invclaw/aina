@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { expect, it } from "vitest";
+import { LINUX_WORKSPACE_JOBS } from "../../../scripts/lib/ci-checks.mjs";
 
 const workflow = (name) =>
   parse(
@@ -158,6 +159,40 @@ it.skipIf(process.platform === "win32")(
   },
 );
 
+it("installs root dependencies before i18n even without lightweight checks", () => {
+  const steps = ci.jobs.plan.steps.filter((step) => step.if === undefined);
+  const setup = steps.findIndex(
+    (step) => step.uses === "./.github/actions/setup-workspace-tools",
+  );
+  const install = steps.findIndex(
+    (step) =>
+      step.run === "pnpm --filter . install --frozen-lockfile --ignore-scripts",
+  );
+  const i18n = steps.findIndex((step) =>
+    step.run?.includes("--check i18n-guardrails"),
+  );
+  expect(setup).toBeGreaterThanOrEqual(0);
+  expect(install).toBeGreaterThan(setup);
+  expect(i18n).toBeGreaterThan(install);
+});
+
+it("pins the workspace tools before running shared Linux checks", () => {
+  for (const name of LINUX_WORKSPACE_JOBS) {
+    const job = ci.jobs[name];
+    const setup = job.steps.findIndex(
+      (step) => step.uses === "./.github/actions/setup-workspace-tools",
+    );
+    expect(setup).toBeGreaterThanOrEqual(0);
+    expect(job.steps[setup].with).toMatchObject({
+      "node-version": "${{ env.PRIMARY_NODE_VERSION }}",
+      "pnpm-version": "${{ env.PNPM_VERSION }}",
+    });
+    expect(
+      job.steps.findIndex((step) => step.run?.includes("ci-check-runner.mjs")),
+    ).toBeGreaterThan(setup);
+  }
+});
+
 it("runs required workflows for every pull request", () => {
   for (const name of ["ci", "bb-box", "version-lockstep", "safari-compat"]) {
     expect(workflow(name).on.pull_request).toBeNull();
@@ -202,7 +237,9 @@ it("does not publish packages on a push to main", () => {
   expect(workflow("bb-box").jobs.required.name).toBe("bb box");
   expect(workflow("bb-box").jobs.check.if).toContain("unchanged != 'true'");
   expect(workflow("ci-health").jobs.report.if).toBeUndefined();
-  expect(workflow("ci-health").jobs.report["runs-on"]).toBe("ubuntu-24.04");
+  expect(workflow("ci-health").jobs.report.steps).toContainEqual(
+    expect.objectContaining({ run: "node scripts/report-ci-health.mjs" }),
+  );
   expect(workflow("deploy-telemetry").jobs.deploy.if).toBe(
     "github.repository == 'get-bb/bb'",
   );

@@ -279,14 +279,15 @@ function pluginUpdateStatus(
 
 type PluginBaselineUiPreferenceKey = Exclude<
   UiPreferenceKey,
-  "appearance.providerIconColor"
+  "appearance.providerIconColor" | "threadHeader.style"
 >;
 
 type PluginUiPreferenceEntries = Omit<
   SystemUiPreferencesResult["preferences"],
-  "appearance.providerIconColor"
+  "appearance.providerIconColor" | "threadHeader.style"
 > & {
   "appearance.providerIconColor"?: SystemUiPreferencesResult["preferences"]["appearance.providerIconColor"];
+  "threadHeader.style"?: SystemUiPreferencesResult["preferences"]["threadHeader.style"];
 };
 
 export interface PluginSystemUiPreferencesArea {

@@ -134,7 +134,7 @@ interface PluginCardAuthorProps {
 
 function pluginCardAuthorName(entry: PluginCardAuthorProps["entry"]): string {
   return isOfficialMarketplace(entry.marketplace)
-    ? "BB Official"
+    ? "aina Official"
     : (entry.author?.name ?? entry.publisherLabel);
 }
 

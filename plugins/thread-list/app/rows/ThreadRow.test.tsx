@@ -42,8 +42,10 @@ import {
 } from "../model/fixtures.js";
 import {
   sidebarOrganizationModeAtom,
+  sidebarShowProjectNamesAtom,
   sidebarShowRowMetadataAtom,
 } from "../preferences/atoms.js";
+import { AutomationRows } from "./sidebar-day.js";
 import { SidebarProjectNamesContext } from "../model/use-sidebar-data.js";
 import type { ThreadRowOptions } from "./ThreadRow.js";
 import {
@@ -726,7 +728,7 @@ describe("ThreadRow", () => {
     expect(clickLink).toHaveBeenCalledOnce();
   });
 
-  it("renders the before-title slot even when row metadata is off and skips the metadata line", () => {
+  it("renders both inline slots even when row metadata is off and skips the metadata line", () => {
     getDefaultStore().set(sidebarShowRowMetadataAtom, false);
     renderThreadRow({});
     const link = screen.getByRole("link", { name: "Open Thread" });
@@ -734,7 +736,16 @@ describe("ThreadRow", () => {
     expect(
       row?.querySelector("[data-sidebar-thread-metadata-line]"),
     ).toBeNull();
-    expect(row?.querySelectorAll("[data-thread-row-metadata]")).toHaveLength(1);
+    const [leading, trailing] = row!.querySelectorAll(
+      "[data-thread-row-metadata]",
+    );
+    const title = row!.querySelector(".bb-thread-title")!;
+    expect(leading.compareDocumentPosition(title)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(title.compareDocumentPosition(trailing)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it("does not route a suppressed drag click on the trailing area", () => {
@@ -799,31 +810,31 @@ describe("ThreadRow", () => {
     expect(renderedIndicators()).toEqual(["background-agent"]);
   });
 
-  it.each([{ backgroundAgents: 1 }, { workflows: 1 }])(
-    "combines parent unread with work %o",
-    (flags) => {
-      renderThreadRow({ thread: createThread({ activity: activity(flags) }) });
-      const glyph = screen.getByRole("img", {
-        name: "Thread working with unread replies",
-      });
-      const ringMotion = glyph.querySelector('[data-motion="spin"]');
-      const ringCircle = ringMotion?.querySelector("svg circle");
-      const envelopeSvg = glyph.querySelector("svg rect")?.closest("svg");
-      expect(ringMotion).toBeTruthy();
-      expect(ringCircle?.getAttribute("r")).toBe("8");
-      expect(ringCircle?.getAttribute("opacity")).toBe("0.65");
-      expect(envelopeSvg?.getAttribute("stroke-linecap")).toBe("round");
-      expect(envelopeSvg?.getAttribute("stroke-linejoin")).toBe("round");
-    },
-  );
+  it("shows the unread dot over background work but not over a workflow", () => {
+    const background = renderThreadRow({
+      thread: createThread({
+        activity: activity({ backgroundAgents: 1, backgroundCommands: 1 }),
+      }),
+    });
+    expect(renderedIndicators()).toEqual(["unread-success"]);
+    background.unmount();
+
+    renderThreadRow({
+      thread: createThread({
+        activity: activity({ workflows: 1, backgroundCommands: 1 }),
+      }),
+    });
+    expect(renderedIndicators()).toEqual(["workflow"]);
+  });
+
   it.each([
     { flag: "workflows" as const, indicator: "workflow" },
     { flag: "backgroundAgents" as const, indicator: "background-agent" },
     { flag: "backgroundCommands" as const, indicator: "background-command" },
     { flag: "planMode" as const, indicator: "plan-mode" },
   ])(
-    "identifies child work ($indicator) for collapsed parent rows with hidden child activity",
-    ({ flag }) => {
+    "shows the $indicator indicator for collapsed parent rows with hidden child activity",
+    ({ flag, indicator }) => {
       renderThreadRow({
         thread: createThread({ lastReadAt: 1, latestAttentionAt: 1 }),
         options: {
@@ -843,9 +854,7 @@ describe("ThreadRow", () => {
         },
       });
 
-      expect(
-        screen.getByRole("img", { name: "Child threads working" }),
-      ).toBeTruthy();
+      expect(renderedIndicators()).toEqual([indicator]);
     },
   );
 
@@ -1119,7 +1128,7 @@ describe("ThreadRow", () => {
   );
 });
 
-it("distinguishes child-only work and gives the unread parent priority", () => {
+it("surfaces collapsed child runtime activity through the standard status glyph", () => {
   const options: ThreadRowOptions = {
     kind: "parent",
     depth: 0,
@@ -1139,13 +1148,9 @@ it("distinguishes child-only work and gives the unread parent priority", () => {
     thread: createThread({ isUnread: false }),
     options,
   });
-  expect(
-    screen.getByRole("img", { name: "Child threads working" }),
-  ).toBeTruthy();
+  expect(renderedIndicators()).toEqual(["runtime"]);
   slot.rerenderThreadRow(createThread({ isUnread: true }));
-  expect(
-    screen.getByRole("img", { name: "Thread working with unread replies" }),
-  ).toBeTruthy();
+  expect(renderedIndicators()).toEqual(["runtime"]);
 });
 
 it("shows a collapsed child's unread side chat independently of the parent's read state", async () => {
@@ -1228,7 +1233,11 @@ it("renders compact right-aligned project badges consistently on parent and plai
     expect(parentBadge?.textContent).toBe("SaiensCreditSystemRails");
     expect(parentBadge?.className).toContain("text-2xs");
     expect(parentBadge?.className).toContain("leading-none");
-    expect(parentBadge?.className).toContain("ml-auto");
+    expect(
+      parentBadge?.previousElementSibling?.hasAttribute(
+        "data-thread-row-metadata",
+      ),
+    ).toBe(true);
     expect(parentBadge?.className).toContain("max-w-24");
     expect(
       parentSlot.container.querySelector(".bb-sidebar-hover-actions-inset"),
@@ -1268,7 +1277,73 @@ it("renders compact right-aligned project badges consistently on parent and plai
         ?.classList.contains("truncate"),
     ).toBe(false);
     projectSlot.unmount();
+
+    store.set(sidebarOrganizationModeAtom, "chronological");
+    store.set(sidebarShowProjectNamesAtom, false);
+    const hiddenSlot = renderThreadRow({
+      thread: createThread({ id: "thr_hidden_badge", projectId: "proj_test" }),
+      projects,
+    });
+    expect(
+      hiddenSlot.container.querySelector("[data-sidebar-thread-project-name]"),
+    ).toBeNull();
+    expect(
+      hiddenSlot.container
+        .querySelector(".bb-thread-title")
+        ?.classList.contains("truncate"),
+    ).toBe(false);
+    hiddenSlot.unmount();
+
+    const automationSlot = renderSlot(
+      {
+        component: () => (
+          <TooltipProvider>
+            <SidebarProjectNamesContext.Provider
+              value={new Map(projects.map((p) => [p.id, p.name]))}
+            >
+              <AutomationRows.Provider value={true}>
+                <ThreadRowNavigationProvider>
+                  <ThreadSelectionProvider activeThreadId={null}>
+                    <SidebarRenameProvider>
+                      <ThreadRow
+                        thread={createThread({
+                          id: "thr_auto_hidden_badge",
+                          projectId: "proj_test",
+                          updatedAt: Date.UTC(2026, 5, 1),
+                        })}
+                        crossProjectId={null}
+                        isActive={false}
+                        options={{
+                          kind: "default",
+                          depth: 0,
+                          isCompact: false,
+                        }}
+                      />
+                    </SidebarRenameProvider>
+                  </ThreadSelectionProvider>
+                </ThreadRowNavigationProvider>
+              </AutomationRows.Provider>
+            </SidebarProjectNamesContext.Provider>
+          </TooltipProvider>
+        ),
+      },
+      {},
+    );
+    expect(
+      automationSlot.container.querySelector(
+        "[data-sidebar-thread-project-name]",
+      ),
+    ).toBeNull();
+    const date = automationSlot.container.querySelector(
+      "time[data-sidebar-thread-date]",
+    );
+    expect(date?.textContent).toBeTruthy();
+    expect(
+      date?.previousElementSibling?.hasAttribute("data-thread-row-metadata"),
+    ).toBe(true);
+    automationSlot.unmount();
   } finally {
+    store.set(sidebarShowProjectNamesAtom, true);
     store.set(sidebarOrganizationModeAtom, prevMode);
   }
 });
@@ -1319,7 +1394,7 @@ it("suppresses quick archive on active parent rows with children while keeping o
   }
 });
 
-it("aligns provider icon sizing with coarse-pointer mobile nav and styles child working indicator", () => {
+it("aligns provider icon sizing with coarse-pointer mobile nav", () => {
   const slot = renderThreadRow({
     thread: createThread({
       id: "thr_align",
@@ -1375,15 +1450,7 @@ it("aligns provider icon sizing with coarse-pointer mobile nav and styles child 
     expect(providerInner?.getAttribute("class")).toContain(
       "max-md:pointer-coarse:size-4.5",
     );
-    const childIndicator = slot.container.querySelector<HTMLElement>(
-      '[role="img"][aria-label="Child threads working"]',
-    );
-    expect(childIndicator?.className).toContain("inline-flex");
-    expect(childIndicator?.className).toContain("size-4");
-    const motionEl = childIndicator?.querySelector<HTMLElement>(
-      "[data-motion='shine']",
-    );
-    expect(motionEl?.className).toContain("text-muted-foreground/50");
+    expect(renderedIndicators()).toEqual(["runtime"]);
   } finally {
     slot.unmount();
   }

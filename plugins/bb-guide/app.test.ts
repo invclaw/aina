@@ -25,9 +25,9 @@ describe("withCreatePluginPrompt", () => {
 
     const next = withCreatePluginPrompt(draft);
 
-    expect(next.text).toBe("Create a new bb plugin that wraps @spec");
+    expect(next.text).toBe("Create a new aina plugin that wraps @spec");
     expect(next.mentions).toEqual([
-      { kind: "project", projectId: "p", label: "spec", from: 34, to: 39 },
+      { kind: "project", projectId: "p", label: "spec", from: 36, to: 41 },
     ]);
     expect(withCreatePluginPrompt({ ...draft, ...next })).toEqual(next);
   });

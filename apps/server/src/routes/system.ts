@@ -353,6 +353,8 @@ export function registerSystemRoutes(
         settings.confirmThreadArchive ?? current.confirmThreadArchive,
       confirmDesktopQuit:
         settings.confirmDesktopQuit ?? current.confirmDesktopQuit,
+      linuxUpdateChannel:
+        settings.linuxUpdateChannel ?? current.linuxUpdateChannel,
       earlyAdopter: settings.earlyAdopter ?? current.earlyAdopter,
       locale: settings.locale ?? current.locale,
       onboardingCompletedAt:
@@ -371,6 +373,9 @@ export function registerSystemRoutes(
     );
     if (current.telemetryEnabled && !updatedSettings.telemetryEnabled) {
       deps.telemetry.capture({ name: "telemetry_disabled" });
+    }
+    if (updatedSettings.linuxUpdateChannel !== current.linuxUpdateChannel) {
+      deps.hub.notifySystem(["app-update-changed"]);
     }
     deps.telemetry.setEnabled(updatedSettings.telemetryEnabled);
     await pluginService.experimentsChanged();
@@ -824,7 +829,7 @@ function assertCliCommandChangeAllowed(context: RequestAccessReader): void {
     throw new ApiError(
       403,
       "forbidden",
-      "Machine credentials cannot change the bb command on the bb server's computer",
+      "Machine credentials cannot change the bb command on the aina server's computer",
     );
   }
 }
@@ -834,7 +839,7 @@ function assertAppUpdateAllowed(context: RequestAccessReader): void {
     throw new ApiError(
       403,
       "forbidden",
-      "Machine credentials cannot update the bb server",
+      "Machine credentials cannot update the aina server",
     );
   }
 }

@@ -1,4 +1,9 @@
 {
+  "maintenance": [
+    ".github/workflows/linux-nightly.yml",
+    "scripts/lib/ci-history.mjs",
+    "scripts/lib/ci-shadow.mjs"
+  ],
   "docs": [
     "LICENSE",
     "SECURITY.md",
@@ -72,6 +77,7 @@
     "scripts/bump-version.mjs",
     "scripts/check-actions-cache-usage.mjs",
     "scripts/check-branch-ref-owner.mjs",
+    "scripts/check-dependencies-audit.mjs",
     "scripts/check-format.mjs",
     "scripts/check-plugin-forks.mjs",
     "scripts/check-pr-query-functions.mjs",
@@ -90,6 +96,8 @@
     "scripts/ci-queue.test.mjs",
     "scripts/ci-receipts.mjs",
     "scripts/ci-receipts.test.mjs",
+    "scripts/ci-batch.mjs",
+    "scripts/ci-bootstrap.mjs",
     "scripts/ci-schedule",
     "scripts/ci-schedule.mjs",
     "scripts/cleanup-actions-caches.mjs",

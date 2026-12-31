@@ -757,6 +757,7 @@
         "$TURBO_ROOT$/pnpm-lock.yaml",
         "$TURBO_ROOT$/.github/workflows/ci.yml",
         "$TURBO_ROOT$/.github/workflows/ci-cache-maintenance.yml",
+        "$TURBO_ROOT$/.github/workflows/ci-health.yml",
         "$TURBO_ROOT$/scripts/lib/**",
         "$TURBO_ROOT$/scripts/forkable-plugins.json",
         "$TURBO_ROOT$/scripts/ci-run-mode.sh",
@@ -772,6 +773,7 @@
         "$TURBO_ROOT$/plugins/*/package.json",
         "$TURBO_ROOT$/plugins/plugin-api-docs/src/first-party-plugins.json",
         "$TURBO_ROOT$/packages/bundled-plugins/package.json",
+        "$TURBO_ROOT$/apps/server/package.json",
         "$TURBO_ROOT$/apps/server/src/services/plugins/builtin-registry.ts",
         "$TURBO_ROOT$/vitest*.ts"
       ]
@@ -855,13 +857,10 @@
     // condition that lets vitest read `src/` does not apply inside that
     // bundling step — so the SDK dist must exist before the suite runs. The
     // marketplace parity suites read apps/web's published JSON schemas.
-    "@bb/server#test": {
-      "env": [
-        "BB_CI_TEST_SHARD",
-        "BB_QUERY_PLAN_EXECUTED",
-        "BB_QUERY_PLAN_REPORT"
-      ],
-      "outputs": [".query-plan/**"],
+    // Both server test commands inherit the same prerequisites and inputs.
+    // Only the full command also reads arbitrary plugins. Keep the two
+    // commands as siblings so Turbo can report their impacts independently.
+    "@bb/server#test:inputs": {
       "dependsOn": [
         "@bb/agent-runtime#generate:test-bridges",
         "bb-plugin-bb-guide#generate:api-index",
@@ -873,7 +872,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/resource-profile.mjs",
-        "$TURBO_ROOT$/plugins/*/**",
+        "$TURBO_ROOT$/plugins/provider-*/**",
         "!$TURBO_ROOT$/plugins/*/node_modules/**",
         "!$TURBO_ROOT$/plugins/*/.turbo/**",
         "!$TURBO_ROOT$/plugins/*/dist/**",
@@ -885,6 +884,26 @@
         "$TURBO_ROOT$/apps/web/public/schemas/marketplace.schema.json",
         "$TURBO_ROOT$/apps/web/public/schemas/marketplace-v2.schema.json",
         "$TURBO_ROOT$/vitest*.ts"
+      ]
+    },
+    "@bb/server#test:harness": {
+      "dependsOn": ["test:inputs"],
+      "env": ["BB_CI_TEST_SHARD"]
+    },
+    "@bb/server#test": {
+      "env": [
+        "BB_CI_TEST_SHARD",
+        "BB_QUERY_PLAN_EXECUTED",
+        "BB_QUERY_PLAN_REPORT"
+      ],
+      "outputs": [".query-plan/**"],
+      "dependsOn": ["test:inputs"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/plugins/*/**",
+        "!$TURBO_ROOT$/plugins/*/node_modules/**",
+        "!$TURBO_ROOT$/plugins/*/.turbo/**",
+        "!$TURBO_ROOT$/plugins/*/dist/**"
       ]
     },
     // The thread.stop race suite builds the scripted echo bridge artifact and
@@ -909,6 +928,8 @@
       "dependsOn": ["//#ensure-native-modules", "topo"],
       "cache": false,
       "passThroughEnv": [
+        "BB_PALETTE_BENCH_OUT",
+        "BB_PALETTE_BENCH_RESULTS",
         "BB_SIDEBAR_BENCH_OUT",
         "BB_SIDEBAR_BENCH_THREADS",
         "BB_WATCHER_BENCHMARK_OUTPUT",

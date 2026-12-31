@@ -357,3 +357,47 @@ export function ActionAlignment() {
     </QueryClientProvider>
   );
 }
+
+const AUTOMATION_THREADS = [
+  inboxEntry("thr_automation_parent", "Main branch recovery", 900, false, {
+    sectionId: null,
+    originPluginId: "automations",
+  }),
+  ...[1, 2, 3].map((index) =>
+    inboxEntry(`thr_automation_child_${index}`, `Review ${index}`, 890, false, {
+      sectionId: null,
+      parentThreadId: "thr_automation_parent",
+    }),
+  ),
+  inboxEntry("thr_automation_leaf", "Daily report", 800, false, {
+    sectionId: null,
+    originPluginId: "automations",
+  }),
+  inboxEntry("thr_regular", "Regular thread", 700, false, { sectionId: null }),
+];
+const AUTOMATION_PREFERENCES = {
+  organizationMode: "chronological",
+  separateAutomationThreads: true,
+};
+
+export function AutomationThreads() {
+  const [queryClient] = useState(() => {
+    const client = createThreadListQueryClient();
+    client.setQueryData(systemConfigQueryKey(), makeSystemConfig());
+    client.setQueryData(
+      sidebarNavigationQueryKey(),
+      sidebarNavigation(AUTOMATION_THREADS),
+    );
+    return client;
+  });
+  const ready = useThreadListPreferenceRpc(AUTOMATION_PREFERENCES);
+  useThreadListPlugin();
+  if (!ready) return null;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThreadActionsProvider>
+        <ActionSidebar />
+      </ThreadActionsProvider>
+    </QueryClientProvider>
+  );
+}

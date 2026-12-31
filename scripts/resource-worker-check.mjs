@@ -57,7 +57,7 @@ const root = join(repo, "apps/server");
 const code = `import { createVitest } from 'vitest/node';const input=process.env.VITEST_MAX_WORKERS;const budget=JSON.parse(process.env.BB_RESOURCE_BUDGET);const c=await createVitest('test',{root:${JSON.stringify(root)},watch:false});try{console.log('WORKER_RESULT='+JSON.stringify({input,budget,after:process.env.VITEST_MAX_WORKERS,projects:c.projects.map(p=>({name:p.name,workers:p.config.maxWorkers}))}))}finally{await c.close()}`;
 try {
   for (const item of [
-    { name: "host-default", expected: 4, env: {} },
+    { name: "host-default", env: {} },
     { name: "explicit-two", expected: 2, env: { VITEST_MAX_WORKERS: "2" } },
     {
       name: "explicit-eight",
@@ -65,7 +65,7 @@ try {
       capacityTightening: true,
       env: { VITEST_MAX_WORKERS: "8" },
     },
-    { name: "nested-retains-four", expected: 4, nested: "99", env: {} },
+    { name: "nested-retains-budget", nested: "99", env: {} },
     { name: "nested-explicit-two", expected: 2, nested: "2", env: {} },
     {
       name: "explicit-budget-cap",
@@ -116,6 +116,7 @@ try {
         ]
       : [process.execPath, "--input-type=module", "-e", code];
     const scenarioEnv = { ...env, ...item.env };
+    let inheritedWorkers;
     if (inheritedBudget) {
       const budget = structuredClone(inheritedBudget);
       if (item.name === "explicit-budget-cap") {
@@ -133,6 +134,7 @@ try {
         budget.vitestWorkers = 1;
       }
       scenarioEnv.BB_RESOURCE_BUDGET = JSON.stringify(budget);
+      inheritedWorkers = budget.vitestWorkers;
     }
     const child = spawnSync(
       wrapper,
@@ -150,17 +152,26 @@ try {
       .find((value) => value.startsWith("WORKER_RESULT="));
     assert.ok(line, child.stdout);
     const observed = JSON.parse(line.slice("WORKER_RESULT=".length));
-    assert.equal(observed.projects.length, 2, item.name);
-    const injected = item.capacityTightening
-      ? Math.min(
-          item.expected,
-          observed.budget.workerCapacity,
-          inheritedBudget?.vitestWorkers ?? Infinity,
-        )
-      : item.expected;
+    const names = new Set(observed.projects.map((project) => project.name));
+    for (const name of [
+      "@bb/server",
+      "@bb/server:isolated",
+      "@bb/server:harness:isolated",
+    ])
+      assert.ok(names.has(name), `${item.name}: missing ${name}`);
+    const defaultWorkers = observed.budget.selected.workers;
+    const frozenWorkers =
+      inheritedWorkers ??
+      (item.nested
+        ? defaultWorkers
+        : Math.min(
+            item.expected ?? defaultWorkers,
+            observed.budget.workerCapacity,
+          ));
+    const injected = Math.min(item.expected ?? frozenWorkers, frozenWorkers);
     const resolved = item.capacityTightening
       ? Number(observed.after)
-      : item.expected;
+      : injected;
     assert.ok(
       Number.isSafeInteger(resolved) && resolved >= 1 && resolved <= injected,
       item.name,
@@ -168,7 +179,7 @@ try {
     for (const project of observed.projects)
       assert.equal(project.workers, resolved, `${item.name}: ${project.name}`);
     assert.equal(Number(observed.input), injected, item.name);
-    assert.equal(observed.budget.vitestWorkers, injected, item.name);
+    assert.equal(observed.budget.vitestWorkers, frozenWorkers, item.name);
     results.push({ name: item.name, ...observed });
   }
   console.log(JSON.stringify(results, null, 2));

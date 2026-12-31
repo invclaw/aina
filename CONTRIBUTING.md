@@ -86,9 +86,19 @@ it there when you claim a performance improvement or change any of the following
 Documentation, tests, and copy-only edits can skip the report unless they
 change runtime behavior or make a performance claim.
 
-Measure the affected path. Reuse an existing benchmark where possible, such as
-the [sidebar benchmark](apps/app/src/components/sidebar/sidebar.bench.test.tsx)
-(enabled with `BB_SIDEBAR_BENCH=1`). Otherwise describe a repeatable scenario.
+Measure the affected path. Reuse an existing benchmark where possible:
+
+- The [sidebar benchmark](apps/app/src/components/sidebar/sidebar.bench.test.tsx)
+  (`pnpm --filter @bb/app bench:sidebar`, which sets `BB_SIDEBAR_BENCH=1`).
+- The [thread search palette benchmark](apps/app/src/components/commands/ThreadSearchPaletteMode.bench.test.tsx)
+  (`pnpm --filter @bb/app bench:palette`, which sets `BB_PALETTE_BENCH=1`). It
+  times rendering the results, expanding a group and each arrow key.
+  `BB_PALETTE_BENCH_RESULTS` sets the results per group (default `20,50`).
+
+Set `BB_SIDEBAR_BENCH_OUT` or `BB_PALETTE_BENCH_OUT` to save the JSON results.
+To compare against a base that predates a benchmark, copy the benchmark file
+into a worktree of the base. Alternate base and head runs. Otherwise describe a
+repeatable scenario.
 Compare the PR base and head on the same machine with the same build settings
 and representative data. For a new feature, compare the existing path with the
 feature off and report the cost of enabling it separately when possible.

@@ -153,7 +153,7 @@ export async function importCodexCredentials(
         : authFile;
   if (!path.isAbsolute(filePath)) {
     throw new Error(
-      "Codex auth file must be an absolute path or start with ~/ on the bb server host.",
+      "Codex auth file must be an absolute path or start with ~/ on the aina server host.",
     );
   }
   try {
@@ -163,8 +163,8 @@ export async function importCodexCredentials(
       throw error;
     throw new Error(
       authFile === null
-        ? "Codex OAuth credentials were not found or usable. Run `codex login` on the bb server host, then retry."
-        : "Codex OAuth credentials were not found or usable at the specified auth file on the bb server host.",
+        ? "Codex OAuth credentials were not found or usable. Run `codex login` on the aina server host, then retry."
+        : "Codex OAuth credentials were not found or usable at the specified auth file on the aina server host.",
     );
   }
 }
@@ -244,7 +244,7 @@ export async function importClaudeCredentials(): Promise<ImportedClaudeCredentia
   }
   if (credentials === null) {
     throw new Error(
-      "Claude Code OAuth credentials were not found. Run `claude /login` on the bb server host, then retry.",
+      "Claude Code OAuth credentials were not found. Run `claude /login` on the aina server host, then retry.",
     );
   }
   return { ...credentials, ...(await readAccountIdentity()) };

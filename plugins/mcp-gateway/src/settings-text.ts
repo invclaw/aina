@@ -48,7 +48,7 @@ export function signInLabel(
 ): string {
   if (signIn === null) {
     return needsSignIn
-      ? "bb signs in and keeps the token. Agents never see it."
+      ? "aina signs in and keeps the token. Agents never see it."
       : "Not signed in";
   }
   if (needsSignIn) return "The sign-in ended. Sign in again.";

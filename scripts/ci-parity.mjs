@@ -4,6 +4,7 @@ import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import {
+  LINUX_WORKSPACE_JOBS,
   REQUIRED_ACTIONS_JOBS,
   FORK_MAINTENANCE_PATTERNS,
   buildCheckDefinitions,
@@ -191,6 +192,8 @@ export function verifyParity({
     );
     if (!ci.includes(`PRIMARY_NODE_VERSION: "${image.nodeVersion}"`))
       errors.push("Primary Node version differs from the CI image");
+    if (!ci.includes(`PNPM_VERSION: "${image.pnpmVersion}"`))
+      errors.push("pnpm version differs from the CI image");
     const guards = {
       dependencies: "needs.plan.outputs.dependencies == 'true'",
       "static-checks": "staticNeeded",
@@ -216,28 +219,15 @@ export function verifyParity({
         : `fromJSON(needs.plan.outputs.selection)${guard.startsWith("[") ? "" : "."}${guard}`;
       if (!block.includes("    if: ${{ " + condition + " }}"))
         errors.push(`${job}: selection condition differs from the shared plan`);
-      if (
-        [
-          "dependencies",
-          "static-checks",
-          "checks",
-          "tests",
-          "render-invariants",
-          "mcp-gateway-conformance",
-          "plugin-forks",
-          "query-functions",
-        ].includes(job)
-      ) {
-        for (const line of block
-          .split("\n")
-          .filter(
-            (line) =>
-              line.includes("ci-check-runner.mjs") &&
-              !line.includes("--check actions-cache-usage"),
-          )) {
-          if (!line.includes("--container"))
-            errors.push(`${job}: Linux check bypasses the shared image`);
-        }
+      if (LINUX_WORKSPACE_JOBS.has(job)) {
+        const setup = block.search(
+          /^ +(?:- )?uses: \.\/\.github\/actions\/setup-workspace-tools *$/mu,
+        );
+        const firstCheck = block.indexOf("ci-check-runner.mjs");
+        if (setup < 0 || setup > firstCheck)
+          errors.push(`${job}: set up workspace tools before shared checks`);
+        if (/ci-check-runner\.mjs.*\s--container\b/u.test(block))
+          errors.push(`${job}: run workspace checks directly on the runner`);
       }
     }
     const fork = texts.get(".github/workflows/fork-maintenance.yml") ?? "";

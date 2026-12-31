@@ -740,7 +740,6 @@ export function ThreadDetailPromptArea({
   const [handoffSourceSelection, setHandoffSourceSelection] = useState<{
     threadId: string;
     execution: ModelReasoningPickerHandoffSelection;
-    serviceTier: ServiceTier | undefined;
     permissionMode: PermissionMode;
     overriddenFallbackIdentity: string | null;
   } | null>(null);
@@ -809,12 +808,12 @@ export function ThreadDetailPromptArea({
     environmentId: thread.environmentId ?? undefined,
     environmentHostId,
     scope: "component-local",
-    resetKey: thread.id,
+    threadId: thread.id,
     sessionOptionSelections: liveSessionOptionSelections,
     initialProviderId: thread.providerId,
     initialModel:
       modelFallback?.fallbackModel ?? defaultExecutionOptions?.model,
-    initialServiceTier: defaultExecutionOptions?.serviceTier,
+    initialServiceTier: verifiedDefaultExecutionOptions?.serviceTier,
     initialReasoningLevel: defaultExecutionOptions?.reasoningLevel,
     initialPermissionMode: defaultExecutionOptions?.permissionMode,
     initialEnvironmentSelectionValue: thread.environmentId ?? undefined,
@@ -891,7 +890,6 @@ export function ThreadDetailPromptArea({
                 model: effectiveSelectedModel,
                 reasoningLevel,
               },
-              serviceTier,
               permissionMode,
               overriddenFallbackIdentity,
             },
@@ -912,7 +910,6 @@ export function ThreadDetailPromptArea({
       permissionMode,
       promptDraft,
       reasoningLevel,
-      serviceTier,
       thread.id,
       thread.providerId,
     ],
@@ -920,7 +917,6 @@ export function ThreadDetailPromptArea({
   const exitHandoff = useCallback(() => {
     if (handoffSourceSelection?.threadId !== thread.id) return;
     setProviderModelReasoning(handoffSourceSelection.execution);
-    setServiceTier(handoffSourceSelection.serviceTier);
     setPermissionMode(handoffSourceSelection.permissionMode);
     setOverriddenFallbackIdentity(
       handoffSourceSelection.overriddenFallbackIdentity,
@@ -939,7 +935,6 @@ export function ThreadDetailPromptArea({
     promptDraft,
     setPermissionMode,
     setProviderModelReasoning,
-    setServiceTier,
     thread.id,
   ]);
   const handleProviderChange = useCallback(
@@ -998,7 +993,6 @@ export function ThreadDetailPromptArea({
   const restoreHandoffSourceSelection = useEffectEvent(
     (selection: NonNullable<typeof handoffSourceSelection>) => {
       setProviderModelReasoning(selection.execution);
-      setServiceTier(selection.serviceTier);
       setPermissionMode(selection.permissionMode);
     },
   );

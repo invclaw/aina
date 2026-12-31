@@ -26,7 +26,7 @@ import {
 
 const run = promisify(execFile);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const DEPENDENCY_CUTOFF = "2026-12-20T00:00:00Z";
+const DEPENDENCY_CUTOFF = "2026-12-23T00:00:00Z";
 const USAGE =
   "Usage: node scripts/check-plugin-forks.mjs [plugins/<name> ...] [--keep] [--concurrency=<n>] [--changed-from=<sha>] [--shard=<index>/<count>] [--list]\n\n" +
   "Copies each forkable built-in plugin (scripts/forkable-plugins.json) out of\n" +
@@ -302,7 +302,9 @@ async function checkPlugin(pluginDir, workDir, sdkTarball, log) {
     { cwd: target, env: omitNpmScriptPolicyEnv(process.env) },
   );
   await step(log, "typecheck", "npm", ["run", "typecheck"], { cwd: target });
-  await step(log, "test", "npm", ["test"], { cwd: target });
+  const testEnv = { ...process.env };
+  delete testEnv.VITEST_FS_MODULE_CACHE_PATH;
+  await step(log, "test", "npm", ["test"], { cwd: target, env: testEnv });
   await step(
     log,
     "bb plugin build",
@@ -320,6 +322,23 @@ async function checkPlugin(pluginDir, workDir, sdkTarball, log) {
     : ["server.js", "app.js", "app.css"]) {
     await stat(join(target, "dist", artifact));
   }
+}
+
+async function writePluginEvidence(evidenceDir, workDir, result) {
+  const target = join(evidenceDir, basename(result.pluginDir));
+  await mkdir(target, { recursive: true });
+  for (const name of ["package.json", "package-lock.json"]) {
+    await cp(
+      join(workDir, basename(result.pluginDir), name),
+      join(target, name),
+    ).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+  }
+  await writeFile(
+    join(target, "result.json"),
+    `${JSON.stringify(result, null, 2)}\n`,
+  );
 }
 
 const workDir = await mkdtemp(join(tmpdir(), "bb-plugin-fork-"));
@@ -380,7 +399,6 @@ try {
       Number(longRunningPlugins.has(b)) - Number(longRunningPlugins.has(a)),
   );
   const failures = [];
-  const results = [];
   await Promise.all(
     Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
       for (
@@ -394,44 +412,34 @@ try {
         try {
           await checkPlugin(pluginDir, workDir, sdkTarball, log);
         } catch (error) {
-          failures.push({ pluginDir, error });
+          failures.push(pluginDir);
+          console.error(
+            `\n${pluginDir}: ${error instanceof Error ? error.message : String(error)}`,
+          );
           stage =
             typeof error?.stage === "string"
               ? error.stage
               : "fork preparation or artifact validation";
+        } finally {
+          const result = { pluginDir, stage };
+          if (evidenceDir !== null) {
+            await writePluginEvidence(evidenceDir, workDir, result);
+          }
+          if (!keep) {
+            await rm(join(workDir, basename(pluginDir)), {
+              recursive: true,
+              force: true,
+            });
+          }
         }
-        results.push({ pluginDir, stage });
         console.log(`\n${pluginDir}\n${log.join("\n")}`);
       }
     }),
   );
-  if (evidenceDir !== null) {
-    for (const result of results) {
-      const target = join(evidenceDir, basename(result.pluginDir));
-      await mkdir(target, { recursive: true });
-      for (const name of ["package.json", "package-lock.json"]) {
-        await cp(
-          join(workDir, basename(result.pluginDir), name),
-          join(target, name),
-        ).catch((error) => {
-          if (error.code !== "ENOENT") throw error;
-        });
-      }
-      await writeFile(
-        join(target, "result.json"),
-        `${JSON.stringify(result, null, 2)}\n`,
-      );
-    }
-  }
   if (failures.length > 0) {
     failed = true;
-    for (const { pluginDir, error } of failures) {
-      console.error(
-        `\n${pluginDir}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
     console.error(
-      `\n${failures.length} of ${pluginDirs.length} forkable plugin(s) failed: ${failures.map(({ pluginDir }) => pluginDir).join(", ")}`,
+      `\n${failures.length} of ${pluginDirs.length} forkable plugin(s) failed: ${failures.join(", ")}`,
     );
   } else {
     console.log(`\n${pluginDirs.length} forkable plugin(s) passed.`);

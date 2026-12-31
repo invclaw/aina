@@ -56,7 +56,7 @@ jobs:
     # need signing or notarization secrets they will never have. Manual
     # workflow_dispatch runs keep working in forks.
     if: ${{ github.event_name != 'schedule' || github.repository == 'get-bb/bb' }}
-    runs-on: ubuntu-latest
+    runs-on: roka-ci
     timeout-minutes: 45
     environment: npm-release
     permissions:
@@ -230,7 +230,7 @@ jobs:
     needs:
       - publish
       - verify-publish
-    runs-on: ubuntu-latest
+    runs-on: roka-ci
     timeout-minutes: 45
     environment: npm-release
     permissions:
@@ -324,7 +324,7 @@ jobs:
     name: Verify bb-app on npm
     if: ${{ github.event_name == 'schedule' || inputs.dry_run == false }}
     needs: publish
-    runs-on: ubuntu-latest
+    runs-on: roka-ci
     timeout-minutes: 50
 
     steps:
@@ -355,7 +355,7 @@ jobs:
   verify-publish-nightly:
     name: Verify bb-app nightly on npm
     needs: publish-nightly
-    runs-on: ubuntu-latest
+    runs-on: roka-ci
     timeout-minutes: 50
 
     steps:
@@ -401,7 +401,7 @@ jobs:
     # trigger, while the nightly desktop, iOS and release-publish jobs stay
     # behind `needs` chains rooted at it.
     if: ${{ github.event_name != 'schedule' || github.repository == 'get-bb/bb' }}
-    runs-on: ubuntu-latest
+    runs-on: roka-ci
     timeout-minutes: 30
     environment: npm-release
     permissions:

@@ -57,14 +57,14 @@ export function runningThreadsError(
     409,
     "threads_running",
     threadsResume
-      ? `${running} Updating restarts bb, and ${count === 1 ? "it resumes" : "they resume"} after the update.`
-      : `${running} Updating restarts bb and interrupts ${count === 1 ? "it" : "them"}.`,
+      ? `${running} Updating restarts aina, and ${count === 1 ? "it resumes" : "they resume"} after the update.`
+      : `${running} Updating restarts aina and interrupts ${count === 1 ? "it" : "them"}.`,
     { details: { runningThreadCount: count } },
   );
 }
 
 export function threadsStartedMessage(count: number): string {
-  return `${String(count)} thread${count === 1 ? "" : "s"} started while bb was downloading the update. Update again to restart.`;
+  return `${String(count)} thread${count === 1 ? "" : "s"} started while aina was downloading the update. Update again to restart.`;
 }
 
 interface CreateAppUpdateServiceArgs {
@@ -85,7 +85,7 @@ interface CreateAppUpdateServiceArgs {
 
 function toPublicRevision(revision: AppRevision): SystemAppUpdateRevision {
   return revision.kind === "npm"
-    ? { commit: null, version: revision.version }
+    ? { commit: revision.forkSource ?? null, version: revision.version }
     : { commit: revision.commit, version: revision.version };
 }
 
@@ -316,10 +316,12 @@ export function createAppUpdateService(
       return {
         available: {
           behindSince: null,
-          channel: isNightlyAppVersion(version.latestVersion)
-            ? "nightly"
-            : "latest",
-          commit: null,
+          channel:
+            version.forkRelease?.channel === "nightly" ||
+            isNightlyAppVersion(version.latestVersion)
+              ? "nightly"
+              : "latest",
+          commit: version.forkRelease?.source ?? null,
           commitCount: null,
           subjects: [],
           version: version.latestVersion,
@@ -432,7 +434,7 @@ export function createAppUpdateService(
         throw new ApiError(
           409,
           "app_update_unavailable",
-          "bb is already up to date.",
+          "aina is already up to date.",
         );
       }
       if (runningThreads.kind === "wait") {
@@ -450,7 +452,19 @@ export function createAppUpdateService(
       }
       const target: AppUpdateTarget | null =
         status.support.kind === "supported" && status.support.mode !== "source"
-          ? { kind: "npm", version: available.version }
+          ? {
+              kind: "npm",
+              version: available.version,
+              ...(status.support.mode === "fork"
+                ? {
+                    fork: {
+                      channel:
+                        available.channel === "nightly" ? "nightly" : "stable",
+                      source: available.commit,
+                    },
+                  }
+                : {}),
+            }
           : available.commit === null
             ? null
             : { commit: available.commit, kind: "source" };
@@ -458,7 +472,7 @@ export function createAppUpdateService(
         throw new ApiError(
           409,
           "app_update_unavailable",
-          "bb is already up to date.",
+          "aina is already up to date.",
         );
       }
       runningThreadsPolicy = runningThreads;

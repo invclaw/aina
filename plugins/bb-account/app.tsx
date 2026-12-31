@@ -60,7 +60,7 @@ const ERROR_COPY: Record<string, string> = {
     "getbb.app couldn't handle that request right now. Try again in a minute.",
   unauthorized: "getbb.app rejected the new pairing. Try again.",
   profile_unavailable:
-    "bb saved the pairing, but getbb.app didn't return your account yet. bb keeps retrying.",
+    "aina saved the pairing, but getbb.app didn't return your account yet. aina keeps retrying.",
   superseded:
     "Another sign-in or a sign-out replaced this one. Check the account above.",
 };
@@ -195,7 +195,7 @@ function SignOutDialog({
             <DialogHeader>
               <DialogTitle>Sign out of your bb account?</DialogTitle>
               <DialogDescription>
-                getbb.app forgets this bb. Remote access and hosted services
+                getbb.app forgets this aina. Remote access and hosted services
                 stop until you sign in again.
               </DialogDescription>
             </DialogHeader>
@@ -338,8 +338,8 @@ function ProfilePendingContent({
     <div className="space-y-4">
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <ActivityMotion motion="spin" icon="Spinner" iconClassName="size-4" />
-        This bb is paired with getbb.app, but hasn't loaded your account yet. It
-        keeps retrying.
+        This aina is paired with getbb.app, but hasn't loaded your account yet.
+        It keeps retrying.
       </p>
       <div className="-mx-4 flex flex-wrap items-center gap-3 border-t border-border-seam px-4 pt-3">
         <span className="min-w-0 text-xs text-muted-foreground">
@@ -618,7 +618,7 @@ function SignInDialog({
             <DialogHeader>
               <DialogTitle>Sign in to your bb account</DialogTitle>
               <DialogDescription>
-                Approve this bb on getbb.app. You sign in with GitHub there.
+                Approve this aina on getbb.app. You sign in with GitHub there.
               </DialogDescription>
             </DialogHeader>
             <SignInDialogBody
@@ -659,7 +659,7 @@ function SignedOutContent({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Sign in to link this bb to your getbb.app account. Remote access and
+        Sign in to link this aina to your getbb.app account. Remote access and
         hosted services such as title and commit message generation use it.
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -744,7 +744,7 @@ function AccountSettingsSection() {
 export default definePluginApp((app) => {
   app.slots.settingsSection({
     id: "account",
-    description: "The getbb.app account this bb is signed in to.",
+    description: "The getbb.app account this aina is signed in to.",
     component: AccountSettingsSection,
   });
 });

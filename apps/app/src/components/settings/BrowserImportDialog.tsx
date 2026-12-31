@@ -68,7 +68,7 @@ const browserImportDialogI18n = createAppI18n(
       tryAgain: "Try again",
       importFromTitle: "Import from {name}",
       whichProfileDesc:
-        "Which profile's cookies should be copied into the BB browser?",
+        "Which profile's cookies should be copied into the aina browser?",
       sourceProfileAria: "Source profile",
       stayClosedNotice:
         "{name} must stay closed during the import. macOS may ask for Keychain access to its encryption key; choose Allow.",

@@ -13,6 +13,8 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 
+import { planningTurboLock } from "./local-ci.mjs";
+
 const root = resolve(import.meta.dirname, "..");
 const script = (name) => join(import.meta.dirname, name);
 const MAPPINGS = "scripts/ci-path-mappings.json";
@@ -22,13 +24,13 @@ function fixture(t, files = {}) {
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const cwd = join(home, "repo");
   const bin = join(home, ".local/bin");
-  mkdirSync(cwd);
+  mkdirSync(join(cwd, "node_modules/.bin"), { recursive: true });
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, "claude"), "");
   const calls = join(home, "turbo-calls");
   writeFileSync(
-    join(bin, "pnpm"),
-    `#!/bin/sh\necho "$@" >> '${calls}'\necho "query exploded" >&2\nexit 1\n`,
+    join(cwd, "node_modules/.bin/turbo"),
+    `#!/bin/sh\nif [ "$1" = --version ]; then echo ${planningTurboLock(root).version}; exit; fi\necho "$@" >> '${calls}'\necho "query exploded" >&2\nexit 1\n`,
     { mode: 0o755 },
   );
   const git = (...args) =>
@@ -43,6 +45,7 @@ function fixture(t, files = {}) {
     return git("rev-parse", "HEAD");
   };
   git("init", "--initial-branch=main");
+  put(".git/info/exclude", "node_modules/\n");
   git("config", "user.name", "CI Test");
   git("config", "user.email", "ci@example.test");
   git("config", "commit.gpgsign", "false");
@@ -131,13 +134,15 @@ await test("query and baseline failures are evidence errors, not mapping work", 
   const f = fixture(t);
   f.put("apps/app/src/index.ts");
   f.commit();
-  const missing = f.local(["--base", "missing-ref"]);
+  const missing = f.local(["--base", "f".repeat(40)]);
   assertBlocked(missing, "CI_EVIDENCE_INVALID");
   assert.equal(f.turboCalls(), "");
+  f.put("pnpm-lock.yaml", readFileSync(join(root, "pnpm-lock.yaml")));
+  f.commit();
   const query = f.local();
   assertBlocked(query, "CI_EVIDENCE_INVALID", "query exploded");
   assert.equal(query.stdout, "");
-  assert.match(f.turboCalls(), /turbo query affected/u);
+  assert.match(f.turboCalls(), /query affected/u);
   for (const result of [missing, query]) {
     assert.doesNotMatch(result.stderr, /CI_MAPPING|ci-selector-guidelines/u);
     assert.doesNotMatch(result.stderr, /full CI|full Linux/u);

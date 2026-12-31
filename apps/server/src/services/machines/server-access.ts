@@ -119,7 +119,7 @@ const LOCAL_NETWORK_PROVIDER = {
   id: LOCAL_NETWORK_SERVER_ACCESS_PROVIDER_ID,
   displayName: "Local network",
   description:
-    "Devices on this network reach bb directly. Anyone on the network can use bb, so only turn this on for a network you trust.",
+    "Devices on this network reach aina directly. Anyone on the network can use aina, so only turn this on for a network you trust.",
   pluginId: null,
   routeKind: "local-network",
   record: null,
@@ -191,8 +191,8 @@ async function providerAvailability(
         availability: {
           status: "setup-required",
           message: getAppSettings(deps.db).localNetworkEnabled
-            ? "Turn on Require sign-in in Settings → Devices (or run `bb access require-sign-in on`) so bb opens to this network only for signed-in devices"
-            : "Add it to let devices on this network reach bb",
+            ? "Turn on Require sign-in in Settings → Devices (or run `bb access require-sign-in on`) so aina opens to this network only for signed-in devices"
+            : "Add it to let devices on this network reach aina",
         },
         urls: [],
         answered: true,

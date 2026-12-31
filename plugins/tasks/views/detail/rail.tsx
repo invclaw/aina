@@ -452,7 +452,7 @@ function DispatchTargetMenu({
             </span>
           ) : (
             <span className="truncate text-muted-foreground">
-              Link a bb project…
+              Link an aina project…
             </span>
           )}
         </button>

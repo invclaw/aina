@@ -31,6 +31,8 @@ const MAINTENANCE_FILES = new Set([
   MAPPING_FILE,
   "scripts/check-i18n.mjs",
   "scripts/check-i18n.test.mjs",
+  "scripts/check-product-name.mjs",
+  "scripts/check-product-name.test.mjs",
   "scripts/i18n-baseline.json",
   "scripts/ci-stage.test.mjs",
   "scripts/daily-security",
@@ -55,8 +57,8 @@ const MAINTENANCE_FILES = new Set([
 ]);
 const MAINTENANCE =
   /^(?:\.github\/ISSUE_TEMPLATE\/[^/]+\.(?:ya?ml|md)|(?:scripts\/(?:safari|fork-release)|\.bb\/skills)\/.+)$/u;
-const WORKSPACE =
-  /^(?:apps|packages|plugins|examples\/plugins|tests|\.github\/actions\/(?:setup-workspace(?:-tools)?|cache-pnpm))\//u;
+const WORKSPACE_ACTION =
+  /^\.github\/actions\/(?:setup-workspace(?:-tools)?|cache-pnpm)\//u;
 const PROTECTED_REPOSITORY = new Set([
   "scripts/lib/ci-paths.mjs",
   "scripts/check-ci-mappings.mjs",
@@ -68,6 +70,7 @@ const PROTECTED_REPOSITORY = new Set([
   "scripts/lib/ci-checks.mjs",
   "scripts/lib/ci-execute.mjs",
   "scripts/lib/ci-stage.mjs",
+  "scripts/resolve-vitest-tests.mjs",
   ".github/workflows/ci-script-tests.yml",
 ]);
 const CONTRACT_TESTED = new Set([
@@ -84,6 +87,7 @@ const CONTRACT_TESTED = new Set([
   "scripts/local-ci.mjs",
   "scripts/safari/push.mjs",
   "scripts/safari/related.mjs",
+  "scripts/resolve-vitest-tests.mjs",
   ".github/workflows/ci-script-tests.yml",
 ]);
 const TOO_BROAD = new Set([
@@ -107,6 +111,10 @@ export function isBbBoxPath(path) {
   return BB_BOX.test(path);
 }
 
+export function isWorkspaceSource(path) {
+  return /^(?:apps|packages|plugins|examples\/plugins|tests)\//u.test(path);
+}
+
 export function needsContractTests(path) {
   return CONTRACT_TESTED.has(path);
 }
@@ -117,7 +125,8 @@ function builtinCategory(path) {
   if (PROSE.test(path)) return "docs";
   if (MAINTENANCE_FILES.has(path) || MAINTENANCE.test(path))
     return "maintenance";
-  if (WORKSPACE.test(path)) return "workspace";
+  if (isWorkspaceSource(path) || WORKSPACE_ACTION.test(path))
+    return "workspace";
   if (PROTECTED_REPOSITORY.has(path)) return "repository";
   return null;
 }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -77,11 +78,13 @@ describe("touch input typography", () => {
     ["question answer", otherAnswer, 12],
     [
       "host question answer",
-      <HostVoiceInputTextarea
-        className="text-xs"
-        value=""
-        onValueChange={() => {}}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <HostVoiceInputTextarea
+          className="text-xs"
+          value=""
+          onValueChange={() => {}}
+        />
+      </QueryClientProvider>,
       12,
     ],
     [

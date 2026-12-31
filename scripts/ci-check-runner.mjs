@@ -2,10 +2,10 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { resolveImage } from "./ci-image.mjs";
+import { readImageLock, resolveImage } from "./ci-image.mjs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { selectCiChecks } from "./lib/ci-checks.mjs";
+import { LINUX_WORKSPACE_JOBS, selectCiChecks } from "./lib/ci-checks.mjs";
 
 function readSelection(value) {
   if (!value) {
@@ -137,6 +137,20 @@ function runInImage(root, argv) {
   return result.status ?? 1;
 }
 
+function checkWorkspaceRuntime(root) {
+  if (process.platform !== "linux" || process.getuid() === 0) {
+    throw new Error("Workspace checks require a non-root Linux runner");
+  }
+  const { nodeVersion, pnpmVersion } = readImageLock(root);
+  const pnpm = execFileSync("pnpm", ["--version"], { encoding: "utf8" }).trim();
+  if (process.versions.node !== nodeVersion || pnpm !== pnpmVersion) {
+    throw new Error(
+      `Workspace checks require Node ${nodeVersion} and pnpm ${pnpmVersion}, got ${process.versions.node} and ${pnpm}`,
+    );
+  }
+  process.stderr.write(`[ci-check] Linux, Node ${nodeVersion}, pnpm ${pnpm}\n`);
+}
+
 function main() {
   const { values } = parseArgs({
     options: {
@@ -171,6 +185,7 @@ function main() {
     );
     return;
   }
+  const inActions = process.env.GITHUB_ACTIONS === "true";
   const result = selectCiChecks({
     repoRoot,
     selection,
@@ -179,6 +194,7 @@ function main() {
     baseSha,
     depsChanged: values["deps-changed"],
     hasXvfb: true,
+    budget: inActions ? { turboConcurrency: 2, vitestWorkers: 2 } : undefined,
     mode: "actions",
     actionJob: values.job,
     shard: values.shard,
@@ -201,6 +217,16 @@ function main() {
     throw new Error(
       `No CI check matched ${values.check ?? values.job ?? "the requested scope"}`,
     );
+  }
+  if (
+    inActions &&
+    checks.some(
+      ({ actions }) =>
+        actions?.workflow === ".github/workflows/ci.yml" &&
+        LINUX_WORKSPACE_JOBS.has(actions.job),
+    )
+  ) {
+    checkWorkspaceRuntime(repoRoot);
   }
   process.exitCode = runChecks(checks);
 }

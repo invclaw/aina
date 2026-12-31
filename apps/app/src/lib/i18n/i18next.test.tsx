@@ -522,11 +522,11 @@ describe("core locale bundle loading, batching, race protection, and fallback", 
     expect(
       localizePluginShelfOrCategory(
         "category:bb-official",
-        "BB Official",
+        "aina Official",
         undefined,
         "zh-CN",
       ),
-    ).toEqual({ label: "BB 官方", description: undefined });
+    ).toEqual({ label: "aina 官方", description: undefined });
     expect(
       localizePluginShelfOrCategory(
         "category:themes-and-appearance",
@@ -536,7 +536,7 @@ describe("core locale bundle loading, batching, race protection, and fallback", 
       ),
     ).toEqual({
       label: "主題與外觀",
-      description: "個人化自訂 bb 的視覺主題與介面體驗。",
+      description: "個人化自訂 aina 的視覺主題與介面體驗。",
     });
     expect(
       localizePluginShelfOrCategory(
@@ -600,7 +600,7 @@ describe("core locale bundle loading, batching, race protection, and fallback", 
     expect(
       localizePluginShelfOrCategory(
         "category:bb-official",
-        "BB Official",
+        "aina Official",
         undefined,
         "ja",
       ),

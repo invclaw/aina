@@ -349,7 +349,7 @@ function appendTargetInspectItems(args: {
     items.push({
       id: "unsupported-platform",
       severity: "blocker",
-      title: `${targetName} can't run the bb server`,
+      title: `${targetName} can't run the aina server`,
       detail: "The server runs on macOS and Linux.",
     });
   }
@@ -365,8 +365,8 @@ function appendTargetInspectItems(args: {
         : {
             id: "target-has-server-data",
             severity: "blocker",
-            title: `${targetName} already has bb server data`,
-            detail: `${inspect.dataDir} already contains a bb database.`,
+            title: `${targetName} already has aina server data`,
+            detail: `${inspect.dataDir} already contains an aina database.`,
           },
     );
   }
@@ -389,7 +389,7 @@ function appendTargetInspectItems(args: {
     items.push({
       id: "existing-target-server-data",
       severity: "warning",
-      title: `${targetName} has its own bb data`,
+      title: `${targetName} has its own aina data`,
       detail: `${inspect.existingServerData.path} will be archived next to it with a .before-move date suffix. It is never merged.`,
     });
   }
@@ -479,8 +479,8 @@ function appendVersionItems(args: {
     args.items.push({
       id: "target-newer-version",
       severity: "blocker",
-      title: `${args.targetName} runs a newer bb than this server`,
-      detail: `${args.targetName} runs bb ${args.inspect.bbAppVersion} and this server runs bb ${appVersion}. Update the server to bb ${args.inspect.bbAppVersion} first, then check again.`,
+      title: `${args.targetName} runs a newer aina than this server`,
+      detail: `${args.targetName} runs aina ${args.inspect.bbAppVersion} and this server runs aina ${appVersion}. Update the server to aina ${args.inspect.bbAppVersion} first, then check again.`,
     });
     return;
   }
@@ -499,13 +499,13 @@ function appendVersionItems(args: {
       ? {
           id: "target-version",
           severity: "blocker",
-          title: `${args.targetName} runs bb ${args.inspect.bbAppVersion}, but this server runs bb ${appVersion}`,
-          detail: `Update ${args.targetName} to bb ${appVersion}. ${availability.reason}`,
+          title: `${args.targetName} runs aina ${args.inspect.bbAppVersion}, but this server runs aina ${appVersion}`,
+          detail: `Update ${args.targetName} to aina ${appVersion}. ${availability.reason}`,
         }
       : {
           id: "server-entry-unavailable",
           severity: "blocker",
-          title: `${args.targetName} doesn't have the bb server installed`,
+          title: `${args.targetName} doesn't have the aina server installed`,
           detail: availability.reason,
         },
   );
@@ -655,7 +655,7 @@ function appendManagedAddressItems(args: {
         severity: "warning",
         title: `${address.key} in ${address.file} points at ${address.value}`,
         detail:
-          "The move keeps this address as it is, so it may still point at this computer. Update it after the move if devices open bb through it.",
+          "The move keeps this address as it is, so it may still point at this computer. Update it after the move if devices open aina through it.",
       });
     }
   }
@@ -689,7 +689,7 @@ export async function runServerMoveCheck(
       severity: "blocker",
       title: "This server doesn't run its own machine",
       detail:
-        "Moving the server needs the machine that runs it. Start bb with its local machine, then try again.",
+        "Moving the server needs the machine that runs it. Start aina with its local machine, then try again.",
     });
   }
   const targetRow = getHost(deps.db, request.targetHostId);

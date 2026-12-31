@@ -103,7 +103,7 @@ describe("bb status command output", () => {
       "Thread: thread-1",
     ]);
     expect(vi.mocked(console.error).mock.calls).toEqual([
-      ["Error: The bb server at http://server did not answer: fetch failed"],
+      ["Error: The aina server at http://server did not answer: fetch failed"],
     ]);
   });
 });

@@ -60,6 +60,7 @@ export function VoiceInputTextarea({
     latestRef.current.onVoiceInputActiveChange?.(voice.isListening);
   }, [voice.isListening]);
 
+  const showControls = voice.showControls && voice.isSupported;
   return (
     <div className="relative">
       {voice.failedRecordings.length > 0 ? (
@@ -80,10 +81,10 @@ export function VoiceInputTextarea({
         className={cn(
           COARSE_POINTER_INPUT_TEXT_CLASS,
           className,
-          voice.isSupported && "pb-12 max-md:pointer-coarse:pb-14",
+          showControls && "pb-12 max-md:pointer-coarse:pb-14",
         )}
       />
-      {voice.isSupported ? (
+      {showControls ? (
         <div className="pointer-events-none absolute inset-x-1 bottom-1 flex items-center justify-end gap-2 *:pointer-events-auto">
           {voice.isListening ? (
             <>

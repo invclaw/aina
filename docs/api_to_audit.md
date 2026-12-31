@@ -521,8 +521,8 @@ into an item; a registration mixing `run` with `experimental_item` or
 `experimental_selectionItem` fails registration.
 
 `ThreadChatMessageReference` gains `experimental_settled`,
-`experimental_attachments` (as `ComposerAttachment`s) and
-`experimental_imageUrls`. `ExperimentalClipboardContent.imageUrl` copies an
+`experimental_turnCompleted`, `experimental_attachments` (as
+`ComposerAttachment`s) and `experimental_imageUrls`. `ExperimentalClipboardContent.imageUrl` copies an
 image with the text through bb's own image clipboard writer.
 
 `ThreadChatProps.experimental_messageActions` takes

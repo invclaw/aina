@@ -9,7 +9,7 @@ Terminal commands
 
 Use terminals for long-running commands that should stay alive for the user,
 such as dev servers, watch tasks, REPLs, and database consoles. A terminal is a
-real persistent PTY and appears in the bb UI.
+real persistent PTY and appears in the aina UI.
 
 List and create require exactly one explicit scope:
 
@@ -33,7 +33,7 @@ Machine names are resolved to an explicit machine ID. No scope defaults to the
 server machine, and --cwd is valid only with --machine or --host.
 
 A thread's terminal opens in the environment the thread runs in. A thread that
-runs in none, such as one whose agent runs on the bb server, gets it in the
+runs in none, such as one whose agent runs on the aina server, gets it in the
 environment it made or attached (`workEnvironmentIds` in `bb thread show
 <thread-id> --json`). With several, create is refused until --environment beside
 --thread names the one to open the terminal in; --environment beside --thread
@@ -123,7 +123,7 @@ output and exit code in one call. It takes the same scope flags as `create`:
 Pass the program and its arguments after `--`; the machine quotes them for its
 shell, as `terminal create -- ...` does. Write `sh -c '...'` (or the machine's
 shell) for pipes and `&&`. The command runs in a new terminal, so it appears in
-the bb UI and the other terminal commands work on its ID. It runs in a PTY:
+the aina UI and the other terminal commands work on its ID. It runs in a PTY:
 stdout and stderr arrive interleaved in one output, colors and progress
 redraws are removed from it, and commands that page or prompt (`git log`,
 `npm init`) wait for input. Use `git --no-pager` or the command's
@@ -153,6 +153,6 @@ find and returns focus. Rebind it in Settings → Keyboard or with
 
 Terminal URLs and file paths open with Cmd+click on macOS, Ctrl+click
 elsewhere, or a tap on touch screens. Printed file paths, including `path:line`
-and `path:line:column`, open in bb's file viewer on the terminal's machine.
+and `path:line:column`, open in aina's file viewer on the terminal's machine.
 Relative paths use the shell's OSC 7 working directory when reported, otherwise
 the session's initial directory. Quoted paths may contain spaces.

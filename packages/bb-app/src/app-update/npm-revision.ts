@@ -58,6 +58,8 @@ export function isUsableNpmRevision(
     if (fork) {
       const release = readLinuxFork(join(revision.packageRoot, "../.."));
       if (!release || release.version !== version) return false;
+      if (revision.forkSource && revision.forkSource !== release.source)
+        return false;
       version = release.updateVersion;
     }
   } catch {

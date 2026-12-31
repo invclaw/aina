@@ -262,7 +262,7 @@ describe("bb plugin dev stale-pin warning", () => {
     ).rejects.toThrow("process.exit:1");
 
     expect(vi.mocked(console.warn).mock.calls.flat().join("\n")).toContain(
-      `This plugin pins @get-bb/plugin-sdk 0.2.0; this bb's SDK is ${PLUGIN_SDK_VERSION}`,
+      `This plugin pins @get-bb/plugin-sdk 0.2.0; this aina's SDK is ${PLUGIN_SDK_VERSION}`,
     );
   });
 

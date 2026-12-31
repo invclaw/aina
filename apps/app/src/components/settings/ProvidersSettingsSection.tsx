@@ -379,7 +379,7 @@ export function ProvidersSettingsSection({
     <>
       <SettingsSection
         title="Providers"
-        description="Choose which agents you use in BB. Drag to reorder them in provider pickers. Hidden providers stay listed here so you can restore them."
+        description="Choose which agents you use in aina. Drag to reorder them in provider pickers. Hidden providers stay listed here so you can restore them."
       >
         {providersQuery.isPending ? (
           <p className="text-sm text-muted-foreground">

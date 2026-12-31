@@ -44,7 +44,7 @@ function readCredentialsFile(path: string): ServerCredentialsFile {
   const parsed = serverCredentialsFileSchema.safeParse(JSON.parse(raw));
   if (!parsed.success) {
     throw new Error(
-      `${path} is not a bb server credentials file this CLI understands; delete it and sign in again with \`bb access login\``,
+      `${path} is not an aina server credentials file this CLI understands; delete it and sign in again with \`bb access login\``,
     );
   }
   return parsed.data;

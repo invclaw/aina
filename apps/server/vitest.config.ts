@@ -1,4 +1,5 @@
-import { basename } from "node:path";
+import { globSync } from "node:fs";
+import { basename, sep } from "node:path";
 import type { TestSpecification } from "vitest/node";
 import { serverTestWorkers } from "./scripts/server-test-workers.mjs";
 import {
@@ -6,6 +7,11 @@ import {
   sharedWorkerProjects,
   SharedWorkerSequencer,
 } from "../../vitest.shared.js";
+
+const harnessFiles = globSync("test/providers/bb-harness-*.test.ts", {
+  cwd: import.meta.dirname,
+  exclude: ["test/providers/bb-harness-plugin-tools.test.ts"],
+}).map((file) => file.split(sep).join("/"));
 
 const windowsHarnessGroups = [
   [
@@ -66,10 +72,18 @@ export default defineWorkspaceTestConfig({
       BB_SERVER_PORT: "49161",
       BB_HOST_DAEMON_PORT: "49162",
     },
-    projects: sharedWorkerProjects({
-      pkgDir: __dirname,
-      name: "@bb/server",
-      include: ["src/**/*.test.ts", "test/**/*.test.ts"],
-    }),
+    projects: [
+      ...sharedWorkerProjects({
+        pkgDir: import.meta.dirname,
+        name: "@bb/server",
+        include: ["src/**/*.test.ts", "test/**/*.test.ts"],
+        exclude: ["dist/**", "node_modules/**", ...harnessFiles],
+      }),
+      ...sharedWorkerProjects({
+        pkgDir: import.meta.dirname,
+        name: "@bb/server:harness",
+        include: harnessFiles,
+      }),
+    ],
   },
 });

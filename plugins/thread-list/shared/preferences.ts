@@ -164,6 +164,12 @@ export const preferenceDefinitions = {
     "Show plugin metadata, such as pull request status, on each thread row.",
     null,
   ),
+  showProjectNames: definePreference(
+    z.boolean(),
+    true,
+    "Show each thread's project name badge on its row in Custom and automation views.",
+    null,
+  ),
   showEmptyProjects: definePreference(
     z.boolean(),
     true,

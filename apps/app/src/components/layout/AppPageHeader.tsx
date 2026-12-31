@@ -39,6 +39,14 @@ export const HEADER_SEAM_CLASS = "border-b border-border-seam-vertical/60";
 
 export const APP_PAGE_HEADER_SURFACE_CLASS = "bg-surface-scrim";
 
+export const FLOATING_HEADER_GLASS_PILL_CLASS =
+  "rounded-full border border-border/50 bg-background/80 shadow-sm backdrop-blur-md transition-colors hover:bg-background/95 supports-[backdrop-filter]:bg-background/68";
+
+export const FLOATING_HEADER_GLASS_ICON_BUTTON_CLASS = cn(
+  HEADER_ICON_BUTTON_CLASS,
+  "rounded-full border border-border/50 bg-background/80 shadow-sm backdrop-blur-md transition-colors hover:bg-background/95 supports-[backdrop-filter]:bg-background/68",
+);
+
 interface AppPageHeaderProps {
   center?: ReactNode;
   actions?: ReactNode;
@@ -46,6 +54,7 @@ interface AppPageHeaderProps {
   headerRef?: Ref<HTMLElement>;
   isWindowDragRegion?: boolean;
   ownsWindowTopLeft?: boolean;
+  variant?: "bar" | "floating";
 }
 
 export function AppPageHeader({
@@ -55,7 +64,9 @@ export function AppPageHeader({
   headerRef,
   isWindowDragRegion = true,
   ownsWindowTopLeft = true,
+  variant = "bar",
 }: AppPageHeaderProps) {
+  const isFloating = variant === "floating";
   const isSidebarShowing = useIsSidebarShowing();
   const sidebarKeepsCollapsedRail = useSidebarKeepsCollapsedRail();
   const isCompactViewport = useIsCompactViewport();
@@ -87,8 +98,9 @@ export function AppPageHeader({
   return (
     <header
       ref={composedHeaderRef}
+      data-header-variant={variant}
       onClick={
-        isCompactViewport
+        isCompactViewport && !isFloating
           ? (event) => {
               if (
                 event.defaultPrevented ||
@@ -105,19 +117,36 @@ export function AppPageHeader({
           : undefined
       }
       className={cn(
-        isInTitleBar
-          ? [MACOS_TITLE_BAR_BAND_CLASS, MACOS_TITLE_BAR_CONTROL_AXIS_CLASS]
-          : [
-              CHROME_ROW_HEIGHT_CLASS,
-              HEADER_SEAM_CLASS,
-              APP_PAGE_HEADER_SURFACE_CLASS,
-            ],
-        "@container/page-header relative shrink-0 select-none px-4",
+        isFloating
+          ? [
+              "pointer-events-none absolute inset-x-0 top-0 z-30",
+              isInTitleBar
+                ? [
+                    MACOS_TITLE_BAR_BAND_CLASS,
+                    MACOS_TITLE_BAR_CONTROL_AXIS_CLASS,
+                  ]
+                : CHROME_ROW_HEIGHT_CLASS,
+            ]
+          : isInTitleBar
+            ? [MACOS_TITLE_BAR_BAND_CLASS, MACOS_TITLE_BAR_CONTROL_AXIS_CLASS]
+            : [
+                CHROME_ROW_HEIGHT_CLASS,
+                HEADER_SEAM_CLASS,
+                APP_PAGE_HEADER_SURFACE_CLASS,
+              ],
+        "@container/page-header select-none px-3 md:px-4",
+        !isFloating && "relative shrink-0",
         usesDesktopChrome && isWindowDragRegion && MACOS_WINDOW_DRAG_CLASS,
         className,
       )}
     >
-      {isCompactViewport ? (
+      {isFloating ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-background/92 via-background/58 to-transparent"
+        />
+      ) : null}
+      {isCompactViewport && !isFloating ? (
         <button
           type="button"
           aria-label="Scroll to top"
@@ -125,40 +154,67 @@ export function AppPageHeader({
           onClick={handleScrollToTop}
         />
       ) : null}
+      {isFloating && center ? (
+        <div
+          data-testid="app-page-header-floating-center"
+          className="pointer-events-none absolute inset-x-0 top-1.5 z-20 flex justify-center px-14 md:px-16"
+        >
+          <div className="pointer-events-auto flex min-w-0 max-w-full items-center justify-center">
+            {center}
+          </div>
+        </div>
+      ) : null}
       <div
         data-testid="app-page-header-content-row"
         className={cn(
           CHROME_ROW_CLASS,
           isInTitleBar && MACOS_TITLE_BAR_ROW_CLASS,
-          "relative z-10 gap-1 md:gap-2",
-          isCompactViewport && "pointer-events-none",
+          isFloating
+            ? "pointer-events-none relative z-10 flex items-center justify-end gap-2"
+            : "relative z-10 gap-1 md:gap-2",
+          !isFloating && isCompactViewport && "pointer-events-none",
           usesDesktopChrome && [
             MACOS_CHROME_CONTROL_AXIS_CLASS,
             MACOS_TITLE_BAR_CONTROL_SIZE_CLASS,
           ],
-          "transition-[padding] duration-200 ease-linear",
-          windowTopLeftReserveClassName,
+          !isFloating && [
+            "transition-[padding] duration-200 ease-linear",
+            windowTopLeftReserveClassName,
+          ],
         )}
       >
-        {center ? (
-          <div className="flex min-w-0 flex-1 items-center">
-            <div className="pointer-events-auto flex min-w-0 max-w-full items-center gap-2">
-              {center}
-            </div>
-          </div>
-        ) : (
-          <div className="min-w-0 flex-1" />
-        )}
-        {actions ? (
+        {isFloating ? (
           <div
             className={cn(
-              "pointer-events-auto flex shrink-0 items-center gap-1",
+              "pointer-events-auto flex shrink-0 items-center justify-end gap-1",
               usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
             )}
           >
             {actions}
           </div>
-        ) : null}
+        ) : (
+          <>
+            {center ? (
+              <div className="flex min-w-0 flex-1 items-center">
+                <div className="pointer-events-auto flex min-w-0 max-w-full items-center gap-2">
+                  {center}
+                </div>
+              </div>
+            ) : (
+              <div className="min-w-0 flex-1" />
+            )}
+            {actions ? (
+              <div
+                className={cn(
+                  "pointer-events-auto flex shrink-0 items-center gap-1",
+                  usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
+                )}
+              >
+                {actions}
+              </div>
+            ) : null}
+          </>
+        )}
       </div>
     </header>
   );

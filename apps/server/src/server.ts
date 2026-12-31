@@ -636,7 +636,7 @@ export function createApp(
       } catch (error) {
         deps.logger.warn({ error }, "Could not refresh machine access");
         return new Response(
-          "echo 'Could not refresh machine access. Run the command again, or generate a new one in bb.' >&2\nexit 1\n",
+          "echo 'Could not refresh machine access. Run the command again, or generate a new one in aina.' >&2\nexit 1\n",
           {
             status: 503,
             headers: {
@@ -649,7 +649,7 @@ export function createApp(
     }
     if (credential !== undefined && bootstrap === null) {
       return new Response(
-        "echo 'This enrollment command has already been used, replaced, or expired. Generate a new command in bb.' >&2\nexit 1\n",
+        "echo 'This enrollment command has already been used, replaced, or expired. Generate a new command in aina.' >&2\nexit 1\n",
         {
           status: 403,
           headers: {
@@ -678,7 +678,7 @@ export function createApp(
     if (credential === undefined) {
       return new Response(
         windowsInstallerFailureScript(
-          "This installer needs an enrollment command. Generate one in bb under Settings, Machines.",
+          "This installer needs an enrollment command. Generate one in aina under Settings, Machines.",
         ),
         { headers },
       );
@@ -694,7 +694,7 @@ export function createApp(
         deps.logger.warn({ error }, "Could not refresh machine access");
         return new Response(
           windowsInstallerFailureScript(
-            "Could not refresh machine access. Run the command again, or generate a new one in bb.",
+            "Could not refresh machine access. Run the command again, or generate a new one in aina.",
           ),
           { headers },
         );
@@ -703,7 +703,7 @@ export function createApp(
     if (bootstrap === null) {
       return new Response(
         windowsInstallerFailureScript(
-          "This enrollment command has already been used, replaced, or expired. Generate a new command in bb.",
+          "This enrollment command has already been used, replaced, or expired. Generate a new command in aina.",
         ),
         { headers },
       );
@@ -1184,7 +1184,7 @@ export function createApp(
         : accessState;
     });
   } else {
-    app.get("/", (context) => context.text("bb server"));
+    app.get("/", (context) => context.text("aina server"));
   }
 
   return {

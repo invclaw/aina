@@ -426,7 +426,7 @@ function KeyForm({
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        The key is kept sealed on this bb server and is not shown again.
+        The key is kept sealed on this aina server and is not shown again.
       </p>
       {error === null ? null : (
         <p role="alert" className="text-xs text-destructive-text">

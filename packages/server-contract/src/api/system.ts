@@ -642,7 +642,18 @@ export const systemVersionResponseSchema = z.object({
   currentVersion: z.string(),
   latestVersion: z.string().nullable(),
   source: z.enum(["npm", "github"]),
-  forkRelease: z.object({ tag: z.string(), notes: z.string() }).optional(),
+  forkRelease: z
+    .object({
+      tag: z.string(),
+      notes: z.string(),
+      channel: z.enum(["stable", "nightly"]).optional(),
+      source: z
+        .string()
+        .regex(/^[a-f0-9]{40}$/u)
+        .nullable()
+        .optional(),
+    })
+    .optional(),
   updateAvailable: z.boolean(),
   isDevelopment: z.boolean(),
   upgradeCommand: z.string(),

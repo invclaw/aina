@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const cwd = mkdtempSync(join(tmpdir(), "ci-inputs-"));
+const serverTests = ["@bb/server#test", "@bb/server#test:harness"];
 const consumers = [
-  "@bb/server#test",
+  ...serverTests,
   "@bb/plugin-build#test",
   "@bb/agent-runtime#test",
   "@bb/agent-runtime#test:integration",
@@ -15,6 +16,7 @@ const consumers = [
   "@bb/render-invariants#test:render-invariants",
 ];
 const sdkConsumers = [
+  ...serverTests,
   "@bb/plugin-build#generate",
   "bb-plugin-bb-guide#generate:api-index",
   "@bb/agent-runtime#generate:test-bridges",

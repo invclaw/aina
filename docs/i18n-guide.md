@@ -190,8 +190,10 @@ node --test scripts/check-i18n.test.mjs
 To verify end-to-end low-cost locale extensibility in an isolated temporary worktree (registering a synthetic `ja` locale with standalone packs only, asserting strict diff boundaries, running `check-i18n.mjs`, multi-package typechecks, `@bb/app` and official plugin builds, and real Settings/runtime drills, then cleaning up automatically):
 
 ```bash
-node scripts/verify-new-locale-registration.mjs
+scripts/run-resource-isolated -- node scripts/verify-new-locale-registration.mjs
 ```
+
+The worktree lives under `${XDG_CACHE_HOME:-~/.cache}/bb-verify-locale`. A RAM-backed `/tmp` would hold the checkout and a pnpm store in memory and lower the limit the checks run under. Turbo runs one task at a time for the same reason. If a run is killed, remove leftover `run-*` directories there and run `git worktree prune`.
 
 `scripts/check-i18n.mjs` runs automatically in both `scripts/local-ci.mjs` (`plan-guards`) and `.github/workflows/ci.yml`, enforcing:
 
@@ -212,3 +214,14 @@ Use `node scripts/check-i18n.mjs --list` for locations. After translating old co
 node scripts/check-i18n.mjs --write
 pnpm run check:i18n
 ```
+
+## 5. Product name
+
+Copy people read says **aina**, in every language. Names that code, plugins,
+data or upstream services depend on stay bb: the `bb` command, `bb-app`,
+`~/.bb`, `BB_*`, `@bb/*`, `@get-bb/*`, plugin manifest and API names, bb
+connect, bb account, bb cloud, the bb desktop and mobile apps, and BB Community.
+
+`node scripts/check-product-name.mjs` checks this in CI. Add `--write` to rewrite
+offending copy, then review the diff for commands or identifiers. Official
+plugins under `plugins/` are outside the check, so their pages still say bb.

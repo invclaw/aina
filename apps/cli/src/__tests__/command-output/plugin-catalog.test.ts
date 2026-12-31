@@ -24,9 +24,9 @@ const searchResult = {
   source: "builtin:linear",
   repositoryUrl: null,
   marketplace: "bb-official",
-  marketplaceDisplayName: "BB Official",
+  marketplaceDisplayName: "aina Official",
   publisherKey: "bb-official",
-  publisherLabel: "BB Official",
+  publisherLabel: "aina Official",
   official: true,
   listings: [],
   author: null,
@@ -397,7 +397,7 @@ describe("bb plugin catalog", () => {
       entryId: "linear",
     });
     expect(collectLogPayloads(vi.mocked(console.log)).join("\n")).toContain(
-      "bundled with BB",
+      "bundled with aina",
     );
   });
 
@@ -459,7 +459,7 @@ describe("bb plugin catalog", () => {
     const output = collectLogPayloads(vi.mocked(console.log)).join("\n");
     expect(output).toContain("Installing Acme Notes (notes@bb-community)");
     expect(output).toContain(
-      "marketplace: BB Community — ships with BB, not reviewed by BB",
+      "marketplace: BB Community — ships with aina, not reviewed by aina",
     );
     expect(output).toContain("author: Acme (https://github.com/acme)");
     expect(output).toContain("resolves to tag: notes/v1.2.0");

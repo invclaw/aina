@@ -100,6 +100,12 @@ export function getFileChangeDiffLines(change: FileChangeDiffInput): string[] {
   return bodyLines;
 }
 
+const DIFF_COUNT_FORMATTER = new Intl.NumberFormat("en-US");
+
+export function formatDiffCount(value: number): string {
+  return DIFF_COUNT_FORMATTER.format(value);
+}
+
 export function getFileChangeDiffStats(
   change: FileChangeDiffInput,
 ): FileChangeDiffStats {

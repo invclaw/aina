@@ -234,7 +234,7 @@ function missingInstallIssue(
     },
     action: null,
     title: `${displayName} CLI not installed`,
-    description: `Install ${displayName} so bb can start ${displayName} sessions.`,
+    description: `Install ${displayName} so aina can start ${displayName} sessions.`,
     fingerprint: `${provider}:missing:1.1.0`,
   };
 }
@@ -403,8 +403,8 @@ describe("SidebarUpdatesBadge", () => {
     });
 
     const card = await openCard();
-    const bb = within(card).getByRole("region", { name: "bb update" });
-    expect(bb.textContent).toContain("bb 0.49.0");
+    const bb = within(card).getByRole("region", { name: "aina update" });
+    expect(bb.textContent).toContain("aina 0.49.0");
     expect(bb.textContent).toContain("from 0.48.2");
     expect(bb.textContent).toContain("Installs itself when you're idle");
     expect(rowStates(card)).toEqual([
@@ -444,8 +444,8 @@ describe("SidebarUpdatesBadge", () => {
       machines: [machine({ issues: [providerIssue("codex", "Codex")] })],
     });
     const card = await openCard();
-    const bb = within(card).getByRole("region", { name: "bb update" });
-    expect(bb.textContent).toContain("bb 5c1cf4e");
+    const bb = within(card).getByRole("region", { name: "aina update" });
+    expect(bb.textContent).toContain("aina 5c1cf4e");
     expect(bb.textContent).toContain("from 1320c88");
     expect(rowStates(card)).toEqual([["Codex1.0.0 → 1.1.0", "available"]]);
   });
@@ -456,7 +456,9 @@ describe("SidebarUpdatesBadge", () => {
 
     const card = await openCard();
     fireEvent.click(
-      within(card).getByRole("button", { name: "Restart into bb 0.49.0 now" }),
+      within(card).getByRole("button", {
+        name: "Restart into aina 0.49.0 now",
+      }),
     );
     expect(applyAppUpdateMock).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("dialog");
@@ -658,7 +660,7 @@ describe("SidebarUpdatesBadge", () => {
     const card = await screen.findByTestId("sidebar-update-card");
     expect(screen.getByTestId("location").textContent).toBe("/");
     expect(onNavigate).not.toHaveBeenCalled();
-    expect(within(card).getByText("bb 0.49.0")).toBeTruthy();
+    expect(within(card).getByText("aina 0.49.0")).toBeTruthy();
 
     fireEvent.click(
       within(card).getByRole("button", { name: "Update 1 agent CLI" }),

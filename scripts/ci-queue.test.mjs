@@ -613,3 +613,26 @@ await test("a light request can pass a blocked heavy waiter during Docker packag
   waiters[0].bypasses = 2;
   assert.equal(decide().admitted, false);
 });
+
+await test("permanent refusal and unknown container probes stay distinct from lock contention", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "bb-refused-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const small = new QueueStore({ dir, capacity: capacity({ available: GiB }) });
+  assert.throws(() => small.acquire({ profile: "heavy", timeoutMs: 20 }), {
+    details: { kind: "queue-budget-refused", permanent: true, position: 1 },
+  });
+  const store = new QueueStore({
+    dir,
+    capacity: capacity({ heavySlots: 1 }),
+    containerRunning: () => null,
+  });
+  store.acquire({ profile: "heavy", pid: 0, containerName: "secret" });
+  assert.equal(store.status().probeFailure, "docker-probe-failed");
+  assert.throws(
+    () => store.acquire({ profile: "heavy", timeoutMs: 10, pollMs: 2 }),
+    (error) =>
+      error.details.kind === "queue-capacity-timeout" &&
+      error.details.blockReason === "docker-probe-failed",
+  );
+  assert.equal(store.read().reservations.length, 1);
+});

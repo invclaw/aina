@@ -30,7 +30,13 @@ import {
   type ExperimentalMessageActionSelectionInput,
   type PluginMessageActionRegistration,
 } from "@get-bb/plugin-sdk";
-import { conversationRow, turnRow } from "@/test/fixtures/thread-timeline-rows";
+import {
+  commandRow,
+  conversationRow,
+  turnRow,
+} from "@/test/fixtures/thread-timeline-rows";
+import { CORE_MESSAGE_ACTION_SLOTS } from "@/lib/message-action-surface";
+import { experimental_makeActionContext } from "@get-bb/plugin-sdk/testing";
 import {
   resetPluginSlotStoreForTest,
   setPluginSlotRegistrations,
@@ -1105,6 +1111,7 @@ describe("ThreadTimelineRows actions", () => {
       sourceSeqEnd: 9,
       experimental_messageSeq: 9,
       experimental_settled: true,
+      experimental_turnCompleted: true,
       experimental_attachments: [],
       experimental_imageUrls: [],
     });
@@ -1257,6 +1264,7 @@ describe("ThreadTimelineRows actions", () => {
       sourceSeqEnd: 9,
       experimental_messageSeq: 9,
       experimental_settled: true,
+      experimental_turnCompleted: true,
       experimental_attachments: [],
       experimental_imageUrls: [],
     });
@@ -1424,6 +1432,238 @@ describe("ThreadTimelineRows actions", () => {
     expect(await forkOffered({ environmentId: null })).toBe(false);
     expect(await forkOffered({}, { supportsFork: false })).toBe(false);
     expect(await forkOffered({}, { withComposer: false })).toBe(false);
+  });
+
+  it("hides assistant message actions for in-progress and commentary paragraphs and reveals them once final", async () => {
+    const progressRow = conversationRow({
+      id: "progress_row",
+      role: "assistant",
+      phase: "in-progress",
+      text: "Running checks.",
+      sourceSeqStart: 2,
+      sourceSeqEnd: 2,
+      threadId: "thr_main",
+    });
+    const commentaryRow = conversationRow({
+      id: "commentary_row",
+      role: "assistant",
+      phase: "commentary",
+      text: "Intermediate update.",
+      sourceSeqStart: 3,
+      sourceSeqEnd: 3,
+      threadId: "thr_main",
+    });
+    const finalRow = conversationRow({
+      id: "final_row",
+      role: "assistant",
+      phase: "final",
+      text: "All done.",
+      sourceSeqStart: 4,
+      sourceSeqEnd: 4,
+      threadId: "thr_main",
+    });
+
+    const queryClient = new QueryClient();
+    const wrap = (ui: ReactElement) => (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <RouteNavigationProvider>{ui}</RouteNavigationProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const view = render(
+      wrap(
+        <ThreadTimelineRows
+          threadId="thr_main"
+          timelineRows={[progressRow, commentaryRow, finalRow]}
+          threadRuntimeDisplayStatus="active"
+        />,
+      ),
+    );
+
+    expect(
+      view.container.querySelector(
+        '[data-timeline-row-id="progress_row"] [aria-label="Message actions"]',
+      ),
+    ).toBeNull();
+    expect(
+      view.container.querySelector(
+        '[data-timeline-row-id="commentary_row"] [aria-label="Message actions"]',
+      ),
+    ).toBeNull();
+    expect(
+      view.container.querySelector(
+        '[data-timeline-row-id="final_row"] [aria-label="Message actions"]',
+      ),
+    ).not.toBeNull();
+
+    view.rerender(
+      wrap(
+        <ThreadTimelineRows
+          threadId="thr_main"
+          timelineRows={[
+            conversationRow({
+              id: "progress_row",
+              role: "assistant",
+              phase: "final",
+              text: "Running checks.",
+              sourceSeqStart: 2,
+              sourceSeqEnd: 2,
+              threadId: "thr_main",
+            }),
+            commentaryRow,
+            finalRow,
+          ]}
+          threadRuntimeDisplayStatus="idle"
+        />,
+      ),
+    );
+
+    expect(
+      view.container.querySelector(
+        '[data-timeline-row-id="progress_row"] [aria-label="Message actions"]',
+      ),
+    ).not.toBeNull();
+  });
+
+  it("hides assistant actions inside pending turn rows and blocks core Fork when turnCompleted is false", () => {
+    const { container } = renderWithRouter(
+      <ThreadTimelineRows
+        threadId="thr_main"
+        timelineRows={[
+          turnRow({
+            id: "pending_turn_row",
+            status: "pending",
+            children: [
+              conversationRow({
+                id: "nested_pending_assistant",
+                role: "assistant",
+                phase: "in-progress",
+                text: "Still working.",
+                sourceSeqStart: 2,
+                sourceSeqEnd: 2,
+                threadId: "thr_main",
+              }),
+            ],
+          }),
+        ]}
+        initialExpanded={new Set(["pending_turn_row"])}
+        threadRuntimeDisplayStatus="active"
+      />,
+    );
+    expect(
+      container.querySelector(
+        '[data-timeline-row-id="nested_pending_assistant"] [aria-label="Message actions"]',
+      ),
+    ).toBeNull();
+
+    const forkSlot = CORE_MESSAGE_ACTION_SLOTS.find(
+      (slot) => slot.id === "fork",
+    );
+    expect(forkSlot).toBeDefined();
+    const composer = {
+      replace: vi.fn(),
+      focus: vi.fn(),
+      insertText: vi.fn(),
+    };
+    const baseMessage = {
+      id: "assistant_row",
+      threadId: "thr_main",
+      role: "assistant" as const,
+      text: "Running checks.",
+      sourceSeqEnd: 5,
+      experimental_messageSeq: 5,
+      experimental_settled: true,
+      experimental_attachments: [],
+      experimental_imageUrls: [],
+    };
+    const baseInput = {
+      ...experimental_makeActionContext(),
+      composer: composer as never,
+      requestEdit: null,
+      data: true,
+    };
+
+    expect(
+      forkSlot!.experimental_item!({
+        ...baseInput,
+        message: { ...baseMessage, experimental_turnCompleted: false },
+      }),
+    ).toBeNull();
+    expect(
+      forkSlot!.experimental_item!({
+        ...baseInput,
+        message: { ...baseMessage, experimental_turnCompleted: true },
+      }),
+    ).not.toBeNull();
+  });
+
+  it("marks in-progress assistant prose selections as incomplete turns so fork-based selection actions can stay hidden", async () => {
+    const selectionItem = vi.fn(
+      ({
+        message,
+      }: ExperimentalMessageActionItemInput<unknown> & {
+        selection: { text: string; markdown: string };
+      }) =>
+        message.experimental_turnCompleted === true
+          ? { label: "Fork selection", run: vi.fn() }
+          : null,
+    );
+    setPluginSlotRegistrations(
+      "demo",
+      messageActionRegistrationSet([
+        {
+          id: "fork-selection",
+          title: "Fork selection",
+          experimental_selectionItem: selectionItem,
+        },
+      ]),
+    );
+
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      callback(performance.now());
+      return 1;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    renderWithRouter(
+      <ThreadTimelineRows
+        threadId="thr_main"
+        timelineRows={[
+          conversationRow({
+            id: "in_progress_selectable",
+            role: "assistant",
+            phase: "in-progress",
+            text: "Running tests in progress.",
+            sourceSeqStart: 5,
+            sourceSeqEnd: 5,
+            threadId: "thr_main",
+          }),
+          commandRow({
+            id: "running_cmd",
+            command: "make test",
+            status: "pending",
+            sourceSeqStart: 6,
+            sourceSeqEnd: 6,
+            threadId: "thr_main",
+          }),
+        ]}
+        threadRuntimeDisplayStatus="active"
+      />,
+    );
+
+    const textNode = screen.getByText("Running tests in progress.").firstChild;
+    expect(textNode).not.toBeNull();
+    mockWindowSelection({ node: textNode!, text: "Running" });
+    fireEvent(document, new Event("selectionchange"));
+
+    await waitFor(() => expect(selectionItem).toHaveBeenCalled());
+    expect(selectionItem.mock.calls[0]![0].message).toMatchObject({
+      id: "in_progress_selectable",
+      experimental_settled: true,
+      experimental_turnCompleted: false,
+    });
+    expect(screen.queryByRole("button", { name: "Fork selection" })).toBeNull();
   });
 
   it("forks through the public fork API once at a time, stays put on failure and opens the fork", async () => {
@@ -1865,6 +2105,7 @@ describe("ThreadTimelineRows actions", () => {
       sourceSeqEnd: 11,
       experimental_messageSeq: 11,
       experimental_settled: true,
+      experimental_turnCompleted: true,
       experimental_attachments: [],
       experimental_imageUrls: [],
     });

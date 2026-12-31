@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   appendFileSync,
@@ -15,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { parseArgs, stripVTControlCharacters } from "node:util";
 import { resolveCiStage } from "./lib/ci-stage.mjs";
 import {
   dedupeTestShards,
@@ -25,9 +26,22 @@ import {
   touchesBbBox,
   touchesForkMaintenance,
 } from "./lib/ci-checks.mjs";
+import { openRunHistory } from "./lib/ci-history.mjs";
+import {
+  NATIVE_SUPPLEMENT_CHECKS,
+  localCandidate,
+  judgeLocal,
+  unverifiedShadow,
+} from "./lib/ci-shadow.mjs";
 import { executeChecks } from "./lib/ci-execute.mjs";
 import { CiSelectionError, checkMappings } from "./lib/ci-paths.mjs";
-import { QueueStore, defaultQueueDir, evaluateWaiters } from "./ci-queue.mjs";
+import {
+  QueueError,
+  QueueStore,
+  defaultQueueDir,
+  evaluateWaiters,
+} from "./ci-queue.mjs";
+import { scheduleStatus } from "./ci-schedule.mjs";
 import { ReceiptStore, computeReceiptInputs } from "./ci-receipts.mjs";
 import {
   buildKey,
@@ -60,7 +74,7 @@ export function parseCliArgs(argv) {
     options: {
       base: { type: "string", default: "origin/main" },
       stage: { type: "string" },
-      "retry-failed": { type: "boolean", default: false },
+      purpose: { type: "string", default: "daily" },
       full: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
       json: { type: "boolean", default: false },
@@ -68,10 +82,10 @@ export function parseCliArgs(argv) {
       "post-pr": { type: "string" },
       repo: { type: "string", default: "invclaw/aina" },
       "skip-dirty-check": { type: "boolean", default: false },
-      "continue-on-error": { type: "boolean", default: false },
       docker: { type: "boolean", default: false },
       native: { type: "boolean", default: false },
       "native-diagnostics": { type: "boolean", default: false },
+      "native-supplement": { type: "boolean", default: false },
       only: { type: "string" },
       "list-checks": { type: "boolean", default: false },
       "no-resume": { type: "boolean", default: false },
@@ -85,6 +99,11 @@ export function parseCliArgs(argv) {
     allowPositionals: false,
   });
   const stage = resolveCiStage(values);
+  if (
+    values.purpose !== "daily" &&
+    !(values.purpose === "nightly" && stage === "full")
+  )
+    throw new Error("Expected daily or full nightly verification");
   let postPr = null;
   if (values["post-pr"] !== undefined) {
     if (!/^[1-9]\d*$/u.test(values["post-pr"])) {
@@ -94,6 +113,19 @@ export function parseCliArgs(argv) {
   }
   if (values.docker && (values.native || values["native-diagnostics"])) {
     throw new Error("--docker and native diagnostics are mutually exclusive");
+  }
+  if (
+    values["native-supplement"] &&
+    (values.docker ||
+      values.native ||
+      values["native-diagnostics"] ||
+      values.only ||
+      values["no-queue"] ||
+      values["skip-dirty-check"])
+  ) {
+    throw new Error(
+      "--native-supplement cannot be combined with --docker, --native, --native-diagnostics, --only, --no-queue, or --skip-dirty-check",
+    );
   }
   let queueTimeoutMs = 2 * 60 * 60_000;
   if (values["queue-timeout"] !== undefined) {
@@ -114,21 +146,23 @@ export function parseCliArgs(argv) {
     base: values.base,
     full: stage === "full",
     stage,
-    retryFailed: values["retry-failed"],
+    purpose: values.purpose,
     dryRun: values["dry-run"],
     json: values.json,
     reportFile: values["report-file"],
     postPr,
     repo: values.repo,
     skipDirtyCheck: values["skip-dirty-check"],
-    continueOnError: values["continue-on-error"],
     executionMode:
-      values.native || values["native-diagnostics"]
+      values["native-supplement"] ||
+      values.native ||
+      values["native-diagnostics"]
         ? "native"
         : values.docker
           ? "docker"
           : "auto",
     nativeDiagnostics: values["native-diagnostics"],
+    nativeSupplement: values["native-supplement"],
     only,
     listChecks: values["list-checks"],
     resume: !values["no-resume"] && process.env.TURBO_FORCE !== "true",
@@ -197,12 +231,17 @@ export function formatMarkdownReport(report) {
     `## Local Equivalent CI (${badge})`,
     "",
     `- **Head SHA**: \`${report.headSha}\`${report.dirty ? " (dirty working tree)" : ""}`,
+    ...(report.runId ? [`- **Run ID**: \`${report.runId}\``] : []),
     `- **Base**: \`${report.baseRef}\` (\`${String(report.baseSha).slice(0, 10)}\`)`,
     `- **Selection**: ${report.stage} / ${report.planReason}`,
     `- **Total duration**: ${formatDuration(report.durationMs)}`,
     `- **Execution mode**: ${environment.mode ?? "native"}${environment.diagnostics ? " (native diagnostics; not Docker-equivalent coverage)" : ""}`,
     `- **Node / Host**: ${report.nodeVersion} (${report.platform}/${report.arch})`,
   ];
+  if (report.failure)
+    lines.push(
+      `- **Failure**: ${report.failure.phase} / ${report.failure.kind} — ${report.error}`,
+    );
   if (image) {
     lines.push(
       `- **Image**: \`${image.id ?? image.tag ?? "unresolved"}\`${image.source ? ` (${image.source})` : ""}${image.baseDigest ? `, base \`${image.baseDigest}\`` : ""}`,
@@ -277,6 +316,19 @@ export function formatMarkdownReport(report) {
     lines.push("", "### Gaps");
     for (const gap of report.gaps) lines.push(`- ${gap}`);
   }
+  if (report.shadow) {
+    const { verdict, reason, checks, platformGaps, warnings } = report.shadow;
+    lines.push(
+      "",
+      "### Shadow coverage (advisory)",
+      "",
+      `- Verdict: ${verdict} (${reason})`,
+      `- Platform gaps: ${platformGaps?.join(", ") || (platformGaps ? "none" : "unknown")}`,
+      `- Operational warnings: ${warnings?.map((item) => item.reason).join(", ") || (warnings ? "none" : "unknown")}`,
+    );
+    for (const item of checks ?? [])
+      lines.push(`- ${item.id}: ${item.state} — ${item.reason}`);
+  }
   lines.push("", "> AGENT GENERATED");
   return `${lines.join("\n")}\n`;
 }
@@ -301,7 +353,134 @@ function dockerAvailable() {
   );
 }
 
-function computeCiPlan({ repoRoot, baseSha, full, stage, tempDir, env }) {
+export function planningTurboLock(repoRoot) {
+  const lock = readFileSync(
+    join(repoRoot, "pnpm-lock.yaml"),
+    "utf8",
+  ).replaceAll("\r\n", "\n");
+  const sections = lock.split(/^(?=\S)/mu);
+  const blocks = (section, key) =>
+    sections
+      .filter((text) => text.startsWith(section + ":\n"))
+      .flatMap((text) =>
+        text
+          .split(/^  (?=\S)/mu)
+          .filter((block) => block.startsWith(key + ":\n")),
+      );
+  const roots = blocks("importers", ".");
+  const entries = roots.flatMap(
+    (section) => section.match(/^      turbo:(?:\n        .*)*/gmu) ?? [],
+  );
+  const version =
+    entries.length === 1 &&
+    /^      turbo:\n        specifier: .*\n        version: (\d+\.\d+\.\d+(?:-[\w.-]+)?)$/u.exec(
+      entries[0],
+    )?.[1];
+  if (!version)
+    throw new Error("Expected one root turbo version in pnpm-lock.yaml");
+  const name =
+    process.platform === "linux" &&
+    { x64: "linux-64", arm64: "linux-arm64" }[process.arch];
+  if (!name) return { version };
+  const key = `'@turbo/${name}@${version}'`;
+  const matches = blocks("packages", key);
+  const resolutions =
+    matches.length === 1 && matches[0].match(/^    resolution:.*$/gmu);
+  const integrity =
+    resolutions?.length === 1 &&
+    /^    resolution: \{integrity: (sha512-[A-Za-z0-9+/]{86}==)\}$/u.exec(
+      resolutions[0],
+    )?.[1];
+  if (!integrity)
+    throw new Error(
+      `Expected one SHA-512 integrity for ${key} in pnpm-lock.yaml`,
+    );
+  return { version, name, integrity };
+}
+
+function planningTurbo(repoRoot, tempDir, env) {
+  const {
+    version: turboVersion,
+    name,
+    integrity,
+  } = planningTurboLock(repoRoot);
+  let binary = join(repoRoot, "node_modules/.bin/turbo");
+  if (!existsSync(binary)) {
+    if (!name)
+      throw new Error(
+        "Standalone planning requires Linux x64 or arm64. Install workspace dependencies on this platform.",
+      );
+    const url = `https://registry.npmjs.org/@turbo/${name}/-/${name}-${turboVersion}.tgz`;
+    const archive = execFileSync(
+      "curl",
+      ["-q", "-fsS", "--max-time", "60", url],
+      { maxBuffer: 64 * 1024 * 1024 },
+    );
+    if (
+      "sha512-" + createHash("sha512").update(archive).digest("base64") !==
+      integrity
+    )
+      throw new Error("Standalone Turbo archive integrity mismatch");
+    execFileSync("tar", ["-xz", "-C", tempDir, "--strip-components=1"], {
+      input: archive,
+    });
+    binary = join(tempDir, "bin/turbo");
+  }
+  const actual = execFileSync(binary, ["--version"], {
+    cwd: repoRoot,
+    env,
+    encoding: "utf8",
+  }).trim();
+  if (actual !== turboVersion)
+    throw new Error(
+      `Turbo version mismatch: expected ${turboVersion}, got ${actual}`,
+    );
+  return binary;
+}
+
+function comparisonBase(repoRoot, base, head) {
+  const options = { cwd: repoRoot, encoding: "utf8" };
+  const find = () => spawnSync("git", ["merge-base", base, head], options);
+  let result = find();
+  if (result.status !== 0 && /^[0-9a-f]{40}$/u.test(base)) {
+    const shallow =
+      git(["rev-parse", "--is-shallow-repository"], repoRoot) === "true";
+    const fetch = spawnSync(
+      "git",
+      [
+        "fetch",
+        "--no-tags",
+        "--no-recurse-submodules",
+        ...(shallow ? ["--depth=64"] : ["--depth=1"]),
+        "origin",
+        base,
+        ...(shallow ? [head] : []),
+      ],
+      {
+        ...options,
+        timeout: 60000,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      },
+    );
+    if (fetch.status === 0) result = find();
+  }
+  if (result.status !== 0)
+    throw new CiSelectionError(
+      "CI_EVIDENCE_INVALID",
+      `No comparison base for ${base}. Fetch it or pass a valid --base. Do not edit path mappings for this error.`,
+    );
+  return result.stdout.trim();
+}
+
+function computeCiPlan({
+  repoRoot,
+  baseSha,
+  full,
+  stage,
+  scheduleStateDir,
+  tempDir,
+  env,
+}) {
   if (full) {
     const raw = execFileSync(
       process.execPath,
@@ -323,8 +502,8 @@ function computeCiPlan({ repoRoot, baseSha, full, stage, tempDir, env }) {
   }
   const affectedPath = join(tempDir, "ci-affected.json");
   const query = spawnSync(
-    "pnpm",
-    ["exec", "turbo", "query", "affected", "--base", baseSha, "--head", "HEAD"],
+    planningTurbo(repoRoot, tempDir, env),
+    ["query", "affected", "--base", baseSha, "--head", "HEAD"],
     {
       cwd: repoRoot,
       env,
@@ -335,7 +514,7 @@ function computeCiPlan({ repoRoot, baseSha, full, stage, tempDir, env }) {
   if (query.status !== 0) {
     throw new CiSelectionError(
       "CI_EVIDENCE_INVALID",
-      `turbo query affected failed (exit ${query.status}): ${(query.stderr || query.stdout || "").trim()}\nRestore the workspace install or comparison history, then rerun. Do not edit path mappings for this error.`,
+      `turbo query affected failed (exit ${query.status}): ${(query.stderr || query.stdout || "").trim()}\nCheck the planning tool and comparison history, then rerun. Do not edit path mappings for this error.`,
     );
   }
   writeFileSync(affectedPath, query.stdout);
@@ -349,6 +528,7 @@ function computeCiPlan({ repoRoot, baseSha, full, stage, tempDir, env }) {
       baseSha,
       "--affected",
       affectedPath,
+      ...(scheduleStateDir ? ["--schedule-state", scheduleStateDir] : []),
     ],
     { cwd: repoRoot, env, encoding: "utf8" },
   );
@@ -431,9 +611,55 @@ function resolveChecks({
   budget,
   only,
   executionMode,
+  nativeSupplement = false,
   fullRun,
   queryArtifactsDir,
 }) {
+  if (nativeSupplement) {
+    const dockerPlan = selectCiChecks({
+      repoRoot,
+      selection,
+      changedFiles,
+      baseRef,
+      baseSha,
+      depsChanged,
+      hasXvfb: true,
+      queryArtifactsDir,
+      budget,
+      mode: "local",
+      executionMode: "docker",
+      fullRun,
+    });
+    const wantedIds = new Set(
+      dockerPlan.unverified
+        .map(({ id }) => NATIVE_SUPPLEMENT_CHECKS[id])
+        .filter(Boolean),
+    );
+    const nativePlan = selectCiChecks({
+      repoRoot,
+      selection,
+      changedFiles,
+      baseRef,
+      baseSha,
+      depsChanged,
+      hasXvfb,
+      queryArtifactsDir,
+      budget,
+      mode: "local",
+      executionMode: "native",
+      fullRun,
+    });
+    return {
+      ...nativePlan,
+      checks: nativePlan.checks.filter((check) => wantedIds.has(check.id)),
+      skipped: [],
+      unverified: nativePlan.unverified.filter(
+        (gap) =>
+          NATIVE_SUPPLEMENT_CHECKS[gap.id] &&
+          wantedIds.has(NATIVE_SUPPLEMENT_CHECKS[gap.id]),
+      ),
+    };
+  }
   const result = selectCiChecks({
     repoRoot,
     selection,
@@ -524,11 +750,10 @@ function previewQueue({ opts, profile, exclusive }) {
   });
   return {
     enabled: true,
-    dir: status.dir,
+    probeFailure: status.probeFailure,
     profile,
     active: status.active.map((entry) => ({
       profile: entry.profile,
-      label: entry.label,
       cpuQuotaPercent: entry.cpuQuotaPercent,
       memoryMaxBytes: entry.memoryMaxBytes,
     })),
@@ -575,19 +800,216 @@ function isMainlineCommit(repoRoot, sha) {
   );
 }
 
-function writeFailureReport(reportFile, headSha, error) {
-  const message = error instanceof Error ? error.message : String(error);
-  writeFileSync(
-    reportFile,
-    reportFile.endsWith(".json")
-      ? `${JSON.stringify({ schemaVersion: 2, ok: false, outcome: "failed", headSha, error: message }, null, 2)}\n`
-      : `## Local Equivalent CI (FAIL)\n\n- **Head SHA**: \`${headSha}\`\n\n\`\`\`\n${message}\n\`\`\`\n\n> AGENT GENERATED\n`,
+function commandCause(check, result, rawOutput) {
+  if (result.scopeRefused) return "isolation-failed";
+  const output = stripVTControlCharacters(rawOutput);
+  if (
+    result.oomKilled ||
+    result.exitCode === 137 ||
+    /FATAL ERROR: .*heap out of memory/iu.test(output)
+  )
+    return "oom";
+  if (result.signal || [130, 143].includes(result.exitCode)) return "cancelled";
+  if ([125, 126, 127].includes(result.exitCode)) return "untrusted";
+  if (check.id === "dependencies-audit") {
+    return /^check-dependencies-audit error: .*\b(?:ECONNRESET|EAI_AGAIN|ETIMEDOUT)\b/mu.test(
+      output,
+    )
+      ? "transient"
+      : "unknown";
+  }
+  if (
+    /^(?:.*\bAssertionError\b|Version mismatch: bb-app=|.*error TS\d+:|The plugin SDK surface changed without a version bump:|.*ERR_PNPM_OUTDATED_LOCKFILE\b)/mu.test(
+      output,
+    )
+  )
+    return "deterministic";
+  return "unknown";
+}
+
+function publicResult(entry) {
+  const result = { ...entry };
+  for (const key of [
+    "logPath",
+    "tail",
+    "firstFailure",
+    "provenance",
+    "receiptPath",
+    "reuseReason",
+    "outputs",
+  ])
+    delete result[key];
+  if (entry.firstAttempt)
+    result.firstAttempt = publicResult(entry.firstAttempt);
+  return result;
+}
+
+const messages = {
+  "queue-lock-timeout": "Timed out waiting for the CI queue lock.",
+  "queue-capacity-timeout": "Timed out waiting for a verification slot.",
+  "queue-budget-refused": "The requested verification budget is unavailable.",
+  "queue-state-corrupt": "Corrupt CI queue state.",
+  "docker-probe-failed": "Docker probe failed.",
+  interrupted: "Local CI was interrupted.",
+  "bootstrap-failed": "Docker workspace setup failed.",
+  "execution-failed": "CI execution failed.",
+  "cleanup-failed": "CI resource cleanup failed.",
+  "selection-failed": "Could not select CI checks.",
+  "setup-failed": "Local CI setup failed.",
+};
+
+function describeFailure(run, error) {
+  const details = error instanceof QueueError ? error.details : {};
+  const kind = details.kind ?? run.kind;
+  const failure = {
+    phase: run.phase,
+    kind,
+    profile: run.profile,
+    durationMs: Date.now() - run.started,
+    position: details.position ?? run.position,
+    blockReason:
+      kind === "queue-lock-timeout"
+        ? "state-lock"
+        : (details.blockReason ?? run.blockReason),
+    retries: details.retries ?? run.retries,
+  };
+  const code = error instanceof CiSelectionError ? error.code + " " : "";
+  return { failure, error: code + messages[kind] };
+}
+
+function writeFailureReport(path, run, error) {
+  if (!path) return;
+  const report = {
+    schemaVersion: 2,
+    ok: false,
+    outcome: "failed",
+    ...run.revisions,
+    stage: run.stage,
+    environment: { mode: run.mode },
+    ...(run.firstFailure ?? describeFailure(run, error)),
+    results: [],
+  };
+  report.shadow = unverifiedShadow(
+    run.candidate ?? {
+      event: "local",
+      ...run.revisions,
+      commitSha: run.revisions.headSha ?? null,
+      required: null,
+      targets: null,
+    },
+    report.failure.kind,
+  );
+  try {
+    const markdown = [
+      "## Local Equivalent CI (FAIL)",
+      "",
+      report.error,
+      "Shadow coverage: unverified",
+      "",
+      ...Object.entries({
+        ...run.revisions,
+        stage: run.stage,
+        mode: run.mode,
+        ...report.failure,
+      })
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => "- **" + key + "**: " + value),
+      "",
+      "> AGENT GENERATED",
+      "",
+    ].join("\n");
+    writeFileSync(
+      path,
+      path.endsWith(".json")
+        ? JSON.stringify(report, null, 2) + "\n"
+        : markdown,
+    );
+  } catch (writeError) {
+    process.stderr.write(
+      `Could not write failure report: ${writeError.message}\n`,
+    );
+  }
+}
+
+function isSampledRun(opts) {
+  return (
+    !process.env.CI &&
+    !opts.dryRun &&
+    !opts.listChecks &&
+    !opts.only &&
+    !opts.skipDirtyCheck &&
+    opts.queueEnabled &&
+    opts.executionMode !== "native"
   );
 }
 
 async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
+  const run = {
+    revisions: {},
+    stage: opts.stage,
+    mode: opts.executionMode,
+    start(phase, kind) {
+      this.phase = phase;
+      this.kind = kind;
+      this.started = Date.now();
+      this.retries = 0;
+      this.position = undefined;
+      this.blockReason = undefined;
+    },
+  };
+  run.start("setup", "setup-failed");
+  try {
+    await runLocalCi(opts, run);
+    run.history?.finish(run.report);
+  } catch (error) {
+    if (run.phase !== "publish")
+      writeFailureReport(opts.reportFile, run, error);
+    run.history?.finish(
+      run.report,
+      (run.firstFailure ?? describeFailure(run, error)).failure,
+    );
+    throw error;
+  } finally {
+    if (run.tempDir) {
+      try {
+        rmSync(run.tempDir, { recursive: true, force: true });
+      } catch (error) {
+        process.stderr.write(
+          `Temporary directory cleanup failed: ${error.message}\n`,
+        );
+      }
+    }
+  }
+}
+
+async function runLocalCi(opts, run) {
+  const scheduleStateDir =
+    process.platform === "linux"
+      ? join(
+          process.env.XDG_STATE_HOME ||
+            join(process.env.HOME || "", ".local/state"),
+          "bb-ci",
+          "linux",
+        )
+      : null;
+  if (
+    !opts.json &&
+    scheduleStateDir &&
+    existsSync(join(scheduleStateDir, "poll.json"))
+  ) {
+    const sched = scheduleStatus(scheduleStateDir);
+    if (sched.missing || sched.nightlyMissing) {
+      process.stderr.write(
+        `[schedule] warning: bb-ci-regression is stale (poll missing=${sched.missing}, nightly missing=${sched.nightlyMissing}); run scripts/ci-schedule status\n`,
+      );
+    }
+  }
   const repoRoot = git(["rev-parse", "--show-toplevel"], process.cwd());
+  const headSha = git(["rev-parse", "HEAD"], repoRoot);
+  run.revisions.headSha = headSha;
+  const treeSha = git(["rev-parse", "HEAD^{tree}"], repoRoot);
+  run.revisions.treeSha = treeSha;
   if (
     opts.executionMode === "native" &&
     !opts.dryRun &&
@@ -599,6 +1021,15 @@ async function main() {
   }
   const dirtyStatus = git(["status", "--short"], repoRoot);
   const dirty = dirtyStatus.length > 0;
+  if (isSampledRun(opts)) {
+    run.history = openRunHistory(repoRoot, {
+      stage: opts.stage,
+      mode: opts.executionMode,
+      headSha,
+      treeSha,
+    });
+    run.revisions.runId = run.history.runId;
+  }
   if (dirty && !opts.skipDirtyCheck) {
     throw new Error(
       "Working tree has uncommitted changes. Commit first or pass --skip-dirty-check.",
@@ -607,27 +1038,13 @@ async function main() {
   if (dirty && opts.postPr !== null) {
     throw new Error("Refusing --post-pr on a dirty working tree.");
   }
-  const headSha = git(["rev-parse", "HEAD"], repoRoot);
-  let baseSha;
-  try {
-    const mergeBase = spawnSync("git", ["merge-base", opts.base, headSha], {
-      cwd: repoRoot,
-      encoding: "utf8",
-    });
-    if (mergeBase.status !== 0) {
-      throw new CiSelectionError(
-        "CI_EVIDENCE_INVALID",
-        `No comparison base for ${opts.base}. Fetch it or pass a valid --base. Do not edit path mappings for this error.`,
-      );
-    }
-    baseSha = mergeBase.stdout.trim();
-    if (!(opts.stage === "full" && isMainlineCommit(repoRoot, headSha))) {
-      checkMappings({ cwd: repoRoot, base: baseSha, head: headSha });
-    }
-  } catch (error) {
-    if (opts.reportFile) writeFailureReport(opts.reportFile, headSha, error);
-    throw error;
+  run.start("selection", "selection-failed");
+  const baseSha = comparisonBase(repoRoot, opts.base, headSha);
+  run.revisions.baseSha = baseSha;
+  if (!(opts.stage === "full" && isMainlineCommit(repoRoot, headSha))) {
+    checkMappings({ cwd: repoRoot, base: baseSha, head: headSha });
   }
+  run.start("docker-probe", "docker-probe-failed");
   const dockerUsable = dockerAvailable();
   let executionMode = opts.executionMode;
   if (executionMode === "auto") {
@@ -647,13 +1064,15 @@ async function main() {
       "Docker is not available. Install/start Docker or pass --native-diagnostics for explicit native diagnostics (not Docker-equivalent coverage).",
     );
   }
+  run.mode = executionMode;
+  run.history?.update({ mode: executionMode, baseSha });
+  run.start("selection", "selection-failed");
   if (executionMode === "docker" && dirty && !opts.dryRun) {
     throw new Error(
       "Docker mode cannot produce clean evidence from a dirty checkout. Commit first or use --native-diagnostics for diagnostics.",
     );
   }
 
-  const treeSha = git(["rev-parse", "HEAD^{tree}"], repoRoot);
   const changedFiles = git(
     ["diff", "--name-only", "--no-renames", baseSha, "HEAD", "--"],
     repoRoot,
@@ -665,25 +1084,20 @@ async function main() {
   const logDir = mkdtempSync(
     join(tmpdir(), `bb-local-ci-${headSha.slice(0, 8)}-`),
   );
+  run.tempDir = logDir;
   const queryArtifactsDir =
     executionMode === "docker"
       ? "/outputs/query-functions"
       : join(logDir, "query-functions");
-  let plan;
-  try {
-    plan = computeCiPlan({
-      repoRoot,
-      baseSha,
-      full: opts.full,
-      stage: opts.stage,
-      tempDir: logDir,
-      env,
-    });
-  } catch (error) {
-    if (opts.reportFile) writeFailureReport(opts.reportFile, headSha, error);
-    rmSync(logDir, { recursive: true, force: true });
-    throw error;
-  }
+  const plan = computeCiPlan({
+    repoRoot,
+    baseSha,
+    full: opts.full,
+    stage: opts.stage,
+    scheduleStateDir,
+    tempDir: logDir,
+    env,
+  });
   const depsChanged =
     execFileSync(
       process.execPath,
@@ -695,7 +1109,9 @@ async function main() {
       },
     ).trim() === "true";
   const hasXvfb = executionMode === "docker" ? true : commandExists("xvfb-run");
+  run.start("budget", "queue-budget-refused");
   const provisional = provisionalBudget();
+  run.start("selection", "selection-failed");
   let selected = resolveChecks({
     repoRoot,
     selection: plan,
@@ -707,6 +1123,7 @@ async function main() {
     budget: provisional,
     only: opts.only,
     executionMode,
+    nativeSupplement: opts.nativeSupplement,
     fullRun: opts.full,
     queryArtifactsDir,
   });
@@ -738,14 +1155,17 @@ async function main() {
     budget: provisional,
     imageId,
   };
+  run.candidate = localCandidate(ctx, opts, selected, unverifiedPlatforms);
   const profile = queueProfile(selected.checks, executionMode, plan);
   const exclusive = executionMode === "native";
+  run.profile = profile;
+  run.start("queue-preview", "setup-failed");
   const queuePreview = previewQueue({ opts, profile, exclusive });
+  run.start("selection", "selection-failed");
   if (opts.listChecks) {
     for (const check of selected.checks) {
       process.stdout.write(`${check.id}\t${check.reason}\n`);
     }
-    rmSync(logDir, { recursive: true, force: true });
     return;
   }
   if (opts.dryRun) {
@@ -763,7 +1183,8 @@ async function main() {
       planReason: plan.reason,
       selectionNotes: plan.notes ?? [],
       executionMode,
-      diagnostics: executionMode === "native",
+      diagnostics: executionMode === "native" && !opts.nativeSupplement,
+      ...(opts.nativeSupplement ? { supplement: true } : {}),
       image,
       budget: provisional,
       queue: queuePreview,
@@ -806,7 +1227,7 @@ async function main() {
       );
       process.stdout.write(`Selection: ${opts.stage} / ${plan.reason}\n`);
       process.stdout.write(
-        `Execution: ${executionMode}${executionMode === "docker" ? ` (${image?.id ?? image?.tag ?? "image unresolved"})` : " (native diagnostics; not Docker-equivalent coverage)"}\n`,
+        `Execution: ${executionMode}${executionMode === "docker" ? ` (${image?.id ?? image?.tag ?? "image unresolved"})` : opts.nativeSupplement ? " (native supplement; requires matching Docker report)" : " (native diagnostics; not Docker-equivalent coverage)"}\n`,
       );
       process.stdout.write(
         `Queue: ${queuePreview.enabled === false ? queuePreview.reason : `${queuePreview.profile}, ${queuePreview.admittedNow ? "slot available now" : queuePreview.reason}`}\n`,
@@ -826,7 +1247,6 @@ async function main() {
         process.stdout.write(`  [platform gap] ${gap}\n`);
       }
     }
-    rmSync(logDir, { recursive: true, force: true });
     return;
   }
 
@@ -843,16 +1263,41 @@ async function main() {
       spawnSync("docker", ["rm", "--force", name], { stdio: "ignore" });
     }
     activeContainers.clear();
-    if (reservation && queueStore) queueStore.release(reservation.token);
-    if (workspaceRun) workspaceRun.cleanup();
+    let failure;
+    try {
+      if (reservation && queueStore) queueStore.release(reservation.token);
+    } catch (error) {
+      failure = error;
+    }
+    try {
+      workspaceRun?.cleanup();
+    } catch (error) {
+      failure ??= error;
+    }
+    if (failure) throw failure;
+  };
+  const cleanupAfterFailure = () => {
+    try {
+      cleanup();
+    } catch (error) {
+      process.stderr.write(`Cleanup failed: ${error.message}\n`);
+    }
   };
   const onSignal = (signal) => {
     process.stderr.write(
       `local-ci interrupted (${signal}); releasing resources\n`,
     );
-    cleanup();
+    run.kind = "interrupted";
+    writeFailureReport(opts.reportFile, run);
+    run.history?.finish(
+      undefined,
+      (run.firstFailure ?? describeFailure(run)).failure,
+    );
+    cleanupAfterFailure();
     process.exit(signal === "SIGINT" ? 130 : 143);
   };
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
   let budget = provisional;
   try {
     const needsQueue =
@@ -875,13 +1320,17 @@ async function main() {
       queueStore = new QueueStore({ dir: opts.queueDir ?? defaultQueueDir() });
       const startedWaiting = Date.now();
       let lastWait = "";
-      const acquisition = queueStore.acquire({
+      run.start("queue-acquire", "setup-failed");
+      const acquisition = await queueStore.acquireAsync({
         profile,
         label: `${repoRoot.split("/").at(-1)}@${headSha.slice(0, 8)}`,
         cwd: repoRoot,
         timeoutMs: opts.queueTimeoutMs,
         exclusive,
         onWait: (decision) => {
+          run.position = decision.position;
+          run.blockReason = decision.blockReason;
+          run.retries++;
           const text = `queue position ${decision.position}: ${decision.reason}`;
           if (text !== lastWait) {
             lastWait = text;
@@ -890,6 +1339,7 @@ async function main() {
         },
       });
       reservation = acquisition.reservation;
+      run.start("budget", "queue-budget-refused");
       budget = budgetFromAllocation(reservation, profile);
       queueInfo = {
         profile,
@@ -902,6 +1352,7 @@ async function main() {
         allocationReason: `admitted ${reservation.cpuQuotaPercent}% CPU, ${formatGiB(reservation.memoryMaxBytes)}`,
       };
       Object.assign(env, frozenEnv(budget));
+      run.start("selection", "selection-failed");
       selected = resolveChecks({
         repoRoot,
         selection: plan,
@@ -913,18 +1364,19 @@ async function main() {
         budget,
         only: opts.only,
         executionMode,
+        nativeSupplement: opts.nativeSupplement,
         fullRun: opts.full,
         queryArtifactsDir,
       });
     } else {
       Object.assign(env, frozenEnv(budget));
     }
-    process.once("SIGINT", onSignal);
-    process.once("SIGTERM", onSignal);
+
     ctx.budget = budget;
     ctx.imageId = imageId;
 
-    const runResults = [];
+    run.tempDir = null;
+    let bootstrapError;
     const progress = (entry) => {
       if (opts.json) return;
       if (entry.status === "running") {
@@ -954,6 +1406,7 @@ async function main() {
       const logPath = join(logDir, `${safeId}${retry ? ".retry" : ""}.log`);
       if (executionMode === "docker") {
         if (!workspaceRun) {
+          run.start("bootstrap", "bootstrap-failed");
           image ??= resolveImage({ repoRoot, build: opts.buildImage });
           imageId = image.id;
           ctx.imageId = imageId;
@@ -962,6 +1415,7 @@ async function main() {
             repoRoot,
             headSha,
             imageId: image.id,
+            nodeVersion: image.nodeVersion,
             selected: selectedBudget,
             env,
             keepWorkspace: opts.keepWorkspace,
@@ -995,6 +1449,7 @@ async function main() {
           }
         }
         const startedAt = Date.now();
+        run.start("execution", "execution-failed");
         let lastPeaks = null;
         for (const command of check.commands) {
           const commandName =
@@ -1056,6 +1511,7 @@ async function main() {
               : null;
             return {
               status: "failed",
+              oomKilled: result.oomKilled,
               exitCode: result.exitCode,
               durationMs: Date.now() - startedAt,
               logPath,
@@ -1162,32 +1618,54 @@ async function main() {
           }).valid,
       )
     ) {
+      run.start("bootstrap", "bootstrap-failed");
       image = resolveImage({ repoRoot, build: opts.buildImage });
       imageId = image.id;
       ctx.imageId = imageId;
     }
     mkdirSync(join(logDir, "query-functions"), { recursive: true });
     const startedAt = Date.now();
+    run.start("execution", "execution-failed");
+    run.candidate = localCandidate(ctx, opts, selected, unverifiedPlatforms);
     const execution = await executeChecks({
+      candidate: run.candidate,
       checks: selected.checks,
       ctx,
       imageId,
       receipts: receiptStore,
       reuse: opts.resume,
-      retryFailed: opts.retryFailed,
+      purpose: opts.purpose,
       execute: async (check, retry) => {
-        const result = await executeCheck(check, retry);
+        let result;
+        try {
+          result = await executeCheck(check, retry);
+        } catch (error) {
+          if (run.phase === "bootstrap" && !run.firstFailure) {
+            bootstrapError = error;
+            run.firstFailure = describeFailure(run, error);
+          }
+          throw error;
+        }
         const output = readFileSync(result.logPath, "utf8");
         return {
           ...result,
+          ...(result.status === "failed"
+            ? { failure: { kind: commandCause(check, result, output) } }
+            : {}),
           cacheSummary:
             output.match(/Cached:\s+\d+ cached,\s+\d+ total/gu) ?? [],
         };
       },
-      onProgress: progress,
-      continueOnError: opts.continueOnError,
+      onProgress: (entry) => {
+        if (entry.status === "failed" && !run.firstFailure) {
+          run.firstFailure = describeFailure(run);
+          run.firstFailure.failure.kind =
+            (entry.firstAttempt ?? entry).failure?.kind ?? run.kind;
+        }
+        progress(entry);
+      },
     });
-    runResults.push(...execution.results);
+    if (bootstrapError) throw bootstrapError;
     const skippedResults = selected.skipped.map((check) => ({
       id: check.id,
       title: check.title,
@@ -1197,7 +1675,7 @@ async function main() {
       durationMs: 0,
       reused: false,
     }));
-    const allResults = [...runResults, ...skippedResults];
+    const allResults = [...execution.results, ...skippedResults];
     const failed = execution.failed;
     const passed = allResults.filter((entry) => entry.status === "passed");
     const skipped = allResults.filter((entry) => entry.status === "skipped");
@@ -1224,6 +1702,7 @@ async function main() {
             unverifiedPlatforms.length
           ? "incomplete"
           : "passed",
+      ...(run.history ? { runId: run.history.runId } : {}),
       headSha,
       treeSha,
       baseRef: opts.base,
@@ -1239,7 +1718,8 @@ async function main() {
       arch: process.arch,
       environment: {
         mode: executionMode,
-        diagnostics: executionMode === "native",
+        diagnostics: executionMode === "native" && !opts.nativeSupplement,
+        ...(opts.nativeSupplement ? { supplement: true } : {}),
         image,
         uid: process.getuid?.() ?? null,
         cleanEnv: executionMode === "docker",
@@ -1274,28 +1754,63 @@ async function main() {
       unverifiedPlatforms,
       gaps: [
         ...(opts.only
-          ? [`Diagnostic selection limited to ${opts.only.join(", ")}`]
+          ? [
+              `Diagnostic selection limited to ${selected.checks.map((check) => check.id).join(", ")}`,
+            ]
           : []),
         ...unverifiedPlatforms,
-        ...(executionMode === "native"
+        ...(executionMode === "native" && !opts.nativeSupplement
           ? [
               "Native diagnostics do not provide Docker-equivalent environment coverage.",
             ]
           : []),
+        ...(opts.nativeSupplement
+          ? [
+              "Native supplement requires a matching Docker report for full candidate coverage.",
+            ]
+          : []),
       ],
-      logDir: failed ? logDir : null,
+      logDir: null,
       commentUrl: null,
     };
+    run.start("cleanup", "cleanup-failed");
     if (!failed && !opts.keepWorkspace) {
-      workspaceRun?.cleanup();
-      workspaceRun = null;
       rmSync(logDir, { recursive: true, force: true });
       for (const entry of report.results) {
         entry.logPath = null;
         if (entry.firstAttempt) entry.firstAttempt.logPath = null;
       }
-      report.logDir = null;
     }
+    if (failed) {
+      const firstFail = allResults.find((entry) => entry.status === "failed");
+      const cause = firstFail.firstAttempt ?? firstFail;
+      Object.assign(report, run.firstFailure);
+      report.failure.interrupted = execution.interrupted;
+      report.error += ` ${firstFail.id} (exit ${cause.exitCode ?? "unknown"}).`;
+      if (firstFail.firstAttempt) report.failure.retries = 1;
+      report.baseRef = baseSha;
+      report.results = allResults.map(publicResult);
+      process.stderr.write(report.error + "\n");
+      for (const attempt of [firstFail.firstAttempt, firstFail]) {
+        if (attempt?.tail)
+          process.stderr.write(
+            `\n--- tail of ${firstFail.id} (${attempt.logPath}) ---\n${attempt.tail}\n`,
+          );
+      }
+    }
+    if (failed) cleanupAfterFailure();
+    else cleanup();
+    const current = spawnSync("git", ["rev-parse", "HEAD", "HEAD^{tree}"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    });
+    report.shadow =
+      current.status === 0 &&
+      current.stdout.trim() === [headSha, treeSha].join("\n")
+        ? judgeLocal(run.candidate, execution)
+        : unverifiedShadow(run.candidate, "checkout changed or unavailable");
+    run.report = report;
+    run.start("publish", "setup-failed");
     const markdown = formatMarkdownReport(report);
     if (opts.reportFile) {
       writeFileSync(
@@ -1320,18 +1835,10 @@ async function main() {
       if (report.commentUrl) {
         process.stdout.write(`Posted PR comment: ${report.commentUrl}\n`);
       }
-      if (failed) {
-        const firstFail = allResults.find((entry) => entry.status === "failed");
-        if (firstFail?.tail) {
-          process.stderr.write(
-            `\n--- tail of ${firstFail.id} (${firstFail.logPath}) ---\n${firstFail.tail}\n`,
-          );
-        }
-      }
     }
     if (failed) process.exitCode = 1;
   } finally {
-    cleanup();
+    cleanupAfterFailure();
     process.removeListener("SIGINT", onSignal);
     process.removeListener("SIGTERM", onSignal);
   }

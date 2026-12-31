@@ -235,7 +235,7 @@ describe("ConnectTunnel socket lifecycle", () => {
 
       tunnel.stop();
 
-      expect(close).toHaveBeenCalledWith(1000, "tunnel closed by bb");
+      expect(close).toHaveBeenCalledWith(1000, "tunnel closed by aina");
       expect(terminate).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1_000);
       expect(terminate).toHaveBeenCalledOnce();
@@ -263,7 +263,7 @@ describe("ConnectTunnel socket lifecycle", () => {
         Buffer.from("replaced by a new tunnel connection"),
       );
 
-      expect(tunnel.status().lastError).toContain("another bb connected");
+      expect(tunnel.status().lastError).toContain("another aina connected");
       await vi.advanceTimersByTimeAsync(60_000);
       expect(fakeWebSockets.instances).toHaveLength(1);
       await vi.advanceTimersByTimeAsync(4 * 60_000);
@@ -431,7 +431,7 @@ describe("ConnectTunnel socket lifecycle", () => {
       );
       expect(tunnel.status()).toMatchObject({
         state: "reconnecting",
-        lastError: "the gate refused this bb's server credential (HTTP 401)",
+        lastError: "the gate refused this aina's server credential (HTTP 401)",
       });
       expect(confirmRefused).toHaveBeenCalledExactlyOnceWith("bbcred_server");
       const firstDelay = tunnel.status().nextRetryAt! - Date.now();
@@ -520,7 +520,7 @@ describe("ConnectTunnel socket lifecycle", () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(fakeWebSockets.instances).toHaveLength(0);
       expect(tunnel.status().lastError).toContain(
-        "can't read this bb's server credential",
+        "can't read this aina's server credential",
       );
       const nextRetryAt = tunnel.status().nextRetryAt;
       expect(nextRetryAt).not.toBeNull();

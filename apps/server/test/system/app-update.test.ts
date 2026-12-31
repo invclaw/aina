@@ -223,7 +223,7 @@ describe("app update service", () => {
     );
     expect(error.body.details).toEqual({ runningThreadCount: 2 });
     expect(error.message).toBe(
-      "2 threads are running. Updating restarts bb and interrupts them.",
+      "2 threads are running. Updating restarts aina and interrupts them.",
     );
     expect(launcher?.requests).toEqual([]);
 
@@ -440,7 +440,7 @@ describe("app update service", () => {
     expect(launcher.requests.slice(1)).toEqual([
       {
         message:
-          "1 thread started while bb was downloading the update. Update again to restart.",
+          "1 thread started while aina was downloading the update. Update again to restart.",
         type: "cancel",
       },
     ]);

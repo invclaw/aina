@@ -273,16 +273,20 @@
   inline button (it does nothing from a menu).
   `message` is a narrow stable reference `{ id, threadId, role, text,
   sourceSeqEnd, experimental_messageSeq, experimental_settled,
-  experimental_attachments, experimental_imageUrls }` (never an internal
-  timeline row): `experimental_messageSeq` is the sequence `?msg=`,
-  `sdk.threads.message` and `bb thread log --message` use, `sourceSeqEnd`
-  anchors provider-history forks, and `experimental_settled` is false while
-  the message streams or its request is pending. `requestEdit` opens bb's
+  experimental_turnCompleted, experimental_attachments,
+  experimental_imageUrls }` (never an internal timeline row):
+  `experimental_messageSeq` is the sequence `?msg=`, `sdk.threads.message`
+  and `bb thread log --message` use, `sourceSeqEnd` anchors
+  provider-history forks, `experimental_settled` is false while the message
+  streams or its request is pending, and `experimental_turnCompleted` is
+  whether an assistant message's turn has completed (`turn/completed`
+  recorded, `null` for user messages). `requestEdit` opens bb's
   inline sent-message editor, null when bb would not offer Edit there. bb's
   Fork is `sdk.threads.fork({ sourceThreadId: message.threadId,
   sourceSeqEnd: message.sourceSeqEnd, origin: "app" })` then
   `navigate.toThread(fork.id)`, offered on assistant messages when
-  `composer` is set and its `useData` value is true. `composer` is
+  `experimental_turnCompleted` is true, `composer` is set, and its `useData`
+  value is true. `composer` is
   the message's thread composer on this surface (or the inline editor of one
   of its queued messages while open), else null; bb's Add to chat is
   `composer.replace((d) => experimental_appendQuoteToDraft(d, text,
