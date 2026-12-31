@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { expect, it } from "vitest";
+import { LINUX_WORKSPACE_JOBS } from "../../../scripts/lib/ci-checks.mjs";
 
 const workflow = (name) =>
   parse(
@@ -175,13 +176,9 @@ it("installs root dependencies before i18n even without lightweight checks", () 
   expect(i18n).toBeGreaterThan(install);
 });
 
-it("pins the workspace tools before running shared checks on Roka", () => {
-  const targets = Object.values(ci.jobs).filter((job) =>
-    job.steps?.some((step) => step.run?.includes("--roka")),
-  );
-  expect(targets).toHaveLength(8);
-  for (const job of targets) {
-    expect(job["runs-on"]).toBe("roka-ci");
+it("pins the workspace tools before running shared Linux checks", () => {
+  for (const name of LINUX_WORKSPACE_JOBS) {
+    const job = ci.jobs[name];
     const setup = job.steps.findIndex(
       (step) => step.uses === "./.github/actions/setup-workspace-tools",
     );
@@ -191,33 +188,8 @@ it("pins the workspace tools before running shared checks on Roka", () => {
       "pnpm-version": "${{ env.PNPM_VERSION }}",
     });
     expect(
-      job.steps.findIndex((step) => step.run?.includes("--roka")),
+      job.steps.findIndex((step) => step.run?.includes("ci-check-runner.mjs")),
     ).toBeGreaterThan(setup);
-  }
-});
-
-it("rejects a Roka check outside its runner and never falls back from Docker", () => {
-  for (const [flags, reason] of [
-    [["--roka"], "self-hosted Linux Actions runner"],
-    [["--container", "--roka"], "either --roka or --container"],
-  ]) {
-    const result = spawnSync(
-      process.execPath,
-      [
-        "scripts/ci-check-runner.mjs",
-        "--check",
-        "ci-parity",
-        "--force",
-        ...flags,
-      ],
-      {
-        cwd,
-        env: { ...process.env, RUNNER_ENVIRONMENT: "github-hosted" },
-        encoding: "utf8",
-      },
-    );
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(reason);
   }
 });
 
@@ -265,7 +237,9 @@ it("does not publish packages on a push to main", () => {
   expect(workflow("bb-box").jobs.required.name).toBe("bb box");
   expect(workflow("bb-box").jobs.check.if).toContain("unchanged != 'true'");
   expect(workflow("ci-health").jobs.report.if).toBeUndefined();
-  expect(workflow("ci-health").jobs.report["runs-on"]).toBe("roka-ci");
+  expect(workflow("ci-health").jobs.report.steps).toContainEqual(
+    expect.objectContaining({ run: "node scripts/report-ci-health.mjs" }),
+  );
   expect(workflow("deploy-telemetry").jobs.deploy.if).toBe(
     "github.repository == 'get-bb/bb'",
   );

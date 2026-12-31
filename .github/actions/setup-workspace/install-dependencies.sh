@@ -16,10 +16,9 @@ if [[ "${TURBO_CACHE_RESTORE_OUTCOME:-success}" != "success" && "${TURBO_CACHE_R
 fi
 
 started=$SECONDS
-# Let pnpm choose network concurrency on direct connections. Limit only
-# native builds on the small Linux runners.
-if [[ "${RUNNER_ENVIRONMENT:-}" == self-hosted && "${RUNNER_OS:-}" == Linux ]]; then
-  export pnpm_config_child_concurrency=2
+# Keep native builds within the Linux job budget. pnpm manages downloads.
+if [[ "${RUNNER_OS:-}" == Linux ]]; then
+  export pnpm_config_child_concurrency="${pnpm_config_child_concurrency:-2}"
 fi
 # pnpm 12 has no --fetch-retries* flags; --config.<setting> sets them for this command.
 pnpm install --frozen-lockfile --prefer-offline --fetch-timeout=120000 \

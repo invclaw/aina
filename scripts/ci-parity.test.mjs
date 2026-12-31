@@ -88,6 +88,22 @@ await test("the checked-in workflows run every shared check through ci-check-run
   assert.deepEqual(result.errors, []);
 });
 
+await test("changing only the runner labels leaves workspace checks unchanged", () => {
+  const name = ".github/workflows/ci.yml";
+  const text = readFileSync(join(repoRoot, name), "utf8");
+  const target = /(^  static-checks:\n(?:    .*\n)*?    runs-on: ).+$/mu;
+  assert.match(text, target);
+  for (const label of [
+    "ubuntu-24.04",
+    "linux-large",
+    "[self-hosted, linux, x64]",
+  ]) {
+    const edited = text.replace(target, `$1${label}`);
+    const workflowText = new Map([[name, edited]]);
+    assert.deepEqual(verifyParity({ repoRoot, workflowText }).errors, []);
+  }
+});
+
 await test("changing scope, environment or a gate fails parity even with runner calls intact", () => {
   for (const [workflow, from, to] of [
     ["ci", 'PRIMARY_NODE_VERSION: "22.22.0"', 'PRIMARY_NODE_VERSION: "20.x"'],
@@ -96,13 +112,12 @@ await test("changing scope, environment or a gate fails parity even with runner 
       "fromJSON(needs.plan.outputs.selection).staticNeeded }}",
       "false }}",
     ],
-    ["ci", "--check static --roka", "--check static"],
-    ["ci", "--check static --roka", "--check static --container"],
+    ["ci", "--check static\n", "--check static --container\n"],
     ["ci", 'PNPM_VERSION: "12.26.0"', 'PNPM_VERSION: "11.0.0"'],
     [
       "ci",
-      "runs-on: roka-ci\n    timeout-minutes: 20",
-      "runs-on: ubuntu-24.04\n    timeout-minutes: 20",
+      "uses: ./.github/actions/setup-workspace-tools\n        with:\n          node-version:",
+      "uses: ./.github/actions/something-else\n        with:\n          node-version:",
     ],
     [
       "ci",
@@ -115,6 +130,7 @@ await test("changing scope, environment or a gate fails parity even with runner 
   ]) {
     const name = `.github/workflows/${workflow}.yml`;
     const text = readFileSync(join(repoRoot, name), "utf8");
+    assert.ok(text.includes(from), from);
     const workflowText = new Map([[name, text.replace(from, to)]]);
     assert.equal(verifyParity({ repoRoot, workflowText }).ok, false, from);
   }

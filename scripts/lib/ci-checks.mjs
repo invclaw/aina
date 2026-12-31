@@ -16,6 +16,17 @@ export const FORK_MAINTENANCE_PATTERNS = [
   "turbo.json",
 ];
 
+export const LINUX_WORKSPACE_JOBS = new Set([
+  "dependencies",
+  "static-checks",
+  "checks",
+  "tests",
+  "render-invariants",
+  "mcp-gateway-conformance",
+  "plugin-forks",
+  "query-functions",
+]);
+
 export const REQUIRED_ACTIONS_JOBS = [
   "plan",
   "dependencies",
