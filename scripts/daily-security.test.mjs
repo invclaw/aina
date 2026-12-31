@@ -60,7 +60,7 @@ esac
   )[0];
   assert.equal(git("rev-parse", head + "^"), base);
   assert.equal(git("show", head + ":pnpm-lock.yaml"), "fixed");
-  const OPEN = head + "\thttps://github.com/invclaw/bb/pull/72";
+  const OPEN = head + "\thttps://github.com/invclaw/aina/pull/72";
   assert.match(run({ OPEN }), /pull\/72/);
   assert.throws(() => run({ OPEN, AUDIT_STATUS: "1" }), { status: 1 });
   assert.equal(readFileSync(env.RECORD, "utf8"), pr);
