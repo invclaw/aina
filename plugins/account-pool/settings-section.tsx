@@ -441,6 +441,7 @@ function AccountRow({
   onOpen: () => void;
   reorderDisabled: boolean;
 }) {
+  actionI18n.useLocale();
   const status = statusPresentation(account);
   const slots = quotaSlots(account);
   const email = secondaryEmail(account);
@@ -670,6 +671,7 @@ function QuotaDetail({
   threshold: number;
 }) {
   const utilization = quota?.utilization ?? null;
+  actionI18n.useLocale();
   return (
     <div className="grid grid-cols-[7rem_1fr] items-center gap-3 text-sm">
       <div className="text-muted-foreground">{label}</div>
@@ -1716,6 +1718,7 @@ function AccountDialog({
   threshold: number;
   act: (action: "toggle" | "refresh" | "relogin" | "remove") => void;
 }) {
+  actionI18n.useLocale();
   const windows = displayWindows(account);
   const providerId =
     account.provider === "claude"

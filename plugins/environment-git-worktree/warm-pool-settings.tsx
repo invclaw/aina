@@ -72,6 +72,7 @@ function SizeSelect(props: {
   followProjectLabel: string | null;
   onChange(value: string): void;
 }) {
+  actionI18n.useLocale();
   return (
     <Select
       value={props.value}

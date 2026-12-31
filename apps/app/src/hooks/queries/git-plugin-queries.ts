@@ -33,9 +33,9 @@ const useGitWorkspaceStatus = createGitStatusHook(useGitStatusQuery);
 export function useEnvironmentCheckoutDisplay(
   environmentId: string | null,
 ): WorkspaceCheckoutDisplay | undefined {
-  useDocumentLocale();
+  const locale = useDocumentLocale();
   const workspace = useGitWorkspaceStatus(environmentId).workspace;
   return workspace === undefined
     ? undefined
-    : formatWorkspaceCheckoutDisplay({ checkout: workspace.checkout });
+    : formatWorkspaceCheckoutDisplay({ checkout: workspace.checkout, locale });
 }

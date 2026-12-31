@@ -32,6 +32,7 @@ export interface WorkspaceCheckoutDisplay {
 
 interface FormatWorkspaceCheckoutDisplayArgs {
   checkout: GitCheckoutRef;
+  locale?: string;
 }
 
 function shortSha(sha: string): string {
@@ -40,8 +41,8 @@ function shortSha(sha: string): string {
 
 export function formatWorkspaceCheckoutDisplay({
   checkout,
+  locale = getDocumentLocale(),
 }: FormatWorkspaceCheckoutDisplayArgs): WorkspaceCheckoutDisplay {
-  const locale = getDocumentLocale();
   switch (checkout.kind) {
     case "branch":
       return {

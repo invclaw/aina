@@ -11,6 +11,7 @@ import {
 } from "./commit-store.js";
 
 export interface CommitActionData {
+  commitLabel: string;
   showCommitButton: boolean;
   environmentIdsWithChanges: ReadonlySet<string>;
 }
@@ -20,6 +21,7 @@ function useCommitActionData({
   experimental_threads: threads,
 }: PluginThreadActionDataInput): CommitActionData {
   const showCommitButton = useShowCommitButton();
+  const t = actionI18n.useT();
   const environmentIdsKey = [
     ...new Set(threads.flatMap((thread) => thread.environment?.id ?? [])),
   ].join("\n");
@@ -34,6 +36,7 @@ function useCommitActionData({
   return useMemo(
     () => ({
       showCommitButton,
+      commitLabel: t("commit"),
       environmentIdsWithChanges: new Set(
         [...workspaces]
           .filter(
@@ -42,7 +45,7 @@ function useCommitActionData({
           .map(([environmentId]) => environmentId),
       ),
     }),
-    [showCommitButton, workspaces],
+    [showCommitButton, workspaces, t],
   );
 }
 
@@ -65,7 +68,7 @@ export const commitThreadAction: PluginThreadActionRegistration<CommitActionData
         return null;
       }
       return {
-        label: actionI18n.t("commit"),
+        label: data.commitLabel,
         icon: "GitBranch",
         run: () =>
           openCommitDialog({
