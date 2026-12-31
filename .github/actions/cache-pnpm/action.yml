@@ -14,6 +14,11 @@ runs:
         echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
         echo "arch=$(node -p process.arch)" >> "$GITHUB_OUTPUT"
         echo "pnpm=$(pnpm --version)" >> "$GITHUB_OUTPUT"
+    # Callers set timeout-minutes. A composite step inherits that limit and
+    # does not apply its own; one minute cancels this restore while tar is
+    # still extracting the ~1.3 GB Linux store. SEGMENT_DOWNLOAD_TIMEOUT_MINS
+    # is only the per-128MB download limit and stays at one minute so a stuck
+    # segment still falls back to a fresh install.
     - name: Cache pnpm store
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       env:
