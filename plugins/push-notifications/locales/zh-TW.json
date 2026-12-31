@@ -38,6 +38,10 @@
         "input-only": "僅需輸入時",
         "muted": "靜音"
       }
+    },
+    "expoPushUrl": {
+      "label": "Expo 推送中繼地址",
+      "description": "用於向移動裝置傳送通知的 Expo 推送中繼地址。"
     }
   }
 }

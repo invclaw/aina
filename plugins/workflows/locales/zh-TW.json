@@ -2,5 +2,31 @@
   "manifest": {
     "name": "工作流程",
     "description": "執行跨供應商通用的持久化代理程式工作流程。"
+  },
+  "settings": {
+    "maxActiveRuns": {
+      "label": "最大同時執行數",
+      "description": "整個外掛程式可同時執行的工作流程數量（1–32）。"
+    },
+    "maxConcurrentAgents": {
+      "label": "每次執行的代理並行數",
+      "description": "單一工作流程可同時呼叫的代理數量（1–64）。"
+    },
+    "maxAgentCalls": {
+      "label": "代理呼叫次數上限",
+      "description": "工作流程每次執行允許呼叫代理的次數（1–1000）。"
+    },
+    "totalRunTimeoutMs": {
+      "label": "總執行逾時（毫秒）",
+      "description": "工作流程執行總時長超過此值後判定為失敗（60000–604800000 毫秒）。"
+    },
+    "retentionDays": {
+      "label": "保留天數",
+      "description": "已完成工作流程的資料保留天數（1–3650）。"
+    },
+    "maxNotificationBytes": {
+      "label": "通知位元組數上限",
+      "description": "完成通知的 UTF-8 大小上限（1024–262144 位元組）。"
+    }
   }
 }

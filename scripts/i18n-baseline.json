@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3311,
+  "total": 3286,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -2187,12 +2187,6 @@
       "[jsx-text] Unsaved changes",
       "[label] Image {}"
     ],
-    "plugins/environment-modal-sandbox/server.ts": [
-      "[plugin-locale] settings.appName",
-      "[plugin-locale] settings.idleMinutes",
-      "[plugin-locale] settings.tokenId",
-      "[plugin-locale] settings.tokenSecret"
-    ],
     "plugins/environment-project-checkout/app.tsx": [
       "[hardcoded locale branch] locale === en"
     ],
@@ -2432,10 +2426,6 @@
       "[toast] Issue created",
       "[toast] Link copied",
       "[toast] Unassigned from #{}"
-    ],
-    "plugins/github/server.ts": [
-      "[plugin-locale] settings.defaultProject",
-      "[plugin-locale] settings.extraRepos"
     ],
     "plugins/github-pr-status/ui/PullRequestContextCardRow.tsx": [
       "[jsx-attr:aria-label] Pull request actions",
@@ -3112,12 +3102,6 @@
     "plugins/provider-acp/src/dialects/workbuddy/tools.ts": [
       "[label] Subagent"
     ],
-    "plugins/provider-antigravity/server.ts": [
-      "[plugin-locale] settings.accountHome",
-      "[plugin-locale] settings.cliPath",
-      "[plugin-locale] settings.conversationsDir",
-      "[plugin-locale] settings.stateDir"
-    ],
     "plugins/provider-antigravity/settings-section.tsx": [
       "[jsx-attr:aria-label] Antigravity CLI path",
       "[jsx-attr:placeholder] Leave empty to use agy on the host PATH",
@@ -3141,14 +3125,6 @@
       "[return:capabilityLabel] Ready",
       "[return:capabilityLabel] Unavailable"
     ],
-    "plugins/provider-claude-code/server.ts": [
-      "[plugin-locale] settings.artifactsEnabled",
-      "[plugin-locale] settings.chromeEnabled",
-      "[plugin-locale] settings.commandDescriptionsEnabled",
-      "[plugin-locale] settings.fullAccessApprovalsEnabled",
-      "[plugin-locale] settings.homeBindings",
-      "[plugin-locale] settings.sandboxEnabled"
-    ],
     "plugins/provider-codex/app.tsx": [
       "[jsx-attr:aria-label] Tool arguments",
       "[jsx-attr:detail] MCP server · tool call approval",
@@ -3167,9 +3143,6 @@
       "[jsx-text] arguments",
       "[jsx-text] more",
       "[jsx-text] not shown"
-    ],
-    "plugins/provider-codex/server.ts": [
-      "[plugin-locale] settings.homeBindings"
     ],
     "plugins/provider-codex/src/delta-translation.ts": [
       "[label] Current session",
@@ -3190,9 +3163,6 @@
       "[jsx-text] This request could not be displayed.",
       "[jsx-text] Yes",
       "[prop:shortLabel] Select"
-    ],
-    "plugins/provider-pi/server.ts": [
-      "[plugin-locale] settings.promptCacheRetention"
     ],
     "plugins/provider-usage/settings.tsx": [
       "[date-locale] toLocaleString: default",
@@ -3222,9 +3192,6 @@
     ],
     "plugins/push-notifications/notificationsAction.ts": [
       "[toast] Failed to update notifications"
-    ],
-    "plugins/push-notifications/server.ts": [
-      "[plugin-locale] settings.expoPushUrl"
     ],
     "plugins/scheduled-send/app.tsx": [
       "[prop:description] Schedule the current draft to send at a time you pick.",
@@ -4028,14 +3995,6 @@
       "[jsx-text] total",
       "[jsx-text] workflow-preview requires exactly one valid run attribute, e.g.",
       "[jsx-text] {}/{} agents ·"
-    ],
-    "plugins/workflows/src/settings.ts": [
-      "[plugin-locale] settings.maxActiveRuns",
-      "[plugin-locale] settings.maxAgentCalls",
-      "[plugin-locale] settings.maxConcurrentAgents",
-      "[plugin-locale] settings.maxNotificationBytes",
-      "[plugin-locale] settings.retentionDays",
-      "[plugin-locale] settings.totalRunTimeoutMs"
     ]
   }
 }
