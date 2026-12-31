@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { updateActionsI18n } from "@/lib/i18n/update-actions";
 import { navigatePage } from "@/lib/page-start";
 import { Button } from "@bb/shared-ui/button";
@@ -78,6 +79,8 @@ export function PairingScreen(props: PairingScreenProps) {
 }
 
 function CodePairingScreen({ reason }: PairingScreenProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
   const mobileApp = mobileAppInstall(getNativeShell()?.handshake ?? null, true);
   const [code, setCode] = useState(() =>
@@ -163,7 +166,7 @@ function CodePairingScreen({ reason }: PairingScreenProps) {
         </label>
         {redeem.isError && (
           <p role="alert" className="text-sm text-destructive">
-            {pairingErrorMessage(redeem.error)}
+            {pairingErrorMessage(redeem.error, translateMachineActions)}
           </p>
         )}
         <Button

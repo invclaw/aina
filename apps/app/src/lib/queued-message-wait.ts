@@ -106,16 +106,19 @@ export interface DescribeQueuedMessageWaitArgs {
   waitingOn: QueuedMessageWaitingOn | null;
 }
 
-export function queuedMessageFallbackTitle(args: {
-  createdAt: number;
-  now: number;
-  payload: QueuedMessagePayload;
-}): string {
-  if (args.payload.kind !== "retry") return threadActionsI18n.t("queued");
+export function queuedMessageFallbackTitle(
+  args: {
+    createdAt: number;
+    now: number;
+    payload: QueuedMessagePayload;
+  },
+  translateThreadActions = threadActionsI18n.t,
+): string {
+  if (args.payload.kind !== "retry") return translateThreadActions("queued");
   if (args.payload.reason === RESTART_RESUME_RETRY_REASON) {
-    return threadActionsI18n.t("resume");
+    return translateThreadActions("resume");
   }
-  return threadActionsI18n.t("retry", {
+  return translateThreadActions("retry", {
     time: formatScheduledTime({
       now: args.now,
       timestamp: args.createdAt,

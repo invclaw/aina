@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import {
   memo,
@@ -494,13 +495,14 @@ function visibleQueuedMessageTextChunks(
 function queuedMessageSenderLabel(
   queuedMessage: ThreadQueuedMessage,
   senderThreadMetadataById: ReadonlyMap<string, SenderThreadMetadata>,
+  translateComposerActions: typeof composerActionsI18n.t,
 ): string | null {
   if (queuedMessage.payload.kind === "retry") return null;
   if (queuedMessage.initiator !== "agent") return null;
   return (
     senderThreadMetadataById.get(queuedMessage.senderThreadId ?? "")?.title ??
     queuedMessage.senderThreadId ??
-    composerActionsI18n.t("agent")
+    translateComposerActions("agent")
   );
 }
 
@@ -577,12 +579,17 @@ function QueuedMessageFallbackTitle({
   compact: boolean;
   queuedMessage: ThreadQueuedMessage;
 }) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const now = useSecondTick();
-  const title = queuedMessageFallbackTitle({
-    createdAt: queuedMessage.createdAt,
-    now,
-    payload: queuedMessage.payload,
-  });
+  const title = queuedMessageFallbackTitle(
+    {
+      createdAt: queuedMessage.createdAt,
+      now,
+      payload: queuedMessage.payload,
+    },
+    translateThreadActions,
+  );
   return (
     <span className={queuedMarkdownPreviewClass(compact)} title={title}>
       {title}
@@ -1699,6 +1706,7 @@ export function QueuedMessagesList({
           senderLabel={queuedMessageSenderLabel(
             queuedMessage,
             senderThreadMetadataById,
+            translateComposerActions,
           )}
           resolveMentionLink={resolveMentionLink}
           index={messageIndex}

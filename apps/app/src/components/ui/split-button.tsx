@@ -77,14 +77,14 @@ function SplitButton({
   secondaryActions,
   disabled = false,
   className,
-  triggerLabel = panelActionsI18n.t("more"),
+  triggerLabel,
   primaryTooltip,
   triggerTooltip,
   mobileTitle,
   defaultOpen,
   modal,
 }: SplitButtonProps) {
-  panelActionsI18n.useTranslate();
+  const { t } = panelActionsI18n.useTranslate();
 
   const base = cn(
     buttonVariants({ variant: "outline", size: "sm" }),
@@ -118,7 +118,7 @@ function SplitButton({
           "rounded-l-none border-l-0 px-1 focus-visible:z-10",
           "data-[state=open]:bg-state-active data-[state=open]:text-foreground",
         )}
-        aria-label={triggerLabel}
+        aria-label={triggerLabel ?? t("more")}
       >
         <Icon name="ChevronDown" className="size-3" />
       </button>

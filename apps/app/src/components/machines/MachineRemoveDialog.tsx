@@ -1,3 +1,4 @@
+import { getAppI18nLocale } from "@/lib/i18n/create-namespace";
 import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import type { Host } from "@bb/domain";
 import { Button } from "@bb/shared-ui/button";
@@ -18,10 +19,11 @@ const MACHINE_THREAD_PREVIEW_LIMIT = 5;
 
 export function serverMachineRemoveDisabledReason(
   serverMoveEnabled: boolean,
+  locale = getAppI18nLocale(),
 ): string {
   return serverMoveEnabled
-    ? machineActionsI18n.t("moveFirst")
-    : machineActionsI18n.t("cannotRemove");
+    ? machineActionsI18n.translate(locale, "moveFirst")
+    : machineActionsI18n.translate(locale, "cannotRemove");
 }
 
 export function machineRemovalConsequences(host: Host): string {

@@ -102,11 +102,12 @@ function sharedBackgroundActivityKind(
 
 function backgroundActivityGroupLabel(
   rows: readonly TimelineWorkflowWorkRow[],
+  translateComposerActions: typeof composerActionsI18n.t,
 ): string {
   const kind = sharedBackgroundActivityKind(rows);
   return kind === null
-    ? composerActionsI18n.t("activity")
-    : composerActionsI18n.t(BACKGROUND_ACTIVITY_DISPLAY[kind].groupKey);
+    ? translateComposerActions("activity")
+    : translateComposerActions(BACKGROUND_ACTIVITY_DISPLAY[kind].groupKey);
 }
 
 function BackgroundScriptDetails({ row }: { row: TimelineWorkflowWorkRow }) {
@@ -174,10 +175,13 @@ function backgroundActivityModel(row: TimelineWorkflowWorkRow): string | null {
   return isBackgroundAgentTaskType(row.taskType) ? row.model : null;
 }
 
-function backgroundActivityAriaLabel(row: TimelineWorkflowWorkRow): string {
+function backgroundActivityAriaLabel(
+  row: TimelineWorkflowWorkRow,
+  translateComposerActions: typeof composerActionsI18n.t,
+): string {
   const model = backgroundActivityModel(row);
   const kind = backgroundActivityKind(row);
-  const label = composerActionsI18n.t(
+  const label = translateComposerActions(
     kind === "agent"
       ? "backgroundAgent"
       : kind === "command"
@@ -185,12 +189,12 @@ function backgroundActivityAriaLabel(row: TimelineWorkflowWorkRow): string {
         : "backgroundScript",
   );
   return model
-    ? composerActionsI18n.t("model", {
+    ? translateComposerActions("model", {
         label,
         description: row.description,
         model,
       })
-    : composerActionsI18n.t("activityDescription", {
+    : translateComposerActions("activityDescription", {
         label,
         description: row.description,
       });
@@ -198,14 +202,18 @@ function backgroundActivityAriaLabel(row: TimelineWorkflowWorkRow): string {
 
 function compactBackgroundActivityLabel(
   rows: readonly TimelineWorkflowWorkRow[],
+  translateComposerActions: typeof composerActionsI18n.t,
 ): string {
   const kind = sharedBackgroundActivityKind(rows);
   if (kind === null) {
-    return composerActionsI18n.t("running", { count: rows.length });
+    return translateComposerActions("running", { count: rows.length });
   }
-  return composerActionsI18n.t(`${kind}${rows.length === 1 ? "One" : "Many"}`, {
-    count: rows.length,
-  });
+  return translateComposerActions(
+    `${kind}${rows.length === 1 ? "One" : "Many"}`,
+    {
+      count: rows.length,
+    },
+  );
 }
 
 function BackgroundActivitySummary({ row }: { row: TimelineWorkflowWorkRow }) {
@@ -349,10 +357,16 @@ function BackgroundCommandsCard({
     (row) => backgroundActivityKind(row) === "script",
   );
   const canExpand = commands.length > 1 || isCompact || hasScript;
-  const summaryLabel = compactBackgroundActivityLabel(commands);
+  const summaryLabel = compactBackgroundActivityLabel(
+    commands,
+    translateComposerActions,
+  );
   const showNewestInSummary = !isCompact && !isExpanded;
   const newestDisplay = backgroundActivityDisplay(newest);
-  const groupLabel = backgroundActivityGroupLabel(commands);
+  const groupLabel = backgroundActivityGroupLabel(
+    commands,
+    translateComposerActions,
+  );
   const showNewestTrailing = showNewestInSummary && commands.length === 1;
 
   return (
@@ -431,7 +445,10 @@ function BackgroundCommandsCard({
         {canExpand ? null : (
           <div
             className="flex min-h-8 w-full min-w-0 cursor-default items-center gap-1.5 rounded-none px-3 py-1.5 text-xs text-foreground"
-            aria-label={backgroundActivityAriaLabel(newest)}
+            aria-label={backgroundActivityAriaLabel(
+              newest,
+              translateComposerActions,
+            )}
           >
             <ActivityRowIcon
               state="active"

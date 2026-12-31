@@ -1,3 +1,4 @@
+import { updateActionsI18n } from "@/lib/i18n/update-actions";
 import { ExpandableText } from "@bb/shared-ui/expandable-text";
 import { useEffect, useState } from "react";
 import type { BbDesktopBrowserApi } from "@bb/desktop-contract";
@@ -128,8 +129,10 @@ function BrowserRow({
   onImport,
   onRecheck,
 }: BrowserRowProps) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   const { t } = browserSettingsI18n.useTranslate();
-  const presentation = presentSourceRow(source, record);
+  const presentation = presentSourceRow(source, record, translateUpdateActions);
   const actionable = presentation.action !== "none";
   return (
     <SettingsRow data-testid={`browser-import-${source.id}`}>

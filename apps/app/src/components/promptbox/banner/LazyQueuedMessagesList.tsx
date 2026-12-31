@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useEffect, type ReactNode } from "react";
 import type { ThreadQueuedMessage, ThreadStatus } from "@bb/domain";
@@ -116,6 +117,8 @@ function isAttachedToComposer({
 }
 
 function QueuedMessagesListLoading(props: QueuedMessagesListProps) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const drawerViewport = useQueuedMessagesDrawerViewport();
   const now = useSecondTick();
   return (
@@ -145,7 +148,10 @@ function QueuedMessagesListLoading(props: QueuedMessagesListProps) {
             >
               <span className="truncate">
                 {message.payload.kind === "retry"
-                  ? queuedMessageFallbackTitle({ ...message, now })
+                  ? queuedMessageFallbackTitle(
+                      { ...message, now },
+                      translateThreadActions,
+                    )
                   : formatQueuedMessagePreview(message.content, {
                       startsThread: props.threadStatus === "pending",
                     })}

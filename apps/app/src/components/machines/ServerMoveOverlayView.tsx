@@ -67,7 +67,7 @@ export function ServerMoveOverlayView({
   onClose,
   presentation = "overlay",
 }: ServerMoveOverlayViewProps) {
-  machineActionsI18n.useTranslate();
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
   const titleId = useId();
   const descriptionId = useId();
   const { move } = content;
@@ -81,7 +81,7 @@ export function ServerMoveOverlayView({
           id={titleId}
           className="text-base leading-tight font-semibold tracking-tight text-foreground"
         >
-          {overlayTitle(content)}
+          {overlayTitle(content, translateMachineActions)}
         </h2>
         <p
           id={descriptionId}
@@ -90,7 +90,7 @@ export function ServerMoveOverlayView({
             failed ? "text-destructive-text" : "text-muted-foreground",
           )}
         >
-          {overlayDescription(content)}
+          {overlayDescription(content, translateMachineActions)}
         </p>
         {note === null ? null : (
           <p className="text-sm text-muted-foreground">{note}</p>
@@ -270,60 +270,69 @@ function isAbandonedSwitch(move: ServerMoveStatus): boolean {
   return move.state === "cancelled" && move.error?.step === "switch";
 }
 
-function overlayTitle(content: VisibleServerMoveOverlayContent): string {
+function overlayTitle(
+  content: VisibleServerMoveOverlayContent,
+  translateMachineActions: typeof machineActionsI18n.t,
+): string {
   const name = content.move.targetHostName;
   switch (content.kind) {
     case "progress":
-      return machineActionsI18n.t("moving", { name });
+      return translateMachineActions("moving", { name });
     case "recovery":
-      return machineActionsI18n.t("confirm", { name });
+      return translateMachineActions("confirm", { name });
     case "waiting":
-      return machineActionsI18n.t("launch", { name });
+      return translateMachineActions("launch", { name });
     case "redirecting":
-      return machineActionsI18n.t("moved", { name });
+      return translateMachineActions("moved", { name });
     case "reconnecting":
-      return machineActionsI18n.t("reconnecting", { name });
+      return translateMachineActions("reconnecting", { name });
     case "ended":
       if (isAbandonedSwitch(content.move)) {
-        return machineActionsI18n.t("abandoned");
+        return translateMachineActions("abandoned");
       }
       return content.move.state === "cancelled"
-        ? machineActionsI18n.t("cancelled")
-        : machineActionsI18n.t("failed", { name });
+        ? translateMachineActions("cancelled")
+        : translateMachineActions("failed", { name });
     case "abandoned":
-      return machineActionsI18n.t("stopped");
+      return translateMachineActions("stopped");
   }
 }
 
-function overlayDescription(content: VisibleServerMoveOverlayContent): string {
+function overlayDescription(
+  content: VisibleServerMoveOverlayContent,
+  translateMachineActions: typeof machineActionsI18n.t,
+): string {
   const name = content.move.targetHostName;
   switch (content.kind) {
     case "progress":
       return content.move.state === "switching"
-        ? machineActionsI18n.t("switchingAll", { name })
-        : machineActionsI18n.t("copying", { name });
+        ? translateMachineActions("switchingAll", { name })
+        : translateMachineActions("copying", { name });
     case "recovery":
-      return machineActionsI18n.t("pending", { name });
+      return translateMachineActions("pending", { name });
     case "waiting":
       return content.destinationState === "activating"
-        ? machineActionsI18n.t("waiting", { name })
-        : machineActionsI18n.t("openingSoon", {
+        ? translateMachineActions("waiting", { name })
+        : translateMachineActions("openingSoon", {
             name,
             url: content.move.serverUrl,
           });
     case "redirecting":
-      return machineActionsI18n.t("opening", { url: content.move.serverUrl });
+      return translateMachineActions("opening", {
+        url: content.move.serverUrl,
+      });
     case "reconnecting":
-      return machineActionsI18n.t("waitingReconnect", { name });
+      return translateMachineActions("waitingReconnect", { name });
     case "ended":
       if (isAbandonedSwitch(content.move)) {
-        return machineActionsI18n.t("stillHere", { name });
+        return translateMachineActions("stillHere", { name });
       }
       return content.move.state === "cancelled"
-        ? machineActionsI18n.t("original")
-        : (content.move.error?.message ?? machineActionsI18n.t("interrupted"));
+        ? translateMachineActions("original")
+        : (content.move.error?.message ??
+            translateMachineActions("interrupted"));
     case "abandoned":
-      return machineActionsI18n.t("restarted", { name });
+      return translateMachineActions("restarted", { name });
   }
 }
 
@@ -349,6 +358,8 @@ export function ServerMoveStepList({
   steps: readonly ServerMoveStep[];
   targetHostName: string;
 }) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   return (
     <ol className="space-y-2" aria-label="Move steps">
       {steps.map((step) => {
@@ -379,7 +390,13 @@ export function ServerMoveStepList({
                       : "text-foreground",
                 )}
               >
-                <span>{serverMoveStepLabel(step.id, targetHostName)}</span>
+                <span>
+                  {serverMoveStepLabel(
+                    step.id,
+                    targetHostName,
+                    translateMachineActions,
+                  )}
+                </span>
                 <span className="sr-only">{`, ${presentation.label}`}</span>
               </p>
               {step.status === "skipped" ? (

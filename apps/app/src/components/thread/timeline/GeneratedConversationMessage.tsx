@@ -322,15 +322,16 @@ export function generatedConversationTitle({
 
 function generatedConversationEmptyText(
   sourceKind: GeneratedConversationSourceKind,
+  translateThreadActions: typeof threadActionsI18n.t,
 ): string {
   switch (sourceKind) {
     case "agent":
     case "agent-recipient":
-      return threadActionsI18n.t("agent");
+      return translateThreadActions("agent");
     case "automation":
-      return threadActionsI18n.t("automation");
+      return translateThreadActions("automation");
     case "system":
-      return threadActionsI18n.t("system");
+      return translateThreadActions("system");
   }
 }
 
@@ -531,7 +532,7 @@ export const GeneratedConversationMessage = memo(
   }: GeneratedConversationMessageProps) {
     const trimStartLength = text.length - text.trimStart().length;
     const messageText = text.trim();
-    threadActionsI18n.useTranslate();
+    const { t: translateThreadActions } = threadActionsI18n.useTranslate();
     const messageMentions = useMemo(
       () =>
         shiftMentionsToTextRange({
@@ -693,7 +694,10 @@ export const GeneratedConversationMessage = memo(
               />
             ) : (
               <p className="text-muted-foreground">
-                {generatedConversationEmptyText(sourceKind)}
+                {generatedConversationEmptyText(
+                  sourceKind,
+                  translateThreadActions,
+                )}
               </p>
             )}
             <ConversationAttachments
@@ -712,6 +716,7 @@ export const GeneratedConversationMessage = memo(
         </div>
       ),
       [
+        translateThreadActions,
         attachmentItems.filePaths,
         attachmentItems.fileDetails,
         attachmentItems.imageItems,

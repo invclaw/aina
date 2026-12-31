@@ -275,28 +275,34 @@ function getFilePreviewToggleKind(
   return null;
 }
 
-function getToggleAriaLabel(kind: FilePreviewToggleKind): string {
+function getToggleAriaLabel(
+  kind: FilePreviewToggleKind,
+  translatePanelActions: typeof panelActionsI18n.t,
+): string {
   switch (kind) {
     case "csv":
-      return panelActionsI18n.t("csv");
+      return translatePanelActions("csv");
     case "html":
-      return panelActionsI18n.t("html");
+      return translatePanelActions("html");
     case "markdown":
-      return panelActionsI18n.t("markdown");
+      return translatePanelActions("markdown");
   }
 }
 
-function getFileContentsCopyLabel(kind: FilePreviewToggleKind | null): string {
+function getFileContentsCopyLabel(
+  kind: FilePreviewToggleKind | null,
+  translatePanelActions: typeof panelActionsI18n.t,
+): string {
   if (kind === "csv") {
-    return panelActionsI18n.t("copyCsv");
+    return translatePanelActions("copyCsv");
   }
   if (kind === "markdown") {
-    return panelActionsI18n.t("copyMarkdown");
+    return translatePanelActions("copyMarkdown");
   }
   if (kind === "html") {
-    return panelActionsI18n.t("copyHtml");
+    return translatePanelActions("copyHtml");
   }
-  return panelActionsI18n.t("contents");
+  return translatePanelActions("contents");
 }
 
 function getFilePreviewLineRange(
@@ -732,7 +738,10 @@ function FilePreviewHeader({
   const isCompactViewport = useIsCompactViewport();
   const isNarrow = width > 0 ? width < 560 : isCompactViewport;
   const showHeaderControls = showLineOverflowToggle || toggleKind !== null;
-  const copyFileContentsLabel = getFileContentsCopyLabel(toggleKind);
+  const copyFileContentsLabel = getFileContentsCopyLabel(
+    toggleKind,
+    translatePanelActions,
+  );
 
   return (
     <FilePreviewHeaderFrame headerRef={headerRef}>
@@ -875,7 +884,7 @@ function FilePreviewHeader({
             <div
               className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border p-0.5"
               role="tablist"
-              aria-label={getToggleAriaLabel(toggleKind)}
+              aria-label={getToggleAriaLabel(toggleKind, translatePanelActions)}
             >
               <Button
                 type="button"

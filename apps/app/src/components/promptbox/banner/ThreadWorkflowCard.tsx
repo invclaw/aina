@@ -19,7 +19,10 @@ import {
 } from "@bb/shared-ui/prompt-stack-disclosure";
 import { WorkflowPhaseStrip } from "@bb/shared-ui/workflow-progress";
 
-function agentProgressLabel(workflow: TimelineWorkflowWorkRow): string | null {
+function agentProgressLabel(
+  workflow: TimelineWorkflowWorkRow,
+  translateComposerActions: typeof composerActionsI18n.t,
+): string | null {
   const agents = workflow.workflow?.agents ?? [];
   if (agents.length === 0) {
     return null;
@@ -27,7 +30,7 @@ function agentProgressLabel(workflow: TimelineWorkflowWorkRow): string | null {
   const settled = agents.filter((agent) =>
     isSettledWorkflowAgentState(agent.state),
   ).length;
-  return composerActionsI18n.t("progress", {
+  return translateComposerActions("progress", {
     done: settled,
     total: agents.length,
   });
@@ -44,8 +47,10 @@ export function ThreadWorkflowSummary({
 }: {
   workflow: TimelineWorkflowWorkRow;
 }) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const name = workflow.workflowName ?? workflow.description;
-  const progress = agentProgressLabel(workflow);
+  const progress = agentProgressLabel(workflow, translateComposerActions);
   return (
     <>
       <ActivityRowIcon

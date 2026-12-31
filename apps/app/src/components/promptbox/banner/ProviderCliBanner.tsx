@@ -16,30 +16,36 @@ interface ProviderCliBannerProps {
 function versionRequirementCopy(
   currentVersion: string | null,
   minimumSupportedVersion: string | null,
+  translateComposerActions: typeof composerActionsI18n.t,
 ): string {
   if (currentVersion !== null && minimumSupportedVersion !== null) {
-    return composerActionsI18n.t("minimum", {
+    return translateComposerActions("minimum", {
       current: currentVersion,
       min: minimumSupportedVersion,
     });
   }
   if (currentVersion !== null) {
-    return composerActionsI18n.t("newer", { current: currentVersion });
+    return translateComposerActions("newer", { current: currentVersion });
   }
   if (minimumSupportedVersion !== null) {
-    return composerActionsI18n.t("requires", { min: minimumSupportedVersion });
+    return translateComposerActions("requires", {
+      min: minimumSupportedVersion,
+    });
   }
-  return composerActionsI18n.t("update");
+  return translateComposerActions("update");
 }
 
-export function providerCliBlockedReason({
-  displayName,
-  installed,
-}: {
-  displayName: string;
-  installed: boolean;
-}): string {
-  return composerActionsI18n.t(installed ? "updateCli" : "installCli", {
+export function providerCliBlockedReason(
+  {
+    displayName,
+    installed,
+  }: {
+    displayName: string;
+    installed: boolean;
+  },
+  translateComposerActions = composerActionsI18n.t,
+): string {
+  return translateComposerActions(installed ? "updateCli" : "installCli", {
     name: displayName,
   });
 }
@@ -53,8 +59,11 @@ export function ProviderCliBanner({
   actionRunning,
   onAction,
 }: ProviderCliBannerProps) {
-  composerActionsI18n.useTranslate();
-  const blockedReason = providerCliBlockedReason({ displayName, installed });
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+  const blockedReason = providerCliBlockedReason(
+    { displayName, installed },
+    translateComposerActions,
+  );
   return (
     <ProviderRequirementBanner
       title={
@@ -66,7 +75,11 @@ export function ProviderCliBanner({
         installed ? (
           <>
             {blockedReason}{" "}
-            {versionRequirementCopy(currentVersion, minimumSupportedVersion)}
+            {versionRequirementCopy(
+              currentVersion,
+              minimumSupportedVersion,
+              translateComposerActions,
+            )}
           </>
         ) : (
           blockedReason

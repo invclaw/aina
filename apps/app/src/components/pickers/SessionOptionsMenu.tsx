@@ -164,6 +164,7 @@ export function declaredSessionOptionViews(
 
 export function sessionOptionsTriggerLabel(
   sections: readonly SessionOptionMenuSection[],
+  translateMachineActions = machineActionsI18n.t,
 ): string {
   const mode = sections.find(
     (section) => section.category === SESSION_OPTION_MODE_CATEGORY,
@@ -173,7 +174,7 @@ export function sessionOptionsTriggerLabel(
   }
   const only = sections.length === 1 ? sections[0] : undefined;
   return only === undefined
-    ? machineActionsI18n.t("options")
+    ? translateMachineActions("options")
     : `${only.label}: ${only.selectedLabel}`;
 }
 
@@ -190,11 +191,16 @@ export function SessionOptionsMenu({
   onChange,
   disabled,
 }: SessionOptionsMenuProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   if (options.length === 0) {
     return null;
   }
   const sections = buildSessionOptionMenuSections(options, choices);
-  const triggerLabel = sessionOptionsTriggerLabel(sections);
+  const triggerLabel = sessionOptionsTriggerLabel(
+    sections,
+    translateMachineActions,
+  );
   const trigger = (
     <Button
       type="button"

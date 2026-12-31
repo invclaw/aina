@@ -23,12 +23,13 @@ function searchOptions(caseSensitive: boolean): ISearchOptions {
 function resultLabel(
   query: string,
   results: { resultIndex: number; resultCount: number },
+  translateThreadActions: typeof threadActionsI18n.t,
 ): string {
   if (query === "") return "";
-  if (results.resultCount === 0) return threadActionsI18n.t("none");
+  if (results.resultCount === 0) return translateThreadActions("none");
   if (results.resultIndex < 0)
-    return threadActionsI18n.t("results", { count: results.resultCount });
-  return threadActionsI18n.t("index", {
+    return translateThreadActions("results", { count: results.resultCount });
+  return translateThreadActions("index", {
     index: results.resultIndex + 1,
     total: results.resultCount,
   });
@@ -43,7 +44,7 @@ export function TerminalFindBar({
   focusRequest: number;
   onClose: () => void;
 }) {
-  threadActionsI18n.useTranslate();
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
   const [query, setQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [results, setResults] = useState({ resultIndex: -1, resultCount: 0 });
@@ -104,7 +105,7 @@ export function TerminalFindBar({
         Aa
       </Button>
       <span role="status" className="shrink-0 text-muted-foreground">
-        {resultLabel(query, results)}
+        {resultLabel(query, results, translateThreadActions)}
       </span>
       <Button
         type="button"

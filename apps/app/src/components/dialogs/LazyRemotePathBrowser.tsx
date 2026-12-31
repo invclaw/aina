@@ -10,13 +10,16 @@ export const LazyRemotePathBrowser = defineSplit<
   id: "remote-path-browser",
   load: () =>
     import("./RemotePathBrowser").then((module) => module.RemotePathBrowser),
-  loading: () => (
-    <EmptyState
-      icon="Spinner"
-      iconMotion="spin"
-      message={machineActionsI18n.t("loading")}
-      className="px-2 py-3"
-    />
-  ),
+  loading: function RemotePathBrowserLoading() {
+    const { t } = machineActionsI18n.useTranslate();
+    return (
+      <EmptyState
+        icon="Spinner"
+        iconMotion="spin"
+        message={t("loading")}
+        className="px-2 py-3"
+      />
+    );
+  },
   tier: "preload",
 });

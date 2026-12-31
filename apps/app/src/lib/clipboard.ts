@@ -232,10 +232,12 @@ export interface ClipboardCopyOptions extends CopyToClipboardOptions {
 export function useClipboardCopy({
   text,
   successMessage = null,
-  errorMessage = panelActionsI18n.t("error"),
+  errorMessage: customErrorMessage,
   imageUrl,
 }: ClipboardCopyOptions) {
-  panelActionsI18n.useTranslate();
+  const { t } = panelActionsI18n.useTranslate();
+  const errorMessage =
+    customErrorMessage === undefined ? t("error") : customErrorMessage;
 
   const { copied, markCopied } = useCopiedFeedback();
 

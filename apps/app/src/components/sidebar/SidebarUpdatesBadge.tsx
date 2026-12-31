@@ -188,15 +188,18 @@ export function SidebarUpdatesBadge({ onNavigate }: SidebarUpdatesBadgeProps) {
   );
 }
 
-export function sidebarUpdateButtonLabel(model: SidebarUpdateModel): string {
-  if (model.updating) return updateActionsI18n.t("updating");
+export function sidebarUpdateButtonLabel(
+  model: SidebarUpdateModel,
+  translateUpdateActions = updateActionsI18n.t,
+): string {
+  if (model.updating) return translateUpdateActions("updating");
   const count =
     model.rows.length +
     (model.bb === null ? 0 : 1) +
     (model.mobileApp === null ? 0 : 1);
   return count === 1
-    ? updateActionsI18n.t("one")
-    : updateActionsI18n.t("many", { count });
+    ? translateUpdateActions("one")
+    : translateUpdateActions("many", { count });
 }
 
 interface SidebarUpdateButtonProps {
@@ -220,8 +223,8 @@ export function SidebarUpdateButton({
 }: SidebarUpdateButtonProps) {
   const { supportsHover } = useResponsiveOverlayBehavior();
   const [open, setOpen] = useState(false);
-  updateActionsI18n.useTranslate();
-  const label = sidebarUpdateButtonLabel(model);
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+  const label = sidebarUpdateButtonLabel(model, translateUpdateActions);
   const icon = (
     <ActivityMotion
       motion="spin"
@@ -327,16 +330,19 @@ const UPDATE_BUTTON_CLASS = cn(
   "hover:bg-sidebar-border hover:text-sidebar-foreground active:bg-sidebar-border",
 );
 
-export function sidebarUpdateAllLabel(model: SidebarUpdateModel): string {
-  if (model.startableCount === 0) return updateActionsI18n.t("busy");
-  if (model.retryOnly) return updateActionsI18n.t("tryAgain");
+export function sidebarUpdateAllLabel(
+  model: SidebarUpdateModel,
+  translateUpdateActions = updateActionsI18n.t,
+): string {
+  if (model.startableCount === 0) return translateUpdateActions("busy");
+  if (model.retryOnly) return translateUpdateActions("tryAgain");
   const startable = model.rows.filter((row) =>
     row.kind === "provider" ? row.start !== null : row.startable,
   );
   const count = startable.length;
   const hasProviders = startable.some((row) => row.kind === "provider");
   const hasPlugins = startable.some((row) => row.kind === "plugin");
-  return updateActionsI18n.t(
+  return translateUpdateActions(
     hasProviders && hasPlugins
       ? "both"
       : hasProviders
@@ -367,11 +373,13 @@ function SidebarUpdateCardBody({
   onRestartBb: () => void;
   onSkip: () => void;
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   return (
     <>
       <div className="mb-3 flex items-center gap-3 max-md:pointer-coarse:mb-4">
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-          {sidebarUpdateButtonLabel(model)}
+          {sidebarUpdateButtonLabel(model, translateUpdateActions)}
         </span>
         <Link
           to={getSettingsTargetPath({ section: "updates" })}
@@ -424,7 +432,7 @@ function SidebarUpdateCardBody({
             disabled={model.startableCount === 0}
             onClick={onUpdateAll}
           >
-            {sidebarUpdateAllLabel(model)}
+            {sidebarUpdateAllLabel(model, translateUpdateActions)}
           </Button>
         </>
       )}

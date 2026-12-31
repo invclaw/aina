@@ -32,8 +32,9 @@ export function hasOldServerCopy(
 export function oldServerCopyDescription(
   host: Host,
   lastMove: LastServerMove,
+  translateMachineActions = machineActionsI18n.t,
 ): string {
-  return machineActionsI18n.t(
+  return translateMachineActions(
     host.status === "connected" ? "oldCopy" : "oldCopyOffline",
     { source: host.name, target: lastMove.toHostName },
   );
@@ -124,10 +125,16 @@ export function OldServerCopySectionView({
   lastMove: LastServerMove;
   onDelete: () => void;
 }) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   return (
     <SettingsSection
       title="Old server copy"
-      description={oldServerCopyDescription(host, lastMove)}
+      description={oldServerCopyDescription(
+        host,
+        lastMove,
+        translateMachineActions,
+      )}
     >
       <SettingsRowList>
         <SettingsRow>

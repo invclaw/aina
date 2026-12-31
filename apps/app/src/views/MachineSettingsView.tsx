@@ -242,7 +242,8 @@ export function MachineSettingsHeader({
 }
 
 export function MachineSettingsView() {
-  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+  const { locale, t: translateMachineActions } =
+    machineActionsI18n.useTranslate();
 
   const { hostId } = useParams<{ hostId: string }>();
   const navigate = useNavigate();
@@ -547,7 +548,7 @@ export function MachineSettingsView() {
           title="Danger zone"
           description={
             isPrimary
-              ? serverMachineRemoveDisabledReason(serverMoveEnabled)
+              ? serverMachineRemoveDisabledReason(serverMoveEnabled, locale)
               : `Revokes ${host.name}'s access to this server. ${machineRemovalConsequences(host)}`
           }
         >

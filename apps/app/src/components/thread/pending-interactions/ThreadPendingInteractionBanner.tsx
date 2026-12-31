@@ -302,7 +302,10 @@ function ApprovalPendingInteractionBanner({
       interaction,
       threadId,
     });
-  const view = buildApprovalSubject({ interaction, payload, subject });
+  const view = buildApprovalSubject(
+    { interaction, payload, subject },
+    translateThreadActions,
+  );
 
   return (
     <PendingInteractionShell
@@ -561,11 +564,10 @@ function CommandPreview({
   );
 }
 
-function buildApprovalSubject({
-  interaction,
-  payload,
-  subject,
-}: BuildApprovalSubjectInput): ApprovalSubject {
+function buildApprovalSubject(
+  { interaction, payload, subject }: BuildApprovalSubjectInput,
+  translateThreadActions: typeof threadActionsI18n.t,
+): ApprovalSubject {
   switch (subject.kind) {
     case "command": {
       const rawCommand = subject.command;
@@ -587,7 +589,7 @@ function buildApprovalSubject({
           line.startsWith("Cwd: ") ? line.slice("Cwd: ".length) : line,
         );
       return {
-        title: payload.reason ?? threadActionsI18n.t("command"),
+        title: payload.reason ?? translateThreadActions("command"),
         body: command ? (
           <CommandPreview command={command} detailLines={detailLines} />
         ) : null,
@@ -601,8 +603,8 @@ function buildApprovalSubject({
         title:
           payload.reason ??
           (subject.kind === "file_change"
-            ? threadActionsI18n.t("changes")
-            : threadActionsI18n.t("permission")),
+            ? translateThreadActions("changes")
+            : translateThreadActions("permission")),
         body:
           detailLines.length > 0 ? (
             <ApprovalDetailList

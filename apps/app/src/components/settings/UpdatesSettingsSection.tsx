@@ -2141,10 +2141,11 @@ function pluginDisplayName(item: UpdateInventoryPlugin): string {
 
 function blockedPluginReason(
   item: Extract<UpdateInventoryPlugin, { kind: "blocked" }>,
+  translateUpdateActions: typeof updateActionsI18n.t,
 ): string {
   const version = item.version;
   return item.reasons.length === 0
-    ? updateActionsI18n.t("incompatible", { version })
+    ? translateUpdateActions("incompatible", { version })
     : `${version}: ${item.reasons.join("; ")}`;
 }
 
@@ -2193,7 +2194,7 @@ function PluginUpdateRow({
           />
           {item.kind === "blocked" ? (
             <span className="basis-full text-xs break-words text-subtle-foreground">
-              {blockedPluginReason(item)}
+              {blockedPluginReason(item, translateUpdateActions)}
             </span>
           ) : null}
         </span>

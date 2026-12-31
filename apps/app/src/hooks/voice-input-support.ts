@@ -28,10 +28,11 @@ export function resolveVoiceSupport(
 
 export function voiceUnsupportedMessage(
   reason: VoiceUnsupportedReason | null,
+  translateComposerActions = composerActionsI18n.t,
 ): string {
   return reason === "insecure-origin"
-    ? composerActionsI18n.t("https")
-    : composerActionsI18n.t("unsupported");
+    ? translateComposerActions("https")
+    : translateComposerActions("unsupported");
 }
 
 export function readVoiceSupportEnvironment(): VoiceSupportEnvironment {

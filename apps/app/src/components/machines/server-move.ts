@@ -65,22 +65,23 @@ export function canMoveServerHere({
 export function serverMoveStepLabel(
   stepId: ServerMoveStepId,
   targetHostName: string,
+  translateMachineActions = machineActionsI18n.t,
 ): string {
   switch (stepId) {
     case "stop-work":
-      return machineActionsI18n.t("stopping");
+      return translateMachineActions("stopping");
     case "update-target":
-      return machineActionsI18n.t("updating", { host: targetHostName });
+      return translateMachineActions("updating", { host: targetHostName });
     case "export":
-      return machineActionsI18n.t("exporting");
+      return translateMachineActions("exporting");
     case "transfer":
-      return machineActionsI18n.t("sending", { host: targetHostName });
+      return translateMachineActions("sending", { host: targetHostName });
     case "start-target":
-      return machineActionsI18n.t("starting");
+      return translateMachineActions("starting");
     case "verify-address":
-      return machineActionsI18n.t("verifying");
+      return translateMachineActions("verifying");
     case "switch":
-      return machineActionsI18n.t("switching");
+      return translateMachineActions("switching");
   }
 }
 

@@ -25,17 +25,20 @@ export function pluginsNeedingAttention<T extends PluginAttentionSubject>(
 
 export function pluginAttentionLabel(
   plugins: readonly PluginAttentionSubject[],
+  translatePanelActions = panelActionsI18n.t,
 ): string {
   if (plugins.length !== 1)
-    return panelActionsI18n.t("count", { count: plugins.length });
+    return translatePanelActions("count", { count: plugins.length });
   const [plugin] = plugins;
   const name = plugin.name ?? plugin.id;
   const incompatible = plugin.status === "incompatible";
   const detail = plugin.statusDetail ?? "";
   return detail.length > 0 && detail.length <= 80
-    ? panelActionsI18n.t(
+    ? translatePanelActions(
         incompatible ? "incompatibleDetail" : "stoppedDetail",
         { name, detail },
       )
-    : panelActionsI18n.t(incompatible ? "incompatible" : "stopped", { name });
+    : translatePanelActions(incompatible ? "incompatible" : "stopped", {
+        name,
+      });
 }

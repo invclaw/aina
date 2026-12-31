@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useCompactSidebarPages } from "@/hooks/queries/compact-sidebar-pages";
 import { AppPanelTabsPublisher } from "@/lib/app-panel-tabs";
 import { appendQuoteAndAttachmentsToDraft } from "@get-bb/plugin-sdk/internal/composer-handle";
@@ -492,6 +493,8 @@ function RootComposeSurface({
   rootComposeProjectId,
   setRootComposeProjectId,
 }: RootComposeSurfaceProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const paneContext = useOptionalPaneContext();
   const isFocusedPane = paneContext?.isFocused ?? true;
   const location = useLocation();
@@ -1451,7 +1454,10 @@ function RootComposeSurface({
       blockingProviderCliStatus === null
         ? undefined
         : {
-            message: providerCliBlockedReason(blockingProviderCliStatus),
+            message: providerCliBlockedReason(
+              blockingProviderCliStatus,
+              translateComposerActions,
+            ),
             reason: blockingProviderCliStatus.installed
               ? "agent_update"
               : "agent_missing",
