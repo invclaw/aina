@@ -1,3 +1,4 @@
+import { lifecycleI18n } from "@/lib/i18n/lifecycle";
 import { assertNever } from "@bb/core-ui";
 import { BbHttpError } from "@bb/sdk/browser";
 import {
@@ -92,37 +93,37 @@ interface DispatchHookFailedDescriptionArgs {
 function operationTitle(operation: LifecycleErrorOperation): string {
   switch (operation) {
     case "archive_thread":
-      return "Failed to archive thread";
+      return lifecycleI18n.t("archive");
     case "create_thread":
-      return "Failed to create thread";
+      return lifecycleI18n.t("create");
     case "edit_message":
-      return "Failed to edit message";
+      return lifecycleI18n.t("edit");
     case "load_diff":
-      return "Failed to load diff";
+      return lifecycleI18n.t("diff");
     case "load_git_status":
-      return "Git status unavailable";
+      return lifecycleI18n.t("status");
     case "load_thread_storage":
-      return "Failed to load thread storage";
+      return lifecycleI18n.t("storage");
     case "open_terminal":
-      return "Failed to open terminal";
+      return lifecycleI18n.t("terminal");
     case "queue_message":
-      return "Failed to queue message";
+      return lifecycleI18n.t("queue");
     case "reorder_queued_message":
-      return "Failed to reorder queued message";
+      return lifecycleI18n.t("reorder");
     case "resolve_interaction":
-      return "Failed to submit response";
+      return lifecycleI18n.t("response");
     case "send_message":
-      return "Failed to send message";
+      return lifecycleI18n.t("send");
     case "send_queued_message":
-      return "Failed to send queued message";
+      return lifecycleI18n.t("sendQueued");
     case "set_queued_message_group_boundary":
-      return "Failed to group queued messages";
+      return lifecycleI18n.t("group");
     case "stop_thread":
-      return "Failed to stop thread";
+      return lifecycleI18n.t("stop");
     case "update_queued_message":
-      return "Failed to update queued message";
+      return lifecycleI18n.t("update");
     case "update_merge_base":
-      return "Failed to update merge base";
+      return lifecycleI18n.t("mergeBase");
     default:
       return assertNever(operation);
   }
@@ -175,26 +176,26 @@ function describeEnvironmentNotReady({
     case "provisioning":
       return info({
         operation,
-        title: "Environment starting",
-        body: "Environment is still starting.",
+        title: lifecycleI18n.t("starting"),
+        body: lifecycleI18n.t("stillStarting"),
       });
     case "ready":
       return warning({
         operation,
-        title: "Environment unavailable",
-        body: "Environment is unavailable.",
+        title: lifecycleI18n.t("unavailable"),
+        body: lifecycleI18n.t("unavailableBody"),
       });
     case "error":
       return errorDescription({
         operation,
-        title: "Environment setup failed",
-        body: "Environment setup failed.",
+        title: lifecycleI18n.t("setup"),
+        body: lifecycleI18n.t("setupBody"),
       });
     case "destroyed":
       return warning({
         operation,
-        title: "Environment unavailable",
-        body: "Environment no longer exists.",
+        title: lifecycleI18n.t("unavailable"),
+        body: lifecycleI18n.t("gone"),
       });
     default:
       return assertNever(details.environmentStatus);
@@ -210,26 +211,26 @@ function describeThreadEnvironmentUnavailable({
     case "never_attached":
       return info({
         operation,
-        title: "Environment unavailable",
-        body: "Environment is not available yet.",
+        title: lifecycleI18n.t("unavailable"),
+        body: lifecycleI18n.t("notReady"),
       });
     case "destroyed":
       return warning({
         operation,
-        title: "Environment unavailable",
-        body: "Environment no longer exists.",
+        title: lifecycleI18n.t("unavailable"),
+        body: lifecycleI18n.t("gone"),
       });
     case "provisioning":
       return info({
         operation,
-        title: "Environment starting",
-        body: "Environment is still starting.",
+        title: lifecycleI18n.t("starting"),
+        body: lifecycleI18n.t("stillStarting"),
       });
     case "errored":
       return errorDescription({
         operation,
-        title: "Environment setup failed",
-        body: "Environment setup failed.",
+        title: lifecycleI18n.t("setup"),
+        body: lifecycleI18n.t("setupBody"),
       });
     default:
       return assertNever(details.reason);
@@ -245,50 +246,50 @@ function describeThreadNotWritable({
     case "archived":
       return info({
         operation,
-        title: "Thread archived",
-        body: "Unarchive the thread first.",
+        title: lifecycleI18n.t("archived"),
+        body: lifecycleI18n.t("unarchive"),
       });
     case "stopping":
       return warning({
         operation,
-        title: "Thread stopping",
-        body: "The thread is stopping.",
+        title: lifecycleI18n.t("stopping"),
+        body: lifecycleI18n.t("stoppingBody"),
       });
     case "deleted":
       return errorDescription({
         operation,
-        title: "Thread deleted",
-        body: "This thread was deleted.",
+        title: lifecycleI18n.t("deleted"),
+        body: lifecycleI18n.t("deletedBody"),
       });
     case "not_started":
       return info({
         operation,
-        title: "Thread starting",
-        body: "The thread is still starting.",
+        title: lifecycleI18n.t("threadStarting"),
+        body: lifecycleI18n.t("threadStartingBody"),
       });
     case "not_active":
       return warning({
         operation,
-        title: "Thread not running",
-        body: "The thread is not running.",
+        title: lifecycleI18n.t("idle"),
+        body: lifecycleI18n.t("idleBody"),
       });
     case "errored":
       return errorDescription({
         operation,
-        title: "Thread failed",
-        body: "This thread failed and cannot continue.",
+        title: lifecycleI18n.t("failed"),
+        body: lifecycleI18n.t("failedBody"),
       });
     case "already_active":
       return warning({
         operation,
-        title: "Thread already running",
-        body: "The thread is already running.",
+        title: lifecycleI18n.t("running"),
+        body: lifecycleI18n.t("runningBody"),
       });
     case "still_starting":
       return info({
         operation,
-        title: "Thread starting",
-        body: "The thread is still starting.",
+        title: lifecycleI18n.t("threadStarting"),
+        body: lifecycleI18n.t("threadStartingBody"),
       });
     default:
       return assertNever(details.reason);
@@ -304,20 +305,20 @@ function describeHostUnavailable({
     case "suspended":
       return warning({
         operation,
-        title: "Host paused",
-        body: "Host is paused.",
+        title: lifecycleI18n.t("paused"),
+        body: lifecycleI18n.t("pausedBody"),
       });
     case "disconnected":
       return warning({
         operation,
-        title: "Host offline",
-        body: "Host is offline.",
+        title: lifecycleI18n.t("offline"),
+        body: lifecycleI18n.t("offlineBody"),
       });
     case "destroyed":
       return errorDescription({
         operation,
-        title: "Host removed",
-        body: "Host was removed.",
+        title: lifecycleI18n.t("removed"),
+        body: lifecycleI18n.t("removedBody"),
       });
     default:
       return assertNever(details.reason);
@@ -332,14 +333,14 @@ function describeProjectUnavailable({
     case "pending_deletion":
       return info({
         operation,
-        title: "Project deletion in progress",
-        body: "This project is being deleted.",
+        title: lifecycleI18n.t("deletingProject"),
+        body: lifecycleI18n.t("deletingBody"),
       });
     case "deleted":
       return errorDescription({
         operation,
-        title: "Project deleted",
-        body: "This project was deleted.",
+        title: lifecycleI18n.t("deletedProject"),
+        body: lifecycleI18n.t("deletedProjectBody"),
       });
     default:
       return assertNever(error.details.reason);
@@ -352,8 +353,8 @@ function describeParentThreadInvalid({
 }: ParentThreadInvalidDescriptionArgs): LifecycleErrorDescription {
   const isSenderThread = error.details.subject === "sender";
   const title = isSenderThread
-    ? "Sender thread unavailable"
-    : "Parent thread unavailable";
+    ? lifecycleI18n.t("sender")
+    : lifecycleI18n.t("parent");
 
   switch (error.details.reason) {
     case "not_found":
@@ -361,42 +362,42 @@ function describeParentThreadInvalid({
         operation,
         title,
         body: isSenderThread
-          ? "The sender thread no longer exists."
-          : "That parent thread no longer exists.",
+          ? lifecycleI18n.t("senderGone")
+          : lifecycleI18n.t("parentGone"),
       });
     case "archived":
       return warning({
         operation,
         title,
         body: isSenderThread
-          ? "The sender thread is archived."
-          : "Unarchive the parent thread first or choose another parent.",
+          ? lifecycleI18n.t("senderArchived")
+          : lifecycleI18n.t("parentArchived"),
       });
     case "deleted":
       return errorDescription({
         operation,
         title,
         body: isSenderThread
-          ? "The sender thread was deleted."
-          : "That parent thread was deleted.",
+          ? lifecycleI18n.t("senderDeleted")
+          : lifecycleI18n.t("parentDeleted"),
       });
     case "self":
       return errorDescription({
         operation,
         title,
-        body: "A thread cannot be its own parent.",
+        body: lifecycleI18n.t("self"),
       });
     case "cycle":
       return errorDescription({
         operation,
         title,
-        body: "Choose a thread that is not a child of this thread.",
+        body: lifecycleI18n.t("descendant"),
       });
     case "too_deep":
       return errorDescription({
         operation,
         title,
-        body: "Thread nesting is limited to 4 levels.",
+        body: lifecycleI18n.t("depth"),
       });
     default:
       return assertNever(error.details.reason);
@@ -409,8 +410,11 @@ function describeDispatchRejected({
 }: DispatchRejectedDescriptionArgs): LifecycleErrorDescription {
   return warning({
     operation,
-    title: "Blocked by a plugin",
-    body: `Blocked by the "${error.details.pluginId}" plugin: ${error.message}`,
+    title: lifecycleI18n.t("blocked"),
+    body: lifecycleI18n.t("blockedBody", {
+      plugin: error.details.pluginId,
+      reason: error.message,
+    }),
   });
 }
 
@@ -422,8 +426,8 @@ function describeDispatchHookFailed({
   const sentence = reason.endsWith(".") ? reason : `${reason}.`;
   return errorDescription({
     operation,
-    title: "Plugin dispatch hook failed",
-    body: `${sentence} Disable that plugin to continue.`,
+    title: lifecycleI18n.t("hook"),
+    body: lifecycleI18n.t("hookBody", { reason: sentence }),
   });
 }
 
@@ -447,7 +451,10 @@ export function isHostDisconnectedError(error: unknown): boolean {
 export function formatLifecycleErrorDescription(
   description: LifecycleErrorDescription,
 ): string {
-  return `${description.title}. ${description.body}`;
+  return lifecycleI18n.t("description", {
+    title: description.title,
+    body: description.body,
+  });
 }
 
 export function describeLifecycleError({

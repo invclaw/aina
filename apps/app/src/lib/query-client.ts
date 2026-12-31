@@ -1,3 +1,4 @@
+import { mutationErrorsI18n } from "@/lib/i18n/mutation-errors";
 import {
   focusManager,
   MutationCache,
@@ -122,7 +123,7 @@ export function createAppQueryClient(
 
         showMutationErrorToast({
           error,
-          fallbackMessage: meta.errorMessage ?? "Request failed.",
+          fallbackMessage: meta.errorMessage ?? mutationErrorsI18n.t("request"),
           lifecycleOperation: meta.lifecycleOperation,
         });
       },

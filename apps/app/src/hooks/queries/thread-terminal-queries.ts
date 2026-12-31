@@ -81,7 +81,7 @@ export function useCreateTerminal() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to start terminal.",
+      errorKey: "startTerminal",
       lifecycleOperation: "open_terminal",
     },
     mutationFn: ({ target, ...request }: CreateTerminalRequest) =>
@@ -97,7 +97,7 @@ export function useRenameTerminal() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to rename terminal.",
+      errorKey: "renameTerminal",
     },
     mutationFn: ({ terminalId, ...request }: RenameTerminalMutationRequest) =>
       sdk.terminals.rename({ terminalId, ...request }),
@@ -112,7 +112,7 @@ export function useCloseTerminal() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to close terminal.",
+      errorKey: "closeTerminal",
     },
     mutationFn: ({ mode, terminalId }: CloseTerminalMutationRequest) =>
       sdk.terminals.close({ mode, terminalId }).catch((error: unknown) => {

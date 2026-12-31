@@ -122,7 +122,7 @@ async function deleteThreadQueuedMessageOrConfirmMissing({
 export function createThreadMutationOptions(queryClient: QueryClient) {
   return mutationOptions({
     meta: {
-      errorMessage: "Failed to create thread.",
+      errorKey: "createThread",
       lifecycleOperation: "create_thread",
     },
     mutationFn: (request: AppCreateThreadRequest) =>
@@ -219,7 +219,7 @@ export function useSendThreadMessage() {
 export function useRetryThreadTurn() {
   const queryClient = useQueryClient();
   return useMutation({
-    meta: { errorMessage: "Failed to retry the turn." },
+    meta: { errorKey: "retry" },
     mutationFn: (args: { threadId: string; turnRequestId: string }) =>
       sdk.threads.retry(args),
     onSuccess: (_result, { threadId }) => {
@@ -471,7 +471,7 @@ export function useStopThread() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to stop thread.",
+      errorKey: "stopThread",
       lifecycleOperation: "stop_thread",
     },
     mutationFn: async (threadId: string) => {
@@ -498,7 +498,7 @@ export function useStopThread() {
 
 export function useStopThreadBackgroundTask() {
   return useMutation({
-    meta: { errorMessage: "Failed to stop background task." },
+    meta: { errorKey: "stopTask" },
     mutationFn: async (args: { threadId: string; itemId: string }) => {
       await sdk.threads.experimental_backgroundTasks.stop(args);
     },

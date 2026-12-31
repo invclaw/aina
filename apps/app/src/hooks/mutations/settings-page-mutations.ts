@@ -34,7 +34,7 @@ export function useUpdateExperiments() {
   return useMutation({
     mutationKey: experimentsMutationKey,
     meta: {
-      errorMessage: "Failed to update experiments.",
+      errorKey: "experiments",
     },
     mutationFn: (updates: ExperimentUpdates) =>
       sdk.system.updateExperiments(updates),
@@ -61,7 +61,7 @@ export function useUpdateExperiments() {
 export function keyboardSettingsMutationOptions(queryClient: QueryClient) {
   return mutationOptions({
     meta: {
-      errorMessage: "Failed to update keyboard shortcuts.",
+      errorKey: "shortcuts",
     },
     mutationFn: (overrides: AppKeybindingOverrides) =>
       sdk.system.updateKeyboardSettings(overrides),
@@ -87,7 +87,7 @@ export function useUpdateKeyboardSettings() {
 export function useInstallCliSkills() {
   return useMutation({
     meta: {
-      errorMessage: "Failed to install the bb CLI skills.",
+      errorKey: "skills",
     },
     mutationFn: (args: SystemInstallCliSkillsRequest) =>
       sdk.system.installCliSkills(args),
@@ -97,7 +97,7 @@ export function useInstallCliSkills() {
 export function useChangeCliCommand() {
   return useMutation({
     meta: {
-      errorMessage: "Failed to change the bb CLI install.",
+      errorKey: "cli",
     },
     mutationFn: (change: "install" | "remove") =>
       change === "install"
@@ -111,7 +111,7 @@ export function useUpdateAppearance() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to update appearance.",
+      errorKey: "appearance",
     },
     mutationFn: (selection: AppThemeSelection) => sdk.theme.set(selection),
     onSuccess: () => {

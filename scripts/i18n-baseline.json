@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3807,
+  "total": 3702,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -1571,50 +1571,6 @@
     "apps/app/src/core-contributions/thread-info.tsx": [
       "[prop:tooltip] Thread info"
     ],
-    "apps/app/src/hooks/mutations/project-mutations.ts": [
-      "[prop:errorMessage] Failed to add local source.",
-      "[prop:errorMessage] Failed to create project.",
-      "[prop:errorMessage] Failed to remove project.",
-      "[prop:errorMessage] Failed to update project."
-    ],
-    "apps/app/src/hooks/mutations/project-settings-mutations.ts": [
-      "[prop:errorMessage] Failed to add folder.",
-      "[prop:errorMessage] Failed to change folder.",
-      "[prop:errorMessage] Failed to remove folder.",
-      "[prop:errorMessage] Failed to remove source.",
-      "[prop:errorMessage] Failed to reorder project.",
-      "[prop:errorMessage] Failed to update local source."
-    ],
-    "apps/app/src/hooks/mutations/provider-mutations.ts": [
-      "[prop:errorMessage] Could not change provider availability."
-    ],
-    "apps/app/src/hooks/mutations/settings-mutations.ts": [
-      "[prop:errorMessage] Failed to update general settings."
-    ],
-    "apps/app/src/hooks/mutations/settings-page-mutations.ts": [
-      "[prop:errorMessage] Failed to change the bb CLI install.",
-      "[prop:errorMessage] Failed to install the bb CLI skills.",
-      "[prop:errorMessage] Failed to update appearance.",
-      "[prop:errorMessage] Failed to update experiments.",
-      "[prop:errorMessage] Failed to update keyboard shortcuts."
-    ],
-    "apps/app/src/hooks/mutations/thread-runtime-mutations.ts": [
-      "[prop:errorMessage] Failed to create thread.",
-      "[prop:errorMessage] Failed to retry the turn.",
-      "[prop:errorMessage] Failed to stop background task.",
-      "[prop:errorMessage] Failed to stop thread."
-    ],
-    "apps/app/src/hooks/mutations/thread-state-mutations.ts": [
-      "[prop:errorMessage] Failed to delete thread.",
-      "[prop:errorMessage] Failed to restore environment.",
-      "[prop:errorMessage] Failed to unarchive thread.",
-      "[prop:errorMessage] Failed to update thread."
-    ],
-    "apps/app/src/hooks/queries/thread-terminal-queries.ts": [
-      "[prop:errorMessage] Failed to close terminal.",
-      "[prop:errorMessage] Failed to rename terminal.",
-      "[prop:errorMessage] Failed to start terminal."
-    ],
     "apps/app/src/hooks/useAudioInputDevices.ts": [
       "[return:audioInputDeviceLabel] Microphone {}",
       "[return:resolveAudioInputDeviceErrorMessage] Microphone devices unavailable",
@@ -1697,92 +1653,10 @@
       "[return:environmentUnavailableLabel] Removing",
       "[return:environmentUnavailableLabel] Setting up"
     ],
-    "apps/app/src/lib/lifecycle-errors.ts": [
-      "[prop:body] A thread cannot be its own parent.",
-      "[prop:body] Blocked by the \"{}\" plugin: {}",
-      "[prop:body] Choose a thread that is not a child of this thread.",
-      "[prop:body] Environment is not available yet.",
-      "[prop:body] Environment is still starting.",
-      "[prop:body] Environment is still starting.",
-      "[prop:body] Environment is unavailable.",
-      "[prop:body] Environment no longer exists.",
-      "[prop:body] Environment no longer exists.",
-      "[prop:body] Environment setup failed.",
-      "[prop:body] Environment setup failed.",
-      "[prop:body] Host is offline.",
-      "[prop:body] Host is paused.",
-      "[prop:body] Host was removed.",
-      "[prop:body] That parent thread no longer exists.",
-      "[prop:body] That parent thread was deleted.",
-      "[prop:body] The sender thread is archived.",
-      "[prop:body] The sender thread no longer exists.",
-      "[prop:body] The sender thread was deleted.",
-      "[prop:body] The thread is already running.",
-      "[prop:body] The thread is not running.",
-      "[prop:body] The thread is still starting.",
-      "[prop:body] The thread is still starting.",
-      "[prop:body] The thread is stopping.",
-      "[prop:body] This project is being deleted.",
-      "[prop:body] This project was deleted.",
-      "[prop:body] This thread failed and cannot continue.",
-      "[prop:body] This thread was deleted.",
-      "[prop:body] Thread nesting is limited to 4 levels.",
-      "[prop:body] Unarchive the parent thread first or choose another parent.",
-      "[prop:body] Unarchive the thread first.",
-      "[prop:body] {} Disable that plugin to continue.",
-      "[prop:title] Blocked by a plugin",
-      "[prop:title] Environment setup failed",
-      "[prop:title] Environment setup failed",
-      "[prop:title] Environment starting",
-      "[prop:title] Environment starting",
-      "[prop:title] Environment unavailable",
-      "[prop:title] Environment unavailable",
-      "[prop:title] Environment unavailable",
-      "[prop:title] Environment unavailable",
-      "[prop:title] Host offline",
-      "[prop:title] Host paused",
-      "[prop:title] Host removed",
-      "[prop:title] Plugin dispatch hook failed",
-      "[prop:title] Project deleted",
-      "[prop:title] Project deletion in progress",
-      "[prop:title] Thread already running",
-      "[prop:title] Thread archived",
-      "[prop:title] Thread deleted",
-      "[prop:title] Thread failed",
-      "[prop:title] Thread not running",
-      "[prop:title] Thread starting",
-      "[prop:title] Thread starting",
-      "[prop:title] Thread stopping",
-      "[return:operationTitle] Failed to archive thread",
-      "[return:operationTitle] Failed to create thread",
-      "[return:operationTitle] Failed to edit message",
-      "[return:operationTitle] Failed to group queued messages",
-      "[return:operationTitle] Failed to load diff",
-      "[return:operationTitle] Failed to load thread storage",
-      "[return:operationTitle] Failed to open terminal",
-      "[return:operationTitle] Failed to queue message",
-      "[return:operationTitle] Failed to reorder queued message",
-      "[return:operationTitle] Failed to send message",
-      "[return:operationTitle] Failed to send queued message",
-      "[return:operationTitle] Failed to stop thread",
-      "[return:operationTitle] Failed to submit response",
-      "[return:operationTitle] Failed to update merge base",
-      "[return:operationTitle] Failed to update queued message",
-      "[return:operationTitle] Git status unavailable",
-      "[var:title] Parent thread unavailable",
-      "[var:title] Sender thread unavailable"
-    ],
-    "apps/app/src/lib/mutation-errors.ts": [
-      "[toast-description] Please try again",
-      "[toast] Request failed"
-    ],
     "apps/app/src/lib/native-shell/mobile-app-update.ts": [
       "[prop:updateReason] This version of the bb app can't sign in to aina on its own."
     ],
     "apps/app/src/lib/provider-icon.ts": ["[prop:ariaLabel] ACP provider"],
-    "apps/app/src/lib/query-client.ts": [
-      "[prop:fallbackMessage] Request failed."
-    ],
     "apps/app/src/lib/queued-message-wait.ts": [
       "[return:queuedMessageFallbackTitle] Queued message",
       "[return:queuedMessageFallbackTitle] Resume after aina restarted",
@@ -1986,9 +1860,6 @@
       "[toast-description] The message being edited is no longer available.",
       "[toast] The message being edited is no longer available.",
       "[toast] Your message edit is in the composer"
-    ],
-    "apps/app/src/views/thread-detail/useThreadSessionOptionChoices.ts": [
-      "[prop:errorMessage] Failed to change the agent option."
     ],
     "packages/shared-ui/src/components/git-diff/GitDiffCardBody.tsx": [
       "[jsx-attr:title] {} image preview",

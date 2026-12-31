@@ -1,3 +1,4 @@
+import { mutationErrorsI18n } from "./i18n/mutation-errors";
 import { extractErrorMessage, toRecord } from "@bb/core-ui";
 import { appToast } from "@/components/ui/app-toast";
 import { asHttpError, getHttpErrorMessage } from "./http-error";
@@ -7,8 +8,6 @@ import {
   type LifecycleErrorOperation,
 } from "./lifecycle-errors";
 
-const NETWORK_TRANSPORT_ERROR_MESSAGE =
-  "Could not reach the server. Check that it is running and try again.";
 const GENERIC_REQUEST_FAILED_MESSAGE = "Request failed";
 const TRAILING_PERIOD_PATTERN = /\.$/u;
 
@@ -18,6 +17,12 @@ interface MutationErrorMessageOptions {
   lifecycleOperation?: LifecycleErrorOperation | undefined;
 }
 
+export type MutationErrorKey = keyof typeof mutationErrorsI18n.catalog.en;
+function isMutationErrorKey(key: unknown): key is MutationErrorKey {
+  return (
+    typeof key === "string" && Object.hasOwn(mutationErrorsI18n.catalog.en, key)
+  );
+}
 interface MutationErrorMeta {
   errorMessage?: string;
   lifecycleOperation?: LifecycleErrorOperation;
@@ -89,8 +94,10 @@ export function getMutationErrorMeta(
     return {};
   }
 
-  const errorMessage =
-    typeof value.errorMessage === "string"
+  const key = value.errorKey;
+  const errorMessage = isMutationErrorKey(key)
+    ? mutationErrorsI18n.t(key)
+    : typeof value.errorMessage === "string"
       ? normalizeMessage(value.errorMessage)
       : undefined;
   const showErrorToast =
@@ -127,7 +134,7 @@ export function getMutationErrorMessage({
   }
 
   if (isNetworkTransportError(error)) {
-    return NETWORK_TRANSPORT_ERROR_MESSAGE;
+    return mutationErrorsI18n.t("network");
   }
 
   const extractedMessage = extractErrorMessage(error);
@@ -168,9 +175,12 @@ export function showMutationErrorToast({
     fallbackMessage,
     lifecycleOperation,
   }).replace(TRAILING_PERIOD_PATTERN, "");
-  if (message === GENERIC_REQUEST_FAILED_MESSAGE) {
-    appToast.error("Request failed", {
-      description: "Please try again",
+  if (
+    message === GENERIC_REQUEST_FAILED_MESSAGE ||
+    message === mutationErrorsI18n.t("request")
+  ) {
+    appToast.error(mutationErrorsI18n.t("requestTitle"), {
+      description: mutationErrorsI18n.t("retryHint"),
     });
     return;
   }

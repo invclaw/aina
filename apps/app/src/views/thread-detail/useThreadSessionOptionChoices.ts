@@ -25,7 +25,7 @@ export function useThreadSessionOptionChoices(args: {
 } {
   const { threadId, options } = args;
   const { mutate } = useUpdateThread({
-    errorMessage: "Failed to change the agent option.",
+    errorKey: "agentOption",
   });
   const [optimistic, setOptimistic] = useState<OptimisticChoices>({
     threadId,
