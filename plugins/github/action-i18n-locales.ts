@@ -20,10 +20,10 @@ export const localeCatalogs = {
     empty: "{scope}中沒有開啟的提取要求。",
     all: "所有 PR",
     connection:
-      "GitHub CLI 無法連線至 GitHub。請檢查網路或鑰匙圈，外掛程式會自動重試。（{error}）",
-    cli: "GitHub CLI 不可用或尚未認證。請從 cli.github.com 安裝，執行 `gh auth login`，然後重新載入外掛程式。（{error}）",
+      "GitHub CLI 無法連線至 GitHub。請檢查網路或鑰匙圈，外掛會自動重試。（{error}）",
+    cli: "GitHub CLI 不可用或尚未認證。請從 cli.github.com 安裝，執行 `gh auth login`，然後重新載入外掛。（{error}）",
     repos:
-      "尚未追蹤任何 GitHub 存放庫。請建立一個檢出目錄的 origin 指向 GitHub 的 aina 專案，或透過外掛程式設定 extraRepos 新增存放庫。",
+      "尚未追蹤任何 GitHub 存放庫。請建立一個檢出目錄的 origin 指向 GitHub 的 aina 專案，或透過外掛設定 extraRepos 新增存放庫。",
     issuesFiltered: "沒有符合此篩選條件的議題。",
     pullsFiltered: "沒有符合此篩選條件的提取要求。",
     issuesTracked: "追蹤的存放庫中沒有議題。",

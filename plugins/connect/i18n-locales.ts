@@ -56,7 +56,7 @@ export const localeCatalogs = {
     automaticRetry: "將自動重試",
     retryIn: "{seconds} 秒後再試一次",
     retryingNow: "正在重試…",
-    accountOff: "bb 帳號外掛程式已關閉。請在「外掛程式」中啟用後再試一次。",
+    accountOff: "bb 帳號外掛已關閉。請在「外掛」中啟用後再試一次。",
     tooMany: "此網路的登入嘗試次數過多。請稍等一分鐘再試。",
     startFailure: "getbb.app 目前無法啟動登入流程。請稍等一分鐘再試。",
     connection: "無法連線至 getbb.app 以開始登入。請檢查網路連線後再試一次。",

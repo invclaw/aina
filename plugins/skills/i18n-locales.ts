@@ -102,8 +102,8 @@ export const localeCatalogs = {
     retry: "重试",
   },
   "zh-TW": {
-    sharedDescription: "{plugin} 外掛程式，由 {providers} 讀取",
-    provider: "{plugin}（{provider} 外掛程式）",
+    sharedDescription: "{plugin} 外掛，由 {providers} 讀取",
+    provider: "{plugin}（{provider} 外掛）",
     includedA11y: "{name} 隨 {plugin} 提供",
     officialA11y: "{name} 由 aina 官方提供",
     sharedA11y: "{name} 由 {providers} 共享",

@@ -6,7 +6,7 @@
   "settings": {
     "maxActiveRuns": {
       "label": "最大同時執行數",
-      "description": "整個外掛程式可同時執行的工作流程數量（1–32）。"
+      "description": "整個外掛可同時執行的工作流程數量（1–32）。"
     },
     "maxConcurrentAgents": {
       "label": "每次執行的代理並行數",
