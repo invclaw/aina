@@ -61,6 +61,7 @@
     "bb-plugin-theme-preview": "workspace:*",
     "bb-plugin-thread-list": "workspace:*",
     "bb-plugin-workflows": "workspace:*",
+    "bb-plugin-bb--subthread-manager": "workspace:*",
     "bb-plugin-bb--storage-retention": "workspace:*"
   }
 }

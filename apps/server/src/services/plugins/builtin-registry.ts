@@ -254,6 +254,11 @@ export const BUILTIN_PLUGINS = [
     defaultEnabled: false,
   },
   {
+    name: "subthread-manager",
+    pluginId: "bb--subthread-manager",
+    defaultEnabled: false,
+  },
+  {
     name: "composer",
     pluginId: "bb--composer",
     defaultEnabled: true,
