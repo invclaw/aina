@@ -64,6 +64,22 @@ const VISIBLE_JSX_ATTRS = new Set([
   "hint",
 ]);
 
+const COPY_NAME_RE =
+  /(?:[a-z](?:Label|Message|Tooltip|Placeholder|Title|(?<!EnterKey|enterKey)Hint|Reason|Alt)|^(?:placeholder|tooltip))$/u;
+const COPY_JSX_ATTRS = new Set([
+  "message",
+  "detail",
+  "note",
+  "summary",
+  "heading",
+  "error",
+  "badge",
+  "tooltip",
+]);
+const COPY_FUNCTION_RE =
+  /(?:Label|Message|Tooltip|Placeholder|Title|Hint|Reason|Description|(?<!Search)Text|Copy)$/u;
+const ERROR_SETTER_RE = /^(?:set|show)(?:[A-Z]\w*)?(?:Error|Message)$/u;
+
 const TOAST_OBJECT_NAMES = new Set(["toast", "appToast"]);
 const TOAST_METHODS = new Set([
   "error",
@@ -106,6 +122,12 @@ const KNOWN_EXTRA_CORE_NAMESPACES = new Set([
   "plugins-utilities",
 ]);
 
+const PLUGIN_REGISTRATION_SECTIONS = new Map([
+  ["settings.define", "settings"],
+  ["commands.register", "commands"],
+  ["slots.navPanel", "navPanels"],
+]);
+
 const EXTERNAL_CORE_EN_NAMESPACE_SOURCES = new Map([
   [
     "thread-timeline",
@@ -130,7 +152,11 @@ function collectFiles(rootDir, dirPath, predicate) {
     a.name.localeCompare(b.name),
   );
   for (const entry of entries) {
-    if (EXCLUDED_DIRS.has(entry.name)) continue;
+    if (
+      EXCLUDED_DIRS.has(entry.name) ||
+      entry.name.startsWith(".bundled-stage-")
+    )
+      continue;
     const fullPath = join(dirPath, entry.name);
     if (entry.isDirectory()) {
       results.push(...collectFiles(rootDir, fullPath, predicate));
@@ -1087,6 +1113,111 @@ function checkPluginL3Locales(rootDir, localeRegistry, errors) {
   }
 }
 
+function resolveConst(expr, sf, fullPath, followImports = true) {
+  const value = unwrapExpression(expr);
+  if (!ts.isIdentifier(value)) return value;
+  for (const stmt of sf.statements) {
+    if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (
+          ts.isIdentifier(decl.name) &&
+          decl.name.text === value.text &&
+          decl.initializer
+        )
+          return unwrapExpression(decl.initializer);
+      }
+    }
+    const bindings =
+      ts.isImportDeclaration(stmt) && stmt.importClause?.namedBindings;
+    if (!followImports || !bindings || !ts.isNamedImports(bindings)) continue;
+    const imported = bindings.elements.find(
+      (element) => element.name.text === value.text,
+    );
+    const specifier = stmt.moduleSpecifier.text;
+    if (!imported || !specifier.startsWith(".")) continue;
+    const base = join(dirname(fullPath), specifier.replace(/\.js$/u, ""));
+    const target = [`${base}.ts`, `${base}.tsx`].find((path) =>
+      existsSync(path),
+    );
+    if (!target) return null;
+    const targetSf = parseSource(target, readFileSync(target, "utf8"));
+    return resolveConst(
+      imported.propertyName ?? imported.name,
+      targetSf,
+      target,
+      false,
+    );
+  }
+  return null;
+}
+
+function readPluginLocaleKeys(rootDir, plugin, localeRegistry) {
+  const keys = new Set();
+  for (const { id } of localeRegistry.completeLocales) {
+    const path = join(rootDir, "plugins", plugin, "locales", `${id}.json`);
+    if (!existsSync(path)) continue;
+    let json;
+    try {
+      json = JSON.parse(readFileSync(path, "utf8"));
+    } catch {
+      continue;
+    }
+    for (const section of PLUGIN_REGISTRATION_SECTIONS.values())
+      for (const key of Object.keys(json?.[section] ?? {}))
+        keys.add(`${section}.${key}`);
+  }
+  return keys;
+}
+
+function scanPluginRegistrations(rel, fullPath, sf, localeKeys) {
+  const hits = [];
+  function report(node, section, key) {
+    if (localeKeys.has(`${section}.${key}`)) return;
+    const pos = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+    hits.push({
+      file: rel,
+      line: pos.line + 1,
+      column: pos.character + 1,
+      kind: "plugin-locale",
+      text: `${section}.${key}`,
+    });
+  }
+  function visit(node) {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.arguments[0]
+    ) {
+      const callee = node.expression.getText(sf).replace(/\s+/gu, "");
+      const section = PLUGIN_REGISTRATION_SECTIONS.get(
+        callee.split(".").slice(-2).join("."),
+      );
+      const arg = section && resolveConst(node.arguments[0], sf, fullPath);
+      if (arg && ts.isObjectLiteralExpression(arg)) {
+        for (const prop of arg.properties) {
+          if (!ts.isPropertyAssignment(prop)) continue;
+          if (section === "settings") {
+            const name = ts.isComputedPropertyName(prop.name)
+              ? resolveConst(prop.name.expression, sf, fullPath)
+              : null;
+            const key = name
+              ? getStaticStringValue(name)
+              : getPropertyKeyName(prop.name);
+            if (key) report(node, section, key);
+          } else if (getPropertyKeyName(prop.name) === "id") {
+            const id = resolveConst(prop.initializer, sf, fullPath);
+            const key = id && getStaticStringValue(id);
+            if (key) report(node, section, key);
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sf);
+  return hits;
+}
+
 function checkPluginSidecarLocales(rootDir, localeRegistry, errors) {
   const pluginsDir = join(rootDir, "plugins");
   if (!existsSync(pluginsDir)) return;
@@ -1304,8 +1435,55 @@ function getJsxTagName(tagNameNode) {
   return "";
 }
 
+function isUiSource(rel) {
+  return (
+    !rel.startsWith("plugins/") ||
+    /\.[jt]sx$/u.test(rel) ||
+    /\/(?:app|components|hooks|ui|views)\//u.test(rel)
+  );
+}
+
+function isDictionaryNode(node) {
+  if (ts.isCallExpression(node))
+    return /(?:createAppI18n|createPluginI18n|createSharedTranslator|createI18nNamespace)$/u.test(
+      node.expression.getText(),
+    );
+  return (
+    ts.isVariableDeclaration(node) &&
+    ts.isIdentifier(node.name) &&
+    /^EN_/u.test(node.name.text)
+  );
+}
+
+function isShownObjectField(prop, key) {
+  if (!["label", "title", "body", "description"].includes(key)) return false;
+  const siblings = new Set(
+    prop.parent.properties.map((sibling) =>
+      sibling.name ? getPropertyKeyName(sibling.name) : null,
+    ),
+  );
+  return (
+    (siblings.has("title") && siblings.has("body")) ||
+    ["onSelect", "onClick", "onAction", "onPress", "run"].some((name) =>
+      siblings.has(name),
+    )
+  );
+}
+
+function enclosingFunctionName(node) {
+  let fn = node.parent;
+  while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+  if (!fn) return null;
+  if (fn.name) return getPropertyKeyName(fn.name);
+  return ts.isVariableDeclaration(fn.parent) && ts.isIdentifier(fn.parent.name)
+    ? fn.parent.name.text
+    : null;
+}
+
 function scanUserVisibleLiteralsInFile(rel, sf) {
   const occurrences = [];
+  const checkNamedCopy =
+    isUiSource(rel) && !/(?:-locales\.ts$|\/locales\/)/u.test(rel);
   const checkLocaleUsage = !LOCALE_INFRASTRUCTURE.has(rel);
 
   function record(node, kind, value) {
@@ -1358,7 +1536,46 @@ function scanUserVisibleLiteralsInFile(rel, sf) {
     }
   }
 
+  function scanNamedCopy(node) {
+    for (let parent = node.parent; parent; parent = parent.parent) {
+      if (isDictionaryNode(parent)) return;
+    }
+    if (ts.isPropertyAssignment(node)) {
+      const key = getPropertyKeyName(node.name);
+      if (key && (COPY_NAME_RE.test(key) || isShownObjectField(node, key)))
+        scanValue(node.initializer, `prop:${key}`);
+    } else if (ts.isVariableDeclaration(node)) {
+      if (
+        ts.isIdentifier(node.name) &&
+        (COPY_NAME_RE.test(node.name.text) || node.name.text === "title") &&
+        !node.name.text.endsWith("Label")
+      )
+        scanValue(node.initializer, `var:${node.name.text}`);
+    } else if (ts.isReturnStatement(node)) {
+      const name = enclosingFunctionName(node);
+      if (name && COPY_FUNCTION_RE.test(name))
+        scanValue(node.expression, `return:${name}`);
+    } else if (ts.isArrowFunction(node) && !ts.isBlock(node.body)) {
+      const name = enclosingFunctionName(node.body);
+      if (name && COPY_FUNCTION_RE.test(name))
+        scanValue(node.body, `return:${name}`);
+    } else if (ts.isBindingElement(node) || ts.isParameter(node)) {
+      if (
+        ts.isIdentifier(node.name) &&
+        (COPY_NAME_RE.test(node.name.text) || node.name.text === "label")
+      )
+        scanValue(node.initializer, `default:${node.name.text}`);
+    } else if (ts.isCallExpression(node)) {
+      const callee = ts.isPropertyAccessExpression(node.expression)
+        ? node.expression.name
+        : node.expression;
+      if (ts.isIdentifier(callee) && ERROR_SETTER_RE.test(callee.text))
+        scanValue(node.arguments[0], `call:${callee.text}`);
+    }
+  }
+
   function visit(node, inNonUiTag) {
+    if (checkNamedCopy) scanNamedCopy(node);
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
@@ -1393,7 +1610,7 @@ function scanUserVisibleLiteralsInFile(rel, sf) {
     if (ts.isJsxElement(node)) {
       const tagName = getJsxTagName(node.openingElement.tagName);
       const nextNonUi = inNonUiTag || NON_UI_JSX_ELEMENTS.has(tagName);
-      visit(node.openingElement, nextNonUi);
+      visit(node.openingElement, inNonUiTag);
       for (const child of node.children) {
         visit(child, nextNonUi);
       }
@@ -1403,7 +1620,7 @@ function scanUserVisibleLiteralsInFile(rel, sf) {
     if (ts.isJsxSelfClosingElement(node)) {
       const tagName = getJsxTagName(node.tagName);
       const nextNonUi = inNonUiTag || NON_UI_JSX_ELEMENTS.has(tagName);
-      visit(node.attributes, nextNonUi);
+      visit(node.attributes, inNonUiTag);
       return;
     }
 
@@ -1419,7 +1636,12 @@ function scanUserVisibleLiteralsInFile(rel, sf) {
       const attrName = ts.isIdentifier(node.name)
         ? node.name.text
         : node.name.getText(sf);
-      if (VISIBLE_JSX_ATTRS.has(attrName) && node.initializer) {
+      if (
+        node.initializer &&
+        (VISIBLE_JSX_ATTRS.has(attrName) ||
+          COPY_JSX_ATTRS.has(attrName) ||
+          COPY_NAME_RE.test(attrName))
+      ) {
         scanValue(
           ts.isJsxExpression(node.initializer)
             ? node.initializer.expression
@@ -1482,6 +1704,7 @@ export function scanRepository(rootDir) {
   const literalCounts = {};
   const literalOccurrences = [];
   const seenNamespaces = new Map();
+  const pluginLocaleKeys = new Map();
   for (const extraNs of KNOWN_EXTRA_CORE_NAMESPACES) {
     seenNamespaces.set(extraNs, "built-in extra Core namespace");
   }
@@ -1549,6 +1772,22 @@ export function scanRepository(rootDir) {
     visitCatalogs(sf);
 
     const hits = scanUserVisibleLiteralsInFile(rel, sf);
+    if (rel.startsWith("plugins/") && localeRegistry.completeLocales.length) {
+      const plugin = rel.split("/")[1];
+      if (!pluginLocaleKeys.has(plugin))
+        pluginLocaleKeys.set(
+          plugin,
+          readPluginLocaleKeys(rootDir, plugin, localeRegistry),
+        );
+      hits.push(
+        ...scanPluginRegistrations(
+          rel,
+          fullPath,
+          sf,
+          pluginLocaleKeys.get(plugin),
+        ),
+      );
+    }
     if (hits.length > 0) {
       literalCounts[rel] = hits.length;
       literalOccurrences.push(...hits);

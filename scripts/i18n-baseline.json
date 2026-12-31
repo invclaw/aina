@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "total": 3034,
+  "total": 3828,
   "files": {
     "apps/app/src/components/access/PairingScreen.tsx": [
       "[jsx-text] , or open Settings → Devices on a device that is already signed in, then enter the code.",
@@ -16,11 +16,21 @@
       "[jsx-text] This phone isn't signed in to this aina anymore. Open the app's Settings → Servers and choose Sign in again.",
       "[jsx-text] and it signs in for you, or enter a code below."
     ],
+    "apps/app/src/components/access/redeem-pairing.ts": [
+      "[return:pairingCodeMessage] That code is wrong, expired or already used. Make a new code and try again.",
+      "[return:pairingCodeMessage] This sign-in was made over HTTPS. Open the HTTPS address, or sign in again here.",
+      "[return:pairingCodeMessage] Too many wrong codes. Wait a few minutes, then try again.",
+      "[return:pairingErrorMessage] Could not reach this aina. Try again.",
+      "[return:pairingErrorMessage] Sign-in failed. Try again."
+    ],
     "apps/app/src/components/app-update/AppUpdateHost.tsx": [
+      "[prop:fallbackMessage] Try again.",
+      "[prop:label] Details",
       "[toast] Couldn't dismiss the update result"
     ],
     "apps/app/src/components/app-update/AppUpdateHostViews.tsx": [
       "[jsx-attr:label] Copy update log",
+      "[jsx-attr:successMessage] Update log copied",
       "[jsx-text] Close",
       "[jsx-text] Dismiss",
       "[jsx-text] Dismiss",
@@ -54,7 +64,22 @@
       "[jsx-text] lines.",
       "[jsx-text] of"
     ],
+    "apps/app/src/components/commands/PaletteInputBand.tsx": [
+      "[prop:placeholder] Search commands…"
+    ],
+    "apps/app/src/components/commands/PaletteModeChip.tsx": [
+      "[jsx-attr:ariaLabel] {} search",
+      "[prop:tooltip] {} (Esc)"
+    ],
+    "apps/app/src/components/commands/ThreadSearchPalettePlaceholder.tsx": [
+      "[prop:placeholder] Search title, project, or message…"
+    ],
+    "apps/app/src/components/dialogs/LazyRemotePathBrowser.tsx": [
+      "[jsx-attr:message] Loading folders…"
+    ],
     "apps/app/src/components/dialogs/ProjectMachineSetupDialog.tsx": [
+      "[call:setValidationMessage] Choose a folder.",
+      "[call:setValidationMessage] That folder no longer exists on {}.",
       "[jsx-attr:aria-label] Change clone destination",
       "[jsx-attr:aria-label] Clone destination",
       "[jsx-attr:aria-label] Setup method",
@@ -74,7 +99,14 @@
       "[jsx-text] on",
       "[jsx-text] {} doesn't have this project yet. Pick how to get it there — this happens once.",
       "[jsx-text] {} doesn't have this project yet. Point at the project folder on {} — this happens once.",
-      "[jsx-text] … This can take a while."
+      "[jsx-text] … This can take a while.",
+      "[prop:fallbackMessage] Couldn't set up {} on {}."
+    ],
+    "apps/app/src/components/dialogs/ProjectPathDialog.tsx": [
+      "[prop:placeholder] C:\\path\\to\\project"
+    ],
+    "apps/app/src/components/dialogs/ProjectRenameDialog.tsx": [
+      "[jsx-attr:entityLabel] project"
     ],
     "apps/app/src/components/dialogs/ProjectSourceDeleteDialog.tsx": [
       "[jsx-attr:confirmLabel] Remove source",
@@ -82,7 +114,8 @@
       "[jsx-attr:title] Remove source?"
     ],
     "apps/app/src/components/dialogs/ProviderCliInstallLogDialog.tsx": [
-      "[jsx-attr:label] Copy setup log"
+      "[jsx-attr:label] Copy setup log",
+      "[jsx-attr:successMessage] {} setup log copied"
     ],
     "apps/app/src/components/dialogs/RenameDialogContent.tsx": [
       "[hardcoded locale branch] locale === en",
@@ -101,6 +134,13 @@
       "[jsx-attr:aria-label] Zoom out",
       "[jsx-text] Reset"
     ],
+    "apps/app/src/components/machines/machine-status.ts": [
+      "[return:machinePhaseLabel] Cleanup failed",
+      "[return:machinePhaseLabel] Paused",
+      "[return:machinePhaseLabel] Pausing",
+      "[return:machinePhaseLabel] Removing",
+      "[return:machinePhaseLabel] Resuming"
+    ],
     "apps/app/src/components/machines/MachineLifecycleNotice.tsx": [
       "[jsx-attr:aria-label] Machine maintenance"
     ],
@@ -112,7 +152,8 @@
       "[jsx-text] Try again",
       "[jsx-text] Waiting for the machine to reconnect…",
       "[jsx-text] reconnected",
-      "[jsx-text] the machine"
+      "[jsx-text] the machine",
+      "[prop:fallbackMessage] Couldn't prepare a reconnect command."
     ],
     "apps/app/src/components/machines/MachineRemoveDialog.tsx": [
       "[jsx-text] 's access to this server.",
@@ -123,7 +164,10 @@
       "[jsx-text] This revokes",
       "[jsx-text] and",
       "[jsx-text] is not connected. Removing it now skips environment cleanup on the machine: files and worktrees left on its disk are not deleted, and its environments become read-only history. The machine provider's removal still runs. Use this only if the machine is gone or will not come back.",
-      "[jsx-text] more"
+      "[jsx-text] more",
+      "[prop:fallbackMessage] Couldn't remove {}.",
+      "[return:serverMachineRemoveDisabledReason] The server machine can't be removed.",
+      "[return:serverMachineRemoveDisabledReason] The server machine can't be removed. Move the server to another machine first."
     ],
     "apps/app/src/components/machines/MachineServerAccessNotice.tsx": [
       "[jsx-text] Set up machine access"
@@ -145,7 +189,9 @@
       "[jsx-text] Starting…",
       "[jsx-text] Stop all and move",
       "[jsx-text] Your threads, settings and plugin data move to",
-      "[jsx-text] after the move."
+      "[jsx-text] after the move.",
+      "[prop:fallbackMessage] Couldn't check {}.",
+      "[prop:fallbackMessage] Couldn't start the move."
     ],
     "apps/app/src/components/machines/OldServerCopySection.tsx": [
       "[jsx-attr:title] Old server copy",
@@ -157,10 +203,22 @@
       "[jsx-text] This permanently deletes the database, settings and plugin data",
       "[jsx-text] is not affected.",
       "[jsx-text] kept when the server moved to",
+      "[prop:fallbackMessage] Couldn't delete the old server copy on {}.",
+      "[return:oldServerCopyDescription] {} {} has to be online to delete it.",
       "[toast] Deleted the old server copy on {}",
       "[toast] No old server copy was left on {}"
     ],
+    "apps/app/src/components/machines/server-move.ts": [
+      "[return:serverMoveStepLabel] Checking the new address",
+      "[return:serverMoveStepLabel] Exporting server data",
+      "[return:serverMoveStepLabel] Sending data to {}",
+      "[return:serverMoveStepLabel] Starting the new server",
+      "[return:serverMoveStepLabel] Stopping running work",
+      "[return:serverMoveStepLabel] Switching machines over",
+      "[return:serverMoveStepLabel] Updating aina on {}"
+    ],
     "apps/app/src/components/machines/ServerMoveOverlayController.tsx": [
+      "[prop:fallbackMessage] Couldn't cancel the move.",
       "[toast] Server moved to {}"
     ],
     "apps/app/src/components/machines/ServerMoveOverlayView.tsx": [
@@ -174,7 +232,27 @@
       "[jsx-text] Close",
       "[jsx-text] Keep waiting",
       "[jsx-text] Open the new address",
-      "[jsx-text] Skipped"
+      "[jsx-text] Skipped",
+      "[return:overlayDescription] Every machine and app is switching over to {}. The move can't be cancelled now.",
+      "[return:overlayDescription] Opening the server at {}…",
+      "[return:overlayDescription] The move stopped before it finished.",
+      "[return:overlayDescription] The server keeps running here. If {} took over anyway, stop the server there.",
+      "[return:overlayDescription] The server keeps running where it was.",
+      "[return:overlayDescription] The server on {} is starting. This page opens {} as soon as it answers.",
+      "[return:overlayDescription] The server on {} is starting. This page reconnects as soon as it answers.",
+      "[return:overlayDescription] The server restarted before the move to {} finished, so nothing switched over.",
+      "[return:overlayDescription] aina is copying the server to {}.",
+      "[return:overlayDescription] {} didn't confirm that it took over, so this server stays up but read-only. aina keeps checking and finishes the move as soon as {} answers.",
+      "[return:overlayDescription] {} is switching over to the new server. This page opens it as soon as it's ready.",
+      "[return:overlayTitle] Couldn't confirm the switch to {}",
+      "[return:overlayTitle] Couldn't move the server to {}",
+      "[return:overlayTitle] Moving server to {}",
+      "[return:overlayTitle] Reconnecting to {}…",
+      "[return:overlayTitle] Server move abandoned",
+      "[return:overlayTitle] Server move cancelled",
+      "[return:overlayTitle] Server move stopped",
+      "[return:overlayTitle] Server moved to {}",
+      "[return:overlayTitle] Starting the server on {}…"
     ],
     "apps/app/src/components/notifications/NotificationCenterPanel.tsx": [
       "[jsx-attr:aria-label] Copy notification",
@@ -185,6 +263,30 @@
       "[jsx-attr:mobileTitle] Notifications",
       "[jsx-text] No notifications yet.",
       "[jsx-text] Notifications"
+    ],
+    "apps/app/src/components/onboarding/onboarding-model.ts": [
+      "[prop:primaryLabel] Continue",
+      "[prop:primaryLabel] Continue",
+      "[prop:primaryLabel] Continue",
+      "[prop:primaryLabel] Start using aina",
+      "[return:agentCheckFailedMessage] Couldn't load agent",
+      "[return:agentCheckFailedMessage] Didn't respond in time.",
+      "[return:agentListFailedMessage] Can't reach {}. Make sure aina is running there, then retry.",
+      "[return:agentListFailedMessage] Couldn't load agents",
+      "[return:agentListFailedMessage] this computer"
+    ],
+    "apps/app/src/components/onboarding/operation-failure-reason.ts": [
+      "[return:operationFailureReason] other",
+      "[return:operationFailureReason] other",
+      "[return:operationFailureReason] permission"
+    ],
+    "apps/app/src/components/onboarding/useAgentSignIns.ts": [
+      "[var:title] Sign in to {}"
+    ],
+    "apps/app/src/components/pickers/machine-provider-inputs.tsx": [
+      "[prop:blockedReason] {} input control crashed.",
+      "[var:blockedReason] Configure {}.",
+      "[var:blockedReason] {} needs its plugin's control."
     ],
     "apps/app/src/components/pickers/MachinePicker.tsx": [
       "[jsx-attr:aria-label] Machine",
@@ -198,6 +300,14 @@
       "[jsx-text] last seen",
       "[jsx-text] this machine"
     ],
+    "apps/app/src/components/pickers/model-load-error-message.tsx": [
+      "[jsx-attr:expandLabel] Show details",
+      "[jsx-attr:expandLabel] Show details",
+      "[return:formatModelLoadErrorReason] CLI not found",
+      "[return:formatModelLoadErrorReason] Not signed in",
+      "[return:formatModelLoadErrorReason] Provider plugin failed to load",
+      "[return:formatModelLoadErrorReason] Timed out"
+    ],
     "apps/app/src/components/pickers/ModelReasoningMenuSplit.tsx": [
       "[jsx-attr:label] Loading model picker"
     ],
@@ -205,6 +315,7 @@
       "[jsx-attr:aria-label] Environment",
       "[jsx-attr:aria-label] Reuse an existing environment",
       "[jsx-attr:aria-label] Search environments",
+      "[jsx-attr:heading] Reuse an existing environment",
       "[jsx-attr:label] Search environments",
       "[jsx-attr:mobileTitle] Environment",
       "[jsx-attr:placeholder] Search environments",
@@ -213,7 +324,8 @@
       "[jsx-text] more"
     ],
     "apps/app/src/components/pickers/SessionOptionsMenu.tsx": [
-      "[jsx-text] from the next turn"
+      "[jsx-text] from the next turn",
+      "[return:sessionOptionsTriggerLabel] Options"
     ],
     "apps/app/src/components/plugin/AppFileExternalNavigationDispatcher.tsx": [
       "[toast-description] The file target is not available on its declared host.",
@@ -250,7 +362,11 @@
       "[jsx-text] Open in",
       "[jsx-text] Open preview",
       "[jsx-text] Open with",
-      "[jsx-text] aina preview"
+      "[jsx-text] aina preview",
+      "[prop:errorMessage] Failed to copy file name",
+      "[prop:errorMessage] Failed to copy file path",
+      "[prop:successMessage] File name copied",
+      "[prop:successMessage] File path copied"
     ],
     "apps/app/src/components/plugin/management/AddPluginDialog.tsx": [
       "[jsx-attr:placeholder] https://github.com/owner/bb-plugin-name",
@@ -274,6 +390,11 @@
       "[jsx-attr:aria-label] {}'s avatar"
     ],
     "apps/app/src/components/plugin/management/PluginAuthorPage.tsx": [
+      "[jsx-attr:message] Author not found.",
+      "[jsx-attr:message] Loading author",
+      "[jsx-attr:message] Loading plugins",
+      "[jsx-attr:message] No plugins match these filters.",
+      "[jsx-attr:message] The author catalog is not available.",
       "[jsx-text] Browse plugins",
       "[jsx-text] Opens in a new tab",
       "[jsx-text] The latest search failed. The page shows saved catalog results.",
@@ -291,6 +412,7 @@
       "[jsx-attr:label] Marketplace",
       "[jsx-attr:label] More from this author",
       "[jsx-attr:label] Source",
+      "[jsx-attr:openLabel] Open {} details",
       "[jsx-attr:title] {} screenshots",
       "[jsx-text] Opens in a new tab",
       "[jsx-text] Overview"
@@ -306,6 +428,7 @@
       "[jsx-attr:aria-label] Update needs attention",
       "[jsx-attr:aria-label] Update outside the version range",
       "[jsx-attr:aria-label] Update {} to {}",
+      "[jsx-attr:summary] Other requirements",
       "[jsx-text] . It restored",
       "[jsx-text] Available",
       "[jsx-text] Retry",
@@ -320,6 +443,10 @@
     ],
     "apps/app/src/components/plugin/management/UpdatePluginDialog.tsx": [
       "[jsx-attr:aria-label] Retry update to {}",
+      "[jsx-attr:summary] Details",
+      "[jsx-attr:summary] Details — source, versions",
+      "[jsx-attr:summary] Details — source, versions, range",
+      "[jsx-attr:summary] Technical details",
       "[jsx-text] . It restored",
       "[jsx-text] A compatible update to {} is still available. Retry when you’re ready.",
       "[jsx-text] Close",
@@ -365,17 +492,30 @@
     "apps/app/src/components/plugin/PluginComposerPopup.tsx": [
       "[jsx-text] Close popup"
     ],
+    "apps/app/src/components/plugin/PluginDetailLoading.tsx": [
+      "[jsx-attr:message] Loading plugin"
+    ],
     "apps/app/src/components/plugin/PluginInstallJobsHost.tsx": [
+      "[prop:label] Cancel",
+      "[return:progressTitle] Cancelling installation…",
+      "[return:progressTitle] Installing plugin…",
+      "[return:progressTitle] Plugin installation queued",
       "[toast] Plugin install cancelled",
       "[toast] Plugin installation failed",
       "[toast] Plugin installed",
       "[toast] {} installed"
+    ],
+    "apps/app/src/components/plugin/PluginNotificationDescription.tsx": [
+      "[prop:label] Details",
+      "[return:PluginOpenActionLabel] Open plugin",
+      "[return:PluginOpenActionLabel] View details"
     ],
     "apps/app/src/components/plugin/PluginPanelActions.tsx": [
       "[jsx-text] This file opener is not available. The plugin may still be loading, or it has been disabled or removed — reopen the file to use the built-in preview.",
       "[jsx-text] This plugin tab is not available. The plugin may still be loading, or it has been disabled or removed."
     ],
     "apps/app/src/components/plugin/PluginPanelRightPanelHost.tsx": [
+      "[jsx-attr:drawerLabel] Right panel",
       "[label] Hide right panel",
       "[label] Show right panel"
     ],
@@ -438,8 +578,15 @@
       "[jsx-text] Reply to the agent…",
       "[jsx-text] opus"
     ],
+    "apps/app/src/components/promptbox/banner/CollapsibleActiveStackCard.tsx": [
+      "[jsx-attr:collapseLabel] Collapse {}"
+    ],
+    "apps/app/src/components/promptbox/banner/CollapsibleStackCard.tsx": [
+      "[jsx-attr:controlsAriaLabel] {} controls"
+    ],
     "apps/app/src/components/promptbox/banner/LazyQueuedMessagesList.tsx": [
       "[jsx-attr:aria-label] Loading queued messages",
+      "[jsx-attr:ariaLabel] Queued messages",
       "[jsx-text] Queue"
     ],
     "apps/app/src/components/promptbox/banner/MobileAppUpdateBanner.tsx": [
@@ -452,7 +599,14 @@
       "[jsx-text] Install",
       "[jsx-text] Installing…",
       "[jsx-text] Update",
-      "[jsx-text] Updating…"
+      "[jsx-text] Updating…",
+      "[return:providerCliBlockedReason] Install",
+      "[return:providerCliBlockedReason] Update",
+      "[return:providerCliBlockedReason] {} {} before starting a thread.",
+      "[return:versionRequirementCopy] A newer version is required.",
+      "[return:versionRequirementCopy] Installed {}; a newer version is required.",
+      "[return:versionRequirementCopy] Installed {}; version {} or newer is required.",
+      "[return:versionRequirementCopy] Version {} or newer is required."
     ],
     "apps/app/src/components/promptbox/banner/QueuedMessageSendTimeDialog.tsx": [
       "[jsx-text] Cancel",
@@ -461,6 +615,7 @@
       "[jsx-text] Remove send time",
       "[jsx-text] Save",
       "[jsx-text] Saving…",
+      "[prop:fallbackMessage] Failed to change when the queued message sends",
       "[toast] Send time removed",
       "[toast] Sending {}"
     ],
@@ -474,6 +629,7 @@
       "[jsx-attr:aria-label] Reorder queued message {}",
       "[jsx-attr:aria-label] Toggle queued messages",
       "[jsx-attr:aria-label] {} attachments",
+      "[jsx-attr:ariaLabel] Queued messages",
       "[jsx-attr:cancelLabel] Stop editing queued message",
       "[jsx-attr:label] Collapse queued messages",
       "[jsx-attr:label] Editing queued message {}",
@@ -491,24 +647,38 @@
       "[label] Send queued message {} now",
       "[label] Sending…",
       "[label] Steer queued message {} when ready",
-      "[label] Steer when ready"
+      "[label] Steer when ready",
+      "[return:queuedMessageSenderLabel] Agent"
     ],
     "apps/app/src/components/promptbox/banner/ThreadBackgroundCommandsCard.tsx": [
+      "[jsx-attr:aria-label] Output of {}",
       "[jsx-attr:aria-label] Stop {}: {}",
       "[jsx-attr:aria-label] What {} is doing",
+      "[jsx-attr:collapseLabel] Collapse {}",
       "[jsx-attr:title] Model: {}",
       "[jsx-attr:title] Model: {}",
       "[jsx-text] Nothing printed yet",
       "[jsx-text] Said",
       "[jsx-text] Stop",
-      "[jsx-text] Waiting for"
+      "[jsx-text] Waiting for",
+      "[prop:groupLabel] Background agents",
+      "[prop:groupLabel] Background commands",
+      "[prop:groupLabel] Background scripts",
+      "[return:backgroundActivityAriaLabel] {}: {} · Model {}",
+      "[return:backgroundActivityGroupLabel] Background activity",
+      "[return:compactBackgroundActivityLabel] Running {} background activities",
+      "[return:compactBackgroundActivityLabel] Running {} {}{}"
     ],
     "apps/app/src/components/promptbox/banner/ThreadMachineStatus.tsx": [
+      "[jsx-attr:ariaLabel] Machine status",
+      "[jsx-attr:collapseLabel] Collapse machine status",
       "[jsx-text] Resume",
-      "[jsx-text] Retry"
+      "[jsx-text] Retry",
+      "[prop:fallbackMessage] Could not resume the machine."
     ],
     "apps/app/src/components/promptbox/banner/ThreadModelFallbackCard.tsx": [
       "[jsx-attr:aria-label] Dismiss model fallback",
+      "[jsx-attr:ariaLabel] Model fallback",
       "[jsx-text] Model fallback",
       "[jsx-text] Switched from",
       "[jsx-text] to"
@@ -522,6 +692,10 @@
       "[jsx-attr:aria-label] Working",
       "[jsx-attr:aria-label] {} active {}",
       "[jsx-attr:aria-label] {} active {}, needs input: {}: {}",
+      "[jsx-attr:ariaLabel] Child threads",
+      "[jsx-attr:ariaLabel] Thread context before sending",
+      "[jsx-attr:ariaLabel] Thread history",
+      "[jsx-attr:collapseLabel] Collapse {}",
       "[jsx-attr:label] Collapse {} {}",
       "[jsx-attr:label] Restore environment",
       "[jsx-attr:label] Unarchive",
@@ -532,16 +706,23 @@
     "apps/app/src/components/promptbox/banner/ThreadPromptModeCard.tsx": [
       "[jsx-attr:label] Plan",
       "[jsx-attr:title] Plan",
-      "[jsx-text] No prompt text."
+      "[jsx-text] No prompt text.",
+      "[prop:failureMessage] Failed to exit Plan mode."
     ],
     "apps/app/src/components/promptbox/banner/ThreadTodoCard.tsx": [
-      "[jsx-attr:aria-label] To-do list: {}"
+      "[jsx-attr:aria-label] To-do list: {}",
+      "[jsx-attr:ariaLabel] To-do list",
+      "[jsx-attr:collapseLabel] Collapse to-do list"
     ],
     "apps/app/src/components/promptbox/banner/ThreadWorkflowCard.tsx": [
-      "[jsx-attr:aria-label] Workflow: {}"
+      "[jsx-attr:aria-label] Workflow: {}",
+      "[jsx-attr:ariaLabel] Workflow",
+      "[jsx-attr:collapseLabel] Collapse workflow {}",
+      "[return:agentProgressLabel] {}/{} agents"
     ],
     "apps/app/src/components/promptbox/banner/ThreadWorkflowStack.tsx": [
       "[jsx-attr:aria-label] {} workflows running. Show all",
+      "[jsx-attr:ariaLabel] Workflows",
       "[jsx-attr:label] Collapse {} workflows"
     ],
     "apps/app/src/components/promptbox/CompactBeforeSendChip.tsx": [
@@ -556,7 +737,14 @@
       "[jsx-text] The prompt cache expired. The next send compacts {} tokens first. Click to keep full history",
       "[jsx-text] This thread sat idle past its prompt cache, so your next message re-processes all {} tokens, which is slower and costs more."
     ],
+    "apps/app/src/components/promptbox/composer-host-state.ts": [
+      "[return:blockedReason] Finish voice input first.",
+      "[return:blockedReason] This composer can't submit right now.",
+      "[return:blockedReason] Type a message first.",
+      "[return:blockedReason] Uploading attachments..."
+    ],
     "apps/app/src/components/promptbox/ComposerBox.tsx": [
+      "[prop:label] Reload",
       "[toast-description] The {} plugin's composer stopped working.",
       "[toast-description] The {} plugin's composer stopped working; showing {} until you reload it.",
       "[toast] Composer",
@@ -574,9 +762,12 @@
       "[jsx-text] Download",
       "[jsx-text] Retry",
       "[jsx-text] Retrying…",
-      "[jsx-text] Voice input failed"
+      "[jsx-text] Voice input failed",
+      "[var:errorMessage] Transcription did not finish"
     ],
     "apps/app/src/components/promptbox/MicrophonePreferences.tsx": [
+      "[call:setError] Allow mic access in your settings.",
+      "[call:setError] Can't open this mic. Choose another.",
       "[jsx-attr:aria-label] Live microphone preview",
       "[jsx-attr:aria-label] Microphone",
       "[jsx-text] Connecting to microphone…",
@@ -603,14 +794,22 @@
       "[jsx-attr:title] {} needs configuration",
       "[jsx-text] Configure",
       "[jsx-text] Set up machine access",
-      "[jsx-text] Sign in"
+      "[jsx-text] Sign in",
+      "[prop:fallbackMessage] Attachment upload failed",
+      "[prop:fallbackMessage] Attachments could not be moved to the selected project",
+      "[prop:fallbackMessage] Thread creation context preparation failed",
+      "[var:environmentSetupRequiredReason] {} needs setting up.",
+      "[var:setupMessage] Select an environment.",
+      "[var:submitDisabledReason] Enter a prompt or attach a file."
     ],
     "apps/app/src/components/promptbox/ThreadEnvironmentSummary.tsx": [
       "[jsx-attr:aria-label] New thread in this environment",
       "[jsx-attr:aria-label] Thread details: {}",
       "[jsx-attr:label] Environment",
       "[jsx-attr:label] Project",
-      "[jsx-text] New thread in this environment"
+      "[jsx-text] New thread in this environment",
+      "[prop:errorMessage] Failed to copy value",
+      "[prop:successMessage] Value copied"
     ],
     "apps/app/src/components/promptbox/VoiceInputTextarea.tsx": [
       "[jsx-attr:aria-label] Cancel recording",
@@ -632,6 +831,13 @@
       "[jsx-text] Recording",
       "[jsx-text] Send",
       "[jsx-text] Transcribing"
+    ],
+    "apps/app/src/components/provider-cli/provider-cli-install-store.ts": [
+      "[prop:label] View log",
+      "[return:exitDescription] Command exited after signal {}",
+      "[return:exitDescription] Command exited with code {}",
+      "[return:exitDescription] unknown",
+      "[var:failureMessage] Command finished without reporting success."
     ],
     "apps/app/src/components/secondary-panel/BrowserAddressInput.tsx": [
       "[jsx-attr:placeholder] Enter a URL"
@@ -668,14 +874,29 @@
       "[jsx-text] Stop",
       "[jsx-text] Take over",
       "[jsx-text] The in-app web browser runs in the bb desktop app. Open this thread there to browse the web.",
-      "[jsx-text] is controlling this tab"
+      "[jsx-text] is controlling this tab",
+      "[return:browserPageLoadErrorTitle] Page blocked",
+      "[return:browserPageLoadErrorTitle] Page unavailable",
+      "[return:browserPageLoadErrorTitle] Server not reachable"
     ],
     "apps/app/src/components/secondary-panel/BrowserTabDeck.tsx": [
       "[jsx-text] Copy link",
       "[jsx-text] Open in browser",
-      "[jsx-text] Try again"
+      "[jsx-text] Try again",
+      "[prop:body] It was opened in aina on a different computer.",
+      "[prop:body] Switch to that window to keep browsing.",
+      "[prop:body] The tab opens again as soon as aina reconnects.",
+      "[prop:body] This tab is open in the bb desktop app.",
+      "[prop:body] aina couldn't reconnect. Try again in a moment.",
+      "[prop:successMessage] Link copied",
+      "[prop:title] Browser tabs need the desktop app",
+      "[prop:title] Can't reach this tab",
+      "[prop:title] Reconnecting to this tab",
+      "[prop:title] This tab is open in another aina window",
+      "[prop:title] This tab is open on another computer"
     ],
     "apps/app/src/components/secondary-panel/FilePreview.tsx": [
+      "[default:notFoundMessage] File not found.",
       "[jsx-attr:aria-label] Download",
       "[jsx-attr:aria-label] File actions",
       "[jsx-attr:aria-label] Open in external browser",
@@ -685,6 +906,9 @@
       "[jsx-attr:aria-label] {} CSV preview",
       "[jsx-attr:label] Open in editor",
       "[jsx-attr:label] Open in editor ({})",
+      "[jsx-attr:message] Empty file.",
+      "[jsx-attr:message] Failed to load HTML preview.",
+      "[jsx-attr:message] Failed to load file",
       "[jsx-attr:mobileTitle] File actions",
       "[jsx-text] Column {}",
       "[jsx-text] Copy file path",
@@ -703,13 +927,27 @@
       "[jsx-text] Refreshing file",
       "[jsx-text] Refreshing file",
       "[jsx-text] This file is too large to preview.",
-      "[jsx-text] This file type can't be previewed."
+      "[jsx-text] This file type can't be previewed.",
+      "[prop:errorMessage] Failed to copy file contents",
+      "[prop:errorMessage] Failed to copy file path",
+      "[prop:successMessage] Copied to clipboard",
+      "[prop:successMessage] File path copied",
+      "[return:getFileContentsCopyLabel] Copy CSV",
+      "[return:getFileContentsCopyLabel] Copy HTML source",
+      "[return:getFileContentsCopyLabel] Copy file contents",
+      "[return:getFileContentsCopyLabel] Copy markdown",
+      "[return:getToggleAriaLabel] CSV view mode",
+      "[return:getToggleAriaLabel] HTML view mode",
+      "[return:getToggleAriaLabel] Markdown view mode"
     ],
     "apps/app/src/components/secondary-panel/FilePreviewChrome.tsx": [
       "[jsx-attr:aria-label] Loading file preview",
-      "[label] Copy file path"
+      "[label] Copy file path",
+      "[prop:errorMessage] Failed to copy file path",
+      "[prop:successMessage] File path copied"
     ],
     "apps/app/src/components/secondary-panel/ImageTabLightboxContext.tsx": [
+      "[jsx-attr:imageAlt] Image preview",
       "[jsx-attr:title] Image preview"
     ],
     "apps/app/src/components/secondary-panel/info/info-list.tsx": [
@@ -728,7 +966,8 @@
     ],
     "apps/app/src/components/secondary-panel/MobilePanelTabPager.tsx": [
       "[jsx-attr:aria-label] Next tab",
-      "[jsx-attr:aria-label] Previous tab"
+      "[jsx-attr:aria-label] Previous tab",
+      "[prop:closeLabel] Close {}"
     ],
     "apps/app/src/components/secondary-panel/SidebarSplitContainer.tsx": [
       "[jsx-attr:aria-label] Resize right panel panes",
@@ -739,7 +978,11 @@
       "[jsx-attr:label] Machine",
       "[jsx-attr:label] Machine",
       "[jsx-attr:label] Machine",
-      "[jsx-attr:label] Machine"
+      "[jsx-attr:label] Machine",
+      "[prop:disabledReason] Offline"
+    ],
+    "apps/app/src/components/secondary-panel/ThreadSecondaryPanelTabContent.tsx": [
+      "[jsx-attr:notFoundMessage] Not found on {}. Pick another machine above."
     ],
     "apps/app/src/components/secondary-panel/WorktreePicker.tsx": [
       "[jsx-attr:label] Worktree",
@@ -749,11 +992,19 @@
       "[hardcoded locale branch] locale === en"
     ],
     "apps/app/src/components/settings/app-update-check-store.ts": [
+      "[return:checkErrorDescription] The update check did not complete.",
       "[toast] Update check failed"
     ],
     "apps/app/src/components/settings/browser-import-wizard.ts": [
       "[label] profile",
-      "[label] profiles"
+      "[label] profiles",
+      "[prop:actionLabel] Grant access…",
+      "[prop:actionLabel] Import…",
+      "[prop:actionLabel] Import…",
+      "[prop:actionLabel] Import…",
+      "[prop:actionLabel] Import…",
+      "[prop:actionLabel] Recheck",
+      "[prop:actionLabel] Recheck"
     ],
     "apps/app/src/components/settings/BrowserImportDialog.tsx": [
       "[hardcoded locale branch] locale === en"
@@ -808,6 +1059,7 @@
       "[jsx-text] Hidden"
     ],
     "apps/app/src/components/settings/settings-page-title.ts": [
+      "[default:rootLabel] Settings",
       "[label] Settings"
     ],
     "apps/app/src/components/settings/sortable-settings-rows.tsx": [
@@ -816,14 +1068,53 @@
     "apps/app/src/components/settings/UpdatesSettingsSection.tsx": [
       "[hardcoded locale branch] locale === en",
       "[hardcoded locale branch] locale === en",
+      "[jsx-attr:actionLabel] Check for desktop releases",
+      "[jsx-attr:actionLabel] Check {}'s CLIs again",
+      "[jsx-attr:actionLabel] Copy the upgrade command",
+      "[jsx-attr:actionLabel] Download the latest Android app",
+      "[jsx-attr:actionLabel] Download the update and restart aina",
+      "[jsx-attr:actionLabel] Open the bb app download",
+      "[jsx-attr:actionLabel] Relaunch aina to finish updating",
+      "[jsx-attr:actionLabel] Retry failed updates on {}",
+      "[jsx-attr:actionLabel] Retry on {} now",
+      "[jsx-attr:actionLabel] Retry the desktop release check",
+      "[jsx-attr:actionLabel] Retry the download",
+      "[jsx-attr:actionLabel] Retry the release check",
+      "[jsx-attr:actionLabel] Retry {} on {}",
+      "[jsx-attr:actionLabel] Retry {} update to {}",
+      "[jsx-attr:actionLabel] Update {} to {}",
+      "[jsx-attr:actionTooltip] Copy command",
+      "[jsx-attr:actionTooltip] Download",
+      "[jsx-attr:actionTooltip] Retry",
+      "[jsx-attr:actionTooltip] Retry",
+      "[jsx-attr:actionTooltip] Retry",
+      "[jsx-attr:actionTooltip] Retry",
+      "[jsx-attr:actionTooltip] Retry",
+      "[jsx-attr:actionTooltip] Retry",
+      "[jsx-attr:actionTooltip] Retry",
       "[jsx-attr:aria-label] Bulk plugin update actions",
       "[jsx-attr:aria-label] Bulk update actions",
       "[jsx-attr:aria-label] Changelog for aina {}",
+      "[jsx-attr:buttonLabel] Check",
+      "[jsx-attr:buttonLabel] Get the latest app",
+      "[jsx-attr:buttonLabel] Relaunch",
+      "[jsx-attr:buttonLabel] Retry",
+      "[jsx-attr:buttonLabel] Retry",
+      "[jsx-attr:buttonLabel] Update",
+      "[jsx-attr:buttonLabel] Update",
       "[jsx-attr:label] Open the bb app in TestFlight",
       "[jsx-attr:label] Update all {} CLI tool{}",
       "[jsx-attr:label] Update all {} machines now",
       "[jsx-attr:label] Update all {} plugin{}",
       "[jsx-attr:mobileTitle] Update aina",
+      "[jsx-attr:note] TestFlight installs new versions of the bb app.",
+      "[jsx-attr:openLabel] View the failed aina update",
+      "[jsx-attr:openLabel] View {} update log",
+      "[jsx-attr:openTooltip] View details",
+      "[jsx-attr:openTooltip] View log",
+      "[jsx-attr:primaryTooltip] Restart into the update without waiting for threads",
+      "[jsx-attr:triggerLabel] More update options",
+      "[jsx-attr:visibleLabel] Open TestFlight",
       "[jsx-text] Blocked",
       "[jsx-text] Changelog",
       "[jsx-text] Couldn't check for updates",
@@ -841,6 +1132,11 @@
       "[jsx-text] manual",
       "[jsx-text] {} failed",
       "[jsx-text] {} failed",
+      "[prop:errorMessage] Couldn't copy upgrade command",
+      "[prop:label] Skip this version",
+      "[prop:label] Update now",
+      "[prop:successMessage] Upgrade command copied",
+      "[return:blockedPluginReason] {} isn’t compatible with this aina",
       "[toast] Relaunch failed",
       "[toast] Retrying the update on {}",
       "[toast] Retrying the update on {} machines",
@@ -854,9 +1150,11 @@
       "[jsx-attr:aria-label] Loading footer customization"
     ],
     "apps/app/src/components/sidebar/PluginThreadList.tsx": [
+      "[prop:label] Reload",
       "[toast-description] The {} plugin's thread list stopped working.",
       "[toast-description] The {} plugin's thread list stopped working; showing {} until you reload it.",
-      "[toast] {} crashed"
+      "[toast] {} crashed",
+      "[var:title] Thread list"
     ],
     "apps/app/src/components/sidebar/SidebarNavigationHeader.tsx": [
       "[toast-description] {} ({}) stopped working, so aina drew the {} header instead.",
@@ -889,7 +1187,13 @@
       "[jsx-text] Update the bb app",
       "[jsx-text] Updating",
       "[jsx-text] aina update",
-      "[jsx-text] from"
+      "[jsx-text] from",
+      "[return:sidebarUpdateAllLabel] Try again",
+      "[return:sidebarUpdateAllLabel] Update {} {}",
+      "[return:sidebarUpdateAllLabel] Updating…",
+      "[return:sidebarUpdateButtonLabel] 1 update available",
+      "[return:sidebarUpdateButtonLabel] Updating",
+      "[return:sidebarUpdateButtonLabel] {} updates available"
     ],
     "apps/app/src/components/sidebar/SidebarVisibilityControls.tsx": [
       "[jsx-attr:aria-label] Loading sidebar customization"
@@ -897,6 +1201,21 @@
     "apps/app/src/components/sidebar/ThreadListPlaceholder.tsx": [
       "[jsx-attr:aria-label] Loading sidebar navigation",
       "[jsx-text] No thread list plugin is enabled."
+    ],
+    "apps/app/src/components/thread/composer/useComposerAttachmentUploads.ts": [
+      "[prop:fallbackMessage] Request failed",
+      "[return:attachFailureMessage] Failed to attach {}: {}",
+      "[return:attachFailureMessage] Failed to attach: {}"
+    ],
+    "apps/app/src/components/thread/composer/useQueuedMessageActions.ts": [
+      "[prop:fallbackMessage] Failed to delete queued message",
+      "[prop:fallbackMessage] Failed to group queued messages",
+      "[prop:fallbackMessage] Failed to reorder queued message",
+      "[prop:fallbackMessage] Failed to send queued message",
+      "[prop:fallbackMessage] Failed to update queued message"
+    ],
+    "apps/app/src/components/thread/composer/useQueuedMessageEditHold.ts": [
+      "[prop:fallbackMessage] Failed to edit queued message"
     ],
     "apps/app/src/components/thread/pending-interactions/PendingInteractionShell.tsx": [
       "[jsx-attr:aria-label] Hide details",
@@ -911,7 +1230,15 @@
       "[jsx-text] Show 1 more line",
       "[jsx-text] Show less",
       "[jsx-text] Show {} more lines",
-      "[jsx-text] Tool:"
+      "[jsx-text] Tool:",
+      "[prop:fallbackMessage] Failed to resolve pending interaction",
+      "[prop:fallbackMessage] Failed to resolve plan review",
+      "[prop:title] Do you want to grant this permission?",
+      "[prop:title] Do you want to make these changes?",
+      "[prop:title] Do you want to run this command?"
+    ],
+    "apps/app/src/components/thread/terminal/pending-terminals.ts": [
+      "[prop:fallbackMessage] Failed to start terminal."
     ],
     "apps/app/src/components/thread/terminal/TerminalFindBar.tsx": [
       "[jsx-attr:aria-label] Close terminal find",
@@ -920,7 +1247,10 @@
       "[jsx-attr:aria-label] Match case",
       "[jsx-attr:aria-label] Next match",
       "[jsx-attr:aria-label] Previous match",
-      "[jsx-text] Aa"
+      "[jsx-text] Aa",
+      "[return:resultLabel] No results",
+      "[return:resultLabel] {} of {}",
+      "[return:resultLabel] {}+ results"
     ],
     "apps/app/src/components/thread/terminal/TerminalLinkOpenDialog.tsx": [
       "[jsx-attr:aria-label] Link target",
@@ -965,9 +1295,23 @@
       "[jsx-text] Copy Link",
       "[jsx-text] Open Link",
       "[jsx-text] Paste",
+      "[prop:errorMessage] Failed to copy",
+      "[prop:errorMessage] Failed to copy selection",
+      "[prop:successMessage] Selection copied",
       "[toast] Unable to read clipboard. Use your keyboard’s Paste action."
     ],
+    "apps/app/src/components/thread/terminal/useThreadTerminalController.ts": [
+      "[var:terminalBodyMessage] No terminals"
+    ],
     "apps/app/src/components/thread/ThreadActionsProvider.tsx": [
+      "[prop:fallbackMessage] Failed to archive environment threads",
+      "[prop:fallbackMessage] Failed to archive some threads",
+      "[prop:fallbackMessage] Failed to check thread state",
+      "[prop:fallbackMessage] Failed to mark thread read",
+      "[prop:fallbackMessage] Failed to mark thread unread",
+      "[prop:fallbackMessage] Failed to rename thread.",
+      "[prop:fallbackMessage] Failed to restore archived threads",
+      "[prop:label] Undo",
       "[toast-description] Archived {}",
       "[toast] Thread archived",
       "[toast] Threads archived"
@@ -976,24 +1320,34 @@
       "[jsx-attr:aria-label] Archived thread"
     ],
     "apps/app/src/components/thread/ThreadWorkspaceOpenButton.tsx": [
-      "[jsx-attr:mobileTitle] Open Folder"
+      "[jsx-attr:mobileTitle] Open Folder",
+      "[jsx-attr:primaryTooltip] Open in {}",
+      "[jsx-attr:triggerLabel] Choose another app to open folder",
+      "[jsx-attr:triggerTooltip] Choose another app",
+      "[prop:label] Open folder in {}",
+      "[prop:label] Open folder in {} ({})"
     ],
     "apps/app/src/components/thread/timeline/conversation-message-overflow.tsx": [
       "[jsx-text] Show less",
       "[jsx-text] Show more"
     ],
     "apps/app/src/components/thread/timeline/ConversationAttachments.tsx": [
+      "[jsx-attr:imageAlt] Attached image",
       "[jsx-attr:title] Attached media preview"
     ],
     "apps/app/src/components/thread/timeline/ConversationMessageContent.tsx": [
       "[jsx-text] Sent attachments"
     ],
     "apps/app/src/components/thread/timeline/ConversationMessageMentions.tsx": [
-      "[jsx-text] · message"
+      "[jsx-text] · message",
+      "[var:title] {} · message"
     ],
     "apps/app/src/components/thread/timeline/GeneratedConversationMessage.tsx": [
       "[jsx-text] Automation",
-      "[jsx-text] Automation"
+      "[jsx-text] Automation",
+      "[return:generatedConversationEmptyText] Ran an automation",
+      "[return:generatedConversationEmptyText] Sent an agent message",
+      "[return:generatedConversationEmptyText] Sent an aina system message"
     ],
     "apps/app/src/components/thread/timeline/MessageActionBar.tsx": [
       "[jsx-attr:aria-label] Message actions",
@@ -1057,6 +1411,7 @@
       "[jsx-text] No diff available."
     ],
     "apps/app/src/components/thread/timeline/TimelineImageGallery.tsx": [
+      "[jsx-attr:imageAlt] Image",
       "[jsx-attr:title] Timeline image preview"
     ],
     "apps/app/src/components/thread/timeline/TimelineRowBodyPlaceholder.tsx": [
@@ -1065,7 +1420,15 @@
     "apps/app/src/components/thread/timeline/TimelineRowDetails.tsx": [
       "[jsx-attr:aria-label] Open image preview: {}",
       "[jsx-text] Image preview unavailable.",
-      "[jsx-text] Retry"
+      "[jsx-text] Retry",
+      "[return:outputPreviewNoteText] Failed to load the full output ({}).",
+      "[return:outputPreviewNoteText] Loading the full output ({})…",
+      "[return:outputPreviewNoteText] Preview of {}. The full output exceeds the detail response limit.",
+      "[return:outputPreviewNoteText] Preview of {}. The full output is no longer available because its retention period ended.",
+      "[return:outputPreviewNoteText] Preview of {}. The full output loads when this finishes.",
+      "[var:imageAlt] Generated",
+      "[var:imageAlt] Viewed",
+      "[var:imageAlt] {} image: {}"
     ],
     "apps/app/src/components/thread/timeline/TimelineSelectionMenu.tsx": [
       "[jsx-attr:aria-label] Selection actions"
@@ -1080,12 +1443,17 @@
       "[toast] Failed to load message",
       "[toast] Message not found"
     ],
+    "apps/app/src/components/thread/user-questions/UserQuestionInteractionContent.tsx": [
+      "[prop:fallbackMessage] Failed to submit answer",
+      "[prop:shortLabel] Question {}"
+    ],
     "apps/app/src/components/tools/plugin-detail-table.tsx": [
       "[jsx-text] Show full description",
       "[jsx-text] Show less"
     ],
     "apps/app/src/components/tools/PluginCapabilities.tsx": [
       "[jsx-attr:aria-label] Background services",
+      "[jsx-attr:detail] Next {}",
       "[jsx-attr:label] Capabilities",
       "[jsx-attr:label] Reload",
       "[jsx-attr:label] Reloading…",
@@ -1100,13 +1468,15 @@
     ],
     "apps/app/src/components/tools/PluginDetail.tsx": [
       "[jsx-attr:aria-label] Marketplace to install {} from",
+      "[jsx-attr:detail] remove the installed “{}” to install this one.",
       "[jsx-attr:label] Copy plugin path: {}",
       "[jsx-attr:label] View listing",
       "[jsx-attr:label] {} actions",
       "[jsx-attr:label] {} actions",
       "[jsx-attr:label] {} settings",
       "[jsx-attr:title] Also listed in {}",
-      "[jsx-attr:title] Also published in {}"
+      "[jsx-attr:title] Also published in {}",
+      "[prop:publisherLabel] aina Official"
     ],
     "apps/app/src/components/ui/app-toast.tsx": [
       "[jsx-attr:aria-label] Dismiss notification",
@@ -1158,6 +1528,7 @@
       "[jsx-attr:aria-label] Close table preview",
       "[jsx-attr:aria-label] Expand table",
       "[jsx-attr:aria-label] Video",
+      "[jsx-attr:imageAlt] Expanded image",
       "[jsx-attr:label] Copy code",
       "[jsx-attr:title] Expanded image preview",
       "[jsx-attr:title] Open in {}",
@@ -1180,6 +1551,9 @@
       "[jsx-attr:aria-label] Sidebar"
     ],
     "apps/app/src/components/ui/sidebar.tsx": ["[jsx-text] Toggle Sidebar"],
+    "apps/app/src/components/ui/split-button.tsx": [
+      "[default:triggerLabel] More actions"
+    ],
     "apps/app/src/core-contributions/child-threads.tsx": [
       "[jsx-attr:label] Child threads"
     ],
@@ -1187,10 +1561,91 @@
       "[jsx-attr:aria-label] Thread table of contents",
       "[jsx-attr:label] Agent messages",
       "[jsx-attr:label] Your messages",
-      "[jsx-attr:title] Thread: {}"
+      "[jsx-attr:title] Thread: {}",
+      "[return:attachmentLabel] File attachment",
+      "[return:attachmentLabel] Image attachment",
+      "[return:attachmentLabel] Message",
+      "[return:attachmentLabel] {} attachments",
+      "[return:itemLabel] Message"
+    ],
+    "apps/app/src/core-contributions/thread-info.tsx": [
+      "[prop:tooltip] Thread info"
+    ],
+    "apps/app/src/hooks/mutations/project-mutations.ts": [
+      "[prop:errorMessage] Failed to add local source.",
+      "[prop:errorMessage] Failed to create project.",
+      "[prop:errorMessage] Failed to remove project.",
+      "[prop:errorMessage] Failed to update project.",
+      "[prop:errorMessage] Failed to upload attachment."
+    ],
+    "apps/app/src/hooks/mutations/project-settings-mutations.ts": [
+      "[prop:errorMessage] Failed to add folder.",
+      "[prop:errorMessage] Failed to change folder.",
+      "[prop:errorMessage] Failed to remove folder.",
+      "[prop:errorMessage] Failed to remove source.",
+      "[prop:errorMessage] Failed to reorder project.",
+      "[prop:errorMessage] Failed to update local source."
+    ],
+    "apps/app/src/hooks/mutations/provider-mutations.ts": [
+      "[prop:errorMessage] Could not change provider availability."
+    ],
+    "apps/app/src/hooks/mutations/settings-mutations.ts": [
+      "[prop:errorMessage] Failed to update general settings."
+    ],
+    "apps/app/src/hooks/mutations/settings-page-mutations.ts": [
+      "[prop:errorMessage] Failed to change the bb CLI install.",
+      "[prop:errorMessage] Failed to install the bb CLI skills.",
+      "[prop:errorMessage] Failed to update appearance.",
+      "[prop:errorMessage] Failed to update experiments.",
+      "[prop:errorMessage] Failed to update keyboard shortcuts."
+    ],
+    "apps/app/src/hooks/mutations/thread-interaction-mutations.ts": [
+      "[prop:errorMessage] Failed to resolve pending interaction."
+    ],
+    "apps/app/src/hooks/mutations/thread-runtime-mutations.ts": [
+      "[prop:errorMessage] Failed to create thread.",
+      "[prop:errorMessage] Failed to delete queued message.",
+      "[prop:errorMessage] Failed to edit the message.",
+      "[prop:errorMessage] Failed to group queued messages.",
+      "[prop:errorMessage] Failed to reorder queued message.",
+      "[prop:errorMessage] Failed to retry the turn.",
+      "[prop:errorMessage] Failed to send message.",
+      "[prop:errorMessage] Failed to send queued message.",
+      "[prop:errorMessage] Failed to stop background task.",
+      "[prop:errorMessage] Failed to stop thread.",
+      "[prop:errorMessage] Failed to update queued message."
+    ],
+    "apps/app/src/hooks/mutations/thread-state-mutations.ts": [
+      "[prop:errorMessage] Failed to archive thread and its child threads.",
+      "[prop:errorMessage] Failed to delete thread.",
+      "[prop:errorMessage] Failed to mark thread read.",
+      "[prop:errorMessage] Failed to mark thread unread.",
+      "[prop:errorMessage] Failed to restore environment.",
+      "[prop:errorMessage] Failed to unarchive thread.",
+      "[prop:errorMessage] Failed to update thread."
+    ],
+    "apps/app/src/hooks/queries/thread-detail-queries.ts": [
+      "[prop:errorMessage] Failed to load turn summary details."
+    ],
+    "apps/app/src/hooks/queries/thread-terminal-queries.ts": [
+      "[prop:errorMessage] Failed to close terminal.",
+      "[prop:errorMessage] Failed to rename terminal.",
+      "[prop:errorMessage] Failed to start terminal."
+    ],
+    "apps/app/src/hooks/useAudioInputDevices.ts": [
+      "[return:audioInputDeviceLabel] Microphone {}",
+      "[return:resolveAudioInputDeviceErrorMessage] Microphone devices unavailable",
+      "[return:resolveAudioInputDeviceErrorMessage] Microphone devices unavailable",
+      "[return:resolveAudioInputDeviceErrorMessage] Microphone permission denied",
+      "[return:resolveAudioInputDeviceErrorMessage] No microphones found"
     ],
     "apps/app/src/hooks/useLocalFileLinkOpener.ts": [
       "[toast] Failed to open file locally"
+    ],
+    "apps/app/src/hooks/usePluginAttention.ts": [
+      "[return:pluginAttentionLabel] {} is {}",
+      "[return:pluginAttentionLabel] {} is {}: {}",
+      "[return:pluginAttentionLabel] {} plugins are not running"
     ],
     "apps/app/src/hooks/usePluginCachePruneCommand.ts": [
       "[toast-description] Deleted {} unused cached plugin version{}.",
@@ -1213,35 +1668,156 @@
       "[toast] Plugin update failed"
     ],
     "apps/app/src/hooks/useVoiceInput.ts": [
+      "[call:setCaptureError] Microphone disconnected during recording. Choose another microphone.",
+      "[call:setCaptureError] Microphone disconnected. Switching to an available microphone…",
+      "[call:setCaptureError] Microphone is not providing audio. Check your microphone or choose another.",
+      "[call:showError] No audio was captured",
+      "[call:showError] Recording too short (minimum 1 second)",
+      "[call:showError] Voice recording failed",
+      "[return:resolveRecordingErrorMessage] Failed to start voice recording",
+      "[return:resolveRecordingErrorMessage] Microphone is unavailable or already in use",
+      "[return:resolveRecordingErrorMessage] Microphone permission denied",
+      "[return:resolveRecordingErrorMessage] No microphone was found",
+      "[return:resolveRecordingErrorMessage] Selected microphone was not found",
+      "[return:resolveRecordingErrorMessage] Voice capture was aborted",
+      "[return:resolveRecordingErrorMessage] Voice input failed",
       "[toast-description] It's saved in its composer so you can retry.",
       "[toast] Couldn't transcribe your recording",
       "[toast] Voice input failed",
       "[toast] Voice input failed"
+    ],
+    "apps/app/src/hooks/voice-input-support.ts": [
+      "[return:voiceUnsupportedMessage] Voice input is not supported in this browser",
+      "[return:voiceUnsupportedMessage] Voice input needs an HTTPS connection to this server"
     ],
     "apps/app/src/lib/application-url.ts": [
       "[toast-description] Check that the destination app is installed.",
       "[toast] Couldn't open application link"
     ],
     "apps/app/src/lib/clipboard.ts": [
+      "[default:errorMessage] Failed to copy",
+      "[default:errorMessage] Failed to copy",
+      "[default:successMessage] Copied",
       "[toast] Copied text; image could not be copied"
     ],
     "apps/app/src/lib/define-split.tsx": [
       "[jsx-text] Could not load.",
       "[jsx-text] Try again"
     ],
+    "apps/app/src/lib/environment-availability.ts": [
+      "[return:environmentUnavailableLabel] Cleanup failed",
+      "[return:environmentUnavailableLabel] Failed",
+      "[return:environmentUnavailableLabel] Machine removed",
+      "[return:environmentUnavailableLabel] Offline",
+      "[return:environmentUnavailableLabel] Offline",
+      "[return:environmentUnavailableLabel] Removed",
+      "[return:environmentUnavailableLabel] Removing",
+      "[return:environmentUnavailableLabel] Setting up"
+    ],
+    "apps/app/src/lib/lifecycle-errors.ts": [
+      "[prop:body] A thread cannot be its own parent.",
+      "[prop:body] Blocked by the \"{}\" plugin: {}",
+      "[prop:body] Choose a thread that is not a child of this thread.",
+      "[prop:body] Environment is not available yet.",
+      "[prop:body] Environment is still starting.",
+      "[prop:body] Environment is still starting.",
+      "[prop:body] Environment is unavailable.",
+      "[prop:body] Environment no longer exists.",
+      "[prop:body] Environment no longer exists.",
+      "[prop:body] Environment setup failed.",
+      "[prop:body] Environment setup failed.",
+      "[prop:body] Host is offline.",
+      "[prop:body] Host is paused.",
+      "[prop:body] Host was removed.",
+      "[prop:body] That parent thread no longer exists.",
+      "[prop:body] That parent thread was deleted.",
+      "[prop:body] The sender thread is archived.",
+      "[prop:body] The sender thread no longer exists.",
+      "[prop:body] The sender thread was deleted.",
+      "[prop:body] The thread is already running.",
+      "[prop:body] The thread is not running.",
+      "[prop:body] The thread is still starting.",
+      "[prop:body] The thread is still starting.",
+      "[prop:body] The thread is stopping.",
+      "[prop:body] This project is being deleted.",
+      "[prop:body] This project was deleted.",
+      "[prop:body] This thread failed and cannot continue.",
+      "[prop:body] This thread was deleted.",
+      "[prop:body] Thread nesting is limited to 4 levels.",
+      "[prop:body] Unarchive the parent thread first or choose another parent.",
+      "[prop:body] Unarchive the thread first.",
+      "[prop:body] {} Disable that plugin to continue.",
+      "[prop:title] Blocked by a plugin",
+      "[prop:title] Environment setup failed",
+      "[prop:title] Environment setup failed",
+      "[prop:title] Environment starting",
+      "[prop:title] Environment starting",
+      "[prop:title] Environment unavailable",
+      "[prop:title] Environment unavailable",
+      "[prop:title] Environment unavailable",
+      "[prop:title] Environment unavailable",
+      "[prop:title] Host offline",
+      "[prop:title] Host paused",
+      "[prop:title] Host removed",
+      "[prop:title] Plugin dispatch hook failed",
+      "[prop:title] Project deleted",
+      "[prop:title] Project deletion in progress",
+      "[prop:title] Thread already running",
+      "[prop:title] Thread archived",
+      "[prop:title] Thread deleted",
+      "[prop:title] Thread failed",
+      "[prop:title] Thread not running",
+      "[prop:title] Thread starting",
+      "[prop:title] Thread starting",
+      "[prop:title] Thread stopping",
+      "[return:operationTitle] Failed to archive thread",
+      "[return:operationTitle] Failed to create thread",
+      "[return:operationTitle] Failed to edit message",
+      "[return:operationTitle] Failed to group queued messages",
+      "[return:operationTitle] Failed to load diff",
+      "[return:operationTitle] Failed to load thread storage",
+      "[return:operationTitle] Failed to open terminal",
+      "[return:operationTitle] Failed to queue message",
+      "[return:operationTitle] Failed to reorder queued message",
+      "[return:operationTitle] Failed to send message",
+      "[return:operationTitle] Failed to send queued message",
+      "[return:operationTitle] Failed to stop thread",
+      "[return:operationTitle] Failed to submit response",
+      "[return:operationTitle] Failed to update merge base",
+      "[return:operationTitle] Failed to update queued message",
+      "[return:operationTitle] Git status unavailable",
+      "[var:title] Parent thread unavailable",
+      "[var:title] Sender thread unavailable"
+    ],
     "apps/app/src/lib/mutation-errors.ts": [
       "[toast-description] Please try again",
       "[toast] Request failed"
     ],
+    "apps/app/src/lib/native-shell/mobile-app-update.ts": [
+      "[prop:updateReason] This version of the bb app can't sign in to aina on its own."
+    ],
+    "apps/app/src/lib/provider-icon.ts": ["[prop:ariaLabel] ACP provider"],
+    "apps/app/src/lib/query-client.ts": [
+      "[prop:fallbackMessage] Request failed."
+    ],
+    "apps/app/src/lib/queued-message-wait.ts": [
+      "[return:queuedMessageFallbackTitle] Queued message",
+      "[return:queuedMessageFallbackTitle] Resume after aina restarted",
+      "[return:queuedMessageFallbackTitle] Retry failed turn from {}"
+    ],
     "apps/app/src/lib/save-file.ts": [
       "[toast-description] Could not start the download.",
       "[toast] Couldn't save {}"
+    ],
+    "apps/app/src/lib/thread-storage-files-state.ts": [
+      "[prop:fallbackMessage] Failed to load thread storage"
     ],
     "apps/app/src/lib/thread-tabs-sync.ts": [
       "[toast-description] Please try again.",
       "[toast] Couldn’t sync tabs"
     ],
     "apps/app/src/lib/ui-preferences/ui-preferences-sync.ts": [
+      "[prop:fallbackMessage] Changes stay on this device.",
       "[toast] Couldn’t sync UI preferences"
     ],
     "apps/app/src/views/MachineSettingsView.tsx": [
@@ -1269,6 +1845,8 @@
       "[jsx-text] Unavailable while offline",
       "[jsx-text] Up to date",
       "[jsx-text] to fix",
+      "[prop:fallbackMessage] Couldn't change the permission limit for {}.",
+      "[prop:fallbackMessage] Couldn't rename the machine.",
       "[toast] Update retry requested for {}"
     ],
     "apps/app/src/views/PluginPanelView.tsx": [
@@ -1276,8 +1854,11 @@
     ],
     "apps/app/src/views/ProjectDetailSettingsView.tsx": [
       "[jsx-attr:aria-label] Set up on {}",
+      "[jsx-attr:badge] main",
+      "[jsx-attr:badge] primary",
       "[jsx-attr:description] Deleting {} removes the project and every thread in it, including archived ones. Checkouts stay on disk.",
       "[jsx-attr:description] Not set up on this machine",
+      "[jsx-attr:error] Not found on this machine.",
       "[jsx-attr:label] Created",
       "[jsx-attr:label] Git remote",
       "[jsx-attr:label] Machines",
@@ -1310,7 +1891,15 @@
       "[jsx-text] Show fewer machines",
       "[jsx-text] This project no longer exists.",
       "[jsx-text] needs setup",
-      "[jsx-text] {} of {}"
+      "[jsx-text] {} of {}",
+      "[prop:disabledReason] A project needs at least one checkout.",
+      "[prop:disabledReason] Bring this machine online to change its folder.",
+      "[prop:disabledReason] Bring this machine online to change its folder.",
+      "[prop:label] Change folder",
+      "[prop:label] Change folder",
+      "[prop:label] Remove checkout",
+      "[prop:label] Remove folder",
+      "[prop:label] Rename"
     ],
     "apps/app/src/views/RootComposeMobileRecents.tsx": [
       "[jsx-attr:aria-label] Hide threads under {}",
@@ -1321,6 +1910,9 @@
       "[jsx-text] Loading…",
       "[jsx-text] Recent",
       "[jsx-text] Retry loading"
+    ],
+    "apps/app/src/views/RootComposeSecondaryContent.tsx": [
+      "[jsx-attr:drawerLabel] Right panel"
     ],
     "apps/app/src/views/RootComposeView.tsx": [
       "[jsx-text] Failed to load projects."
@@ -1359,29 +1951,61 @@
       "[label] Hide right panel",
       "[label] Show right panel"
     ],
+    "apps/app/src/views/thread-detail/thread-search.tsx": [
+      "[prop:title] Conversation search: {} matching message"
+    ],
     "apps/app/src/views/thread-detail/ThreadDetailPromptArea.tsx": [
       "[jsx-attr:cancelLabel] Stop editing sent message",
       "[jsx-attr:label] Editing message",
+      "[prop:compactPromptPlaceholder] Edit message",
+      "[prop:fallbackMessage] Failed to create thread",
+      "[prop:fallbackMessage] Failed to create thread.",
+      "[prop:fallbackMessage] Failed to send message",
+      "[prop:promptPlaceholder] Edit message",
+      "[prop:submitLabel] New thread",
+      "[prop:submitTitle] Create new thread (Enter)",
+      "[prop:submitTitle] Submit edit (Enter)",
       "[toast-description] The message left the queue before the edit was saved.",
-      "[toast] Your queued message edit is in the composer"
+      "[toast] Your queued message edit is in the composer",
+      "[var:failureMessage] Failed to queue message",
+      "[var:failureMessage] Failed to send message"
+    ],
+    "apps/app/src/views/thread-detail/ThreadDetailSecondaryContent.tsx": [
+      "[jsx-attr:drawerLabel] Thread details"
     ],
     "apps/app/src/views/thread-detail/ThreadDetailView.tsx": [
       "[jsx-attr:aria-label] Thread actions",
       "[jsx-text] Failed to load thread.",
       "[jsx-text] Not found",
       "[jsx-text] Not found",
-      "[jsx-text] in"
+      "[jsx-text] in",
+      "[prop:errorMessage] Failed to copy file name",
+      "[prop:errorMessage] Failed to copy file path",
+      "[prop:label] Copy file name",
+      "[prop:label] Copy file path",
+      "[prop:label] Open folder in {}",
+      "[prop:label] Open folder in…",
+      "[prop:label] Open with built-in preview",
+      "[prop:label] Open with {}",
+      "[prop:successMessage] File name copied",
+      "[prop:successMessage] File path copied",
+      "[return:buildOpenTargetMenuItemLabel] Open in {}"
     ],
     "apps/app/src/views/thread-detail/ThreadScreen.tsx": [
+      "[jsx-attr:ariaLabel] Failed turn",
       "[jsx-text] Continue",
       "[jsx-text] Not delivered",
       "[jsx-text] Resend",
       "[jsx-text] The agent never received this message.",
       "[jsx-text] The agent stopped before finishing this turn.",
       "[jsx-text] Turn failed",
+      "[prop:fallbackMessage] Failed to edit the message",
       "[toast-description] The message being edited is no longer available.",
       "[toast] The message being edited is no longer available.",
       "[toast] Your message edit is in the composer"
+    ],
+    "apps/app/src/views/thread-detail/useThreadSessionOptionChoices.ts": [
+      "[prop:errorMessage] Failed to change the agent option."
     ],
     "packages/shared-ui/src/components/git-diff/GitDiffCardBody.tsx": [
       "[jsx-attr:title] {} image preview",
@@ -1420,13 +2044,21 @@
       "[jsx-text] Next slide",
       "[jsx-text] Previous slide"
     ],
+    "packages/shared-ui/src/components/ui/copy-button.tsx": [
+      "[default:label] Copy to clipboard"
+    ],
     "packages/shared-ui/src/components/ui/dialog.tsx": ["[jsx-text] Close"],
+    "packages/shared-ui/src/components/ui/dropdown-menu.tsx": [
+      "[jsx-attr:srLabel] Menu"
+    ],
     "packages/shared-ui/src/components/ui/expandable-text.tsx": [
+      "[default:expandLabel] Show more",
       "[jsx-text] Show less"
     ],
     "packages/shared-ui/src/components/ui/info-list-row.tsx": [
       "[date-locale] toLocaleDateString: default",
-      "[jsx-attr:aria-label] More actions"
+      "[jsx-attr:aria-label] More actions",
+      "[jsx-attr:menuTitle] Actions"
     ],
     "packages/shared-ui/src/components/ui/mcp-elicitation-field.tsx": [
       "[jsx-attr:aria-label] Clear {}",
@@ -1437,6 +2069,7 @@
     ],
     "packages/shared-ui/src/components/ui/mcp-elicitation-form.tsx": [
       "[jsx-attr:aria-label] Form fields",
+      "[jsx-attr:detail] MCP server",
       "[jsx-text] Accept",
       "[jsx-text] Decline",
       "[jsx-text] Open link again",
@@ -1447,6 +2080,9 @@
       "[jsx-text] Submit response",
       "[jsx-text] This request could not be displayed."
     ],
+    "packages/shared-ui/src/components/ui/open-in-editor-button.tsx": [
+      "[default:label] Open in editor"
+    ],
     "packages/shared-ui/src/components/ui/pagination.tsx": [
       "[jsx-attr:aria-label] Go to next page",
       "[jsx-attr:aria-label] Go to previous page",
@@ -1456,8 +2092,12 @@
       "[jsx-text] Previous"
     ],
     "packages/shared-ui/src/components/ui/plugin-browse-controls.tsx": [
+      "[default:searchPlaceholder] Search plugins",
       "[jsx-attr:aria-label] plugin",
       "[jsx-attr:aria-label] plugins"
+    ],
+    "packages/shared-ui/src/components/ui/popover.tsx": [
+      "[jsx-attr:srLabel] Options"
     ],
     "packages/shared-ui/src/components/ui/question-form.tsx": [
       "[jsx-attr:placeholder] Type your own answer…",
@@ -1471,6 +2111,8 @@
       "[label] {} answer"
     ],
     "packages/shared-ui/src/components/ui/resource/detail-controls.tsx": [
+      "[default:label] Install",
+      "[default:pendingLabel] Installing",
       "[jsx-text] Installed"
     ],
     "packages/shared-ui/src/components/ui/resource/detail-shell.tsx": [
@@ -1486,19 +2128,77 @@
       "[jsx-text] {}–{} of {}"
     ],
     "packages/shared-ui/src/components/ui/sdk-clipboard-copy.ts": [
+      "[default:errorMessage] Failed to copy",
+      "[default:successMessage] Copied",
       "[toast] Failed to copy"
     ],
+    "packages/shared-ui/src/components/ui/select.tsx": [
+      "[return:readTriggerLabel] Options",
+      "[return:readTriggerLabel] Options"
+    ],
     "packages/shared-ui/src/components/ui/sheet.tsx": ["[jsx-text] Close"],
+    "packages/shared-ui/src/components/ui/workflow-progress.tsx": [
+      "[return:phaseProgressLabel] not started"
+    ],
     "packages/shared-ui/src/lib/schedule-time.ts": [
       "[hardcoded locale branch] locale === en",
       "[hardcoded locale branch] locale === en"
     ],
+    "packages/shared-ui/src/lib/workspace-checkout-display.ts": [
+      "[prop:copyErrorMessage] Failed to copy branch name",
+      "[prop:copyErrorMessage] Failed to copy commit SHA",
+      "[prop:copyLabel] Copy branch name",
+      "[prop:copyLabel] Copy commit SHA",
+      "[prop:copySuccessMessage] Branch name copied",
+      "[prop:copySuccessMessage] Commit SHA copied",
+      "[prop:rowLabel] Branch",
+      "[prop:rowLabel] Checkout",
+      "[prop:rowLabel] Checkout",
+      "[prop:rowLabel] Checkout",
+      "[prop:rowLabel] Checkout"
+    ],
     "packages/thread-view/src/build-thread-timeline.ts": [
       "[label] Provisioned thread",
       "[label] Provisioning thread failed",
-      "[label] Provisioning thread interrupted"
+      "[label] Provisioning thread interrupted",
+      "[return:operationKindForMessage] generic",
+      "[return:operationKindForMessage] generic"
+    ],
+    "packages/thread-view/src/error-display.ts": [
+      "[return:genericErrorTitle] Provider error",
+      "[return:genericErrorTitle] System error"
+    ],
+    "packages/thread-view/src/format-timeline-text.ts": [
+      "[return:formatConversationRequestLabel] delivery unknown",
+      "[return:formatConversationRequestLabel] interrupted and sent",
+      "[return:formatConversationRequestLabel] queued",
+      "[return:formatConversationRequestLabel] steer",
+      "[return:formatConversationRequestLabel] steer failed",
+      "[return:formatConversationRequestLabel] steer pending"
+    ],
+    "packages/thread-view/src/parse-operation-message.ts": [
+      "[return:ownershipChangeOperationTitle] Ownership change completed",
+      "[return:ownershipChangeOperationTitle] Ownership change failed",
+      "[return:ownershipChangeOperationTitle] Ownership change {}",
+      "[return:threadInterruptedTitle] Stopped because the aina server restarted",
+      "[return:threadInterruptedTitle] Stopped because the machine was removed",
+      "[return:threadInterruptedTitle] Stopped manually",
+      "[return:threadInterruptedTitle] Stopped — connection to host was lost",
+      "[return:threadInterruptedTitle] Stopped — host daemon restarted",
+      "[return:threadInterruptedTitle] Stopped — provider turn stopped responding",
+      "[return:threadOperationTitle] Context cleared",
+      "[return:threadOperationTitle] Folders missing on this machine",
+      "[return:threadOperationTitle] Operation update",
+      "[var:title] Configuration warning",
+      "[var:title] Deprecation notice",
+      "[var:title] Warning"
+    ],
+    "packages/thread-view/src/thinking-status-line.ts": [
+      "[return:formatThinkingStatusLabel] Thinking · {}",
+      "[return:formatThinkingStatusLabel] Thinking…"
     ],
     "plugins/account-pool/settings-section.tsx": [
+      "[call:setThresholdError] Must be above 0% and at most 100%.",
       "[date-locale] DateTimeFormat: default",
       "[date-locale] DateTimeFormat: default",
       "[jsx-attr:aria-label] Account priority",
@@ -1532,6 +2232,7 @@
       "[jsx-attr:title] Set priority",
       "[jsx-attr:title] Sign in again to {}",
       "[jsx-attr:title] Sign in to {}",
+      "[jsx-attr:triggerAriaLabel] Account selection",
       "[jsx-text] API key",
       "[jsx-text] Account id",
       "[jsx-text] Active",
@@ -1612,7 +2313,20 @@
       "[jsx-text] threads on every machine now route through this account. Usage refreshes in the background.",
       "[jsx-text] used",
       "[jsx-text] · other accounts preferred from",
-      "[jsx-text] · refreshing…"
+      "[jsx-text] · refreshing…",
+      "[return:accountSelectionDescription] Always start on the highest account in the list that has room, so the pool returns to it as soon as it recovers.",
+      "[return:accountSelectionDescription] Keep using the current account until it nears a limit or fails, then move down the list. Earlier accounts aren't used again when they recover.",
+      "[return:accountSelectionDescription] Start on the account whose weekly quota resets soonest, so it gets used before it's lost. Accounts with no known reset go last.",
+      "[return:accountSelectionDescription] Start on the account with the fewest active conversations, then the one with the most weekly quota to spare.",
+      "[return:resetLabel] resets in {}",
+      "[return:resetLabel] resets {}",
+      "[return:windowLongLabel] Secondary limit",
+      "[return:windowLongLabel] Usage limit",
+      "[return:windowLongLabel] Weekly",
+      "[return:windowLongLabel] {} day",
+      "[return:windowLongLabel] {} hour",
+      "[return:windowLongLabel] {} minute",
+      "[return:windowShortLabel] LIMIT 2"
     ],
     "plugins/agent-annotations/app.tsx": [
       "[label] Annotate elements",
@@ -1728,7 +2442,8 @@
       "[jsx-attr:aria-label] Expand browser preview",
       "[jsx-attr:aria-label] Loading browser preview",
       "[jsx-attr:title] Expand",
-      "[jsx-text] browser-preview requires a valid session attribute, e.g."
+      "[jsx-text] browser-preview requires a valid session attribute, e.g.",
+      "[return:pageTitle] Headless browser"
     ],
     "plugins/bulk-reply/app.tsx": [
       "[jsx-attr:aria-label] Cancel reply",
@@ -1741,19 +2456,29 @@
       "[jsx-text] Reply to",
       "[jsx-text] To",
       "[jsx-text] working",
+      "[prop:label] Reply to {}",
       "[toast] Sent to {}"
+    ],
+    "plugins/composer/app.tsx": [
+      "[prop:description] Remove text, quotes, mentions and uploaded attachments from this draft.",
+      "[prop:label] Clear all"
     ],
     "plugins/composer/src/AttachmentPreview.tsx": [
       "[jsx-attr:aria-label] Remove {}",
       "[jsx-attr:aria-label] Remove {}",
       "[jsx-attr:aria-label] Uploading {}",
       "[jsx-attr:aria-label] Uploading {}",
+      "[jsx-attr:imageAlt] Attached image",
       "[jsx-attr:title] Attached media preview",
       "[jsx-text] Uploading"
     ],
     "plugins/composer/src/editor/PromptMentionPillNodeView.tsx": [
       "[jsx-text] @mention",
       "[label] Open {}"
+    ],
+    "plugins/composer/src/PromptBoxInternal.tsx": [
+      "[call:showError] The copied image could not be attached",
+      "[var:attachmentUploadTitle] Uploading attachments..."
     ],
     "plugins/concurrency-limit/app.tsx": [
       "[jsx-attr:aria-label] Overall thread limit",
@@ -1767,7 +2492,8 @@
       "[jsx-text] Loading limits…",
       "[jsx-text] No hosts available.",
       "[jsx-text] Saved",
-      "[jsx-text] Saving…"
+      "[jsx-text] Saving…",
+      "[var:validationMessage] Use a whole number from 0 to {}, or leave blank."
     ],
     "plugins/conductor/app/fork.ts": [
       "[toast] Could not fork to a new workspace.",
@@ -1810,8 +2536,15 @@
       "[toast] Could not run the workspace script.",
       "[toast] Could not run the workspace script: {}"
     ],
-    "plugins/conductor/app.tsx": ["[jsx-text] New chat"],
+    "plugins/conductor/app.tsx": [
+      "[jsx-text] New chat",
+      "[prop:label] Fork to new workspace",
+      "[prop:title] Run workspace script",
+      "[prop:windowTitle] New chat · {}"
+    ],
     "plugins/connect/sections.tsx": [
+      "[call:setError] Port must be an integer between 1 and 65535",
+      "[call:setLoadError] Unexpected status payload.",
       "[date-locale] toLocaleDateString: default",
       "[date-locale] toLocaleTimeString: default",
       "[jsx-attr:alt] QR code to pair the bb mobile app",
@@ -1822,8 +2555,11 @@
       "[jsx-attr:aria-label] Revoke all ({}) shared ports on {}",
       "[jsx-attr:aria-label] Sign-in code",
       "[jsx-attr:aria-label] {}, {} shared ports",
+      "[jsx-attr:expandLabel] Show details",
       "[jsx-attr:label] Copy pairing code",
       "[jsx-attr:label] Copy share URL for port {}",
+      "[jsx-attr:note] Remote devices can't reach this aina right now. Local access is unaffected.",
+      "[jsx-attr:note] Turning off keeps this aina signed in to your bb account.",
       "[jsx-attr:placeholder] Port",
       "[jsx-attr:placeholder] XXXX–XXXX",
       "[jsx-attr:placeholder] XXXX–XXXX",
@@ -1896,7 +2632,25 @@
       "[jsx-text] unknown reason",
       "[jsx-text] will stop working on all devices until you turn remote access back on. This aina stays signed in to your bb account.",
       "[jsx-text] you.",
-      "[jsx-text] · {} viewing remotely"
+      "[jsx-text] · {} viewing remotely",
+      "[prop:linkLabel] Get a new code",
+      "[prop:linkLabel] Get a new code",
+      "[prop:linkLabel] Get a new code",
+      "[prop:linkLabel] Get a new code",
+      "[prop:linkLabel] Open the dashboard",
+      "[prop:linkLabel] Open the dashboard",
+      "[prop:linkLabel] Open the dashboard",
+      "[prop:linkLabel] Open the dashboard",
+      "[return:machineCodeErrorText] Couldn't reach getbb.app for a pairing code. aina keeps trying.",
+      "[return:machineCodeErrorText] This aina is signed out of your bb account, so it can't pair a phone.",
+      "[return:machineCodeErrorText] Your {} account has reached its device limit. Revoke a device you no longer use in the dashboard to pair this phone.",
+      "[return:retryHint] retrying automatically",
+      "[return:retryHint] retrying in {}s",
+      "[return:retryHint] retrying…",
+      "[return:signInStartErrorText] Couldn't reach getbb.app to start sign-in. Check your connection, then try again.",
+      "[return:signInStartErrorText] The bb account plugin is off. Turn it on under Plugins, then try again.",
+      "[return:signInStartErrorText] Too many sign-in attempts from this network. Wait a minute, then try again.",
+      "[return:signInStartErrorText] getbb.app couldn't start sign-in right now. Try again in a minute."
     ],
     "plugins/docs/app.tsx": [
       "[jsx-attr:aria-label] Add vault",
@@ -1913,6 +2667,7 @@
       "[jsx-attr:aria-label] Search notes",
       "[jsx-attr:aria-label] Vault",
       "[jsx-attr:aria-label] Vault host",
+      "[jsx-attr:errorHint] — use the tab's Open with menu to choose another viewer.",
       "[jsx-attr:label] Accept",
       "[jsx-attr:label] Ask for changes",
       "[jsx-attr:label] Copy",
@@ -1965,6 +2720,7 @@
       "[jsx-text] Use theirs",
       "[jsx-text] at the vault root",
       "[jsx-text] inside {}",
+      "[prop:placeholder] Start writing…",
       "[toast] Could not copy the document",
       "[toast] Could not create a note: {}",
       "[toast] Could not delete {}: {}",
@@ -1979,6 +2735,8 @@
       "[toast] Saved a copy as {}"
     ],
     "plugins/drafts/app.tsx": [
+      "[prop:description] Keep this message in the queue until you send it manually.",
+      "[prop:label] Save draft…",
       "[toast-description] Type a message first, then save it as a draft.",
       "[toast] Draft saved",
       "[toast] Nothing to save"
@@ -1988,12 +2746,15 @@
     ],
     "plugins/environment-git-worktree/warm-pool-settings.tsx": [
       "[jsx-attr:aria-label] {} warm worktrees{}: worktree of {}",
+      "[jsx-attr:error] No longer a git project folder on this machine; untick it to stop making a worktree of it",
+      "[jsx-attr:followProjectLabel] Project ({})",
       "[jsx-attr:label] Warm worktrees",
       "[jsx-attr:label] {} warm worktrees",
       "[jsx-attr:label] {} warm worktrees on {}",
       "[jsx-text] Folder worktrees",
       "[jsx-text] Loading projects…",
-      "[jsx-text] No projects yet."
+      "[jsx-text] No projects yet.",
+      "[return:sizeLabel] Off"
     ],
     "plugins/environment-modal-sandbox/app.tsx": [
       "[jsx-attr:aria-label] Image",
@@ -2036,9 +2797,18 @@
       "[jsx-text] Unsaved changes",
       "[label] Image {}"
     ],
+    "plugins/environment-modal-sandbox/server.ts": [
+      "[plugin-locale] settings.appName",
+      "[plugin-locale] settings.idleMinutes",
+      "[plugin-locale] settings.tokenId",
+      "[plugin-locale] settings.tokenSecret"
+    ],
     "plugins/environment-project-checkout/app.tsx": [
       "[hardcoded locale branch] locale === en"
     ],
+    "plugins/git/app.tsx": ["[prop:title] Toggle diff"],
+    "plugins/git/ui/changed-files.tsx": ["[prop:label] Open file in tab"],
+    "plugins/git/ui/commit/commit-action.ts": ["[prop:label] Commit"],
     "plugins/git/ui/commit/commit-store.ts": [
       "[toast] Commit created",
       "[toast] Commit queued",
@@ -2053,6 +2823,7 @@
       "[jsx-text] Create a commit from the current uncommitted changes."
     ],
     "plugins/git/ui/context-card/GitChangesContextCardRow.tsx": [
+      "[default:label] Changes",
       "[jsx-attr:label] Changes",
       "[jsx-attr:label] Changes · {} worktrees",
       "[jsx-attr:title] All changes in {} worktrees: {}",
@@ -2082,6 +2853,10 @@
       "[jsx-text] No changed files match the current filters.",
       "[jsx-text] {} files"
     ],
+    "plugins/git/ui/diff/DiffTab.tsx": [
+      "[jsx-attr:collapseAllDisabledReason] No changes",
+      "[jsx-attr:collapseAllDisabledReason] No files match filter"
+    ],
     "plugins/git/ui/diff/GitDiffToolbar.tsx": [
       "[hardcoded locale branch] locale === en",
       "[jsx-attr:title] Showing the first {} changed file{}; shown slice: {} insertion{}, {} deletion{}"
@@ -2090,17 +2865,24 @@
       "[jsx-attr:aria-label] Worktree",
       "[jsx-text] Worktrees"
     ],
+    "plugins/git/ui/git-status-display.tsx": [
+      "[return:gitStatusErrorMessage] Git status unavailable."
+    ],
     "plugins/git/ui/info/CommitsInfoSection.tsx": [
       "[jsx-attr:label] Commits",
       "[jsx-attr:label] Files changed",
+      "[prop:label] Copy commit SHA",
+      "[prop:label] Open diff",
       "[toast] Commit SHA copied",
       "[toast] Failed to copy commit SHA"
     ],
     "plugins/git/ui/info/GitInfoRows.tsx": [
+      "[jsx-attr:errorMessage] Failed to copy value",
       "[jsx-attr:label] Copy checkout value",
       "[jsx-attr:label] Git status",
       "[jsx-attr:label] Git status",
-      "[jsx-attr:label] Merge base"
+      "[jsx-attr:label] Merge base",
+      "[jsx-attr:successMessage] Value copied"
     ],
     "plugins/git/ui/info/UncommittedChangesInfoSection.tsx": [
       "[jsx-attr:label] Uncommitted files"
@@ -2118,12 +2900,18 @@
       "[toast] Failed to update merge base branch"
     ],
     "plugins/git/ui/segment/ChangedFilesSegment.tsx": [
+      "[jsx-attr:ariaLabel] , {} paused",
+      "[jsx-attr:ariaLabel] Changed files: {}, {}",
+      "[jsx-attr:ariaLabel] Changed files: {}, {}{}",
+      "[jsx-attr:collapseLabel] Collapse changed files",
+      "[jsx-attr:collapseLabel] Collapse changed files",
       "[jsx-text] Changes by worktree · a row opens the Diff tab on it",
       "[jsx-text] Merge base",
       "[jsx-text] The total counts the worktrees aina can read now. A paused machine is listed, not counted."
     ],
     "plugins/git/ui/workspace-changes-list.tsx": [
-      "[jsx-attr:aria-label] Open {}"
+      "[jsx-attr:aria-label] Open {}",
+      "[jsx-attr:message] No changed files detected."
     ],
     "plugins/git/ui/worktrees.tsx": [
       "[jsx-text] Resume",
@@ -2133,6 +2921,7 @@
       "[jsx-text] files"
     ],
     "plugins/github/app.tsx": [
+      "[default:backLabel] Pull requests",
       "[jsx-attr:aria-label] Change issue #{} state, currently {}",
       "[jsx-attr:aria-label] Clear filter",
       "[jsx-attr:aria-label] Collapse",
@@ -2141,6 +2930,17 @@
       "[jsx-attr:aria-label] Repository",
       "[jsx-attr:aria-label] Syncing GitHub data",
       "[jsx-attr:aria-label] {} {} diff",
+      "[jsx-attr:backLabel] All PRs",
+      "[jsx-attr:message] GitHub CLI could not reach GitHub. Check your network or keychain; the plugin retries by itself. ({})",
+      "[jsx-attr:message] GitHub CLI is not available or not authenticated. Install it from cli.github.com, run `gh auth login`, then reload the plugin. ({})",
+      "[jsx-attr:message] No GitHub repos tracked yet. Create an aina project whose checkout has a GitHub origin remote, or add repos via the extraRepos plugin setting.",
+      "[jsx-attr:message] No open pull requests in {}.",
+      "[jsx-attr:message] No {} in the tracked repos.",
+      "[jsx-attr:message] No {} match this filter.",
+      "[jsx-attr:message] issues",
+      "[jsx-attr:message] issues",
+      "[jsx-attr:message] pull requests",
+      "[jsx-attr:message] pull requests",
       "[jsx-attr:placeholder] Description (markdown)",
       "[jsx-attr:placeholder] Filter — is:open assignee:@me label:bug, or plain text",
       "[jsx-attr:placeholder] Leave a comment…",
@@ -2234,6 +3034,8 @@
       "[jsx-text] · {} failing",
       "[jsx-text] ← Issues",
       "[jsx-text] ⚡ agent",
+      "[return:scopeLabel] the tracked repos",
+      "[return:scopeLabel] this project's repos",
       "[toast] #{} closed",
       "[toast] #{} reopened",
       "[toast] Assigned to #{}",
@@ -2241,6 +3043,10 @@
       "[toast] Issue created",
       "[toast] Link copied",
       "[toast] Unassigned from #{}"
+    ],
+    "plugins/github/server.ts": [
+      "[plugin-locale] settings.defaultProject",
+      "[plugin-locale] settings.extraRepos"
     ],
     "plugins/github-pr-status/ui/PullRequestContextCardRow.tsx": [
       "[jsx-attr:aria-label] Pull request actions",
@@ -2299,7 +3105,10 @@
       "[jsx-text] Writing visualization…",
       "[jsx-text] inline-vis requires a file attribute, e.g.",
       "[label] Hide source",
-      "[label] Show source"
+      "[label] Show source",
+      "[return:newPageClickHint] Ctrl-click",
+      "[return:newPageClickHint] ⌘-click",
+      "[var:title] inline-vis: {}"
     ],
     "plugins/keep-awake/app.tsx": [
       "[jsx-attr:aria-label] All hosts",
@@ -2319,6 +3128,7 @@
       "[jsx-text] Specific hosts"
     ],
     "plugins/mcp-gateway/src/approval-cards.tsx": [
+      "[call:setError] That choice is not offered. Pick another one.",
       "[jsx-attr:aria-label] Warnings",
       "[jsx-attr:label] Projects",
       "[jsx-attr:label] Threads",
@@ -2329,6 +3139,8 @@
       "[jsx-text] This request could not be displayed."
     ],
     "plugins/mcp-gateway/src/import/headers.tsx": [
+      "[call:setError] Could not check which keys to re-enter.",
+      "[call:setError] Could not save the keys.",
       "[jsx-text] . Each value goes to",
       "[jsx-text] . No values were copied from",
       "[jsx-text] Cancel",
@@ -2339,6 +3151,9 @@
       "[jsx-text] only; no agent sees it."
     ],
     "plugins/mcp-gateway/src/import/tab.tsx": [
+      "[call:setError] Could not list the machines.",
+      "[call:setError] Could not scan this machine.",
+      "[call:setError] Import failed.",
       "[jsx-attr:aria-label] Found on",
       "[jsx-attr:aria-label] Project directory",
       "[jsx-attr:placeholder] Absolute path on this machine",
@@ -2471,7 +3286,9 @@
       "[jsx-text] Start again",
       "[jsx-text] This sign-in request is invalid.",
       "[jsx-text] Use your own OAuth app in Settings",
-      "[jsx-text] aina keeps the token; the agent never sees it."
+      "[jsx-text] aina keeps the token; the agent never sees it.",
+      "[var:title] Sign in to {}",
+      "[var:title] {} needs more access"
     ],
     "plugins/mcp-gateway/src/sign-in-row.tsx": [
       "[jsx-text] Cancel",
@@ -2514,6 +3331,11 @@
     "plugins/mcp-gateway/src/who-can-use.tsx": [
       "[jsx-attr:aria-label] Projects",
       "[jsx-attr:aria-label] Who can use it",
+      "[jsx-attr:detail] Agents in these projects:",
+      "[jsx-attr:detail] Agents in {}, and nowhere else.",
+      "[jsx-attr:detail] Every agent, in every project.",
+      "[jsx-attr:detail] Pick them.",
+      "[jsx-attr:detail] Switch it on per project or thread.",
       "[jsx-attr:title] All projects",
       "[jsx-attr:title] Off until I turn it on",
       "[jsx-attr:title] Only some projects",
@@ -2579,6 +3401,7 @@
       "[jsx-attr:label] Show in files",
       "[jsx-attr:title] Copied",
       "[jsx-attr:title] Copy file path",
+      "[jsx-attr:unavailableReason] Resolve the file conflict below",
       "[label] Could not save — unsaved changes",
       "[label] Saving…",
       "[label] Unsaved changes",
@@ -2595,7 +3418,10 @@
       "[jsx-text] No files",
       "[jsx-text] No files match “{}”",
       "[jsx-text] Showing the first",
-      "[jsx-text] entries; this project is larger."
+      "[jsx-text] entries; this project is larger.",
+      "[prop:label] Copy absolute path",
+      "[prop:label] Copy filename",
+      "[prop:label] Copy relative path"
     ],
     "plugins/monaco-editor/lib/editor-commands.ts": ["[toast] Failed to copy"],
     "plugins/pdf-preview/app.tsx": [
@@ -2872,7 +3698,9 @@
       "[jsx-text] This placeholder panel is enabled by default in development and disabled by default in production."
     ],
     "plugins/prompt-library/app.tsx": [
-      "[hardcoded locale branch] locale === en"
+      "[hardcoded locale branch] locale === en",
+      "[prop:label] Prompts…",
+      "[prop:title] Search prompts"
     ],
     "plugins/provider-acp/app.tsx": [
       "[jsx-attr:aria-label] Add",
@@ -2896,6 +3724,12 @@
     "plugins/provider-acp/src/dialects/workbuddy/tools.ts": [
       "[label] Subagent"
     ],
+    "plugins/provider-antigravity/server.ts": [
+      "[plugin-locale] settings.accountHome",
+      "[plugin-locale] settings.cliPath",
+      "[plugin-locale] settings.conversationsDir",
+      "[plugin-locale] settings.stateDir"
+    ],
     "plugins/provider-antigravity/settings-section.tsx": [
       "[jsx-attr:aria-label] Antigravity CLI path",
       "[jsx-attr:placeholder] Leave empty to use agy on the host PATH",
@@ -2915,10 +3749,21 @@
       "[jsx-text] Unavailable",
       "[jsx-text] Unavailable",
       "[jsx-text] Unknown",
-      "[jsx-text] Version"
+      "[jsx-text] Version",
+      "[return:capabilityLabel] Ready",
+      "[return:capabilityLabel] Unavailable"
+    ],
+    "plugins/provider-claude-code/server.ts": [
+      "[plugin-locale] settings.artifactsEnabled",
+      "[plugin-locale] settings.chromeEnabled",
+      "[plugin-locale] settings.commandDescriptionsEnabled",
+      "[plugin-locale] settings.fullAccessApprovalsEnabled",
+      "[plugin-locale] settings.homeBindings",
+      "[plugin-locale] settings.sandboxEnabled"
     ],
     "plugins/provider-codex/app.tsx": [
       "[jsx-attr:aria-label] Tool arguments",
+      "[jsx-attr:detail] MCP server · tool call approval",
       "[jsx-text] Allow",
       "[jsx-text] Allow for this session",
       "[jsx-text] Allow for this session",
@@ -2935,6 +3780,9 @@
       "[jsx-text] more",
       "[jsx-text] not shown"
     ],
+    "plugins/provider-codex/server.ts": [
+      "[plugin-locale] settings.homeBindings"
+    ],
     "plugins/provider-codex/src/delta-translation.ts": [
       "[label] Current session",
       "[label] Current session",
@@ -2943,7 +3791,8 @@
     ],
     "plugins/provider-codex/src/goal-card.tsx": [
       "[jsx-attr:label] Goal",
-      "[jsx-text] No goal objective."
+      "[jsx-text] No goal objective.",
+      "[prop:failureMessage] Failed to clear Goal."
     ],
     "plugins/provider-pi/app.tsx": [
       "[jsx-text] Cancel",
@@ -2951,7 +3800,11 @@
       "[jsx-text] No",
       "[jsx-text] Submit",
       "[jsx-text] This request could not be displayed.",
-      "[jsx-text] Yes"
+      "[jsx-text] Yes",
+      "[prop:shortLabel] Select"
+    ],
+    "plugins/provider-pi/server.ts": [
+      "[plugin-locale] settings.promptCacheRetention"
     ],
     "plugins/provider-usage/settings.tsx": [
       "[date-locale] toLocaleString: default",
@@ -2970,6 +3823,7 @@
       "[hardcoded locale branch] locale === en"
     ],
     "plugins/push-notifications/app.tsx": [
+      "[call:setMessage] Test sent to connected {} clients with notification permission.",
       "[jsx-text] Allow notifications",
       "[jsx-text] Channel settings apply to this aina server. Each browser needs permission. Click a notification to open its thread.",
       "[jsx-text] Enable",
@@ -2981,7 +3835,16 @@
     "plugins/push-notifications/notificationsAction.ts": [
       "[toast] Failed to update notifications"
     ],
+    "plugins/push-notifications/server.ts": [
+      "[plugin-locale] settings.expoPushUrl"
+    ],
+    "plugins/scheduled-send/app.tsx": [
+      "[prop:description] Schedule the current draft to send at a time you pick.",
+      "[prop:label] Send later…"
+    ],
     "plugins/secrets/app.tsx": [
+      "[call:setFormError] Every secret must be a non-empty single-line value no larger than 16 KiB.",
+      "[call:setFormError] One value cannot be represented safely in a dotenv assignment.",
       "[jsx-attr:aria-label] Hide",
       "[jsx-attr:aria-label] Show",
       "[jsx-text] Add secrets",
@@ -3002,11 +3865,23 @@
       "[jsx-attr:title] Show full message",
       "[jsx-text] Replying to",
       "[jsx-text] This side chat tab is missing its thread reference.",
+      "[prop:label] Reply in side chat",
+      "[prop:label] Send to main thread",
+      "[prop:title] Start side chat",
       "[toast] Failed to send to main thread: {}",
       "[toast] Failed to start side chat: {}",
       "[toast] Sent to main thread"
     ],
     "plugins/skills/skills-queries.ts": ["[toast] Failed to delete skill."],
+    "plugins/skills/SkillsCollection.tsx": [
+      "[jsx-attr:accessibleLabel] {} is included with {}",
+      "[prop:accessibleLabel] {} is aina Official",
+      "[prop:accessibleLabel] {} is imported from {}",
+      "[prop:accessibleLabel] {} is included with {}",
+      "[prop:accessibleLabel] {} is shared by {}",
+      "[return:includedPluginDescription] {} ({} plugin)",
+      "[return:includedPluginDescription] {} plugin, read by {}"
+    ],
     "plugins/storage-retention/app.tsx": [
       "[jsx-attr:aria-label] Actions for {}",
       "[jsx-attr:aria-label] Confirm cleanup",
@@ -3025,6 +3900,8 @@
       "[jsx-attr:aria-label] Storage breakdown",
       "[jsx-attr:aria-label] What is thread storage?",
       "[jsx-attr:aria-label] thread",
+      "[jsx-attr:badge] Checks hourly",
+      "[jsx-attr:badge] Off",
       "[jsx-attr:description] After this long in the archive, move them out of aina's database into files kept by this plugin. Restore them from Cold storage above.",
       "[jsx-attr:description] After this long with no activity.",
       "[jsx-attr:description] Archive, move to cold storage or delete inactive threads across all projects. Changes save automatically.",
@@ -3154,6 +4031,19 @@
       "[jsx-text] server",
       "[jsx-text] · {} failed",
       "[jsx-text] · {} with uncommitted changes",
+      "[prop:label] Open",
+      "[prop:title] Clear all archived thread files?",
+      "[prop:title] Delete {} large {} ({})?",
+      "[prop:title] Remove {} ({})?",
+      "[prop:title] Remove {} ({})?",
+      "[prop:title] Remove {} ({})?",
+      "[prop:title] Remove {} of orphaned storage?",
+      "[prop:title] Remove {}{} ({})?",
+      "[prop:title] Remove “{}” anyway ({})?",
+      "[prop:title] Stop and remove “{}” ({})?",
+      "[prop:title] file",
+      "[prop:title] files",
+      "[prop:title] not used in {}",
       "[toast] Couldn’t delete thread from cold storage",
       "[toast] Couldn’t load cold storage",
       "[toast] Couldn’t load cold storage",
@@ -3166,9 +4056,12 @@
       "[toast] Thread deleted from cold storage",
       "[toast] Thread restored",
       "[toast] {} completed",
-      "[toast] {} deleted"
+      "[toast] {} deleted",
+      "[var:title] Untitled thread",
+      "[var:title] Untitled thread"
     ],
     "plugins/tailscale/app.tsx": [
+      "[call:setLoadError] Unexpected status payload.",
       "[jsx-attr:aria-label] Check again",
       "[jsx-attr:label] Copy address",
       "[jsx-text] Check again",
@@ -3179,6 +4072,27 @@
       "[jsx-text] Set up outside aina, so aina won't remove it",
       "[jsx-text] Stays on if aina stops or this plugin is turned off. Remove turns it off.",
       "[jsx-text] · forwards to",
+      "[prop:body] Gives aina a private HTTPS address at {}. Only devices on your tailnet can open it.",
+      "[prop:body] Gives aina a private HTTPS address on your tailnet.",
+      "[prop:body] Install Tailscale on the machine running this aina server, then sign in.",
+      "[prop:body] Sign in to Tailscale on the machine running this aina server.",
+      "[prop:body] Tailscale needs HTTPS certificates to serve aina at an https:// address. They're in the same DNS settings.",
+      "[prop:body] Tailscale needs MagicDNS to give this machine a ts.net name.",
+      "[prop:body] This machine is waiting for approval in your tailnet.",
+      "[prop:title] Approve this machine",
+      "[prop:title] Checking the address…",
+      "[prop:title] Connect Tailscale",
+      "[prop:title] Couldn't read Tailscale",
+      "[prop:title] Install Tailscale",
+      "[prop:title] Not set up",
+      "[prop:title] Public on the internet (Funnel is on)",
+      "[prop:title] Reachable on your tailnet",
+      "[prop:title] Reaches a different aina server",
+      "[prop:title] Serve ports are in use",
+      "[prop:title] Set up, but not answering yet",
+      "[prop:title] Sign in to Tailscale",
+      "[prop:title] Turn on HTTPS certificates",
+      "[prop:title] Turn on MagicDNS",
       "[toast] Couldn't remove the Tailscale Serve mapping",
       "[toast] Couldn't set up Tailscale Serve",
       "[toast] Removing aina's Tailscale Serve mapping…",
@@ -3188,6 +4102,7 @@
       "[toast] Tailscale Serve mapping removed",
       "[toast] aina is reachable on your tailnet"
     ],
+    "plugins/tasks/app.tsx": ["[prop:title] New task"],
     "plugins/tasks/components/staged-attachments.tsx": [
       "[jsx-attr:aria-label] Remove {}",
       "[jsx-attr:aria-label] Retry upload of {}",
@@ -3198,7 +4113,15 @@
       "[jsx-attr:aria-label] Formatting",
       "[jsx-attr:aria-label] Mention a task or thread",
       "[jsx-text] Tasks",
-      "[jsx-text] Threads"
+      "[jsx-text] Threads",
+      "[prop:label] Bold",
+      "[prop:label] Bullet list",
+      "[prop:label] Checklist",
+      "[prop:label] Code block",
+      "[prop:label] Heading",
+      "[prop:label] Inline code",
+      "[prop:label] Italic",
+      "[prop:label] Quote"
     ],
     "plugins/tasks/shell/app-shell.tsx": [
       "[jsx-attr:description] Create a project to start tracking tasks and dispatching work to agents.",
@@ -3237,6 +4160,7 @@
       "[jsx-attr:aria-label] Agent"
     ],
     "plugins/tasks/views/activity/task-activity.tsx": [
+      "[call:setError] The comment posted, but {} attachment{} failed to upload — retry below.",
       "[jsx-attr:aria-label] Activity",
       "[jsx-attr:aria-label] Attach file",
       "[jsx-attr:aria-label] Comment",
@@ -3288,6 +4212,8 @@
       "[jsx-attr:aria-label] Edit labels",
       "[jsx-attr:aria-label] Edit labels",
       "[jsx-attr:aria-label] Move to project",
+      "[jsx-attr:noneLabel] Not linked",
+      "[jsx-attr:noneLabel] Unlink",
       "[jsx-attr:placeholder] Add labels…",
       "[jsx-attr:placeholder] Move to project…",
       "[jsx-text] Agents",
@@ -3338,7 +4264,8 @@
       "[jsx-text] Open a task card from a message to view it here.",
       "[jsx-text] Retry",
       "[jsx-text] Task not found — deleted, or its key changed",
-      "[jsx-text] {} · not found"
+      "[jsx-text] {} · not found",
+      "[return:embedAriaLabel] {} — open in side panel"
     ],
     "plugins/tasks/views/list/filter-bar.tsx": [
       "[jsx-attr:aria-label] Search tasks",
@@ -3364,7 +4291,10 @@
       "[jsx-text] New task"
     ],
     "plugins/tasks/views/list/lib.ts": [
-      "[date-locale] toLocaleDateString: en-US"
+      "[date-locale] toLocaleDateString: en-US",
+      "[return:activeWorkLabel] Agent starting",
+      "[return:activeWorkLabel] Agent working",
+      "[return:activeWorkLabel] {} agents working"
     ],
     "plugins/tasks/views/list/property-menus.tsx": [
       "[jsx-attr:aria-label] Change status, currently {}",
@@ -3392,6 +4322,7 @@
       "[jsx-text] Active"
     ],
     "plugins/tasks/views/manage/bb-project-link.tsx": [
+      "[default:noneLabel] Not linked",
       "[jsx-attr:aria-label] Linked aina project",
       "[jsx-text] Unavailable ·"
     ],
@@ -3549,6 +4480,8 @@
       "[jsx-attr:title] Specimen sheets + social grid",
       "[jsx-attr:title] Typography",
       "[jsx-attr:title] bundled with the app, not readable from disk",
+      "[jsx-attr:trailingLabel] Contrast",
+      "[jsx-attr:trailingLabel] Contrast",
       "[jsx-text] 14:18 · checks completed",
       "[jsx-text] Aa",
       "[jsx-text] Agent",
@@ -3636,7 +4569,16 @@
       "[jsx-text] with a seam border, so the sheet reads in both modes without retinting.",
       "[jsx-text] ~/Code/bb",
       "[jsx-text] “Endless theme family — blacklight pass” moves to the archive. You can restore it from search at any time.",
-      "[toast] Reference sheet updated"
+      "[toast] Reference sheet updated",
+      "[var:title] Endless theme family",
+      "[var:title] New thread",
+      "[var:title] Settings",
+      "[var:title] {} Sidebar override: {}"
+    ],
+    "plugins/thread-list/app/dnd/useSectionThreadDnd.ts": [
+      "[var:title] Worktree group",
+      "[var:title] {} ({} threads)",
+      "[var:title] {} threads"
     ],
     "plugins/thread-list/app/list/ProjectList.tsx": ["[jsx-attr:label] Groups"],
     "plugins/thread-list/app/list/ThreadListVisibility.tsx": [
@@ -3649,6 +4591,10 @@
       "[jsx-text] Done",
       "[label] Empty",
       "[label] Row action {}: {}"
+    ],
+    "plugins/thread-list/app/model/fixtures.ts": [
+      "[return:defaultDisplayTitle] Thread {}",
+      "[var:title] Thread"
     ],
     "plugins/thread-list/app/model/side-chats.tsx": [
       "[jsx-attr:aria-label] Unread side chat",
@@ -3699,6 +4645,14 @@
       "[jsx-text] total",
       "[jsx-text] workflow-preview requires exactly one valid run attribute, e.g.",
       "[jsx-text] {}/{} agents ·"
+    ],
+    "plugins/workflows/src/settings.ts": [
+      "[plugin-locale] settings.maxActiveRuns",
+      "[plugin-locale] settings.maxAgentCalls",
+      "[plugin-locale] settings.maxConcurrentAgents",
+      "[plugin-locale] settings.maxNotificationBytes",
+      "[plugin-locale] settings.retentionDays",
+      "[plugin-locale] settings.totalRunTimeoutMs"
     ]
   }
 }
