@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: aina-linux-nightly-${{ github.ref }}
+  group: aina-nightly-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,7 +22,7 @@ jobs:
       previous: ${{ steps.plan.outputs.previous }}
       expired: ${{ steps.plan.outputs.expired }}
     steps:
-      - name: Find last successful Linux Nightly
+      - name: Find last successful Nightly
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -32,7 +32,7 @@ jobs:
           # Linux updaters select Nightly releases by this exact title.
           history=$(gh api 'repos/{owner}/{repo}/releases?per_page=100' | jq -c '
             map(select(.prerelease and (.draft | not) and .author.login == "github-actions[bot]"
-              and .name == ("Linux Nightly " + .tag_name)))
+              and .name == ("aina Nightly " + .tag_name)))
             | sort_by(.published_at) | reverse')
           tag=$(jq -r '.[0].tag_name // ""' <<< "$history")
           previous=""
@@ -186,7 +186,7 @@ jobs:
           sha256sum "$archive" | diff - "$archive.sha256"
           assets=("$archive" "$archive.sha256")
           # Linux updaters read the source from this first sentence.
-          notes="Linux x64 preview from $GITHUB_SHA. Download manually and verify the SHA-256 checksum. Stable updates skip this build."
+          notes="Nightly preview from $GITHUB_SHA. Download the Linux x64 runtime manually and verify the SHA-256 checksum. Stable updates skip this build."
           if [[ "$WINDOWS" == success ]]; then
             installers=(*.exe)
             test "${#installers[@]}" = 1
@@ -202,7 +202,7 @@ jobs:
           fi
           gh api 'repos/{owner}/{repo}/git/refs' -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
           gh release create "$TAG" "${assets[@]}" --verify-tag --target "$GITHUB_SHA" \
-            --title "Linux Nightly $TAG" --notes "$notes" --prerelease --latest=false
+            --title "aina Nightly $TAG" --notes "$notes" --prerelease --latest=false
       - name: Keep the newest 14 Nightly releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -212,6 +212,6 @@ jobs:
           set -euo pipefail
           for id in $(jq -r '.[]' <<< "$EXPIRED"); do
             release="repos/{owner}/{repo}/releases/$id"
-            gh api "$release" | jq -e '.prerelease and (.draft | not) and .author.login == "github-actions[bot]" and .name == ("Linux Nightly " + .tag_name)'
+            gh api "$release" | jq -e '.prerelease and (.draft | not) and .author.login == "github-actions[bot]" and .name == ("aina Nightly " + .tag_name)'
             gh api -X DELETE "$release"
           done

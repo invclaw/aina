@@ -70,11 +70,11 @@ export function parseLinuxRelease(
   const { tag_name: tag, body, assets } = parsed.data;
   const { prerelease, name, target_commitish: target } = parsed.data;
   if (prerelease !== (channel === "nightly")) return null;
-  if (prerelease && name !== "Linux Nightly " + tag) return null;
+  if (prerelease && name !== "aina Nightly " + tag) return null;
   const source =
     target && /^[0-9a-f]{40}$/u.test(target)
       ? target
-      : (/^(?:Prebuilt (?:BB|aina) from commit|Linux x64 preview from) ([a-f0-9]{40})\./u.exec(
+      : (/^(?:Prebuilt (?:BB|aina) from commit|Nightly preview from) ([a-f0-9]{40})\./u.exec(
           body ?? "",
         )?.[1] ?? null);
   if (prerelease && !source) return null;
