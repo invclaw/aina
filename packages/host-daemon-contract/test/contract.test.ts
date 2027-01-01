@@ -1197,7 +1197,8 @@ describe("host-daemon command schemas", () => {
     expect(contract.isCompatibleHostDaemonProtocolVersion(295)).toBe(false);
     expect(contract.isCompatibleHostDaemonProtocolVersion(296)).toBe(false);
     expect(contract.isCompatibleHostDaemonProtocolVersion(297)).toBe(false);
-    expect(contract.isCompatibleHostDaemonProtocolVersion(298)).toBe(true);
+    expect(contract.isCompatibleHostDaemonProtocolVersion(298)).toBe(false);
+    expect(contract.isCompatibleHostDaemonProtocolVersion(299)).toBe(true);
     expect(contract.hostDaemonSupportsDesktopBrokerProof(247)).toBe(false);
     expect(contract.hostDaemonSupportsDesktopBrokerProof(248)).toBe(true);
   });
@@ -3358,6 +3359,18 @@ describe("host-daemon session schemas", () => {
 
     expect(
       hostDaemonDaemonWsMessageSchema.parse({
+        type: "native-session-change",
+        providerId: "acp-agy",
+        rootPath: "/Users/test/.gemini/antigravity/conversations",
+      }),
+    ).toEqual({
+      type: "native-session-change",
+      providerId: "acp-agy",
+      rootPath: "/Users/test/.gemini/antigravity/conversations",
+    });
+
+    expect(
+      hostDaemonDaemonWsMessageSchema.parse({
         type: "environment-change",
         environmentId: "env_123",
         change: "git-branches-changed",
@@ -3555,6 +3568,13 @@ describe("host-daemon session schemas", () => {
           },
         ],
         threadStorageTargets: [{ threadId: "thr_123" }],
+        nativeSessionTargets: [
+          {
+            providerId: "acp-agy",
+            rootPath: "/tmp/native-sessions",
+            ignoredPaths: ["**/scratch/**"],
+          },
+        ],
       }),
     ).toMatchObject({
       type: "watch-set.replace",
@@ -3568,6 +3588,13 @@ describe("host-daemon session schemas", () => {
       threadStorageTargets: [
         {
           threadId: "thr_123",
+        },
+      ],
+      nativeSessionTargets: [
+        {
+          providerId: "acp-agy",
+          rootPath: "/tmp/native-sessions",
+          ignoredPaths: ["**/scratch/**"],
         },
       ],
     });

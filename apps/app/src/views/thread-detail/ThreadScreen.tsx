@@ -60,6 +60,13 @@ import { PageShell } from "@/components/ui/page-shell.js";
 import { useThreadHeaderStyle } from "@/lib/thread-header-style-preference";
 import { appToast } from "@/components/ui/app-toast";
 import { SelectionAddToChatContext } from "@/components/thread/SelectionAddToChatContext";
+import { createAppI18n } from "@/lib/i18n/create-namespace";
+
+const threadScreenI18n = createAppI18n("views-thread-detail-thread-screen", {
+  en: {
+    dismissFailedTurnAria: "Dismiss failed turn notice",
+  },
+});
 import {
   isThreadDisplayStatusBannerActive,
   type ThreadPromptChildThreadsSection,
@@ -535,6 +542,12 @@ function FailedTurnNotice({
   const { t: translateThreadActions } = threadActionsI18n.useTranslate();
 
   const retry = useRetryThreadTurn();
+  const [dismissed, setDismissed] = useState(false);
+  const { t } = threadScreenI18n.useTranslate();
+
+  if (dismissed) {
+    return null;
+  }
 
   return (
     <PromptStackCard
@@ -572,6 +585,17 @@ function FailedTurnNotice({
           }
         >
           {failedTurn.inputAccepted ? "Continue" : "Resend"}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-6 text-muted-foreground hover:text-foreground"
+          aria-label={t("dismissFailedTurnAria")}
+          disabled={retry.isPending}
+          onClick={() => setDismissed(true)}
+        >
+          <Icon name="X" className="size-3.5" aria-hidden="true" />
         </Button>
       </div>
     </PromptStackCard>

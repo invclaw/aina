@@ -75,6 +75,7 @@ import {
   useFixedChromePanelShelfState,
 } from "@/components/ui/secondary-panel-shelf-visibility";
 import { LazyProjectPathDialog } from "@/components/dialogs/LazyProjectPathDialog";
+import { LazyGlobalAgentSessionImportDialog } from "@/components/session-import/LazyAgentSessionImportDialog";
 import { ProjectActionsMenu } from "@/components/project/ProjectActionsMenu";
 import { ProjectActionsProvider } from "@/components/project/ProjectActionsProvider";
 import {
@@ -965,6 +966,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
               onOpenChange={quickCreateProject.projectPathDialog.onOpenChange}
               onSubmit={quickCreateProject.submitProjectPath}
             />
+            <LazyGlobalAgentSessionImportDialog />
           </ThreadActionsProvider>
         </ThreadTitleMentionResourcesProvider>
       </ProjectActionsProvider>

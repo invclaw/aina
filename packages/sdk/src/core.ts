@@ -18,6 +18,10 @@ import {
   createServerArea,
   type ExperimentalServerArea,
 } from "./areas/server.js";
+import {
+  createSessionImportArea,
+  type ExperimentalSessionImportArea,
+} from "./areas/session-import.js";
 import { createProjectsArea, type ProjectsArea } from "./areas/projects.js";
 import { createProvidersArea, type ProvidersArea } from "./areas/providers.js";
 import { createPluginsArea, type PluginsArea } from "./areas/plugins.js";
@@ -61,6 +65,7 @@ export interface BbSdkAreas extends BbRealtime {
   experimental_desktopBrowsers: ExperimentalDesktopBrowsersArea;
   experimental_promptHistory: ExperimentalPromptHistoryArea;
   experimental_server: ExperimentalServerArea;
+  experimental_sessionImport: ExperimentalSessionImportArea;
   environments: EnvironmentsArea;
   files: FilesArea;
   hosts: HostsArea;
@@ -94,6 +99,7 @@ export function createBbSdk(
     experimental_desktopBrowsers: createDesktopBrowsersArea(sdkContext),
     experimental_promptHistory: createPromptHistoryArea(sdkContext),
     experimental_server: createServerArea(sdkContext),
+    experimental_sessionImport: createSessionImportArea(sdkContext),
     environments: createEnvironmentsArea(sdkContext),
     files: createFilesArea(sdkContext),
     hosts: createHostsArea(sdkContext),

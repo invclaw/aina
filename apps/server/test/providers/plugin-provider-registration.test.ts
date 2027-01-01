@@ -59,6 +59,7 @@ describe("buildPluginProviderRegistration", () => {
         supportsNativeUserQuestion: true,
         supportsFork: true,
         supportsSessionRewind: true,
+        supportsSessionImport: false,
         modelCatalogScope: "workspace",
         permissionModes: ["accept-edits", "full"],
       },
@@ -314,6 +315,7 @@ describe("buildPluginProviderRegistration", () => {
       "acp-grok": "collapse",
       "acp-hermes-agent": "collapse",
       "acp-fx": "collapse",
+      "acp-codebuddy-code": "collapse",
     });
   });
 });

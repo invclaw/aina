@@ -1320,12 +1320,19 @@ export function providerAlreadyRegisteredMessage(id: string): string {
  */
 export type NormalizedPluginProviderDeclaration = Omit<
   PluginProviderDeclaration,
+  | "capabilities"
   | "experimental_nativeSkillRoots"
   | "experimental_nativeCommandRoots"
   | "experimental_resolvesNativeRoots"
   | "internal_DO_NOT_USE_guidedSignIn"
   | "experimental_placement"
 > & {
+  readonly capabilities: Omit<
+    PluginProviderCapabilities,
+    "experimental_supportsSessionImport"
+  > & {
+    readonly experimental_supportsSessionImport: boolean;
+  };
   readonly experimental_placement: PluginProviderPlacement;
   readonly experimental_nativeSkillRoots?: ProviderNativeRoots;
   readonly experimental_nativeCommandRoots?: ProviderNativeRoots;
@@ -1506,7 +1513,10 @@ export function validatePluginProviderDeclaration(
     providerId: id,
     value: capabilities,
     scope: "capabilities.",
-    read: new Set(["experimental_strictHistoricalFork"]),
+    read: new Set([
+      "experimental_strictHistoricalFork",
+      "experimental_supportsSessionImport",
+    ]),
     renamed: MOVED_PROVIDER_CAPABILITY_FIELDS,
     verb: "moved",
   });
@@ -1557,31 +1567,42 @@ export function validatePluginProviderDeclaration(
       `provider "${id}" capabilities.experimental_strictHistoricalFork must be a boolean`,
     );
   }
-  const normalizedCapabilities: PluginProviderCapabilities = Object.freeze({
-    supportsServiceTier: capabilities.supportsServiceTier,
-    supportsNativeUserQuestion: capabilities.supportsNativeUserQuestion,
-    fork: capabilities.fork,
-    ...(capabilities.experimental_strictHistoricalFork === true
-      ? { experimental_strictHistoricalFork: true }
-      : {}),
-    supportsManualCompaction: capabilities.supportsManualCompaction,
-    supportsThreadArchive: capabilities.supportsThreadArchive,
-    supportsThreadRename: capabilities.supportsThreadRename,
-    permissionModes: validateProviderLiteralArray({
-      providerId: id,
-      field: "capabilities.permissionModes",
-      value: capabilities.permissionModes,
-      allowed: PLUGIN_PROVIDER_PERMISSION_MODE_VALUES,
-      requireNonEmpty: true,
-    }),
-    reasoningLevels: validateProviderLiteralArray({
-      providerId: id,
-      field: "capabilities.reasoningLevels",
-      value: capabilities.reasoningLevels,
-      allowed: PLUGIN_PROVIDER_REASONING_LEVEL_VALUES,
-      requireNonEmpty: true,
-    }),
-  });
+  const supportsSessionImport = capabilities.experimental_supportsSessionImport;
+  if (
+    supportsSessionImport !== undefined &&
+    typeof supportsSessionImport !== "boolean"
+  ) {
+    throw new Error(
+      `provider "${id}" capabilities.experimental_supportsSessionImport must be a boolean`,
+    );
+  }
+  const normalizedCapabilities: NormalizedPluginProviderDeclaration["capabilities"] =
+    Object.freeze({
+      supportsServiceTier: capabilities.supportsServiceTier,
+      supportsNativeUserQuestion: capabilities.supportsNativeUserQuestion,
+      fork: capabilities.fork,
+      ...(capabilities.experimental_strictHistoricalFork === true
+        ? { experimental_strictHistoricalFork: true }
+        : {}),
+      supportsManualCompaction: capabilities.supportsManualCompaction,
+      supportsThreadArchive: capabilities.supportsThreadArchive,
+      supportsThreadRename: capabilities.supportsThreadRename,
+      permissionModes: validateProviderLiteralArray({
+        providerId: id,
+        field: "capabilities.permissionModes",
+        value: capabilities.permissionModes,
+        allowed: PLUGIN_PROVIDER_PERMISSION_MODE_VALUES,
+        requireNonEmpty: true,
+      }),
+      reasoningLevels: validateProviderLiteralArray({
+        providerId: id,
+        field: "capabilities.reasoningLevels",
+        value: capabilities.reasoningLevels,
+        allowed: PLUGIN_PROVIDER_REASONING_LEVEL_VALUES,
+        requireNonEmpty: true,
+      }),
+      experimental_supportsSessionImport: supportsSessionImport ?? false,
+    });
   const composerActions = validateProviderLiteralArray({
     providerId: id,
     field: "composerActions",
@@ -1608,6 +1629,11 @@ export function validatePluginProviderDeclaration(
   if (placement !== "host" && placement !== "server") {
     throw new Error(
       `provider "${id}" experimental_placement must be "host" or "server"`,
+    );
+  }
+  if (placement === "server" && supportsSessionImport === true) {
+    throw new Error(
+      `provider "${id}" capabilities.experimental_supportsSessionImport requires experimental_placement "host"`,
     );
   }
   const serverBridge = declaration.experimental_serverBridge;

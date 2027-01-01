@@ -116,6 +116,7 @@ export function makeProviderInfo(
       supportsNativeUserQuestion: false,
       supportsFork: true,
       supportsSessionRewind: false,
+      supportsSessionImport: false,
       modelCatalogScope: "workspace",
       permissionModes: ["accept-edits", "auto", "full"],
     },

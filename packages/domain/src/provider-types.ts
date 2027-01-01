@@ -53,6 +53,7 @@ const providerCapabilitiesSchema = z.object({
   supportsFork: z.boolean(),
   supportsSessionRewind: z.boolean(),
   strictHistoricalFork: z.boolean().optional(),
+  supportsSessionImport: z.boolean().optional(),
   permissionModes: z.array(permissionModeSchema).min(1),
   modelCatalogScope: providerModelCatalogScopeSchema,
 });

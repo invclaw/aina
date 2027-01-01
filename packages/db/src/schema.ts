@@ -897,6 +897,28 @@ export const antigravityUpgrades = sqliteTable("antigravity_upgrades", {
   failure: text("failure"),
 });
 
+export const sessionImportThreads = sqliteTable("session_import_threads", {
+  threadId: text("thread_id")
+    .primaryKey()
+    .references(() => threads.id, { onDelete: "cascade" }),
+  hostId: text("host_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  providerThreadId: text("provider_thread_id").notNull(),
+  importedAt: integer("imported_at").notNull(),
+});
+
+export const sessionImportTurnLinks = sqliteTable(
+  "session_import_turn_links",
+  {
+    threadId: text("thread_id")
+      .notNull()
+      .references(() => threads.id, { onDelete: "cascade" }),
+    nativeTurnId: text("native_turn_id").notNull(),
+    turnId: text("turn_id").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.threadId, table.nativeTurnId] })],
+);
+
 export const threadPluginMetadata = sqliteTable(
   "thread_plugin_metadata",
   {

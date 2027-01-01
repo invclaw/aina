@@ -177,6 +177,9 @@ export const EN_SETTINGS_MESSAGES = {
   "experiments.sidebarPagination.label": "Sidebar pagination",
   "experiments.sidebarPagination.description":
     "Load the Custom thread list in pages on desktop and mobile when using default sorting and grouping. Pinned threads are always shown.",
+  "experiments.sessionAutoSync.label": "Session auto-sync",
+  "experiments.sessionAutoSync.description":
+    "Keep imported conversations up to date while you continue them in the agent's own app. aina watches the agent's conversation folders and appends new turns to the imported thread. When off, sync an imported thread from its header or with bb provider import sync.",
   "experiments.serverMove.label": "Server move",
   "experiments.serverMove.description":
     "Move the aina server to another machine from Settings → Machines, and export or import server data with bb server.",

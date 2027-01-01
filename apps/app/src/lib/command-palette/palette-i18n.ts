@@ -15,6 +15,8 @@ export const commandPaletteI18n = createAppI18n("command-palette", {
     opensSearchView: "Opens a search view",
     switchToServer: "Switch to {name}",
     serversGroup: "Servers",
+    providersGroup: "Providers",
+    importAgentConversations: "Import agent conversations",
     settingsActionTitle: "{label} settings",
     settingsGroup: "Settings",
     pluginSettingsGroup: "Plugin settings",

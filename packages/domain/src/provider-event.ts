@@ -404,6 +404,18 @@ export type ThreadEventBackgroundTaskItem = z.infer<
   typeof threadEventBackgroundTaskItemSchema
 >;
 
+const IMPORTED_USER_MESSAGE_ITEM_ID_PREFIX = "imported-user:";
+
+export function importedUserMessageItemId(nativeItemId: string): string {
+  return isImportedUserMessageItemId(nativeItemId)
+    ? nativeItemId
+    : `${IMPORTED_USER_MESSAGE_ITEM_ID_PREFIX}${nativeItemId}`;
+}
+
+export function isImportedUserMessageItemId(itemId: string): boolean {
+  return itemId.startsWith(IMPORTED_USER_MESSAGE_ITEM_ID_PREFIX);
+}
+
 export const threadEventItemSchema = z.discriminatedUnion("type", [
   z
     .object({

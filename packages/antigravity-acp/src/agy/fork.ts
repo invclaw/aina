@@ -169,12 +169,14 @@ export async function forkConversation(
   sessionId: string,
   messageId: AgyCheckpoint | unknown,
   env?: NodeJS.ProcessEnv,
+  appDataDir?: string,
 ) {
   const checkpoint = parseAgyCheckpoint(messageId);
   const proc = spawnAgyAcp(
     binary,
     cwd,
     buildAgyExecutionEnv(env ?? process.env, binary),
+    appDataDir,
   );
   const timeout = setTimeout(() => {
     try {

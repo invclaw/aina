@@ -161,6 +161,7 @@ function createCodexProvider(
       supportsManualCompaction: true,
       supportsThreadArchive: true,
       supportsThreadRename: true,
+      experimental_supportsSessionImport: true,
       permissionModes: ["accept-edits", "auto", "full"],
       reasoningLevels: [
         "none",

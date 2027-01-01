@@ -42,6 +42,14 @@ export type {
   RunBridgeConformanceOptions,
 } from "@bb/provider-bridge-protocol/conformance";
 
+export { experimental_runSessionImportConformance } from "./session-import-conformance.js";
+export type {
+  RunSessionImportConformanceOptions,
+  SessionImportConformanceCheckResult,
+  SessionImportConformanceReport,
+  SessionImportConformanceRuleId,
+} from "./session-import-conformance.js";
+
 export {
   ASSEMBLER_GRAMMAR_VERSIONS,
   createDeltaAssembler as experimental_createDeltaAssembler,

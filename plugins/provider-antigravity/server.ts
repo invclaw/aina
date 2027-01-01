@@ -264,6 +264,7 @@ export default async function antigravity(bb: BbPluginApi) {
         supportsThreadRename: false,
         fork: "checkpoint",
         experimental_strictHistoricalFork: true,
+        experimental_supportsSessionImport: true,
         permissionModes: ["full"],
         reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
       },

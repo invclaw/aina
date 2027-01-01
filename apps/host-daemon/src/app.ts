@@ -552,6 +552,21 @@ export async function createHostDaemonApp(
       runtimeManager.refreshEnvironmentWorkspace(args),
     shellEnv: () => runtimeManager.getShellEnv(),
     threadStorageRootPath,
+    onNativeSessionChanged: ({ providerId, rootPath }) => {
+      sendServerMessage({
+        type: "native-session-change",
+        providerId,
+        rootPath,
+      });
+    },
+    onNativeSessionWatchError: ({ providerId, rootPath, message }) => {
+      logHostWatchError({
+        watchSource: "native-session",
+        providerId,
+        rootPath,
+        watchError: message,
+      });
+    },
     onThreadStorageChanged: ({ threadId }) => {
       sendServerMessage({
         type: "thread-storage-change",
@@ -997,6 +1012,7 @@ export async function createHostDaemonApp(
         generation: message.generation,
         workspaceTargets: message.workspaceTargets,
         threadStorageTargets: message.threadStorageTargets,
+        nativeSessionTargets: message.nativeSessionTargets,
       });
     },
     onConnectSharesReplace: (message) => {

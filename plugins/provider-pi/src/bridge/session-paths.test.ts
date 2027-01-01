@@ -82,4 +82,25 @@ describe("resolvePiSessionFilePath", () => {
 
     expect(readFileSync(sessionFile, "utf8")).toBe("current\n");
   });
+
+  it("adopts a native Pi CLI session file non-destructively when resuming an imported thread", () => {
+    const nativeSessionId = "12345678-1234-4123-8123-123456789def";
+    const nativeDir = join(home, ".pi", "agent", "sessions", "--demo--");
+    mkdirSync(nativeDir, { recursive: true });
+    const nativeFile = join(nativeDir, `2026-04-01_${nativeSessionId}.jsonl`);
+    const content = `${JSON.stringify({ type: "session", version: 3, id: nativeSessionId, cwd: root })}\n`;
+    writeFileSync(nativeFile, content);
+
+    const sessionFile = resolvePiSessionFilePath({
+      env: process.env,
+      bridgeDataDir,
+      threadId: nativeSessionId,
+    });
+
+    expect(sessionFile).toBe(
+      join(bridgeDataDir, "sessions", `${nativeSessionId}.jsonl`),
+    );
+    expect(readFileSync(sessionFile, "utf8")).toBe(content);
+    expect(readFileSync(nativeFile, "utf8")).toBe(content);
+  });
 });

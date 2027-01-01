@@ -1569,6 +1569,14 @@ export interface PluginProviderCapabilities {
   /** The provider's coarse fallback reasoning ladder (see
    * {@link PluginProviderReasoningLevel}). Non-empty, no duplicates. */
   reasoningLevels: readonly PluginProviderReasoningLevel[];
+  /**
+   * This plugin's `bb.host` entry implements
+   * `experimental_sessionImportHostContract` (`@get-bb/plugin-sdk/host`) for
+   * this provider so BB can browse and import its native local conversation
+   * history. Defaults to `false` when omitted; providers that cannot or do not
+   * support local conversation import leave this unset.
+   */
+  experimental_supportsSessionImport?: boolean;
 }
 
 /**

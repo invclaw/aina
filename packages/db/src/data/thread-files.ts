@@ -17,6 +17,8 @@ export const THREAD_FILE_TABLES = [
   "threads",
   "thread_plugin_metadata",
   "antigravity_upgrades",
+  "session_import_threads",
+  "session_import_turn_links",
   "thread_tabs",
   "prompt_history_entries",
   "thread_search_segments",

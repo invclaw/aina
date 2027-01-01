@@ -367,16 +367,54 @@ export function buildAgyExecutionEnv(
   return result;
 }
 
-export function resolveAgyAccountPaths(env: NodeJS.ProcessEnv): {
+export function parseAgyAppDataDirArg(
+  argv: readonly string[],
+): string | undefined {
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index] ?? "";
+    let raw: string | undefined;
+    if (arg === "--app-data-dir" || arg === "--app_data_dir") {
+      raw = argv[index + 1];
+    } else if (arg.startsWith("--app-data-dir=")) {
+      raw = arg.slice("--app-data-dir=".length);
+    } else if (arg.startsWith("--app_data_dir=")) {
+      raw = arg.slice("--app_data_dir=".length);
+    }
+    if (raw === undefined) continue;
+    const trimmed = raw.trim();
+    if (
+      trimmed.length === 0 ||
+      trimmed === "." ||
+      trimmed === ".." ||
+      trimmed.includes("/") ||
+      trimmed.includes("\\")
+    ) {
+      return undefined;
+    }
+    return trimmed;
+  }
+  return undefined;
+}
+
+export function resolveAgyAccountPaths(
+  env: NodeJS.ProcessEnv,
+  options?: { appDataDir?: string },
+): {
   accountHome: string;
   stateDir: string;
   conversationsDir: string;
 } {
   const accountHome = env.HOME || env.USERPROFILE || os.homedir();
   const stateDir = env.AGY_ACP_STATE_DIR || path.join(accountHome, ".agy-acp");
+  const geminiRoot = env.GEMINI_DIR?.trim()
+    ? path.isAbsolute(env.GEMINI_DIR.trim())
+      ? env.GEMINI_DIR.trim()
+      : path.join(accountHome, env.GEMINI_DIR.trim())
+    : path.join(accountHome, ".gemini");
+  const appDataDir = options?.appDataDir || "antigravity-cli";
   const conversationsDir =
     env.AGY_CONVERSATIONS_DIR ||
-    path.join(accountHome, ".gemini", "antigravity-cli", "conversations");
+    path.join(geminiRoot, appDataDir, "conversations");
   return { accountHome, stateDir, conversationsDir };
 }
 

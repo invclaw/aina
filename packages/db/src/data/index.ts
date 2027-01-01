@@ -40,6 +40,7 @@ export * from "./queued-thread-messages.js";
 export * from "./retained-event-outputs.js";
 export * from "./thread-files.js";
 export * from "./server-move.js";
+export * from "./session-import.js";
 export * from "./sessions.js";
 export * from "./sweep-item-failures.js";
 export * from "./sweeps.js";

@@ -12,6 +12,7 @@ import {
 } from "@bb/domain";
 import type {
   HostDaemonWatchSet,
+  HostDaemonWatchSetNativeSessionTarget,
   HostDaemonWatchSetThreadStorageTarget,
   HostDaemonWatchSetWorkspaceTarget,
 } from "@bb/host-daemon-contract";
@@ -52,12 +53,36 @@ const WATCH_TARGET_THREAD_CHANGE_KINDS = new Set<ThreadChangeKind>([
 const THREAD_PROVISIONING_EVENT_TYPE =
   "system/thread-provisioning" satisfies ThreadEventType;
 
-function emptyWatchSet(generation: number): HostDaemonWatchSet {
+function emptyWatchSet(
+  generation: number,
+  nativeSessionTargets: HostDaemonWatchSetNativeSessionTarget[] = [],
+): HostDaemonWatchSet {
   return {
     generation,
     workspaceTargets: [],
     threadStorageTargets: [],
+    nativeSessionTargets,
   };
+}
+
+function normalizeNativeSessionTargets(
+  targets: readonly HostDaemonWatchSetNativeSessionTarget[],
+): HostDaemonWatchSetNativeSessionTarget[] {
+  const deduped = new Map<string, HostDaemonWatchSetNativeSessionTarget>();
+  for (const target of targets) {
+    const key = `${target.providerId}\0${target.rootPath}`;
+    if (deduped.has(key)) continue;
+    deduped.set(key, {
+      providerId: target.providerId,
+      rootPath: target.rootPath,
+      ignoredPaths: [...target.ignoredPaths],
+    });
+  }
+  return [...deduped.values()].sort(
+    (left, right) =>
+      left.providerId.localeCompare(right.providerId) ||
+      left.rootPath.localeCompare(right.rootPath),
+  );
 }
 
 export class WatchInterestCoordinator {
@@ -67,6 +92,10 @@ export class WatchInterestCoordinator {
   private readonly lastResolvedHostIdsByInterest = new Map<
     string,
     Set<string>
+  >();
+  private readonly nativeSessionTargetsByHost = new Map<
+    string,
+    HostDaemonWatchSetNativeSessionTarget[]
   >();
 
   constructor(private readonly deps: WatchInterestCoordinatorDeps) {
@@ -117,6 +146,19 @@ export class WatchInterestCoordinator {
     });
   }
 
+  setNativeSessionTargetsForHost(
+    hostId: string,
+    targets: readonly HostDaemonWatchSetNativeSessionTarget[],
+  ): void {
+    const normalized = normalizeNativeSessionTargets(targets);
+    if (normalized.length === 0) {
+      this.nativeSessionTargetsByHost.delete(hostId);
+    } else {
+      this.nativeSessionTargetsByHost.set(hostId, normalized);
+    }
+    this.sendSnapshotsForHosts(new Set([hostId]), this.resolveTargets());
+  }
+
   private refreshWatchSetsForChangedMessage(
     message: ServerChangedMessage,
   ): void {
@@ -149,6 +191,7 @@ export class WatchInterestCoordinator {
       const fingerprint = JSON.stringify({
         workspaceTargets: watchSet.workspaceTargets,
         threadStorageTargets: watchSet.threadStorageTargets,
+        nativeSessionTargets: watchSet.nativeSessionTargets,
       });
       if (this.lastWatchTargetFingerprintByHost.get(hostId) === fingerprint) {
         continue;
@@ -186,8 +229,10 @@ export class WatchInterestCoordinator {
     hostId: string;
     resolvedTargets: ReadonlyMap<string, ResolvedWatchInterestTarget>;
   }): HostDaemonWatchSet {
+    const nativeSessionTargets =
+      this.nativeSessionTargetsByHost.get(args.hostId) ?? [];
     if (this.targetsByInterest.size === 0) {
-      return emptyWatchSet(args.generation);
+      return emptyWatchSet(args.generation, nativeSessionTargets);
     }
 
     const workspaceTargets = new Map<
@@ -227,6 +272,7 @@ export class WatchInterestCoordinator {
       generation: args.generation,
       workspaceTargets: [...workspaceTargets.values()],
       threadStorageTargets: [...threadStorageTargets.values()],
+      nativeSessionTargets,
     };
   }
 

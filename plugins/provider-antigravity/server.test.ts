@@ -39,6 +39,7 @@ it("offers Antigravity independently with full native skill roots, manual compac
         supportsServiceTier: false,
         fork: "checkpoint",
         experimental_strictHistoricalFork: true,
+        experimental_supportsSessionImport: true,
         reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
       },
       maintenance: { health: true, usage: true, installation: false },

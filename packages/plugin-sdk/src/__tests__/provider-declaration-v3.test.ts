@@ -451,6 +451,54 @@ describe("provider declaration fields renamed in SDK 0.4.16", () => {
     );
   });
 
+  it("normalizes capabilities.experimental_supportsSessionImport with false default and validates placement", () => {
+    const base = declaration();
+    expect(
+      validatePluginProviderDeclaration(base).capabilities
+        .experimental_supportsSessionImport,
+    ).toBe(false);
+
+    const enabled = validatePluginProviderDeclaration({
+      ...base,
+      capabilities: {
+        ...base.capabilities,
+        experimental_supportsSessionImport: true,
+      },
+    });
+    expect(enabled.capabilities.experimental_supportsSessionImport).toBe(true);
+
+    expect(() =>
+      validatePluginProviderDeclaration({
+        ...base,
+        capabilities: {
+          ...base.capabilities,
+          experimental_supportsSessionImport: "yes" as never,
+        },
+      }),
+    ).toThrow(
+      /capabilities\.experimental_supportsSessionImport must be a boolean/u,
+    );
+
+    expect(() =>
+      validatePluginProviderDeclaration({
+        ...base,
+        experimental_placement: "server",
+        experimental_serverBridge: () => ({
+          threadStart: async () => ({ providerThreadId: "t1" }),
+          threadResume: async () => ({ providerThreadId: "t1" }),
+          turnStart: async () => undefined,
+          threadStop: async () => ({}),
+        }),
+        capabilities: {
+          ...base.capabilities,
+          experimental_supportsSessionImport: true,
+        },
+      }),
+    ).toThrow(
+      /capabilities\.experimental_supportsSessionImport requires experimental_placement "host"/u,
+    );
+  });
+
   it("rejects an unknown experimental_ capability", () => {
     const base = declaration();
     const stale = {

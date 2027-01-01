@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   providers: [] as ProviderInfo[],
   catalog: [] as SystemProviderCatalogEntry[],
   setEnabled: vi.fn(),
+  openSessionImportDialog: vi.fn(),
 }));
 
 vi.mock("@/hooks/queries/system-queries", () => ({
@@ -31,6 +32,10 @@ vi.mock("@/hooks/queries/system-queries", () => ({
 
 vi.mock("@/hooks/queries/system-settings-queries", () => ({
   useSystemProviderCatalog: () => ({ data: mocks.catalog, isPending: false }),
+}));
+
+vi.mock("@/lib/session-import-dialog-store", () => ({
+  openSessionImportDialog: mocks.openSessionImportDialog,
 }));
 
 vi.mock("@/hooks/mutations/provider-mutations", () => ({
@@ -70,6 +75,7 @@ afterEach(() => {
   cleanup();
   mocks.catalog = [];
   mocks.setEnabled.mockClear();
+  mocks.openSessionImportDialog.mockClear();
 });
 
 describe("ProvidersSettingsSection", () => {
@@ -242,6 +248,44 @@ describe("ProvidersSettingsSection", () => {
     expect(mocks.setEnabled).toHaveBeenCalledWith({
       providerId: "codex",
       enabled: false,
+    });
+  });
+
+  it("shows an Import button only on providers declaring supportsSessionImport", () => {
+    mocks.providers = [
+      {
+        ...provider("alpha", "Alpha"),
+        capabilities: {
+          ...provider("alpha", "Alpha").capabilities,
+          supportsSessionImport: true,
+        },
+      },
+      provider("beta", "Beta"),
+    ];
+
+    render(
+      <ProvidersSettingsSection
+        disabled={false}
+        generalSettings={defaultAppSettings}
+        onGeneralSettingsChange={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("heading", { name: "Import conversations" }),
+    ).toBeNull();
+
+    const alphaImport = screen.getByRole("button", {
+      name: "Import Alpha conversations",
+    });
+    expect(
+      screen.queryByRole("button", { name: "Import Beta conversations" }),
+    ).toBeNull();
+
+    fireEvent.click(alphaImport);
+    expect(mocks.openSessionImportDialog).toHaveBeenCalledWith({
+      hostId: null,
+      providerId: "alpha",
     });
   });
 

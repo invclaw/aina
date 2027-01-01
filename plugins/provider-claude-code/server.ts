@@ -217,6 +217,7 @@ function createClaudeProvider(
       supportsManualCompaction: true,
       supportsThreadArchive: false,
       supportsThreadRename: false,
+      experimental_supportsSessionImport: true,
       permissionModes: ["accept-edits", "auto", "full"],
       reasoningLevels: binding?.reasoningLevels ?? [
         "low",

@@ -215,6 +215,7 @@ export function buildPluginProviderRegistration(args: {
       ...(capabilities.experimental_strictHistoricalFork === true
         ? { strictHistoricalFork: true }
         : {}),
+      supportsSessionImport: capabilities.experimental_supportsSessionImport,
       modelCatalogScope: declaration.models.scope,
     },
     composerActions,

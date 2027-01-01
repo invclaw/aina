@@ -19,6 +19,7 @@ const SNAPSHOT_FENCE_CLASSIFICATION: Record<
   heartbeat: "unfenced",
   "host-rpc.response": "unfenced",
   "machine.shutdown-ack": "unfenced",
+  "native-session-change": "fenced",
   "plugin-host.signal": "fenced",
   "plugin-host.worker-exited": "fenced",
   "plugin-host.worker-output": "unfenced",

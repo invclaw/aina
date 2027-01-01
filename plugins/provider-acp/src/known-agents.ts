@@ -218,6 +218,22 @@ export const KNOWN_ACP_AGENTS: readonly AcpAgentDefinition[] = [
     },
     nativeRootsResolver: resolveFxNativeRoots,
   },
+  {
+    id: "acp-codebuddy-code",
+    displayName: "CodeBuddy CLI",
+    icon: declaredIcon("registry-codebuddy-code"),
+    signInCommand: "codebuddy login",
+    installUrl: "https://www.codebuddy.ai/docs/cli",
+    visibility: "installed",
+    fork: "none",
+    supportsSessionImport: true,
+    launch: {
+      displayName: "CodeBuddy CLI",
+      command: "codebuddy",
+      args: ["--acp"],
+      env: {},
+    },
+  },
 ];
 
 export const RESERVED_ACP_PROVIDER_IDS: ReadonlySet<string> = new Set(

@@ -4,7 +4,11 @@ import { Readable } from "node:stream";
 import { agent, methods, ndJsonStream } from "@agentclientprotocol/sdk";
 import pkg from "../../package.json";
 import { resolveAgyBinary } from "../agy/binary";
-import { buildAgyExecutionEnv, resolveAgyAccountPaths } from "../agy/cli";
+import {
+  buildAgyExecutionEnv,
+  parseAgyAppDataDirArg,
+  resolveAgyAccountPaths,
+} from "../agy/cli";
 import { AgyAcpAgent } from "./agent";
 import { AcpClient } from "./client";
 
@@ -41,12 +45,16 @@ function resolveHookBundleDir(): string {
 
 export function runAcp() {
   const skipNarration = process.argv.includes("--skip-narration");
+  const appDataDir = parseAgyAppDataDirArg(process.argv.slice(2));
   const binary = resolveAgyBinary();
   const env = buildAgyExecutionEnv(process.env, binary);
-  const { conversationsDir, stateDir } = resolveAgyAccountPaths(env);
+  const { conversationsDir, stateDir } = resolveAgyAccountPaths(env, {
+    appDataDir,
+  });
 
   const agentImpl = new AgyAcpAgent({
     binary,
+    appDataDir,
     conversationsDir,
     workingDir: process.cwd(),
     skipNarration,

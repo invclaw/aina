@@ -69,6 +69,9 @@ export interface RegisterHostRpcResponderArgs {
       { type: "machine-environment.replace" }
     >,
   ) => void;
+  onWatchSetReplace?: (
+    message: Extract<HostDaemonServerWsMessage, { type: "watch-set.replace" }>,
+  ) => void;
   hostId: string;
   sessionId: string;
   restoreCommandCaptureAfterResponse?: boolean;
@@ -169,6 +172,10 @@ export function registerHostRpcResponder(
         args.onMachineEnvironment
       ) {
         args.onMachineEnvironment(message);
+        return;
+      }
+      if (message.type === "watch-set.replace") {
+        args.onWatchSetReplace?.(message);
         return;
       }
       if (message.type !== "host-rpc.request") {

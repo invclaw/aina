@@ -6,7 +6,9 @@ import {
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import {
   experimental_defineHostEntry,
+  experimental_fitNativeSessionTranscript,
   experimental_nativeRootsHostContract,
+  experimental_sessionImportHostContract,
   type ExperimentalNativeRootsResolveAnswer,
 } from "@get-bb/plugin-sdk/host";
 import {
@@ -22,12 +24,20 @@ import {
   type CodexAiTextResult,
 } from "./ai/host-contract.js";
 import { resolveCodexNativeRoots } from "./native-roots.js";
+import {
+  discoverCodexSessionSources,
+  listCodexSessions,
+  readCodexSessionHistory,
+  resolveCodexSourceHome,
+  resolveConfiguredCodexHome,
+} from "./native-session-import.js";
 
 export { experimental_providerBridge } from "./bridge/bridge.js";
 
 const codexHostContract = defineRpcContract({
   ...codexAiHostContract,
   ...experimental_nativeRootsHostContract,
+  ...experimental_sessionImportHostContract,
 });
 
 async function textResult(work: Promise<string>): Promise<CodexAiTextResult> {
@@ -77,6 +87,49 @@ export default experimental_defineHostEntry({
               : "Run `codex login` on the primary machine to sign in",
         };
       }
+    },
+    "nativeSessionImport.sources": async (input) => {
+      const env = codexExecutionEnv(
+        resolveCodexExecution(input.providerOptions),
+        process.env,
+      );
+      return discoverCodexSessionSources(
+        resolveConfiguredCodexHome(env, os.homedir()),
+        os.homedir(),
+      );
+    },
+    "nativeSessionImport.list": async (input) => {
+      const env = codexExecutionEnv(
+        resolveCodexExecution(input.providerOptions),
+        process.env,
+      );
+      const home = await resolveCodexSourceHome({
+        configuredHome: resolveConfiguredCodexHome(env, os.homedir()),
+        sourceId: input.sourceId,
+        discoveryRoot: os.homedir(),
+      });
+      return listCodexSessions({
+        home,
+        cursor: input.cursor,
+      });
+    },
+    "nativeSessionImport.read": async (input) => {
+      const env = codexExecutionEnv(
+        resolveCodexExecution(input.providerOptions),
+        process.env,
+      );
+      const home = await resolveCodexSourceHome({
+        configuredHome: resolveConfiguredCodexHome(env, os.homedir()),
+        sourceId: input.sourceId,
+        discoveryRoot: os.homedir(),
+      });
+      return experimental_fitNativeSessionTranscript(
+        await readCodexSessionHistory({
+          home,
+          sessionId: input.sessionId,
+          cwd: input.cwd,
+        }),
+      );
     },
   },
 });

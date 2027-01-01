@@ -173,6 +173,9 @@ const zhTwSettingsMessages: SettingsMessages = {
   "experiments.sidebarPagination.label": "側邊欄分頁載入",
   "experiments.sidebarPagination.description":
     "在桌面版與行動版使用預設排序和分組時，分頁按需載入自訂對話清單（釘選對話始終完整顯示）。",
+  "experiments.sessionAutoSync.label": "對話自動同步",
+  "experiments.sessionAutoSync.description":
+    "在代理自己的應用程式中繼續對話時，讓已匯入的對話保持最新。aina 會監看代理的對話目錄，並將新增的回合附加到已匯入的對話。關閉後，可在對話標題列或透過 bb provider import sync 手動同步。",
   "experiments.serverMove.label": "伺服器轉移",
   "experiments.serverMove.description":
     "支援在「設定 → 電腦」中將 aina 伺服器轉移至另一台電腦，並透過 bb server 匯出或匯入伺服器資料。",

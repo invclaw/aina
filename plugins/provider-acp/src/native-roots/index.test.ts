@@ -196,9 +196,9 @@ describe("known agent declarations", () => {
           true,
       ).map((agent) => agent.id),
     ).toEqual(
-      KNOWN_ACP_AGENTS.filter((agent) => agent.id !== "acp-dsh").map(
-        (agent) => agent.id,
-      ),
+      KNOWN_ACP_AGENTS.filter(
+        (agent) => agent.id !== "acp-dsh" && agent.id !== "acp-codebuddy-code",
+      ).map((agent) => agent.id),
     );
   });
 });

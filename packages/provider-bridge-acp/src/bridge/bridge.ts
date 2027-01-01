@@ -97,6 +97,7 @@ import {
 } from "../prompt-usage.js";
 import type { AcpMaintenanceDialect } from "./provider-maintenance.js";
 import { describeAcpSignIn } from "../auth-guidance.js";
+import { resolveAntigravitySessionAppDataDirArgs } from "./antigravity-session-store.js";
 import {
   applyOpenCodeSessionPermissions,
   openCodeUsesSessionPermissions,
@@ -2962,6 +2963,22 @@ function dialectLaunchEnv(
   };
 }
 
+async function dialectLaunchArgs(args: {
+  dialectId: string;
+  launchArgs: readonly string[];
+  env: NodeJS.ProcessEnv;
+  sessionId: string | undefined;
+}): Promise<string[]> {
+  if (args.dialectId !== "agy" && args.dialectId !== "antigravity") {
+    return [];
+  }
+  return resolveAntigravitySessionAppDataDirArgs({
+    launchArgs: args.launchArgs,
+    env: args.env,
+    sessionId: args.sessionId,
+  });
+}
+
 function additionalSessionDirectories(
   params: AcpSessionParams,
   capabilities: AcpAgentCapabilities,
@@ -3150,9 +3167,25 @@ async function startAgentSession(
     ...params.envVars,
     ...dialectLaunchEnv(dialect.id, params.permissionMode),
   });
+  const targetSessionId =
+    request.kind === "resume"
+      ? request.resumeProviderThreadId
+      : request.kind === "fork"
+        ? request.sourceProviderThreadId
+        : undefined;
+  const extraLaunchArgs = await dialectLaunchArgs({
+    dialectId: dialect.id,
+    launchArgs: launch.args,
+    env: childEnv,
+    sessionId: targetSessionId,
+  });
+  const launchArgs =
+    extraLaunchArgs.length > 0
+      ? [...launch.args, ...extraLaunchArgs]
+      : launch.args;
   const connection = createBridgeAgentConnection({
     command: params.agent.command,
-    args: launch.args,
+    args: launchArgs,
     cwd: params.cwd,
     env: childEnv,
     recordThreadId: bbThreadId,

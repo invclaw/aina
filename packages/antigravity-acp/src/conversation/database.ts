@@ -195,3 +195,15 @@ export function readRows(
     conn.close();
   }
 }
+
+export function latestStepIdx(dir: string, id: string): number | null {
+  const conn = ConversationDb.open(dir, id);
+  if (!conn) return null;
+  try {
+    return conn.nextStepIndex() - 1;
+  } catch {
+    return null;
+  } finally {
+    conn.close();
+  }
+}

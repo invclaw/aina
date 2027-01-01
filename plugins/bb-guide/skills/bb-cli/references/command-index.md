@@ -91,6 +91,11 @@ This index lists every command path that the core CLI registers, including alias
 - `bb provider enable`
 - `bb provider disable`
 - `bb provider models`
+- `bb provider import`
+- `bb provider import providers`
+- `bb provider import sessions`
+- `bb provider import run`
+- `bb provider import sync`
 
 It lists primary and selected-only models. Use `--selected-model <model-id>` to discover a model's reasoning choices.
 

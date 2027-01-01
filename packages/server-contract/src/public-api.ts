@@ -1,4 +1,21 @@
 import {
+  sessionImportCommitRequestSchema,
+  sessionImportProvidersRequestSchema,
+  sessionImportSessionsRequestSchema,
+  sessionImportSyncRequestSchema,
+  sessionImportSyncStatusRequestSchema,
+  type SessionImportCommitRequest,
+  type SessionImportCommitResponse,
+  type SessionImportProvidersRequest,
+  type SessionImportProvidersResponse,
+  type SessionImportSessionsRequest,
+  type SessionImportSessionsResponse,
+  type SessionImportSyncRequest,
+  type SessionImportSyncResponse,
+  type SessionImportSyncStatusRequest,
+  type SessionImportSyncStatusResponse,
+} from "./api/session-import.js";
+import {
   experimentalThreadActivityRequestSchema,
   type ExperimentalThreadActivityInput,
   type ExperimentalThreadActivityResponse,
@@ -2541,6 +2558,49 @@ export const publicApiRoutes = {
       method: "post",
       request: noRequest<EmptyInput>(),
       response: jsonResponse<SystemCliCommandStatus>(),
+    }),
+  },
+
+  sessionImport: {
+    providers: defineRoute({
+      path: "/session-import/providers",
+      method: "post",
+      request: jsonRequest<EmptyInput, SessionImportProvidersRequest>(
+        sessionImportProvidersRequestSchema,
+      ),
+      response: jsonResponse<SessionImportProvidersResponse>(),
+    }),
+    sessions: defineRoute({
+      path: "/session-import/sessions",
+      method: "post",
+      request: jsonRequest<EmptyInput, SessionImportSessionsRequest>(
+        sessionImportSessionsRequestSchema,
+      ),
+      response: jsonResponse<SessionImportSessionsResponse>(),
+    }),
+    commit: defineRoute({
+      path: "/session-import/import",
+      method: "post",
+      request: jsonRequest<EmptyInput, SessionImportCommitRequest>(
+        sessionImportCommitRequestSchema,
+      ),
+      response: jsonResponse<SessionImportCommitResponse>(),
+    }),
+    syncStatus: defineRoute({
+      path: "/session-import/sync-status",
+      method: "post",
+      request: jsonRequest<EmptyInput, SessionImportSyncStatusRequest>(
+        sessionImportSyncStatusRequestSchema,
+      ),
+      response: jsonResponse<SessionImportSyncStatusResponse>(),
+    }),
+    sync: defineRoute({
+      path: "/session-import/sync",
+      method: "post",
+      request: jsonRequest<EmptyInput, SessionImportSyncRequest>(
+        sessionImportSyncRequestSchema,
+      ),
+      response: jsonResponse<SessionImportSyncResponse>(),
     }),
   },
 };

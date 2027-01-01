@@ -118,7 +118,18 @@ export class SessionStore {
       ) {
         throw new Error("Native history is already mapped to another session");
       }
-      if (existing) return existing;
+      if (existing) {
+        if (candidate.lastStepIdx > existing.lastStepIdx) {
+          const updated: StoredSession = {
+            ...existing,
+            lastStepIdx: candidate.lastStepIdx,
+          };
+          store.sessions[sessionId] = updated;
+          this.writeStoreAtomic(store);
+          return updated;
+        }
+        return existing;
+      }
       store.sessions[sessionId] = candidate;
       this.writeStoreAtomic(store);
       return candidate;

@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import type {
   ActiveThinking,
   ActiveTurnDisplay,
@@ -247,6 +253,11 @@ export function ThreadTimelineSurface({
     showOngoingIndicator &&
     !workingLineInRollUp &&
     (timelineRowsWithPendingStop.length > 0 || isOngoingIndicatorSustained);
+  const resolveUserAttachmentImageSrc = useCallback(
+    (pathOrUrl: string, targetProjectId?: string) =>
+      toUserAttachmentImageSrc(pathOrUrl, targetProjectId, threadId),
+    [threadId],
+  );
   const showLoadOlderRows =
     hasOlderTimelineRows &&
     onLoadOlderRows !== undefined &&
@@ -281,7 +292,7 @@ export function ThreadTimelineSurface({
             onTitleAction={onTitleAction}
             projectId={projectId}
             resolveMentionLink={resolveMentionLink}
-            resolveUserAttachmentImageSrc={toUserAttachmentImageSrc}
+            resolveUserAttachmentImageSrc={resolveUserAttachmentImageSrc}
             hasOlderTimelineRows={hasOlderTimelineRows}
             isCatchingUpTimeline={isCatchingUpTimeline}
             isLoadingOlderTimelineRows={isLoadingOlderTimelineRows}

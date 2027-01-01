@@ -3,6 +3,7 @@ import {
   MotionSettings,
 } from "./app/preferences/activity-motion.js";
 import { SideChatsSync, SideChatsPanel } from "./app/model/side-chats.js";
+import { SessionSyncMonitor } from "./app/model/session-sync.js";
 import {
   definePluginApp,
   type PluginThreadListProps,
@@ -27,6 +28,7 @@ function ThreadList({
         <TooltipProvider>
           <PreferencesSync />
           <SideChatsSync />
+          <SessionSyncMonitor activeThreadId={activeThreadId} />
           <ThreadSelectionProvider activeThreadId={activeThreadId}>
             <ProjectList
               activeThreadId={activeThreadId}

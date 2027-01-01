@@ -8,6 +8,7 @@ export interface CompactConversationOptions {
   cwd: string;
   conversationId: string;
   promptText: string;
+  appDataDir?: string;
   env?: NodeJS.ProcessEnv;
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -77,6 +78,7 @@ export async function compactConversation(
     options.binary,
     options.cwd,
     buildAgyExecutionEnv(options.env ?? process.env, options.binary),
+    options.appDataDir,
   );
 
   let aborted = false;

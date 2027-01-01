@@ -402,6 +402,7 @@ export async function runServer(serverConfig: ServerConfig): Promise<void> {
     pluginCatalogService,
     pluginService,
     serverMove,
+    nativeSessionAutoSync,
   } = createApp(
     {
       access,
@@ -599,6 +600,9 @@ export async function runServer(serverConfig: ServerConfig): Promise<void> {
         providerRegistry,
       }).finally(() => {
         refreshAdvertisedRoutes();
+        nativeSessionAutoSync.reconcileAllOnlineHosts({
+          invalidateCache: true,
+        });
         void serverMove.handlePluginsStarted();
       });
     }
@@ -624,6 +628,7 @@ export async function runServer(serverConfig: ServerConfig): Promise<void> {
     }
     shutdownPromise = (async () => {
       hub.stopClientChangeNotifications();
+      nativeSessionAutoSync.dispose();
       serverMove.dispose();
       appUpdate.dispose();
       providerModelCatalogPrewarm?.stop();

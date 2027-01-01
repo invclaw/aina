@@ -134,6 +134,7 @@ describe("WatchInterestCoordinator", () => {
       generation: 0,
       workspaceTargets: [],
       threadStorageTargets: [],
+      nativeSessionTargets: [],
     });
   });
 
@@ -177,6 +178,7 @@ describe("WatchInterestCoordinator", () => {
         },
       ],
       threadStorageTargets: [],
+      nativeSessionTargets: [],
     });
   });
 
@@ -458,5 +460,89 @@ describe("WatchInterestCoordinator", () => {
       threadStorageTargets: [],
     });
     db.$client.close();
+  });
+
+  it("pushes deduplicated native session targets even with no browser subscriptions and preserves them", () => {
+    const { environment, host, hub, watchInterests } = setup();
+    const daemonSocket = createMockHubSocket();
+    const browserSocket = createMockHubSocket();
+    hub.registerDaemon("session-1", host.id, daemonSocket);
+
+    watchInterests.setNativeSessionTargetsForHost(host.id, [
+      {
+        providerId: "codex",
+        rootPath: "/tmp/.codex/sessions",
+        ignoredPaths: [],
+      },
+      {
+        providerId: "acp-agy",
+        rootPath: "/tmp/.gemini/antigravity/conversations",
+        ignoredPaths: [],
+      },
+      {
+        providerId: "codex",
+        rootPath: "/tmp/.codex/sessions",
+        ignoredPaths: [],
+      },
+    ]);
+
+    expect(daemonSocket.messages).toHaveLength(1);
+    expect(lastDaemonMessage(daemonSocket)).toMatchObject({
+      type: "watch-set.replace",
+      workspaceTargets: [],
+      threadStorageTargets: [],
+      nativeSessionTargets: [
+        {
+          providerId: "acp-agy",
+          rootPath: "/tmp/.gemini/antigravity/conversations",
+          ignoredPaths: [],
+        },
+        {
+          providerId: "codex",
+          rootPath: "/tmp/.codex/sessions",
+          ignoredPaths: [],
+        },
+      ],
+    });
+
+    watchInterests.setNativeSessionTargetsForHost(host.id, [
+      {
+        providerId: "acp-agy",
+        rootPath: "/tmp/.gemini/antigravity/conversations",
+        ignoredPaths: [],
+      },
+      {
+        providerId: "codex",
+        rootPath: "/tmp/.codex/sessions",
+        ignoredPaths: [],
+      },
+    ]);
+    expect(daemonSocket.messages).toHaveLength(1);
+
+    hub.subscribe(browserSocket, {
+      kind: "environment-detail",
+      environmentId: environment.id,
+    });
+    expect(daemonSocket.messages).toHaveLength(2);
+    expect(lastDaemonMessage(daemonSocket)).toMatchObject({
+      type: "watch-set.replace",
+      workspaceTargets: [{ environmentId: environment.id }],
+      nativeSessionTargets: [
+        { providerId: "acp-agy" },
+        { providerId: "codex" },
+      ],
+    });
+
+    expect(
+      watchInterests.reconcileWatchSetForHost(host.id).nativeSessionTargets,
+    ).toHaveLength(2);
+
+    watchInterests.setNativeSessionTargetsForHost(host.id, []);
+    expect(daemonSocket.messages).toHaveLength(3);
+    expect(lastDaemonMessage(daemonSocket)).toMatchObject({
+      type: "watch-set.replace",
+      workspaceTargets: [{ environmentId: environment.id }],
+      nativeSessionTargets: [],
+    });
   });
 });

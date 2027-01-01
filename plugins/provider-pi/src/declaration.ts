@@ -43,6 +43,7 @@ export function piProviderDeclaration(): PluginProviderDeclaration {
       supportsManualCompaction: true,
       supportsThreadArchive: false,
       supportsThreadRename: false,
+      experimental_supportsSessionImport: true,
       permissionModes: ["full"],
       reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
     },

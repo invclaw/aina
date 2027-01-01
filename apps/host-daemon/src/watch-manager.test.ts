@@ -1,6 +1,7 @@
 import path from "node:path";
 import type {
   HostWatcher,
+  WatchPathRootArgs,
   WatchThreadStorageArgs,
   WatchWorkspaceArgs,
 } from "@bb/host-watcher";
@@ -18,6 +19,7 @@ type WatchWorkspaceImplementation = (args: WatchWorkspaceArgs) => StopWatching;
 type WatchThreadStorageImplementation = (
   args: WatchThreadStorageArgs,
 ) => StopWatching;
+type WatchPathRootImplementation = (args: WatchPathRootArgs) => StopWatching;
 
 function createFakeWorkspace(path: string, isGitRepo = true) {
   let currentBranchName: string | null = "main";
@@ -96,6 +98,7 @@ function createFakeWorkspace(path: string, isGitRepo = true) {
 
 function createFakeHostWatcher(
   args: {
+    watchPathRootImplementation?: WatchPathRootImplementation;
     watchThreadStorageImplementation?: WatchThreadStorageImplementation;
     watchWorkspaceImplementation?: WatchWorkspaceImplementation;
   } = {},
@@ -106,13 +109,18 @@ function createFakeHostWatcher(
   const watchThreadStorage = vi.fn<WatchThreadStorageImplementation>(
     args.watchThreadStorageImplementation ?? (() => () => undefined),
   );
+  const watchPathRoot = vi.fn<WatchPathRootImplementation>(
+    args.watchPathRootImplementation ?? (() => () => undefined),
+  );
   const hostWatcher = {
     watchWorkspace,
     watchThreadStorage,
+    watchPathRoot,
   } satisfies HostWatcher;
 
   return {
     hostWatcher,
+    watchPathRoot,
     watchThreadStorage,
     watchWorkspace,
   };
@@ -1446,5 +1454,124 @@ describe("WatchManager", () => {
     });
 
     expect(watchThreadStorage).not.toHaveBeenCalled();
+  });
+
+  it("watches native session directories once per target and debounces bursty changes", async () => {
+    const stopWatching = vi.fn(() => undefined);
+    let capturedArgs: WatchPathRootArgs | undefined;
+    const { hostWatcher, watchPathRoot } = createFakeHostWatcher({
+      watchPathRootImplementation: (args) => {
+        capturedArgs = args;
+        return stopWatching;
+      },
+    });
+    const onNativeSessionChanged = vi.fn();
+    const manager = new WatchManager({
+      hostWatcher,
+      onNativeSessionChanged,
+      nativeSessionWatchDebounceMs: 25,
+      nativeSessionWatchMaxWaitMs: 80,
+    });
+
+    await manager.replaceWatchSet({
+      generation: 1,
+      workspaceTargets: [],
+      threadStorageTargets: [],
+      nativeSessionTargets: [
+        {
+          providerId: "acp-agy",
+          rootPath: "/tmp/native-store/conversations",
+          ignoredPaths: ["**/scratch/**"],
+        },
+      ],
+    });
+    await manager.replaceWatchSet({
+      generation: 2,
+      workspaceTargets: [],
+      threadStorageTargets: [],
+      nativeSessionTargets: [
+        {
+          providerId: "acp-agy",
+          rootPath: "/tmp/native-store/conversations",
+          ignoredPaths: ["**/scratch/**"],
+        },
+      ],
+    });
+
+    expect(watchPathRoot).toHaveBeenCalledTimes(1);
+    expect(manager.nativeSessionWatchCount()).toBe(1);
+    expect(capturedArgs?.rootPath).toBe(
+      path.resolve("/tmp/native-store/conversations"),
+    );
+    expect(capturedArgs?.ignoredPaths).toEqual(["**/scratch/**"]);
+
+    capturedArgs?.onChange([
+      { path: "/tmp/native-store/conversations/a.db-wal", type: "update" },
+    ]);
+    capturedArgs?.onChange([
+      { path: "/tmp/native-store/conversations/a.db-wal", type: "update" },
+    ]);
+    expect(onNativeSessionChanged).not.toHaveBeenCalled();
+
+    await new Promise((resolve) => setTimeout(resolve, 45));
+    expect(onNativeSessionChanged).toHaveBeenCalledTimes(1);
+    expect(onNativeSessionChanged).toHaveBeenCalledWith({
+      providerId: "acp-agy",
+      rootPath: "/tmp/native-store/conversations",
+    });
+
+    await manager.replaceWatchSet({
+      generation: 3,
+      workspaceTargets: [],
+      threadStorageTargets: [],
+      nativeSessionTargets: [],
+    });
+    capturedArgs?.onChange([
+      { path: "/tmp/native-store/conversations/a.db-wal", type: "update" },
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 45));
+
+    expect(stopWatching).toHaveBeenCalledTimes(1);
+    expect(manager.nativeSessionWatchCount()).toBe(0);
+    expect(onNativeSessionChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels pending native session notifications on shutdown", async () => {
+    const stopWatching = vi.fn(() => undefined);
+    let capturedArgs: WatchPathRootArgs | undefined;
+    const { hostWatcher } = createFakeHostWatcher({
+      watchPathRootImplementation: (args) => {
+        capturedArgs = args;
+        return stopWatching;
+      },
+    });
+    const onNativeSessionChanged = vi.fn();
+    const manager = new WatchManager({
+      hostWatcher,
+      onNativeSessionChanged,
+      nativeSessionWatchDebounceMs: 30,
+      nativeSessionWatchMaxWaitMs: 90,
+    });
+
+    await manager.replaceWatchSet({
+      generation: 1,
+      workspaceTargets: [],
+      threadStorageTargets: [],
+      nativeSessionTargets: [
+        {
+          providerId: "claude-code",
+          rootPath: "/tmp/claude/projects",
+          ignoredPaths: [],
+        },
+      ],
+    });
+    capturedArgs?.onChange([
+      { path: "/tmp/claude/projects/chat.jsonl", type: "update" },
+    ]);
+    await manager.shutdown();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(stopWatching).toHaveBeenCalledTimes(1);
+    expect(onNativeSessionChanged).not.toHaveBeenCalled();
   });
 });

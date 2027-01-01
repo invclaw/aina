@@ -308,4 +308,194 @@ describe("bb provider command output", () => {
       "Error: Cannot combine --machine or --host with --environment; the environment already selects its machine.",
     );
   });
+
+  it("bb provider import providers lists importable providers as JSON", async () => {
+    const postProviders = vi.fn(async () => ({
+      hostId: "host-local",
+      hostName: "workstation",
+      providers: [
+        {
+          providerId: "demo-agent",
+          displayName: "Demo Agent",
+          icon: null,
+          logoUrl: null,
+          iconTint: null,
+          pluginId: "provider-demo",
+          supported: true,
+          sources: [
+            {
+              id: "default",
+              path: "/tmp/demo",
+              configured: true,
+              hasNames: true,
+            },
+          ],
+        },
+      ],
+    }));
+    stubServerApi({
+      "v1.session-import.providers.$post": postProviders,
+    });
+
+    await runCommand(["provider", "import", "providers", "--json"], register);
+
+    expect(postProviders).toHaveBeenCalledWith({ json: {} });
+    expect(
+      JSON.parse(collectLogPayloads(vi.mocked(console.log))[0]!),
+    ).toMatchObject({
+      hostId: "host-local",
+      providers: [{ providerId: "demo-agent" }],
+    });
+  });
+
+  it("bb provider import sessions resolves default host and forwards cursor", async () => {
+    const postProviders = vi.fn(async () => ({
+      hostId: "host-local",
+      hostName: "workstation",
+      providers: [],
+    }));
+    const postSessions = vi.fn(async () => ({
+      available: true,
+      sessions: [
+        {
+          sessionId: "sess-1",
+          cwd: "/repo/demo",
+          title: "First chat",
+          updatedAt: "2026-04-02T00:00:00.000Z",
+          createdAt: "2026-04-02T00:00:00.000Z",
+          nativeProject: null,
+          imported: false,
+          importedThreadId: null,
+        },
+      ],
+      nextCursor: "page-2",
+    }));
+    stubServerApi({
+      "v1.session-import.providers.$post": postProviders,
+      "v1.session-import.sessions.$post": postSessions,
+    });
+
+    await runCommand(
+      [
+        "provider",
+        "import",
+        "sessions",
+        "demo-agent",
+        "--source",
+        "default",
+        "--cursor",
+        "page-1",
+        "--json",
+      ],
+      register,
+    );
+
+    expect(postSessions).toHaveBeenCalledWith({
+      json: {
+        hostId: "host-local",
+        providerId: "demo-agent",
+        sourceId: "default",
+        cursor: "page-1",
+      },
+    });
+    expect(
+      JSON.parse(collectLogPayloads(vi.mocked(console.log))[0]!),
+    ).toMatchObject({
+      available: true,
+      nextCursor: "page-2",
+      sessions: [{ sessionId: "sess-1" }],
+    });
+  });
+
+  it("bb provider import run paginates --all and chunks commits into batches of 5", async () => {
+    const postProviders = vi.fn(async () => ({
+      hostId: "host-local",
+      hostName: "workstation",
+      providers: [],
+    }));
+    const makeSession = (index: number, imported = false) => ({
+      sessionId: `sess-${index}`,
+      cwd: "/repo/demo",
+      title: `Chat ${index}`,
+      updatedAt: "2026-04-02T00:00:00.000Z",
+      createdAt: "2026-04-02T00:00:00.000Z",
+      nativeProject: null,
+      imported,
+      importedThreadId: imported ? `thr_existing_${index}` : null,
+    });
+    const postSessions = vi
+      .fn()
+      .mockResolvedValueOnce({
+        available: true,
+        sessions: [
+          makeSession(1),
+          makeSession(2, true),
+          makeSession(3),
+          makeSession(4),
+        ],
+        nextCursor: "p2",
+      })
+      .mockResolvedValueOnce({
+        available: true,
+        sessions: [makeSession(5), makeSession(6), makeSession(7)],
+        nextCursor: null,
+      });
+    const postCommit = vi.fn(
+      async (input: { json: { sessions: Array<{ sessionId: string }> } }) => ({
+        imported: input.json.sessions.map((entry) => ({
+          sessionId: entry.sessionId,
+          threadId: `thr_${entry.sessionId}`,
+          projectId: "proj_1",
+          projectCreated: false,
+          alreadyImported: false,
+        })),
+        failed: [],
+      }),
+    );
+    stubServerApi({
+      "v1.session-import.providers.$post": postProviders,
+      "v1.session-import.sessions.$post": postSessions,
+      "v1.session-import.import.$post": postCommit,
+    });
+
+    await runCommand(
+      ["provider", "import", "run", "demo-agent", "--all", "--json"],
+      register,
+    );
+
+    expect(postSessions).toHaveBeenCalledTimes(2);
+    expect(postCommit).toHaveBeenCalledTimes(2);
+    expect(postCommit.mock.calls[0]?.[0].json.sessions).toHaveLength(5);
+    expect(postCommit.mock.calls[1]?.[0].json.sessions).toHaveLength(1);
+    const payload = JSON.parse(collectLogPayloads(vi.mocked(console.log))[0]!);
+    expect(payload.imported).toHaveLength(6);
+    expect(payload.failed).toEqual([]);
+  });
+
+  it("bb provider import run validates --all vs --session flags", async () => {
+    await expect(
+      runCommand(["provider", "import", "run", "demo-agent"], register),
+    ).rejects.toThrow("process.exit:1");
+    expect(console.error).toHaveBeenCalledWith(
+      "Error: Specify --session <id> or --all to choose conversations to import.",
+    );
+
+    await expect(
+      runCommand(
+        [
+          "provider",
+          "import",
+          "run",
+          "demo-agent",
+          "--all",
+          "--session",
+          "sess-1",
+        ],
+        register,
+      ),
+    ).rejects.toThrow("process.exit:1");
+    expect(console.error).toHaveBeenCalledWith(
+      "Error: Cannot combine --all with --session.",
+    );
+  });
 });

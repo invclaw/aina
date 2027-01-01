@@ -172,6 +172,9 @@ const zhCnSettingsMessages: SettingsMessages = {
   "experiments.sidebarPagination.label": "侧边栏分页加载",
   "experiments.sidebarPagination.description":
     "在桌面端与移动端使用默认排序和分组时，分页按需加载自定义会话列表（置顶会话始终完整显示）。",
+  "experiments.sessionAutoSync.label": "会话自动同步",
+  "experiments.sessionAutoSync.description":
+    "在智能体自己的应用里继续对话时，让已导入的会话保持最新。aina 会监听智能体的会话目录，并把新增的轮次追加到已导入的会话。关闭后，可在会话标题栏或通过 bb provider import sync 手动同步。",
   "experiments.serverMove.label": "服务端迁移",
   "experiments.serverMove.description":
     "支持在“设置 → 机器”中将 aina 服务端迁移到另一台机器，并通过 bb server 导出或导入服务端数据。",

@@ -101,6 +101,9 @@ const VALUE_CAPABILITY_CHANGES: {
     permissionModes: ["accept-edits", "auto", "full"],
   }),
   reasoningLevels: () => ({ reasoningLevels: ["medium", "high"] }),
+  experimental_supportsSessionImport: () => ({
+    experimental_supportsSessionImport: true,
+  }),
 };
 
 function changedDeclaration(
