@@ -41,6 +41,42 @@ A successful publication keeps the newest 14 automated Nightly releases and
 leaves Git tags intact. Inspect failed steps in Actions. A rerun after a tag
 collision needs a fresh build to allocate the next revision.
 
+## Aina Windows Nightly
+
+Windows Nightly is a separate per-user installation named `aina Nightly`
+(application id `dev.invclaw.aina.nightly`). It updates from the
+`fork-desktop-nightly` release and never reads or moves the stable
+`fork-desktop-latest` channel. Stable Windows installs use the `aina` identity
+and the stable channel.
+
+Build, smoke-test and publish from a Windows x64 host with GitHub CLI access to
+`invclaw/aina`:
+
+```sh
+node scripts/local-release.mjs --channel nightly --publish
+```
+
+The tag is a dated `fork-vX.Y.Z-YYYYMMDD.N` prerelease. The command builds
+`aina-nightly-<version>-x64.exe`, runs the packaged desktop smoke test,
+generates `nightly.yml` and `desktop-version-windows.json`, verifies every
+checksum, then pushes the tag, uploads the immutable release assets and moves
+the `fork-desktop-nightly` channel. Add `--draft` to stage assets without
+moving the feed. Use `--tag` to append a build to an existing release.
+
+Install by running the installer. It installs under the current user without
+elevation. For an unattended smoke install use the NSIS silent flag:
+
+```powershell
+.\aina-nightly-<version>-x64.exe /S
+```
+
+Verify the installed application reports the Nightly build type in
+Settings → Updates and that its feed
+(`https://github.com/invclaw/aina/releases/download/fork-desktop-nightly/desktop-version-windows.json`)
+returns the installed version. Windows installers are unsigned unless
+`WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` are set, so SmartScreen warns before
+running an unsigned build.
+
 ## Legacy full-platform workflow
 
 The following runbook describes the `invclaw/bb` release workflow. In `invclaw/aina`,
@@ -74,7 +110,7 @@ access to invclaw/bb. Merging a PR does not request a release.
    with the recorded SHA, the unsigned Mac DMG and checksum, both Linux archives and
    checksums, SDK tarball, checksum and
    provenance JSON, installer, checksum, blockmap, latest.yml, desktop-version-windows.json
-   and bb-fork-windows.json. Compare the Windows manifest on `fork-desktop-latest` with the
+   and aina-fork-windows.json. Compare the Windows manifest on `fork-desktop-latest` with the
    dated release, accounting for any newer release. Linux reads dated GitHub Releases.
 
 ## macOS on Apple Silicon

@@ -2,16 +2,19 @@ import {
   createBbDesktopVersionFeedFileName,
   type BbDesktopVersionFeedPlatform,
 } from "@bb/desktop-contract";
-import { createDesktopUpdateReleaseBaseUrl } from "../scripts/desktop-release-channel.mjs";
-
-type DesktopReleaseChannel = "latest" | "nightly";
+import {
+  createDesktopReleaseConfig,
+  createDesktopUpdateReleaseBaseUrl,
+  type DesktopReleaseConfig,
+  type DesktopReleaseChannel,
+} from "../scripts/desktop-release-channel.mjs";
 
 interface DesktopReleaseInfo {
-  appId: "dev.bb.desktop" | "dev.bb.desktop.nightly";
-  applicationName: "bb" | "bb Nightly";
+  appId: DesktopReleaseConfig["appId"];
+  applicationName: DesktopReleaseConfig["applicationName"];
   channel: DesktopReleaseChannel;
-  iconFileName: "icon.png" | "icon-nightly.png";
-  releaseTag: "desktop-latest" | "desktop-nightly";
+  iconFileName: DesktopReleaseConfig["iconFileName"];
+  releaseTag: DesktopReleaseConfig["releaseTag"];
   updateReleaseBaseUrl: string;
 }
 
@@ -19,17 +22,16 @@ export function createDesktopReleaseInfo(
   channel: DesktopReleaseChannel,
   updateBaseUrl?: string,
 ): DesktopReleaseInfo {
-  const nightly = channel === "nightly";
-  const releaseTag = nightly ? "desktop-nightly" : "desktop-latest";
+  const config = createDesktopReleaseConfig(channel);
 
   return {
-    appId: nightly ? "dev.bb.desktop.nightly" : "dev.bb.desktop",
-    applicationName: nightly ? "bb Nightly" : "bb",
+    appId: config.appId,
+    applicationName: config.applicationName,
     channel,
-    iconFileName: nightly ? "icon-nightly.png" : "icon.png",
-    releaseTag,
+    iconFileName: config.iconFileName,
+    releaseTag: config.releaseTag,
     updateReleaseBaseUrl: createDesktopUpdateReleaseBaseUrl(
-      releaseTag,
+      config.releaseTag,
       updateBaseUrl,
     ),
   };

@@ -25,6 +25,7 @@ Each machine builds only its own native platform artifact (`linux-x64`, `linux-a
      ```
    - Pass `--tag fork-vX.Y.Z-YYYYMMDD.N` to target a specific tag (required when appending a second machine's native build to an existing release).
    - On Linux, pass `--no-sdk` to skip the universal Plugin SDK tarball if only upgrading the local host runtime.
+   - On Windows, pass `--channel nightly` to build the separate `aina Nightly` desktop installer, which publishes and updates from `fork-desktop-nightly` instead of `fork-desktop-latest`.
 3. **Install onto the local Linux service (when requested/authorized)**:
    - On a new machine, copy `config/local-aggregate-web.example.json` to the ignored `config/local-aggregate-web.json` and fill in the running service's values.
    - Set `machineCli.home` and `machineCli.dataDir` to the CLI user's home and enrollment directory when `bb` came from the machine installer. Omit `machineCli` when `~/.local/bin/bb` runs the release package directly and you install as that user.
@@ -43,4 +44,4 @@ Each machine builds only its own native platform artifact (`linux-x64`, `linux-a
      ```sh
      node scripts/local-release.mjs --tag <fork-tag> --publish
      ```
-   - `--publish` pushes the tag idempotently, verifies commit SHA parity if the release already exists, uploads this host's verified checksums and artifacts, and updates `fork-desktop-latest` only when Windows desktop artifacts were built on a Windows host.
+   - `--publish` pushes the tag idempotently, verifies commit SHA parity if the release already exists, uploads this host's verified checksums and artifacts, and updates the Windows desktop channel only when Windows desktop artifacts were built on a Windows host: `fork-desktop-latest` for stable or `fork-desktop-nightly` with `--channel nightly`.

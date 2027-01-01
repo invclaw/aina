@@ -94,6 +94,7 @@ export function parseCliArgs(argv, hostTarget = detectHostTarget()) {
       publish: { type: "boolean", default: false },
       draft: { type: "boolean", default: false },
       repo: { type: "string", default: "invclaw/aina" },
+      channel: { type: "string", default: "latest" },
       "allow-non-main": { type: "boolean", default: false },
       "skip-maintenance-tests": { type: "boolean", default: false },
       "keep-worktree": { type: "boolean", default: false },
@@ -119,6 +120,16 @@ export function parseCliArgs(argv, hostTarget = detectHostTarget()) {
   if (values.draft && !values.publish) {
     throw new Error("--draft requires --publish");
   }
+  if (values.channel !== "latest" && values.channel !== "nightly") {
+    throw new Error(
+      `Invalid --channel "${values.channel}": expected latest or nightly`,
+    );
+  }
+  if (values.channel === "nightly" && hostTarget.kind !== "windows-desktop") {
+    throw new Error(
+      `--channel nightly is only supported for Windows desktop builds (current host: ${hostTarget.label})`,
+    );
+  }
   const withSdk = values["with-sdk"]
     ? true
     : values["no-sdk"]
@@ -135,6 +146,7 @@ export function parseCliArgs(argv, hostTarget = detectHostTarget()) {
     publish: values.publish,
     draft: values.draft,
     repo: values.repo,
+    channel: values.channel,
     allowNonMain: values["allow-non-main"],
     skipMaintenanceTests: values["skip-maintenance-tests"],
     keepWorktree: values["keep-worktree"],
@@ -149,6 +161,7 @@ export function buildReleaseSteps({
   sourceSha,
   outputDir,
   repoSlug,
+  channel = "latest",
   withSdk,
   skipMaintenanceTests,
   runnerTemp,
@@ -292,10 +305,12 @@ export function buildReleaseSteps({
       isolated: false,
     });
   } else if (hostTarget.kind === "windows-desktop") {
+    const releaseTag =
+      channel === "nightly" ? "fork-desktop-nightly" : "fork-desktop-latest";
     const winEnv = {
       ...sharedEnv,
-      BB_DESKTOP_UPDATE_BASE_URL: `https://github.com/${repoSlug}/releases/download/fork-desktop-latest/`,
-      BB_DESKTOP_RELEASE_CHANNEL: "latest",
+      BB_DESKTOP_UPDATE_BASE_URL: `https://github.com/${repoSlug}/releases/download/${releaseTag}/`,
+      BB_DESKTOP_RELEASE_CHANNEL: channel,
     };
     steps.push({
       id: "install-deps",
@@ -413,9 +428,11 @@ export function buildReleaseNotes({
   sourceSha,
   hostLabels,
   withSdk,
+  channel = "latest",
 }) {
+  const product = channel === "nightly" ? "aina Nightly" : "aina";
   const lines = [
-    `Prebuilt BB from commit ${sourceSha}.`,
+    `Prebuilt ${product} from commit ${sourceSha}.`,
     "",
     `Local host release built on: ${hostLabels.join(", ")}${withSdk ? " (+ universal Plugin SDK)" : ""}.`,
     "",
@@ -509,6 +526,7 @@ function collectProducedAssets({
   tag,
   sourceSha,
   withSdk,
+  channel = "latest",
 }) {
   const assets = [];
   if (hostTarget.kind === "linux-runtime") {
@@ -548,7 +566,14 @@ function collectProducedAssets({
         tag,
         sourceSha,
       ],
-      { cwd: worktreeDir, encoding: "utf8" },
+      {
+        cwd: worktreeDir,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          BB_DESKTOP_RELEASE_CHANNEL: channel,
+        },
+      },
     ).trim();
     for (const name of listOutput.split("\n").filter(Boolean)) {
       assets.push(join(outputDir, name));
@@ -578,6 +603,7 @@ function publishToGitHub({
   sourceSha,
   hostTarget,
   withSdk,
+  channel = "latest",
   draft,
   assets,
   outputDir,
@@ -626,7 +652,7 @@ function publishToGitHub({
         "--verify-tag",
         "--draft",
         "--title",
-        `BB fork ${tag}`,
+        channel === "nightly" ? `aina Nightly ${tag}` : `aina ${tag}`,
         "--notes-file",
         notesPath,
       ],
@@ -995,6 +1021,7 @@ function main() {
     sourceSha,
     outputDir,
     repoSlug: opts.repo,
+    channel: opts.channel,
     withSdk: opts.withSdk,
     skipMaintenanceTests: opts.skipMaintenanceTests,
     runnerTemp,
@@ -1016,6 +1043,7 @@ function main() {
       publish: opts.publish,
       draft: opts.draft,
       repo: opts.repo,
+      channel: opts.channel,
       steps: steps.map((step) => ({
         id: step.id,
         isolated: Boolean(step.isolated),
@@ -1026,7 +1054,7 @@ function main() {
       process.stdout.write(`${JSON.stringify(dryPayload, null, 2)}\n`);
     } else {
       process.stdout.write(
-        `Local release dry-run: ${tag} (${hostTarget.label}) from ${sourceSha.slice(0, 10)}\n`,
+        `Local release dry-run: ${tag} (${hostTarget.label}, ${opts.channel} channel) from ${sourceSha.slice(0, 10)}\n`,
       );
       process.stdout.write(`Output dir: ${outputDir}\n`);
       for (const step of dryPayload.steps) {
@@ -1101,6 +1129,7 @@ function main() {
         tag,
         sourceSha,
         withSdk: opts.withSdk,
+        channel: opts.channel,
       });
       if (opts.publish) {
         releaseUrl = publishToGitHub({
@@ -1111,6 +1140,7 @@ function main() {
           sourceSha,
           hostTarget,
           withSdk: opts.withSdk,
+          channel: opts.channel,
           draft: opts.draft,
           assets,
           outputDir,

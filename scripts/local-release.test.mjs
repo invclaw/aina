@@ -94,6 +94,18 @@ await test("parseCliArgs validates flags and host-specific constraints", () => {
     "example/fork",
   );
 
+  const winTarget = detectHostTarget("win32", "x64");
+  const nightlyOpts = parseCliArgs(["--channel", "nightly"], winTarget);
+  assert.equal(nightlyOpts.channel, "nightly");
+  assert.throws(
+    () => parseCliArgs(["--channel", "nightly"], linuxTarget),
+    /only supported for Windows/,
+  );
+  assert.throws(
+    () => parseCliArgs(["--channel", "canary"], winTarget),
+    /Invalid --channel/,
+  );
+
   const macOpts = parseCliArgs(["--publish", "--draft"], macTarget);
   assert.equal(macOpts.withSdk, false);
   assert.equal(macOpts.draft, true);
@@ -166,6 +178,21 @@ await test("buildReleaseSteps selects native pipeline per host platform", () => 
     "verify-windows-assets",
   ]);
 
+  const winNightlySteps = buildReleaseSteps({
+    ...base,
+    hostTarget: detectHostTarget("win32", "x64"),
+    withSdk: false,
+    channel: "nightly",
+  });
+  const stageStep = winNightlySteps.find(
+    (step) => step.id === "stage-windows-assets",
+  );
+  assert.equal(stageStep.env.BB_DESKTOP_RELEASE_CHANNEL, "nightly");
+  assert.equal(
+    stageStep.env.BB_DESKTOP_UPDATE_BASE_URL,
+    "https://github.com/invclaw/aina/releases/download/fork-desktop-nightly/",
+  );
+
   const notes = buildReleaseNotes({
     repoSlug: "invclaw/aina",
     tag: base.tag,
@@ -175,6 +202,15 @@ await test("buildReleaseSteps selects native pipeline per host platform", () => 
   });
   assert.match(notes, /commit 10b21a274e516c86c68fc649169161556814be0a\./);
   assert.match(notes, /linux-x64/);
+  const nightlyNotes = buildReleaseNotes({
+    repoSlug: "invclaw/aina",
+    tag: base.tag,
+    sourceSha: base.sourceSha,
+    hostLabels: ["windows-x64"],
+    withSdk: false,
+    channel: "nightly",
+  });
+  assert.match(nightlyNotes, /Prebuilt aina Nightly from commit/);
 });
 
 function runCutover({ backupDatabase, health = "ok", copyFails = false }) {
