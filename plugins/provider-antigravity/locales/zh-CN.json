@@ -1,0 +1,20 @@
+{
+  "settings": {
+    "cliPath": {
+      "label": "AGY CLI 路径",
+      "description": "执行主机上的绝对路径。留空则使用 AGY_BIN 或 PATH。"
+    },
+    "accountHome": {
+      "label": "AGY 账号主目录",
+      "description": "执行主机上为 AGY 账号单独设置的现有 HOME 目录。"
+    },
+    "stateDir": {
+      "label": "适配器状态目录",
+      "description": "执行主机上已有的 AGY_ACP_STATE_DIR。"
+    },
+    "conversationsDir": {
+      "label": "会话目录",
+      "description": "执行主机上已有的 AGY_CONVERSATIONS_DIR。"
+    }
+  }
+}

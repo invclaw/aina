@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   getProjectPathValidationMessage,
@@ -96,6 +97,8 @@ function ProjectMachineSetupDialogContent({
   onOpenChange,
   onComplete,
 }: ProjectMachineSetupDialogContentProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const hasRemote = target.gitRemoteUrl !== null;
   const [option, setOption] = useState<SetupOption>(
     hasRemote ? "clone" : "folder",
@@ -104,9 +107,9 @@ function ProjectMachineSetupDialogContent({
   const [isEditingClonePath, setIsEditingClonePath] = useState(false);
   const [clonePathDraft, setClonePathDraft] = useState("");
   const [folderPath, setFolderPath] = useState<string | null>(null);
-  const [validationMessage, setValidationMessage] = useState<string | null>(
-    null,
-  );
+  const [validationMessage, setValidationMessage] = useState<
+    string | null | { key: "choose" | "missing" }
+  >(null);
 
   const defaultClonePathQuery = useHostCloneDefaultPath(
     target.hostId,
@@ -173,13 +176,11 @@ function ProjectMachineSetupDialogContent({
     }
 
     if (folderPath === null) {
-      setValidationMessage("Choose a folder.");
+      setValidationMessage({ key: "choose" });
       return;
     }
     if (isHostPathMissing(folderExistence, folderPath)) {
-      setValidationMessage(
-        `That folder no longer exists on ${target.hostName}.`,
-      );
+      setValidationMessage({ key: "missing" });
       return;
     }
     submit({
@@ -191,7 +192,10 @@ function ProjectMachineSetupDialogContent({
   const errorMessage = addSource.isError
     ? getMutationErrorMessage({
         error: addSource.error,
-        fallbackMessage: `Couldn't set up ${target.projectName} on ${target.hostName}.`,
+        fallbackMessage: translateMachineActions("setup", {
+          project: target.projectName,
+          host: target.hostName,
+        }),
       })
     : null;
   const isTargetNotEmptyError =
@@ -322,7 +326,13 @@ function ProjectMachineSetupDialogContent({
           </p>
         ) : null}
         {validationMessage ? (
-          <p className="text-sm text-destructive">{validationMessage}</p>
+          <p className="text-sm text-destructive">
+            {typeof validationMessage === "string"
+              ? validationMessage
+              : translateMachineActions(validationMessage.key, {
+                  host: target.hostName,
+                })}
+          </p>
         ) : null}
         {errorMessage ? (
           <div className="space-y-1">

@@ -29,22 +29,28 @@ quick checks, pre-push and local CI all apply this check.
 The CI matrix saves pnpm stores separately for full workspace, desktop
 (without mobile), app, demo and MCP installs. A filtered install can seed
 a larger install through a restore key, but cannot claim an exact cache hit
-for that larger selection. Dependency installs share the job deadline.
+for that larger selection. On Actions, `PNPM_CONFIG_SUPPORTED_ARCHITECTURES`
+is `os: [current], cpu: [current]` for the whole job, and the install also
+passes `--cpu current`. A later `pnpm exec` would otherwise install the other
+CPU from `pnpm-workspace.yaml` into the same store before the cache is saved.
+A local install does not set that override, so it still installs arm64 and
+x64. The cache key starts with `node-cache-cpu2-` and does not restore a
+`node-cache-cpu1-` store or a store built for both CPUs. Dependency installs
+share the job deadline.
 Linux server test shards and standalone plugin builds have a 60-minute
 job budget including setup.
 
-### Roka execution in Actions
+### Linux workspace checks in Actions
 
-In `ci.yml`, Linux jobs on `roka-ci` run shared checks directly in the
-disposable instance with `--roka`. This target requires a non-root self-hosted
-Linux Actions runner and verifies the Node and pnpm versions against
-`docker/local-ci/image.json`. The two-worker limit applies per job. The
-workflow still runs the selected shards and aggregates their results.
-Browser and desktop checks require display libraries, and the AppImage
-lifecycle check requires FUSE. Missing prerequisites fail the job.
+Choose a compatible Linux runner with `runs-on`. Shared workspace checks run
+directly on that runner, regardless of its label or provider. The job sets up
+Node and pnpm before the first check. The check runner verifies the non-root
+Linux environment and both tool versions against `docker/local-ci/image.json`.
+The two-worker budget applies per job. Browser and desktop checks require
+display libraries, and the AppImage lifecycle check requires FUSE.
 
-The Roka results cover the runner environment only. Local CI still uses
-the Docker image by default. A Docker failure never triggers native execution.
+Local CI uses the Docker image by default. The bb-box workflow explicitly
+requires Docker. A Docker failure never triggers native execution.
 
 ### Advisory coverage
 

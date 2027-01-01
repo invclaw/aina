@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { SourceLoadingSkeleton } from "@/components/code/code-loading-skeletons";
 import {
@@ -40,6 +41,8 @@ export function FilePreviewPath({
   path: string;
   copyPath: string | null;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const copyTarget = copyPath ?? path;
   const label = "Copy file path";
   const className = cn(
@@ -60,8 +63,8 @@ export function FilePreviewPath({
             aria-label={label}
             onClick={() => {
               void copyToClipboardWithToast(copyTarget, {
-                successMessage: "File path copied",
-                errorMessage: "Failed to copy file path",
+                successMessage: translatePanelActions("path"),
+                errorMessage: translatePanelActions("pathError"),
               });
             }}
           >

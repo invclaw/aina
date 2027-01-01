@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { experimental_copyToClipboard } from "@get-bb/plugin-sdk/app";
@@ -29,6 +30,8 @@ export function FileToolbar({
   isFilesOpen,
   onToggleFiles,
 }: FileToolbarProps) {
+  const translateAction = actionI18n.useT();
+
   return (
     <div className="flex h-9 shrink-0 items-center gap-2 bg-surface-raised px-4">
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -57,7 +60,7 @@ export function FileToolbar({
         onClick={onSave}
         disabled={saveDisabled}
         unavailableReason={
-          saveConflict ? "Resolve the file conflict below" : undefined
+          saveConflict ? translateAction("conflict") : undefined
         }
       >
         <SaveIcon />

@@ -14,14 +14,23 @@ runs:
         echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
         echo "arch=$(node -p process.arch)" >> "$GITHUB_OUTPUT"
         echo "pnpm=$(pnpm --version)" >> "$GITHUB_OUTPUT"
+    # Callers set timeout-minutes. A composite step inherits that limit and
+    # does not apply its own; one minute cancels this restore while tar is
+    # still extracting the ~1.3 GB Linux store. SEGMENT_DOWNLOAD_TIMEOUT_MINS
+    # is only the per-128MB download limit and stays at one minute so a stuck
+    # segment still falls back to a fresh install.
     - name: Cache pnpm store
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       env:
         SEGMENT_DOWNLOAD_TIMEOUT_MINS: "1"
       with:
         path: ${{ steps.store.outputs.path }}
-        key: node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-${{ inputs.scope }}-${{ hashFiles('pnpm-lock.yaml') }}
+        # cpu2: host CPU for the whole job. Do not drop this prefix or go
+        # back to cpu1. cpu1 stores were saved after a later pnpm command
+        # installed the other CPU, and a restore key matching node-cache-<os>-
+        # would reload a store built for both arm64 and x64.
+        key: node-cache-cpu2-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-${{ inputs.scope }}-${{ hashFiles('pnpm-lock.yaml') }}
         restore-keys: |
-          node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-workspace-${{ hashFiles('pnpm-lock.yaml') }}
-          node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-${{ inputs.scope }}-
-          node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-
+          node-cache-cpu2-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-workspace-${{ hashFiles('pnpm-lock.yaml') }}
+          node-cache-cpu2-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-${{ inputs.scope }}-
+          node-cache-cpu2-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-

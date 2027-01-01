@@ -1,3 +1,5 @@
+import { createSharedTranslator } from "../../lib/document-locale";
+import { localeCatalogs } from "./popover-locales.js";
 import * as React from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 
@@ -18,6 +20,12 @@ import {
 } from "./overlay-trigger.js";
 import { useCloseWhenAnchorDetaches } from "./overlay-anchor.js";
 import { usePointerCoarse } from "./hooks/use-pointer-coarse.js";
+const controlI18n = createSharedTranslator("shared-ui-popover", {
+  en: {
+    options: "Options",
+  },
+  ...localeCatalogs,
+});
 
 const ResponsivePopoverContext =
   React.createContext<ResponsiveOverlayContextValue>({
@@ -137,6 +145,7 @@ const PopoverContent = React.forwardRef<
     },
     ref,
   ) => {
+    const { t: uiText } = controlI18n.useTranslate();
     const { isCompactViewport, open, onOpenChange } = useResponsivePopover();
     const isPointerCoarse = usePointerCoarse();
     const scopeProps = usePortalScopeProps();
@@ -159,7 +168,7 @@ const PopoverContent = React.forwardRef<
         <ResponsiveDrawerShell
           open={open}
           onOpenChange={onOpenChange}
-          srLabel={mobileTitle ?? "Options"}
+          srLabel={mobileTitle ?? uiText("options")}
           closeOnBackdropClick={dismissOnOutsideInteraction}
           contentClassName={mobileClassName}
           onContentAnimationEnd={onMobileContentAnimationEnd}
@@ -169,10 +178,7 @@ const PopoverContent = React.forwardRef<
         >
           <div
             ref={ref}
-            className={cn(
-              "overflow-y-auto px-4 pt-2 pb-4",
-              className,
-            )}
+            className={cn("overflow-y-auto px-4 pt-2 pb-4", className)}
             {...domProps}
             style={{ ...style, ...COMPACT_SHEET_CONTENT_STYLE }}
           >

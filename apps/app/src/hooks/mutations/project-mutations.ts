@@ -39,7 +39,7 @@ export function useCreateProject() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to create project.",
+      errorKey: "createProject",
     },
     mutationFn: (request: CreateProjectRequest) => sdk.projects.create(request),
     onSuccess: (project) => {
@@ -54,7 +54,7 @@ export function useUpdateProject(options?: { showErrorToast?: boolean }) {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to update project.",
+      errorKey: "updateProject",
       showErrorToast: options?.showErrorToast ?? true,
     },
     mutationFn: ({ id, ...request }: UpdateProjectMutationRequest) =>
@@ -71,7 +71,7 @@ export function useDeleteProject() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to remove project.",
+      errorKey: "removeProject",
     },
     mutationFn: async (projectId: string): Promise<void> => {
       await sdk.projects.delete({ projectId });
@@ -87,7 +87,7 @@ export function useAddLocalProjectSource() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to add local source.",
+      errorKey: "addSource",
     },
     mutationFn: ({ projectId, hostId, path }: AddLocalProjectSourceRequest) =>
       sdk.projects.sources.add({

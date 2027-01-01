@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import {
   useCallback,
   useEffect,
@@ -70,6 +71,8 @@ function reconcileGallery(
 }
 
 export function TimelineImageGallery({ children }: { children: ReactNode }) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const timelineRef = useRef<HTMLDivElement>(null);
   const [gallery, setGallery] = useState<GalleryState | null>(null);
   const open = gallery !== null;
@@ -183,7 +186,7 @@ export function TimelineImageGallery({ children }: { children: ReactNode }) {
       </div>
       <ImageLightbox
         imageSrc={selected?.src ?? null}
-        imageAlt={selected?.alt ?? "Image"}
+        imageAlt={selected?.alt ?? translateThreadActions("image")}
         title="Timeline image preview"
         hasMultipleImages={gallery !== null && gallery.images.length > 1}
         previousDisabled={gallery?.index === 0}

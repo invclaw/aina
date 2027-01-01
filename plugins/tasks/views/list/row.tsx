@@ -1,3 +1,4 @@
+import { actionI18n } from "../../action-i18n.js";
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type {
   Label,
@@ -29,6 +30,7 @@ const RAIL_CHIP_CLASS =
   "flex items-center gap-1 rounded-md border border-border px-1.5 py-px text-xs text-muted-foreground";
 
 function ActiveChip({ threads }: { threads: readonly TaskThread[] }) {
+  actionI18n.useLocale();
   if (threads.length === 0) return null;
   return (
     <span title={activeWorkLabel(threads)} className={RAIL_CHIP_CLASS}>

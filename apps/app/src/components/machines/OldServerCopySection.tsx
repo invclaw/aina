@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { useState } from "react";
 import type { Host, LastServerMove } from "@bb/domain";
 import { Button } from "@bb/shared-ui/button";
@@ -31,11 +32,12 @@ export function hasOldServerCopy(
 export function oldServerCopyDescription(
   host: Host,
   lastMove: LastServerMove,
+  translateMachineActions = machineActionsI18n.t,
 ): string {
-  const base = `The server moved from ${host.name} to ${lastMove.toHostName}. The old server data is still on ${host.name}, locked so aina won't start a server from it. Keep it as a backup, or delete it once the new server works.`;
-  return host.status === "connected"
-    ? base
-    : `${base} ${host.name} has to be online to delete it.`;
+  return translateMachineActions(
+    host.status === "connected" ? "oldCopy" : "oldCopyOffline",
+    { source: host.name, target: lastMove.toHostName },
+  );
 }
 
 export function OldServerCopySection({
@@ -45,6 +47,8 @@ export function OldServerCopySection({
   host: Host;
   lastMove: LastServerMove;
 }) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const deleteOldCopy = useDeleteOldServerCopy();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -80,7 +84,9 @@ export function OldServerCopySection({
           <p className="text-sm text-destructive-text" role="alert">
             {getMutationErrorMessage({
               error: deleteOldCopy.error,
-              fallbackMessage: `Couldn't delete the old server copy on ${host.name}.`,
+              fallbackMessage: translateMachineActions("delete", {
+                host: host.name,
+              }),
             })}
           </p>
         ) : null}
@@ -119,10 +125,16 @@ export function OldServerCopySectionView({
   lastMove: LastServerMove;
   onDelete: () => void;
 }) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   return (
     <SettingsSection
       title="Old server copy"
-      description={oldServerCopyDescription(host, lastMove)}
+      description={oldServerCopyDescription(
+        host,
+        lastMove,
+        translateMachineActions,
+      )}
     >
       <SettingsRowList>
         <SettingsRow>

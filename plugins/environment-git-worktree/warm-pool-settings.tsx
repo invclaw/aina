@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Checkbox } from "@bb/shared-ui/checkbox";
 import {
@@ -24,7 +25,7 @@ const SIZE_OPTIONS = ["0", "1", "2", "3", "4"] as const;
 const FOLLOW_PROJECT = "project";
 
 function sizeLabel(size: string): string {
-  return size === "0" ? "Off" : size;
+  return size === "0" ? actionI18n.t("off") : size;
 }
 
 function errorMessage(error: unknown): string {
@@ -71,6 +72,7 @@ function SizeSelect(props: {
   followProjectLabel: string | null;
   onChange(value: string): void;
 }) {
+  actionI18n.useLocale();
   return (
     <Select
       value={props.value}
@@ -133,11 +135,7 @@ function folderItems(props: {
           key={`folder:${folder}`}
           title={folderLabel(folder)}
           description={folder}
-          error={
-            missing
-              ? "No longer a git project folder on this machine; untick it to stop making a worktree of it"
-              : null
-          }
+          error={missing ? actionI18n.t("gone") : null}
           leading={
             <Checkbox
               aria-label={`${pool.projectName} warm worktrees${where}: worktree of ${folderLabel(folder)}`}
@@ -166,6 +164,8 @@ function PoolItem(props: {
   onChange(change: WarmPoolSizeChange): void;
   onFoldersChange(change: WarmPoolFoldersChange): void;
 }) {
+  const translateAction = actionI18n.useT();
+
   const { pool, saving, branchableFolders, onChange, onFoldersChange } = props;
   const single = pool.checkouts.length === 1 ? pool.checkouts[0] : undefined;
   const foldersOf = (checkout: Checkout) =>
@@ -223,7 +223,9 @@ function PoolItem(props: {
                       hostId: checkout.hostId,
                     }),
                   )}
-                  followProjectLabel={`Project (${sizeLabel(String(pool.size))})`}
+                  followProjectLabel={translateAction("project", {
+                    size: sizeLabel(String(pool.size)),
+                  })}
                   onChange={(value) => {
                     onChange({
                       projectId: pool.projectId,

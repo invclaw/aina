@@ -1,3 +1,4 @@
+import { createSharedTranslator } from "@bb/shared-ui/lib/document-locale";
 import { useEffect, useRef, useState } from "react";
 import type {
   ExperimentalConversationOutlineItem,
@@ -16,28 +17,44 @@ import {
 import { cn } from "@bb/shared-ui/lib/utils";
 import { useScrollOverflowState } from "@bb/shared-ui/use-scroll-overflow-state";
 
+const outlineI18n = createSharedTranslator(
+  "core-contributions-thread-outline",
+  {
+    en: {
+      message: "Message",
+      imageAttachment: "Image attachment",
+      fileAttachment: "File attachment",
+      attachments: "{total} attachments",
+    },
+  },
+);
+type Translate = ReturnType<typeof outlineI18n.useTranslate>["t"];
 type OutlineTab = "user" | "agent";
 
 const MIN_USER_MESSAGES = 3;
 const MAX_RAIL_TICKS = 20;
 
 function attachmentLabel(
+  t: Translate,
   summary: ExperimentalConversationOutlineItem["attachmentSummary"],
 ): string {
-  if (summary === null) return "Message";
+  if (summary === null) return t("message");
   const { imageCount, fileCount } = summary;
   const total = imageCount + fileCount;
   if (total === 1) {
-    return imageCount === 1 ? "Image attachment" : "File attachment";
+    return imageCount === 1 ? t("imageAttachment") : t("fileAttachment");
   }
-  return `${total} attachments`;
+  return t("attachments", { total });
 }
 
-function itemLabel(item: ExperimentalConversationOutlineItem): string {
+function itemLabel(
+  t: Translate,
+  item: ExperimentalConversationOutlineItem,
+): string {
   if (item.preview) return item.preview;
   return item.senderThreadId === null
-    ? attachmentLabel(item.attachmentSummary)
-    : "Message";
+    ? attachmentLabel(t, item.attachmentSummary)
+    : t("message");
 }
 
 function selectRailItems(
@@ -115,13 +132,14 @@ function SenderMention({ threadId }: { threadId: string }) {
 }
 
 function ItemPreview({ item }: { item: ExperimentalConversationOutlineItem }) {
+  const { t } = outlineI18n.useTranslate();
   if (item.senderThreadId === null) {
-    return <span className="line-clamp-2">{itemLabel(item)}</span>;
+    return <span className="line-clamp-2">{itemLabel(t, item)}</span>;
   }
   return (
     <span className="flex min-w-0 items-start gap-1">
       <SenderMention threadId={item.senderThreadId} />
-      <span className="line-clamp-2 min-w-0">{itemLabel(item)}</span>
+      <span className="line-clamp-2 min-w-0">{itemLabel(t, item)}</span>
     </span>
   );
 }
@@ -359,4 +377,3 @@ export default function ThreadOutline({
     </div>
   );
 }
-

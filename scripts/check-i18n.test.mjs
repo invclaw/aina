@@ -846,6 +846,112 @@ await test("flags implicit and fixed date locales, relative days and label copy"
   ]);
 });
 
+await test("flags copy in named props, fields, defaults, setters and helpers", (t) => {
+  const rootDir = createFixture({
+    "scripts/i18n-baseline.json": VALID_BASELINE,
+    "plugins/fresh/app.tsx": `
+      const i18n = experimental_createPluginI18n({
+        en: { errorMessage: "Dictionary copy" },
+      });
+      function Panel({ pendingLabel = "Default copy" }) {
+        const failureMessage = "Variable copy";
+        setLoadError("Setter copy");
+        return <>
+          <Row actionLabel="Attribute copy" enterKeyHint="search" data-id="Id copy" />
+          <pre aria-label="Pre copy">ignored output</pre>
+        </>;
+      }
+      const statusLabel = (ok) => (ok ? "Helper copy" : t("bad"));
+      const menu = [{ label: "Menu copy", onSelect }];
+      const notice = { title: "Notice title", body: "Notice body" };
+      const registry = { id: "x", title: "Localized by id later" };
+      mutate({ errorMessage: "Field copy" });
+      const searchText = "Search only";
+    `,
+    "plugins/fresh/server.ts": 'rpc({ errorMessage: "Protocol text" });',
+  });
+  t.after(() => rmSync(rootDir, { recursive: true, force: true }));
+  const { ok, result } = runI18nCheck({ rootDir });
+  assert.equal(ok, false);
+  assert.deepEqual(result.literalOccurrences.map((hit) => hit.text).sort(), [
+    "Attribute copy",
+    "Default copy",
+    "Field copy",
+    "Helper copy",
+    "Menu copy",
+    "Notice body",
+    "Notice title",
+    "Pre copy",
+    "Setter copy",
+    "Variable copy",
+  ]);
+});
+
+await test("flags registered plugin ids that every locale file omits", (t) => {
+  const catalog = JSON.stringify({
+    settings: { known: { label: "x" } },
+    commands: { open: { title: "x" } },
+  });
+  const rootDir = createFixture({
+    "scripts/i18n-baseline.json": VALID_BASELINE,
+    "packages/domain/src/locale.ts": `export const SUPPORTED_LOCALES = [
+      { id: "en" }, { id: "zh-CN", completeness: "complete" },
+    ];`,
+    "plugins/fresh/locales/zh-CN.json": catalog,
+    "plugins/fresh/keys.ts": 'export const IMPORTED = "imported";',
+    "plugins/fresh/server.ts": `
+      import { IMPORTED } from "./keys.js";
+      bb.settings.define({ known: {}, forgotten: {}, [IMPORTED]: {} });
+      app.commands.register({ id: "open" });
+    `,
+    "plugins/bare/app.ts": 'app.slots.navPanel({ id: "main" });',
+  });
+  t.after(() => rmSync(rootDir, { recursive: true, force: true }));
+  const { failures } = runI18nCheck({ rootDir });
+  assert.deepEqual(
+    failures.map((failure) => failure.replace(/^.*New /u, "")).sort(),
+    [
+      "[plugin-locale] navPanels.main",
+      "[plugin-locale] settings.forgotten",
+      "[plugin-locale] settings.imported",
+    ],
+  );
+});
+
+await test("skips copy that is never shown or is localized by id", (t) => {
+  const rootDir = createFixture({
+    "scripts/i18n-baseline.json": VALID_BASELINE,
+    "packages/domain/src/locale.ts": `export const SUPPORTED_LOCALES = [
+      { id: "en" }, { id: "zh-CN", completeness: "complete" },
+    ];`,
+    "plugins/fresh/locales/zh-CN.json": JSON.stringify({
+      commands: { open: { title: "x" } },
+    }),
+    "plugins/fresh/app.tsx": `
+      app.commands.register({ id: "open", title: "Open it", run });
+      app.composer.experimental_registerCommand({ id: "lost", title: "Lost it", run });
+      const item = { title: "Shown item", run };
+    `,
+    "plugins/fresh/app/model/fixtures.ts": 'const title = "Sample thread";',
+    "apps/app/src/meta.ts": `
+      const quiet = { errorMessage: "Never shown", showErrorToast: false };
+      const loud = { errorMessage: "Shown on failure", showErrorToast: true };
+      function kindForMessage() { return "generic"; }
+    `,
+  });
+  t.after(() => rmSync(rootDir, { recursive: true, force: true }));
+  assert.deepEqual(
+    runI18nCheck({ rootDir })
+      .failures.map((failure) => failure.replace(/^.*New /u, ""))
+      .sort(),
+    [
+      "[plugin-locale] commands.lost",
+      "[prop:errorMessage] Shown on failure",
+      "[prop:title] Shown item",
+    ],
+  );
+});
+
 await test("only line moves and reductions preserve the literal multiset", (t) => {
   const file = "apps/app/src/edit.tsx";
   const prefix = "Long text ".repeat(10);

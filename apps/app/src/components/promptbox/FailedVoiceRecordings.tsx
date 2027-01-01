@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { Button } from "@bb/shared-ui/button";
 import { Icon } from "@bb/shared-ui/icon";
 import { cn } from "@bb/shared-ui/lib/utils";
@@ -30,6 +31,8 @@ export function FailedVoiceRecordings({
   onDownload,
   onDiscard,
 }: FailedVoiceRecordingsProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   return (
     <TooltipProvider delayDuration={300}>
       <div
@@ -38,7 +41,7 @@ export function FailedVoiceRecordings({
       >
         {recordings.map((recording) => {
           const errorMessage =
-            recording.errorMessage ?? "Transcription did not finish";
+            recording.errorMessage ?? translateComposerActions("transcription");
           return (
             <div
               key={recording.id}

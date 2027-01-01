@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import {
   ENVIRONMENT_VARIABLES_SCOPE_DESCRIPTION,
   ScopedMachineEnvironmentSettings,
@@ -95,13 +96,15 @@ interface FolderItemProps {
 }
 
 function FolderItem({ path, badge, missing, menu }: FolderItemProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   return (
     <SettingsListItem
       leading={<Icon name="Folder" className="size-4 text-muted-foreground" />}
       title={getHostPathBasename(path) ?? path}
       badge={badge}
       description={<span className="block truncate font-mono">{path}</span>}
-      error={missing ? "Not found on this machine." : null}
+      error={missing ? translateMachineActions("notFound") : null}
       control={menu}
     />
   );
@@ -122,6 +125,8 @@ function ExtraFolderItem({
   onChange,
   onRemove,
 }: ExtraFolderItemProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const connected = host.status === "connected";
   const existence = useHostPathExistence(connected ? host.id : null, [
     folder.path,
@@ -135,16 +140,16 @@ function ExtraFolderItem({
           label={`${folder.path} actions`}
           items={[
             {
-              label: "Change folder",
+              label: translateMachineActions("folder"),
               icon: "Folder",
               disabled: !connected || pending,
               disabledReason: connected
                 ? undefined
-                : "Bring this machine online to change its folder.",
+                : translateMachineActions("connect"),
               onSelect: onChange,
             },
             {
-              label: "Remove folder",
+              label: translateMachineActions("removeFolder"),
               icon: "Trash2",
               tone: "destructive",
               disabled: pending,
@@ -178,6 +183,8 @@ function MachineFolders({
   onRemove,
   onChangeFolder,
 }: MachineFoldersProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const connected = host.status === "connected";
   const foldersQuery = useProjectSourceFolders({
     projectId: source.projectId,
@@ -188,28 +195,28 @@ function MachineFolders({
     <>
       <FolderItem
         path={source.path}
-        badge="main"
+        badge={translateMachineActions("main")}
         missing={isPathInvalid}
         menu={
           <ResourceOverflowMenu
             label={`${host.name} checkout actions`}
             items={[
               {
-                label: "Change folder",
+                label: translateMachineActions("folder"),
                 icon: "Folder",
                 disabled: !connected || pending,
                 disabledReason: connected
                   ? undefined
-                  : "Bring this machine online to change its folder.",
+                  : translateMachineActions("connect"),
                 onSelect: onChangePath,
               },
               {
-                label: "Remove checkout",
+                label: translateMachineActions("checkout"),
                 icon: "Trash2",
                 tone: "destructive",
                 disabled: isOnlySource || pending,
                 disabledReason: isOnlySource
-                  ? "A project needs at least one checkout."
+                  ? translateMachineActions("needCheckout")
                   : undefined,
                 onSelect: onRemove,
               },
@@ -259,6 +266,8 @@ function MachineItem({
   onAddFolder,
   ...folderProps
 }: MachineItemProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const connected = host.status === "connected";
   return (
     <SettingsListItem
@@ -279,7 +288,7 @@ function MachineItem({
           {host.name}
         </Link>
       }
-      badge={isPrimary ? "primary" : undefined}
+      badge={isPrimary ? translateMachineActions("primary") : undefined}
       meta={[!connected && "Offline"]}
       description={source === null ? "Not set up on this machine" : undefined}
       control={
@@ -326,6 +335,8 @@ function LoadingShell({ children }: { children: ReactNode }) {
 }
 
 export function ProjectDetailSettingsView() {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const sidebarNavigationQuery = useSidebarNavigation();
@@ -510,7 +521,7 @@ export function ProjectDetailSettingsView() {
             label={`${project.name} actions`}
             items={[
               {
-                label: "Rename",
+                label: translateMachineActions("renameAction"),
                 icon: "Edit",
                 onSelect: () => {
                   updateProject.reset();

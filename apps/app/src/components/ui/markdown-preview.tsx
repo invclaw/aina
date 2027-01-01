@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { isWindowsHostPath } from "@bb/domain";
 import { parseApplicationUrl } from "@bb/domain/application-url";
 import { openApplicationUrl } from "@/lib/application-url";
@@ -1739,6 +1740,8 @@ function MarkdownPreviewComponent({
   messageDirectives,
   urlTransform,
 }: MarkdownPreviewProps) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const preferredTheme = usePreferredTheme();
   const [rewriteLocalhostLinks] = useRewriteLocalhostLinksPreference();
   const [expandedImage, setExpandedImage] =
@@ -1996,7 +1999,7 @@ function MarkdownPreviewComponent({
 
       <ImageLightbox
         imageSrc={expandedImage?.url ?? null}
-        imageAlt="Expanded image"
+        imageAlt={translatePanelActions("expanded")}
         title="Expanded image preview"
         hasMultipleImages={hasImageNavigation}
         onPrevious={() => stepExpandedImage("previous")}

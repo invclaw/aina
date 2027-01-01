@@ -1,3 +1,5 @@
+import { createSharedTranslator } from "../../lib/document-locale";
+import { localeCatalogs } from "./expandable-text-locales.js";
 import {
   useId,
   useLayoutEffect,
@@ -7,16 +9,23 @@ import {
 } from "react";
 import { observeSharedResize } from "../../lib/shared-resize-observer";
 import { cn } from "../../lib/utils";
+const controlI18n = createSharedTranslator("shared-ui-expandable-text", {
+  en: {
+    more: "Show more",
+  },
+  ...localeCatalogs,
+});
 
 export function ExpandableText({
   children,
   className,
-  expandLabel = "Show more",
+  expandLabel,
 }: {
   children: ReactNode;
   className?: string;
   expandLabel?: string;
 }) {
+  const { t: uiText } = controlI18n.useTranslate();
   const id = useId();
   const textRef = useRef<HTMLSpanElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -56,7 +65,7 @@ export function ExpandableText({
             setExpanded((value) => !value);
           }}
         >
-          {expanded ? "Show less" : expandLabel}
+          {expanded ? "Show less" : (expandLabel ?? uiText("more"))}
         </button>
       ) : null}
     </span>

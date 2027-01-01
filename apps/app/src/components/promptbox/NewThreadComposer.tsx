@@ -1,3 +1,5 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useThreads } from "@/hooks/queries/thread-queries";
 import { createCoreComposerActions } from "@/lib/plugin-composer-handle";
 import {
@@ -381,23 +383,27 @@ export function resolveNewThreadSubmitDisabledReason(
   return resolveNewThreadBlocker(args)?.message ?? null;
 }
 
-export function resolveNewThreadBlocker({
-  environmentProviderInputsBlocker,
-  environmentSetupRequiredReason,
-  isCopyingAttachments,
-  isLoadingModels,
-  isSubmitting,
-  isUploading,
-  modelLoadError,
-  signInRequiredMessage = null,
-  projectDefaultsStatus,
-  projectDefaultsUnavailable,
-  promptInputEmpty,
-  providerDisplayName,
-  selectedProviderId,
-  selectedThreadModel,
-  submissionEnvironmentUnavailable,
-}: ResolveNewThreadSubmitDisabledReasonArgs): NewThreadBlocker | null {
+export function resolveNewThreadBlocker(
+  {
+    environmentProviderInputsBlocker,
+    environmentSetupRequiredReason,
+    isCopyingAttachments,
+    isLoadingModels,
+    isSubmitting,
+    isUploading,
+    modelLoadError,
+    signInRequiredMessage = null,
+    projectDefaultsStatus,
+    projectDefaultsUnavailable,
+    promptInputEmpty,
+    providerDisplayName,
+    selectedProviderId,
+    selectedThreadModel,
+    submissionEnvironmentUnavailable,
+  }: ResolveNewThreadSubmitDisabledReasonArgs,
+  translateComposerActions = composerActionsI18n.t,
+  translateMachineActions = machineActionsI18n.t,
+): NewThreadBlocker | null {
   const pending = (message: string) => ({ message, reason: null });
   if (isSubmitting) return pending("Starting thread...");
   if (isCopyingAttachments) {
@@ -425,10 +431,13 @@ export function resolveNewThreadBlocker({
     modelLoadError?.code === "auth_required";
   if (modelLoadError && (fatalModelLoadError || !selectedThreadModel)) {
     return {
-      message: formatModelLoadErrorText({
-        error: modelLoadError,
-        providerLabel: providerDisplayName || selectedProviderId,
-      }),
+      message: formatModelLoadErrorText(
+        {
+          error: modelLoadError,
+          providerLabel: providerDisplayName || selectedProviderId,
+        },
+        translateMachineActions,
+      ),
       reason:
         modelLoadError.code === "missing_executable"
           ? "agent_missing"
@@ -446,7 +455,9 @@ export function resolveNewThreadBlocker({
   const setupMessage =
     environmentSetupRequiredReason ||
     environmentProviderInputsBlocker ||
-    (submissionEnvironmentUnavailable ? "Select an environment." : null);
+    (submissionEnvironmentUnavailable
+      ? translateComposerActions("environment")
+      : null);
   if (setupMessage) return { message: setupMessage, reason: "project_setup" };
   if (promptInputEmpty) return pending("Enter a prompt or attach a file.");
   return null;
@@ -674,7 +685,7 @@ async function uploadNewThreadAttachments({
           setAttachmentError(
             getMutationErrorMessage({
               error,
-              fallbackMessage: "Attachment upload failed",
+              fallbackMessage: composerActionsI18n.t("upload"),
             }),
           );
         }
@@ -726,8 +737,7 @@ async function moveDraftToProject({
         setAttachmentError(
           getMutationErrorMessage({
             error,
-            fallbackMessage:
-              "Attachments could not be moved to the selected project",
+            fallbackMessage: composerActionsI18n.t("move"),
           }),
         );
         return "refused";
@@ -774,7 +784,7 @@ async function submitNewThreadRequest({
       setAttachmentError(
         getMutationErrorMessage({
           error,
-          fallbackMessage: "Thread creation context preparation failed",
+          fallbackMessage: composerActionsI18n.t("prepare"),
         }),
       );
       throw error;
@@ -810,6 +820,10 @@ export function NewThreadComposer({
   focusRequest,
   children,
 }: NewThreadComposerProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const navigate = useNavigate();
   const navigateRoute = useImmediateRouteNavigate();
   const [localPromptBoxFocusRequest, setLocalPromptBoxFocusRequest] = useState<
@@ -1526,7 +1540,9 @@ export function NewThreadComposer({
     setupRequiredProvider === null
       ? null
       : (configurationPlugin?.statusDetail ??
-        `${setupRequiredProvider.displayName} needs setting up.`);
+        translateComposerActions("setup", {
+          name: setupRequiredProvider.displayName,
+        }));
   const serverAccess = systemConfigQuery.data?.serverAccess;
   const machineServerAccessReason =
     selectedEnvironmentProvider?.machineProviderId == null
@@ -1959,35 +1975,39 @@ export function NewThreadComposer({
     : hintHidden
       ? SERVER_PLACED_THREAD_ENVIRONMENT
       : (pickedEnvironment ?? SERVER_PLACED_THREAD_ENVIRONMENT);
-  const submissionBlocker = resolveNewThreadBlocker({
-    environmentProviderInputsBlocker:
-      serverPlacedProvider !== null
-        ? null
-        : (machineProviderInputs.blockedReason ??
-          environmentProviderInputsBlocker),
-    environmentSetupRequiredReason:
-      serverPlacedProvider !== null
-        ? null
-        : (environmentSetupRequiredReason ?? machineServerAccessReason),
-    signInRequiredMessage: serverPlacedSignInPrompt?.description ?? null,
-    isCopyingAttachments,
-    isLoadingModels,
-    isSubmitting,
-    isUploading,
-    modelLoadError,
-    projectDefaultsStatus: projectDefaultsState.status,
-    projectDefaultsUnavailable,
-    promptInputEmpty: false,
-    providerDisplayName: selectedProviderDisplayName,
-    selectedProviderId,
-    selectedThreadModel,
-    submissionEnvironmentUnavailable: submissionEnvironment === null,
-  });
+  const submissionBlocker = resolveNewThreadBlocker(
+    {
+      environmentProviderInputsBlocker:
+        serverPlacedProvider !== null
+          ? null
+          : (machineProviderInputs.blockedReason ??
+            environmentProviderInputsBlocker),
+      environmentSetupRequiredReason:
+        serverPlacedProvider !== null
+          ? null
+          : (environmentSetupRequiredReason ?? machineServerAccessReason),
+      signInRequiredMessage: serverPlacedSignInPrompt?.description ?? null,
+      isCopyingAttachments,
+      isLoadingModels,
+      isSubmitting,
+      isUploading,
+      modelLoadError,
+      projectDefaultsStatus: projectDefaultsState.status,
+      projectDefaultsUnavailable,
+      promptInputEmpty: false,
+      providerDisplayName: selectedProviderDisplayName,
+      selectedProviderId,
+      selectedThreadModel,
+      submissionEnvironmentUnavailable: submissionEnvironment === null,
+    },
+    translateComposerActions,
+    translateMachineActions,
+  );
   const submissionReadinessReason = submissionBlocker?.message ?? null;
   const submissionBlockerReason = submissionBlocker?.reason ?? null;
   const submitDisabledReason =
     submissionReadinessReason ??
-    (promptInputEmpty ? "Enter a prompt or attach a file." : null);
+    (promptInputEmpty ? translateComposerActions("enter") : null);
   const submitDraft = useCallback(
     async (
       blockedReason: string | null,

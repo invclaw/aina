@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -198,6 +199,65 @@ it("checks both sides of plugin renames and falls back to full coverage for shar
   expect(affectedPluginForks(root, "0".repeat(40), plugins)).toEqual(plugins);
   expect(affectedPluginForks(root, undefined, plugins)).toEqual(plugins);
 }, 30_000);
+
+it("installs only the host CPU on Actions and leaves other installs unchanged", () => {
+  const root = mkdtempSync(join(tmpdir(), "bb-ci-host-cpu-"));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const bin = join(root, "bin");
+  const log = join(root, "args");
+  mkdirSync(bin);
+  writeFileSync(
+    join(bin, "pnpm"),
+    `#!/bin/sh
+printf '%s\n' "$@" >> ${JSON.stringify(log)}
+printf 'ENV:%s\n' "\${PNPM_CONFIG_SUPPORTED_ARCHITECTURES-}" >> ${JSON.stringify(log)}
+`,
+  );
+  chmodSync(join(bin, "pnpm"), 0o755);
+  const script = fileURLToPath(
+    new URL(
+      "../../../.github/actions/setup-workspace/install-dependencies.sh",
+      import.meta.url,
+    ),
+  );
+  const githubEnv = join(root, "github.env");
+  const hostCpu = '{"os":["current"],"cpu":["current"]}';
+  const env = {
+    ...process.env,
+    PATH: `${bin}:${process.env.PATH ?? ""}`,
+    GITHUB_STEP_SUMMARY: join(root, "summary.md"),
+    GITHUB_ENV: githubEnv,
+  };
+  delete env.PNPM_CONFIG_SUPPORTED_ARCHITECTURES;
+  writeFileSync(githubEnv, "");
+  execFileSync("bash", [script, "--filter", "!@bb/mobile"], {
+    cwd: root,
+    env: { ...env, GITHUB_ACTIONS: "true" },
+    encoding: "utf8",
+  });
+  const onActions = readFileSync(log, "utf8").split("\n").filter(Boolean);
+  const cpu = onActions.indexOf("--cpu");
+  expect(onActions[cpu + 1]).toBe("current");
+  expect(onActions.indexOf("--filter")).toBeGreaterThan(cpu);
+  expect(onActions).toContain(`ENV:${hostCpu}`);
+  expect(readFileSync(githubEnv, "utf8")).toBe(
+    `PNPM_CONFIG_SUPPORTED_ARCHITECTURES=${hostCpu}\n`,
+  );
+  writeFileSync(log, "");
+  writeFileSync(githubEnv, "");
+  const withoutActions = { ...env };
+  delete withoutActions.GITHUB_ACTIONS;
+  execFileSync("bash", [script], {
+    cwd: root,
+    env: withoutActions,
+    encoding: "utf8",
+  });
+  const recorded = readFileSync(log, "utf8");
+  expect(recorded).not.toContain("--cpu");
+  expect(recorded).toContain("ENV:\n");
+  expect(recorded).toContain("--frozen-lockfile");
+  expect(readFileSync(githubEnv, "utf8")).toBe("");
+});
 
 it("partitions fork checks without losing plugins and rejects invalid shards", () => {
   const script = fileURLToPath(

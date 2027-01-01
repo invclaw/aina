@@ -1,3 +1,4 @@
+import { actionI18n } from "../../action-i18n.js";
 import {
   TASK_STATUSES,
   type Label,
@@ -101,10 +102,10 @@ export function activeWorkLabel(
 ): string {
   if (threads.length === 1) {
     return threads[0]?.liveStatus === "starting"
-      ? "Agent starting"
-      : "Agent working";
+      ? actionI18n.t("starting")
+      : actionI18n.t("working");
   }
-  return `${threads.length} agents working`;
+  return actionI18n.t("agents", { count: threads.length });
 }
 
 interface LabelOverflow {

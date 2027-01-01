@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { memo } from "react";
 import { Button } from "@bb/shared-ui/button";
 import {
@@ -75,6 +76,8 @@ export const ThreadEnvironmentSummary = memo(function ThreadEnvironmentSummary({
   environmentCheckout,
   onCreateNewThreadInEnvironment,
 }: ThreadEnvironmentSummaryProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   if (
     !projectName &&
     !environmentLabel &&
@@ -149,10 +152,11 @@ export const ThreadEnvironmentSummary = memo(function ThreadEnvironmentSummary({
               onClick={() => {
                 void copyToClipboardWithToast(checkoutCopyValue, {
                   successMessage:
-                    environmentCheckout.copySuccessMessage ?? "Value copied",
+                    environmentCheckout.copySuccessMessage ??
+                    translateComposerActions("copied"),
                   errorMessage:
                     environmentCheckout.copyErrorMessage ??
-                    "Failed to copy value",
+                    translateComposerActions("copy"),
                 });
               }}
             >

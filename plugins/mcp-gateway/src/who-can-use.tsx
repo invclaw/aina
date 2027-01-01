@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -60,6 +61,8 @@ export function WhoCanUse({
   homeProject: ProjectName | null;
   disabled?: boolean;
 }) {
+  const translateAction = actionI18n.useT();
+
   const [picked, setPicked] = useState<readonly string[]>(
     value.kind === "some" ? value.projectIds : [],
   );
@@ -93,7 +96,7 @@ export function WhoCanUse({
           id={`${id}-project`}
           value="project"
           title="This project only"
-          detail={`Agents in ${homeProject.name}, and nowhere else.`}
+          detail={translateAction("home", { name: homeProject.name })}
           disabled={disabled}
         />
       )}
@@ -101,7 +104,7 @@ export function WhoCanUse({
         id={`${id}-all`}
         value="all"
         title="All projects"
-        detail="Every agent, in every project."
+        detail={translateAction("every")}
         disabled={disabled}
       />
       <Choice
@@ -109,7 +112,9 @@ export function WhoCanUse({
         value="some"
         title="Only some projects"
         detail={
-          value.kind === "some" ? "Agents in these projects:" : "Pick them."
+          value.kind === "some"
+            ? translateAction("some")
+            : translateAction("choose")
         }
         disabled={disabled}
       />
@@ -150,7 +155,7 @@ export function WhoCanUse({
         id={`${id}-off`}
         value="off"
         title="Off until I turn it on"
-        detail="Switch it on per project or thread."
+        detail={translateAction("per")}
         disabled={disabled}
       />
     </RadioGroup>

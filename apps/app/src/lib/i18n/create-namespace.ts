@@ -6,17 +6,17 @@ import {
   type SupportedLocale,
 } from "@bb/domain";
 import {
-  getResolvedLocale,
-  setPreferredLocale,
-  useLocalePreference,
-  useResolvedLocale,
-} from "@/hooks/useAppLocale";
-import {
   appI18next,
   loadI18nextNamespaceLocale,
   registerI18nextCatalogs,
   registerI18nextNamespace,
 } from "./i18next";
+import {
+  getResolvedLocale,
+  setPreferredLocale,
+  useLocalePreference,
+  useResolvedLocale,
+} from "@/hooks/useAppLocale";
 import { resolveLocalePackLookupChain } from "./locale-packs";
 
 export type NonDefaultLocale = Exclude<SupportedLocale, typeof DEFAULT_LOCALE>;

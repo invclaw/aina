@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import {
   useEffect,
   useId,
@@ -408,7 +409,10 @@ export default definePluginApp((app) => {
       const active = threads.filter((thread) => thread.archivedAt === null);
       if (!enabled || active.length === 0) return null;
       return {
-        label: `Reply to ${describeThreadCount(active.length)}`,
+        label:
+          active.length === 1
+            ? actionI18n.t("one")
+            : actionI18n.t("many", { count: active.length }),
         icon: "ArrowTurnBackward",
         run: () => {
           window.setTimeout(

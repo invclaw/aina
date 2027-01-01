@@ -11,6 +11,10 @@
     "subagentsDisabled": {
       "label": "停用供應商原生子 Agent",
       "description": "阻止 Codex 啟動原生子 Agent，改為統一由 aina 委派工作。"
+    },
+    "homeBindings": {
+      "label": "Codex 主目錄繫結",
+      "description": "由 {id, displayName, codexHome, command?} 組成的 JSON 清單。可選的 command 用於啟動此繫結的本機 Codex 應用程式伺服器。路徑位於執行機器上。已繫結的供應商不使用帳號池。"
     }
   }
 }

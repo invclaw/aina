@@ -1,5 +1,11 @@
 export const localeCatalogs = {
   "zh-CN": {
+    sharedDescription: "{plugin} 插件，由 {providers} 读取",
+    provider: "{plugin}（{provider} 插件）",
+    includedA11y: "{name} 随 {plugin} 提供",
+    officialA11y: "{name} 由 aina 官方提供",
+    sharedA11y: "{name} 由 {providers} 共享",
+    importedA11y: "{name} 从 {provider} 导入",
     skills: "技能",
     browseSkills: "浏览技能",
     mySkills: "我的技能",
@@ -96,6 +102,12 @@ export const localeCatalogs = {
     retry: "重试",
   },
   "zh-TW": {
+    sharedDescription: "{plugin} 外掛，由 {providers} 讀取",
+    provider: "{plugin}（{provider} 外掛）",
+    includedA11y: "{name} 隨 {plugin} 提供",
+    officialA11y: "{name} 由 aina 官方提供",
+    sharedA11y: "{name} 由 {providers} 共享",
+    importedA11y: "{name} 從 {provider} 匯入",
     skills: "技能",
     browseSkills: "瀏覽技能",
     mySkills: "我的技能",

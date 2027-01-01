@@ -1,3 +1,4 @@
+import { updateActionsI18n } from "@/lib/i18n/update-actions";
 import { appToast } from "@/components/ui/app-toast";
 
 let isChecking = false;
@@ -24,7 +25,7 @@ export function checkErrorDescription(error: unknown): string {
   if (error instanceof Error && error.message.length > 0) {
     return error.message;
   }
-  return "The update check did not complete.";
+  return updateActionsI18n.t("incomplete");
 }
 
 export function startAppUpdateCheck(check: () => Promise<void>): void {

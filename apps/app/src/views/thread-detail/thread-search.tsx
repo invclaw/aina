@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import type { ExperimentalPanelController } from "@get-bb/plugin-sdk";
 import { Button } from "@bb/shared-ui/button";
 import { CHROME_SUBTLE_ICON_BUTTON_FOREGROUND_CLASS } from "@bb/shared-ui/chrome-style-tokens";
@@ -96,7 +97,9 @@ for (const [id, direction] of [
     ...owner,
     target: "app",
     id,
-    title: `Conversation search: ${id} matching message`,
+    get title() {
+      return threadActionsI18n.t(id);
+    },
     defaultShortcut: { ...modifiers, key: "g", shift: direction < 0 },
     isAvailable: ({ threadId }) =>
       threadId !== null && searchPanels.has(threadId),

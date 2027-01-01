@@ -1,3 +1,4 @@
+import { updateActionsI18n } from "@/lib/i18n/update-actions";
 import { useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { Link } from "react-router-dom";
@@ -29,7 +30,6 @@ import { useDesktopUpdateInfo } from "@/hooks/useDesktopUpdateInfo";
 import { useMachineAttention } from "@/hooks/useMachineAttention";
 import { useStartPluginUpdates } from "@/hooks/useStartPluginUpdates";
 import { useUpdateInventory } from "@/hooks/useUpdateInventory";
-import { RECOMMENDED_MOBILE_APP } from "@/lib/native-shell/mobile-app-update";
 import { getProviderIconInfo } from "@/lib/provider-icon";
 import {
   buildSidebarUpdateModel,
@@ -188,13 +188,18 @@ export function SidebarUpdatesBadge({ onNavigate }: SidebarUpdatesBadgeProps) {
   );
 }
 
-export function sidebarUpdateButtonLabel(model: SidebarUpdateModel): string {
-  if (model.updating) return "Updating";
+export function sidebarUpdateButtonLabel(
+  model: SidebarUpdateModel,
+  translateUpdateActions = updateActionsI18n.t,
+): string {
+  if (model.updating) return translateUpdateActions("updating");
   const count =
     model.rows.length +
     (model.bb === null ? 0 : 1) +
     (model.mobileApp === null ? 0 : 1);
-  return count === 1 ? "1 update available" : `${count} updates available`;
+  return count === 1
+    ? translateUpdateActions("one")
+    : translateUpdateActions("many", { count });
 }
 
 interface SidebarUpdateButtonProps {
@@ -218,7 +223,8 @@ export function SidebarUpdateButton({
 }: SidebarUpdateButtonProps) {
   const { supportsHover } = useResponsiveOverlayBehavior();
   const [open, setOpen] = useState(false);
-  const label = sidebarUpdateButtonLabel(model);
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+  const label = sidebarUpdateButtonLabel(model, translateUpdateActions);
   const icon = (
     <ActivityMotion
       motion="spin"
@@ -324,26 +330,30 @@ const UPDATE_BUTTON_CLASS = cn(
   "hover:bg-sidebar-border hover:text-sidebar-foreground active:bg-sidebar-border",
 );
 
-export function sidebarUpdateAllLabel(model: SidebarUpdateModel): string {
-  if (model.startableCount === 0) return "Updating…";
-  if (model.retryOnly) return "Try again";
+export function sidebarUpdateAllLabel(
+  model: SidebarUpdateModel,
+  translateUpdateActions = updateActionsI18n.t,
+): string {
+  if (model.startableCount === 0) return translateUpdateActions("busy");
+  if (model.retryOnly) return translateUpdateActions("tryAgain");
   const startable = model.rows.filter((row) =>
     row.kind === "provider" ? row.start !== null : row.startable,
   );
   const count = startable.length;
   const hasProviders = startable.some((row) => row.kind === "provider");
   const hasPlugins = startable.some((row) => row.kind === "plugin");
-  const noun =
+  return translateUpdateActions(
     hasProviders && hasPlugins
-      ? "CLIs and plugins"
+      ? "both"
       : hasProviders
         ? count === 1
-          ? "agent CLI"
-          : "agent CLIs"
+          ? "oneCli"
+          : "manyCli"
         : count === 1
-          ? "plugin"
-          : "plugins";
-  return `Update ${String(count)} ${noun}`;
+          ? "onePlugin"
+          : "manyPlugins",
+    { count },
+  );
 }
 
 function SidebarUpdateCardBody({
@@ -363,11 +373,13 @@ function SidebarUpdateCardBody({
   onRestartBb: () => void;
   onSkip: () => void;
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
+
   return (
     <>
       <div className="mb-3 flex items-center gap-3 max-md:pointer-coarse:mb-4">
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-          {sidebarUpdateButtonLabel(model)}
+          {sidebarUpdateButtonLabel(model, translateUpdateActions)}
         </span>
         <Link
           to={getSettingsTargetPath({ section: "updates" })}
@@ -420,7 +432,7 @@ function SidebarUpdateCardBody({
             disabled={model.startableCount === 0}
             onClick={onUpdateAll}
           >
-            {sidebarUpdateAllLabel(model)}
+            {sidebarUpdateAllLabel(model, translateUpdateActions)}
           </Button>
         </>
       )}
@@ -439,6 +451,7 @@ function SidebarMobileAppUpdateSection({
 }: {
   mobileApp: SidebarMobileAppUpdate;
 }) {
+  const { t: translateUpdateActions } = updateActionsI18n.useTranslate();
   return (
     <section aria-label="bb app update">
       <div className="flex items-center gap-1.5 max-md:pointer-coarse:gap-2">
@@ -451,7 +464,7 @@ function SidebarMobileAppUpdateSection({
         </span>
       </div>
       <p className="mt-2 text-muted-foreground">
-        {RECOMMENDED_MOBILE_APP.updateReason}
+        {translateUpdateActions("mobileReason")}
       </p>
       <a
         href={mobileApp.downloadUrl}
@@ -480,15 +493,19 @@ function SidebarBbUpdateSection({
   return (
     <section aria-label="aina update">
       <div className="flex items-center gap-1.5 max-md:pointer-coarse:gap-2">
-        <BbLogo className={UPDATE_CARD_ICON_CLASS} />
-        <span className="text-sm font-medium max-md:pointer-coarse:text-base">
-          {bb.version === null ? "aina update" : `aina ${bb.version}`}
-        </span>
-        {bb.currentVersion === null || bb.version === null ? null : (
-          <span className="truncate text-muted-foreground tabular-nums">
-            from {bb.currentVersion}
+        <BbLogo
+          className={cn(UPDATE_CARD_ICON_CLASS, "shrink-0 self-start mt-0.5")}
+        />
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 wrap-anywhere">
+          <span className="text-sm font-medium max-md:pointer-coarse:text-base">
+            {bb.version === null ? "aina update" : `aina ${bb.version}`}
           </span>
-        )}
+          {bb.currentVersion === null || bb.version === null ? null : (
+            <span className="text-muted-foreground tabular-nums">
+              from {bb.currentVersion}
+            </span>
+          )}
+        </div>
       </div>
       <div className="mt-2 flex items-center gap-1.5 text-muted-foreground max-md:pointer-coarse:gap-2">
         <ActivityMotion
@@ -510,7 +527,7 @@ function SidebarBbUpdateSection({
         <Button
           variant="outline"
           size="sm"
-          className={UPDATE_CARD_BUTTON_CLASS}
+          className="mt-3 h-auto min-h-7 w-full py-1 text-balance whitespace-normal wrap-anywhere max-md:pointer-coarse:mt-4 max-md:pointer-coarse:min-h-9"
           disabled={restartPending}
           onClick={onRestart}
         >

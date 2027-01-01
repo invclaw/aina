@@ -1,3 +1,4 @@
+import type { MutationErrorKey } from "@/lib/mutation-errors";
 import { useMemo } from "react";
 import {
   mutationOptions,
@@ -42,7 +43,7 @@ interface ThreadMutationRequest {
 
 type UpdateThreadMutationRequest = ThreadMutationRequest & UpdateThreadRequest;
 interface UpdateThreadMutationOptions {
-  errorMessage?: string | undefined;
+  errorKey?: MutationErrorKey | undefined;
   lifecycleOperation?: LifecycleErrorOperation | undefined;
   showErrorToast?: boolean;
 }
@@ -68,7 +69,7 @@ export function updateThreadMutationOptions(
     ThreadListMutationTransaction | undefined
   >({
     meta: {
-      errorMessage: options?.errorMessage ?? "Failed to update thread.",
+      errorKey: options?.errorKey ?? "updateThread",
       showErrorToast: options?.showErrorToast ?? true,
       ...(options?.lifecycleOperation
         ? { lifecycleOperation: options.lifecycleOperation }
@@ -192,7 +193,7 @@ export function useUnarchiveThread() {
   return useMutation({
     mutationKey: ["unarchive-thread"],
     meta: {
-      errorMessage: "Failed to unarchive thread.",
+      errorKey: "unarchive",
     },
     mutationFn: async ({ id }: ThreadMutationRequest) => {
       await sdk.threads.unarchive({ threadId: id });
@@ -223,7 +224,7 @@ export function useRestoreThreadEnvironment() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to restore environment.",
+      errorKey: "restore",
     },
     mutationFn: ({ id }: ThreadMutationRequest): Promise<ThreadResponse> =>
       sdk.threads.restoreEnvironment({ threadId: id }),
@@ -238,7 +239,7 @@ export function useDeleteThread() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to delete thread.",
+      errorKey: "deleteThread",
     },
     mutationFn: async ({
       childThreadsConfirmed,

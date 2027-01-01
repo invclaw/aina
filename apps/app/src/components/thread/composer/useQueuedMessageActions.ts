@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import {
   useCallback,
   useLayoutEffect,
@@ -137,7 +138,7 @@ async function sendQueuedMessageWithProcessing({
     );
     throw reportMutationError({
       error,
-      fallbackMessage: "Failed to send queued message",
+      fallbackMessage: threadActionsI18n.t("queuedSend"),
       lifecycleOperation: "send_queued_message",
     });
   }
@@ -183,7 +184,7 @@ async function saveInlineQueuedMessage({
     }
     showMutationErrorToast({
       error,
-      fallbackMessage: "Failed to update queued message",
+      fallbackMessage: threadActionsI18n.t("queuedUpdate"),
       lifecycleOperation: "update_queued_message",
     });
   } finally {
@@ -204,6 +205,8 @@ export function useQueuedMessageActions({
   abandonInlineQueuedMessageEdit,
   activeComposerDraftInput,
 }: UseQueuedMessageActionsArgs): UseQueuedMessageActionsResult {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const updateQueuedMessage = useUpdateThreadQueuedMessage();
   const sendQueuedMessage = useSendThreadQueuedMessage();
   const deleteQueuedMessage = useDeleteThreadQueuedMessage();
@@ -326,7 +329,7 @@ export function useQueuedMessageActions({
         .catch((error) => {
           showMutationErrorToast({
             error,
-            fallbackMessage: "Failed to delete queued message",
+            fallbackMessage: translateThreadActions("queuedDelete"),
             lifecycleOperation: "queue_message",
           });
         })
@@ -336,7 +339,7 @@ export function useQueuedMessageActions({
           );
         });
     },
-    [deleteQueuedMessage, threadId],
+    [translateThreadActions, deleteQueuedMessage, threadId],
   );
 
   const handleReorderQueuedMessage = useCallback(
@@ -349,12 +352,12 @@ export function useQueuedMessageActions({
         .catch((error) => {
           showMutationErrorToast({
             error,
-            fallbackMessage: "Failed to reorder queued message",
+            fallbackMessage: translateThreadActions("reorder"),
             lifecycleOperation: "reorder_queued_message",
           });
         });
     },
-    [reorderQueuedMessage, threadId],
+    [translateThreadActions, reorderQueuedMessage, threadId],
   );
 
   const handleSetQueuedMessageGroupBoundary = useCallback(
@@ -367,12 +370,12 @@ export function useQueuedMessageActions({
         .catch((error) => {
           showMutationErrorToast({
             error,
-            fallbackMessage: "Failed to group queued messages",
+            fallbackMessage: translateThreadActions("group"),
             lifecycleOperation: "set_queued_message_group_boundary",
           });
         });
     },
-    [setQueuedMessageGroupBoundary, threadId],
+    [translateThreadActions, setQueuedMessageGroupBoundary, threadId],
   );
 
   const queuedMessageActionPending =

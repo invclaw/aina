@@ -2,5 +2,15 @@
   "manifest": {
     "name": "Pi 供應商",
     "description": "使用 Pi 執行 aina 對話。"
+  },
+  "settings": {
+    "promptCacheRetention": {
+      "label": "提示詞快取保留時間",
+      "description": "為新的 Pi 對話設定 PI_CACHE_RETENTION。「長」會請求模型供應商延長快取時間，例如在 Anthropic 上從 5 分鐘延長至 1 小時。僅部分供應商支援。「預設」保留主機現有的 PI_CACHE_RETENTION 設定。下次 Pi 對話生效。",
+      "optionLabels": {
+        "default": "預設",
+        "long": "長"
+      }
+    }
   }
 }

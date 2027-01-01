@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { MachineLifecycleNoticeContent } from "@/components/machines/MachineLifecycleNotice";
 import { useMemo, useState, type ComponentProps } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -241,6 +242,9 @@ export function MachineSettingsHeader({
 }
 
 export function MachineSettingsView() {
+  const { locale, t: translateMachineActions } =
+    machineActionsI18n.useTranslate();
+
   const { hostId } = useParams<{ hostId: string }>();
   const navigate = useNavigate();
   const [openedAt] = useState(Date.now);
@@ -413,7 +417,9 @@ export function MachineSettingsView() {
                   onError: (error) => {
                     showMutationErrorToast({
                       error,
-                      fallbackMessage: `Couldn't change the permission limit for ${host.name}.`,
+                      fallbackMessage: translateMachineActions("limit", {
+                        host: host.name,
+                      }),
                     });
                   },
                 },
@@ -542,7 +548,7 @@ export function MachineSettingsView() {
           title="Danger zone"
           description={
             isPrimary
-              ? serverMachineRemoveDisabledReason(serverMoveEnabled)
+              ? serverMachineRemoveDisabledReason(serverMoveEnabled, locale)
               : `Revokes ${host.name}'s access to this server. ${machineRemovalConsequences(host)}`
           }
         >
@@ -569,7 +575,7 @@ export function MachineSettingsView() {
           renameHost.isError
             ? getMutationErrorMessage({
                 error: renameHost.error,
-                fallbackMessage: "Couldn't rename the machine.",
+                fallbackMessage: translateMachineActions("rename"),
               })
             : null
         }

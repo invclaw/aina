@@ -1,3 +1,5 @@
+import { createSharedTranslator } from "../../lib/document-locale";
+import { localeCatalogs } from "./info-list-row-locales.js";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon, type IconName } from "./icon";
 import {
@@ -10,6 +12,12 @@ import { HOVER_REVEAL_NO_HOVER_VISIBLE_CLASS } from "./hover-reveal";
 import { cn } from "../../lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 import { TruncateStart } from "./truncate-start";
+const controlI18n = createSharedTranslator("shared-ui-info-list-row", {
+  en: {
+    actions: "Actions",
+  },
+  ...localeCatalogs,
+});
 
 export const INFO_LIST_LEADING_CLASS =
   "flex size-3 shrink-0 items-center justify-center";
@@ -113,6 +121,8 @@ export function InfoListRow({
   depth = 0,
   expanded,
 }: InfoListRowProps) {
+  const { t: uiText } = controlI18n.useTranslate();
+
   const primary =
     target === null ? (
       <span
@@ -172,7 +182,7 @@ export function InfoListRow({
       </span>
       <InfoRowTouchActionsMenu
         actions={actions}
-        menuTitle={title ?? "Actions"}
+        menuTitle={title ?? uiText("actions")}
       />
       {trailing}
     </li>

@@ -4,7 +4,7 @@ import { machinePhaseLabel } from "@/components/machines/machine-status";
 export function environmentUnavailableLabel(
   environment: Pick<Environment, "status" | "hostLifecycle">,
   host: Pick<Host, "status" | "lifecycle"> | null,
-): string | null {
+) {
   if (environment.hostLifecycle === "removed") return "Machine removed";
   if (environment.status === "destroyed") return "Removed";
   if (environment.status === "error") return "Failed";

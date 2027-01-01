@@ -67,6 +67,37 @@ describe("render invariants", () => {
     });
   });
 
+  it("keeps two lines after a soft wrap until the empty editor loses focus", async () => {
+    await inThread(context.fixture.timelineThreadId, async ({ page }) => {
+      const editor = page.locator(COMPOSER);
+      const compact = page.locator(`[data-promptbox-compact]:has(${COMPOSER})`);
+      const lines = () =>
+        editor.evaluate((element) => {
+          const content = element.closest("[data-promptbox-editor-content]");
+          if (!content) throw new Error("Missing editor content");
+          return (
+            content.getBoundingClientRect().height /
+            parseFloat(getComputedStyle(element).lineHeight)
+          );
+        });
+      try {
+        await editor.fill(
+          "A long draft that wraps across several lines. ".repeat(30),
+        );
+        await expect.poll(lines, { timeout: 5000 }).toBeGreaterThan(2);
+        await editor.fill("短");
+        await expect.poll(lines, { timeout: 5000 }).toBeCloseTo(2, 1);
+        await editor.fill("");
+        expect(await compact.count()).toBe(0);
+        await editor.blur();
+        await compact.waitFor();
+      } finally {
+        await editor.fill("");
+        await editor.blur();
+      }
+    });
+  });
+
   it("typing in the composer renders nothing outside the composer box", async () => {
     await inThread(context.fixture.timelineThreadId, async (session) => {
       await typeAfterFirstCharacter(session, COMPOSER);

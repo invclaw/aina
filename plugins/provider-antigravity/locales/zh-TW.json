@@ -1,0 +1,20 @@
+{
+  "settings": {
+    "cliPath": {
+      "label": "AGY CLI 路徑",
+      "description": "執行主機上的絕對路徑。留空則使用 AGY_BIN 或 PATH。"
+    },
+    "accountHome": {
+      "label": "AGY 帳號主目錄",
+      "description": "執行主機上為 AGY 帳號單獨設定的現有 HOME 目錄。"
+    },
+    "stateDir": {
+      "label": "轉接器狀態目錄",
+      "description": "執行主機上已有的 AGY_ACP_STATE_DIR。"
+    },
+    "conversationsDir": {
+      "label": "對話目錄",
+      "description": "執行主機上已有的 AGY_CONVERSATIONS_DIR。"
+    }
+  }
+}

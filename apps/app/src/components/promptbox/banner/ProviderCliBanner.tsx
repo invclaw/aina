@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { Button } from "@bb/shared-ui/button";
 import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { ProviderRequirementBanner } from "./ProviderRequirementBanner";
@@ -15,27 +16,38 @@ interface ProviderCliBannerProps {
 function versionRequirementCopy(
   currentVersion: string | null,
   minimumSupportedVersion: string | null,
+  translateComposerActions: typeof composerActionsI18n.t,
 ): string {
   if (currentVersion !== null && minimumSupportedVersion !== null) {
-    return `Installed ${currentVersion}; version ${minimumSupportedVersion} or newer is required.`;
+    return translateComposerActions("minimum", {
+      current: currentVersion,
+      min: minimumSupportedVersion,
+    });
   }
   if (currentVersion !== null) {
-    return `Installed ${currentVersion}; a newer version is required.`;
+    return translateComposerActions("newer", { current: currentVersion });
   }
   if (minimumSupportedVersion !== null) {
-    return `Version ${minimumSupportedVersion} or newer is required.`;
+    return translateComposerActions("requires", {
+      min: minimumSupportedVersion,
+    });
   }
-  return "A newer version is required.";
+  return translateComposerActions("update");
 }
 
-export function providerCliBlockedReason({
-  displayName,
-  installed,
-}: {
-  displayName: string;
-  installed: boolean;
-}): string {
-  return `${installed ? "Update" : "Install"} ${displayName} before starting a thread.`;
+export function providerCliBlockedReason(
+  {
+    displayName,
+    installed,
+  }: {
+    displayName: string;
+    installed: boolean;
+  },
+  translateComposerActions = composerActionsI18n.t,
+): string {
+  return translateComposerActions(installed ? "updateCli" : "installCli", {
+    name: displayName,
+  });
 }
 
 export function ProviderCliBanner({
@@ -47,7 +59,11 @@ export function ProviderCliBanner({
   actionRunning,
   onAction,
 }: ProviderCliBannerProps) {
-  const blockedReason = providerCliBlockedReason({ displayName, installed });
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+  const blockedReason = providerCliBlockedReason(
+    { displayName, installed },
+    translateComposerActions,
+  );
   return (
     <ProviderRequirementBanner
       title={
@@ -59,7 +75,11 @@ export function ProviderCliBanner({
         installed ? (
           <>
             {blockedReason}{" "}
-            {versionRequirementCopy(currentVersion, minimumSupportedVersion)}
+            {versionRequirementCopy(
+              currentVersion,
+              minimumSupportedVersion,
+              translateComposerActions,
+            )}
           </>
         ) : (
           blockedReason

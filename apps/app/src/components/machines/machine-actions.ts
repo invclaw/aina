@@ -121,6 +121,7 @@ export function machineActions(args: MachineActionsArgs): MachineAction[] {
             disabled: true,
             disabledReason: serverMachineRemoveDisabledReason(
               args.serverMoveEnabled ?? false,
+              locale,
             ),
           }
         : {}),

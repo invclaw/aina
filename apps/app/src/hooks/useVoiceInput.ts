@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useSystemConfig } from "@/hooks/queries/system-queries";
 import { createMicrophoneRecordingStream } from "@/lib/microphone-recording-stream";
 import {
@@ -107,19 +108,19 @@ function resolveRecordingErrorMessage(
     switch (error.name) {
       case "NotAllowedError":
       case "SecurityError":
-        return "Microphone permission denied";
+        return composerActionsI18n.t("denied");
       case "NotFoundError":
       case "DevicesNotFoundError":
         return hasPreferredAudioInput
-          ? "Selected microphone was not found"
-          : "No microphone was found";
+          ? composerActionsI18n.t("selected")
+          : composerActionsI18n.t("none");
       case "NotReadableError":
       case "TrackStartError":
-        return "Microphone is unavailable or already in use";
+        return composerActionsI18n.t("busy");
       case "AbortError":
-        return "Voice capture was aborted";
+        return composerActionsI18n.t("aborted");
       default:
-        return "Failed to start voice recording";
+        return composerActionsI18n.t("start");
     }
   }
   if (error instanceof Error && error.message.trim().length > 0) {
@@ -128,7 +129,7 @@ function resolveRecordingErrorMessage(
       return message;
     }
   }
-  return "Voice input failed";
+  return composerActionsI18n.t("input");
 }
 
 function resolvePreferredAudioMimeType(): string | null {
@@ -230,6 +231,8 @@ async function runVoiceTranscription(
 }
 
 export function useVoiceInput(options: UseVoiceInputOptions) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const enabled = useSystemConfig().data?.voiceTranscriptionEnabled === true;
   const preferredAudioInputDeviceId = useAudioInputDevicePreferenceValue();
   const {
@@ -286,9 +289,9 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     const update = () => {
       setCaptureError(
         tracks.some((track) => track.readyState === "ended")
-          ? "Microphone disconnected during recording. Choose another microphone."
+          ? translateComposerActions("disconnected")
           : tracks.some((track) => track.muted)
-            ? "Microphone is not providing audio. Check your microphone or choose another."
+            ? translateComposerActions("silent")
             : null,
       );
     };
@@ -305,7 +308,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
         track.removeEventListener("ended", update);
       }
     };
-  }, [stream]);
+  }, [translateComposerActions, stream]);
 
   const showError = useCallback((message: string) => {
     setState("error");
@@ -342,9 +345,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     if (state !== "recording" || !stream) return;
     const recover = () => {
       if (!recordingStreamRef.current) return;
-      setCaptureError(
-        "Microphone disconnected. Switching to an available microphone…",
-      );
+      setCaptureError(translateComposerActions("switching"));
       void switchMicrophone(null);
     };
     const tracks = stream.getAudioTracks();
@@ -352,7 +353,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     return () => {
       for (const track of tracks) track.removeEventListener("ended", recover);
     };
-  }, [state, stream, switchMicrophone]);
+  }, [translateComposerActions, state, stream, switchMicrophone]);
 
   useEffect(() => {
     if (
@@ -571,13 +572,13 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       const durationMs = Date.now() - startedAtMs;
 
       if (durationMs < MIN_RECORDING_DURATION_MS) {
-        showError("Recording too short (minimum 1 second)");
+        showError(translateComposerActions("short"));
         promptContextRef.current = undefined;
         return;
       }
 
       if (!audioFile) {
-        showError("No audio was captured");
+        showError(translateComposerActions("audio"));
         promptContextRef.current = undefined;
         return;
       }
@@ -634,7 +635,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
         levels: recordingStream?.levels ?? null,
         fallbackMimeType: preferredMimeType ?? "audio/webm",
         timesliceMs: CHUNK_TIMESLICE_MS,
-        onError: () => showError("Voice recording failed"),
+        onError: () => showError(translateComposerActions("recording")),
       });
     };
 
@@ -692,6 +693,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
         startingRef.current = false;
       });
   }, [
+    translateComposerActions,
     enabled,
     isSupported,
     options,

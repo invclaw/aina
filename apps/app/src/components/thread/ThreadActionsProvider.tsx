@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import {
   createContext,
   useCallback,
@@ -151,7 +152,7 @@ async function restoreArchivedThreads(
   } catch (error) {
     showMutationErrorToast({
       error,
-      fallbackMessage: "Failed to restore archived threads",
+      fallbackMessage: threadActionsI18n.t("restore"),
     });
   }
 }
@@ -213,6 +214,8 @@ function hasRunningWork(thread: Thread): boolean {
 export function ThreadActionsProvider({
   children,
 }: ThreadActionsProviderProps) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const confirmThreadArchive =
     useSystemConfig().data?.generalSettings.confirmThreadArchive ?? true;
   const navigate = useRouteNavigate();
@@ -358,12 +361,12 @@ export function ThreadActionsProvider({
         if (controller.signal.aborted) return null;
         showMutationErrorToast({
           error,
-          fallbackMessage: "Failed to check thread state",
+          fallbackMessage: translateThreadActions("check"),
         });
         return null;
       }
     },
-    [claimThreadActionContextAbortController],
+    [translateThreadActions, claimThreadActionContextAbortController],
   );
 
   const performDeleteThreads = useCallback(
@@ -500,7 +503,7 @@ export function ThreadActionsProvider({
             `Archived ${describeThreadCount(archivedThreadIds.length)}`
           ),
           cancel: {
-            label: "Undo",
+            label: translateThreadActions("undo"),
             onClick: () => {
               void restoreArchivedThreads(
                 archivedThreadIds,
@@ -520,7 +523,13 @@ export function ThreadActionsProvider({
         },
       );
     },
-    [queryClient, closePanesForThreads, syncNavigationAfterClose, navigate],
+    [
+      translateThreadActions,
+      queryClient,
+      closePanesForThreads,
+      syncNavigationAfterClose,
+      navigate,
+    ],
   );
 
   const archiveEnvironmentThreads = useCallback(
@@ -536,12 +545,16 @@ export function ThreadActionsProvider({
       } catch (error) {
         showMutationErrorToast({
           error,
-          fallbackMessage: "Failed to archive environment threads",
+          fallbackMessage: translateThreadActions("archive"),
         });
         throw error;
       }
     },
-    [archiveEnvironmentMutateAsync, presentArchivedThreads],
+    [
+      translateThreadActions,
+      archiveEnvironmentMutateAsync,
+      presentArchivedThreads,
+    ],
   );
 
   const performArchiveThreads = useCallback(
@@ -556,7 +569,7 @@ export function ThreadActionsProvider({
       if (failure !== undefined) {
         showMutationErrorToast({
           error: failure.reason,
-          fallbackMessage: "Failed to archive some threads",
+          fallbackMessage: translateThreadActions("partial"),
           lifecycleOperation: "archive_thread",
         });
       }
@@ -578,6 +591,7 @@ export function ThreadActionsProvider({
       );
     },
     [
+      translateThreadActions,
       archiveThreadAndChildrenMutateAsync,
       closeArchiveDialog,
       presentArchivedThreads,
@@ -709,7 +723,7 @@ export function ThreadActionsProvider({
             onError: (error) => {
               showMutationErrorToast({
                 error,
-                fallbackMessage: "Failed to mark thread unread",
+                fallbackMessage: translateThreadActions("unread"),
               });
             },
           },
@@ -722,13 +736,13 @@ export function ThreadActionsProvider({
           onError: (error) => {
             showMutationErrorToast({
               error,
-              fallbackMessage: "Failed to mark thread read",
+              fallbackMessage: translateThreadActions("read"),
             });
           },
         },
       );
     },
-    [markReadMutate, markUnreadMutate],
+    [translateThreadActions, markReadMutate, markUnreadMutate],
   );
 
   const togglePin = useCallback(
@@ -773,7 +787,7 @@ export function ThreadActionsProvider({
       (error: unknown) =>
         showMutationErrorToast({
           error,
-          fallbackMessage: "Failed to rename thread.",
+          fallbackMessage: translateThreadActions("rename"),
         }),
     );
   };

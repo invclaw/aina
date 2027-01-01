@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import {
   useCallback,
   useEffect,
@@ -286,6 +287,8 @@ export function ModelReasoningPicker({
   handoff,
   mixed = false,
 }: ModelReasoningPickerProps) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const { locale, t } = modelPickerI18n.useTranslate();
   const isCompactViewport = useIsCompactViewport();
   const [open, setOpen] = useState(false);
@@ -399,10 +402,13 @@ export function ModelReasoningPicker({
   const failedToLoadModelsLabel = t("failedLoadModels");
   const selectedModelLoadErrorText =
     selectedModelLoadErrorMatches && modelLoadError
-      ? formatModelLoadErrorText({
-          error: modelLoadError,
-          providerLabel: selectedProviderLabel,
-        })
+      ? formatModelLoadErrorText(
+          {
+            error: modelLoadError,
+            providerLabel: selectedProviderLabel,
+          },
+          translateMachineActions,
+        )
       : t("couldNotLoadModels");
   const triggerModelLabel = showLoadingTrigger
     ? t("loadingModelsTrigger")

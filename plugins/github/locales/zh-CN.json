@@ -7,5 +7,15 @@
     "github": {
       "title": "GitHub"
     }
+  },
+  "settings": {
+    "extraRepos": {
+      "label": "额外仓库",
+      "description": "除了从 aina 项目中发现的仓库，还要跟踪的仓库列表。使用 owner/repo 格式，以逗号分隔。"
+    },
+    "defaultProject": {
+      "label": "默认 aina 项目",
+      "description": "仓库未关联 aina 项目时，在此项目中创建智能体会话。"
+    }
   }
 }

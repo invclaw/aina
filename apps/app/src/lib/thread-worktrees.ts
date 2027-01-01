@@ -19,7 +19,7 @@ export interface ThreadWorktree {
   hostId: string;
   path: string | null;
   tag: string;
-  unavailableLabel: string | null;
+  unavailableLabel: ReturnType<typeof environmentUnavailableLabel>;
 }
 
 interface ThreadWorktreeSource {

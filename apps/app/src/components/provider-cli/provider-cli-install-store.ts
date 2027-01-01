@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import type {
   ProviderCliInstallActionKind,
   ProviderCliInstallEvent,
@@ -138,9 +139,11 @@ function setQueuedJobKey(jobKey: string, queued: boolean): void {
 
 function exitDescription(event: ProviderCliInstallCompletedEvent): string {
   if (event.exitCode !== null) {
-    return `Command exited with code ${event.exitCode}`;
+    return composerActionsI18n.t("exit", { code: event.exitCode });
   }
-  return `Command exited after signal ${event.signal ?? "unknown"}`;
+  return composerActionsI18n.t("signal", {
+    signal: event.signal ?? composerActionsI18n.t("unknown"),
+  });
 }
 
 const CONNECTION_LOST_HTTP_STATUSES: ReadonlySet<number> = new Set([
@@ -245,7 +248,7 @@ function showProviderCliInstallFailureToast(args: {
     id: args.toastId,
     description: args.message,
     action: {
-      label: "View log",
+      label: composerActionsI18n.t("log"),
       onClick: () => openProviderCliInstallLog(logDialogState),
     },
   });
@@ -344,7 +347,7 @@ function runInstall(job: ProviderCliInstallJob): void {
         errorMessage ??
         (completedEvent
           ? exitDescription(completedEvent)
-          : "Command finished without reporting success.");
+          : composerActionsI18n.t("finished"));
       showProviderCliInstallFailureToast({
         jobKey,
         issue,

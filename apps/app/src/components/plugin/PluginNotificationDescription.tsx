@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useCallback, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { appToast, type AppToastOptions } from "@/components/ui/app-toast";
@@ -8,13 +9,17 @@ import {
 import { getPluginSlotSnapshot, usePluginSlotKind } from "@/lib/plugin-slots";
 
 function PluginOpenActionLabel({ pluginId }: { pluginId: string }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const navPanels = usePluginSlotKind("navPanels");
   return navPanels.some((panel) => panel.pluginId === pluginId)
-    ? "Open plugin"
-    : "View details";
+    ? translatePanelActions("open")
+    : translatePanelActions("view");
 }
 
 export function usePluginNotificationAction() {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const navigate = useNavigate();
   return useCallback(
     (
@@ -25,7 +30,7 @@ export function usePluginNotificationAction() {
         destination === "app" ? (
           <PluginOpenActionLabel pluginId={pluginId} />
         ) : (
-          "Details"
+          translatePanelActions("details")
         ),
       onClick: () => {
         const panel =
@@ -44,7 +49,7 @@ export function usePluginNotificationAction() {
         );
       },
     }),
-    [navigate],
+    [translatePanelActions, navigate],
   );
 }
 

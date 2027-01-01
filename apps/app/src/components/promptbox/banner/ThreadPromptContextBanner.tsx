@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import type { ExperimentalThreadContextSegmentInput } from "@get-bb/plugin-sdk";
 import {
   ThreadContextSegmentMount,
@@ -456,6 +457,8 @@ function ActiveChildThreadsCard({
   isExpanded: boolean;
   onToggle: () => void;
 }) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const { triggerRef, collapseRef, onTriggerClick, onCollapseClick } =
     useDisclosureFocusHandoff(isExpanded, onToggle);
   const cardRef = useRef<HTMLElement>(null);
@@ -611,7 +614,7 @@ function ActiveChildThreadsCard({
   return (
     <PromptStackCard
       rootRef={cardRef}
-      ariaLabel="Child threads"
+      ariaLabel={translateComposerActions("children")}
       onKeyDown={closeQuestionOnEscape}
       className="overflow-hidden"
       style={{ minHeight: PROMPT_STACK_CARD_ROW_HEIGHT }}
@@ -765,6 +768,8 @@ function ReadOnlyContextBanner({
   expandedSegment,
   onToggleSegment,
 }: ReadOnlyContextBannerProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const { slots: visibleSlots, observers } = useVisibleThreadContextSegments(
     input,
     READ_ONLY_CANDIDATES,
@@ -797,7 +802,7 @@ function ReadOnlyContextBanner({
     <>
       {observers}
       <PromptStackCard
-        ariaLabel="Thread history"
+        ariaLabel={translateComposerActions("history")}
         className="overflow-hidden"
         style={{ minHeight: PROMPT_STACK_CARD_ROW_HEIGHT }}
       >
@@ -845,7 +850,9 @@ function ReadOnlyContextBanner({
             id={SECTION_IDS.status.body}
             labelledBy={SECTION_IDS.status.toggle}
             isExpanded={isStatusExpanded}
-            collapseLabel={`Collapse ${statusLabel.toLowerCase()}`}
+            collapseLabel={translateComposerActions("collapse", {
+              title: statusLabel.toLowerCase(),
+            })}
             collapseRef={statusFocus.collapseRef}
             onCollapse={statusFocus.onCollapseClick}
           >
@@ -869,6 +876,8 @@ function WritableContextBanner({
   expandedSegment: string | null;
   onToggleSegment: (key: string) => void;
 }) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const { slots, observers } = useThreadContextSegments(
     input,
     CORE_THREAD_CONTEXT_ITEMS,
@@ -902,7 +911,7 @@ function WritableContextBanner({
       {observers}
       {slots.length > 0 ? (
         <PromptStackCard
-          ariaLabel="Thread context before sending"
+          ariaLabel={translateComposerActions("context")}
           className="overflow-hidden"
           style={{ minHeight: PROMPT_CONTEXT_BANNER_COLLAPSED_HEIGHT }}
         >

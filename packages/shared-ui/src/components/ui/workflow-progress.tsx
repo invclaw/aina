@@ -1,3 +1,5 @@
+import { createSharedTranslator } from "../../lib/document-locale";
+import { localeCatalogs } from "./workflow-progress-locales.js";
 import { useEffect, useRef, useState } from "react";
 import {
   activityIconClass,
@@ -9,6 +11,12 @@ import {
 import { ActivityMotion } from "./activity-motion";
 import { Icon, type IconName } from "./icon";
 import { cn } from "../../lib/utils";
+const controlI18n = createSharedTranslator("shared-ui-workflow-progress", {
+  en: {
+    idle: "not started",
+  },
+  ...localeCatalogs,
+});
 
 export type WorkflowProgressAgentState =
   | "queued"
@@ -333,8 +341,11 @@ function groupAgentsByPhase(
   return groups;
 }
 
-function phaseProgressLabel(agents: readonly WorkflowProgressAgent[]): string {
-  if (agents.length === 0) return "not started";
+function phaseProgressLabel(
+  idleText: string,
+  agents: readonly WorkflowProgressAgent[],
+): string {
+  if (agents.length === 0) return idleText;
   const settled = agents.filter((agent) =>
     isSettledAgentState(agent.state),
   ).length;
@@ -430,6 +441,8 @@ function StaticPhaseGroup({
   onAgentActivate?: (agent: WorkflowProgressAgent) => void;
   workflowSettled: boolean;
 }) {
+  const { t: uiText } = controlI18n.useTranslate();
+
   const agentLines = group.agents.map((agent) => (
     <WorkflowAgentLine
       key={agent.id ?? agent.index}
@@ -456,7 +469,7 @@ function StaticPhaseGroup({
           {group.phase.title}
         </span>
         <span className="text-xs tabular-nums text-subtle-foreground">
-          {phaseProgressLabel(group.agents)}
+          {phaseProgressLabel(uiText("idle"), group.agents)}
         </span>
         <PhaseCompletedBadge visible={completed} />
       </div>
@@ -482,6 +495,8 @@ function CollapsiblePhaseSection({
   terminalState?: "completed" | "failed" | "cancelled";
   workflowSettled: boolean;
 }) {
+  const { t: uiText } = controlI18n.useTranslate();
+
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!isActive) return;
@@ -516,7 +531,7 @@ function CollapsiblePhaseSection({
     );
   }
 
-  const progress = phaseProgressLabel(group.agents);
+  const progress = phaseProgressLabel(uiText("idle"), group.agents);
   const activityState = activityStateForPhase({
     group,
     isActive,

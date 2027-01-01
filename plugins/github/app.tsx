@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   definePluginApp,
@@ -773,6 +774,8 @@ function ItemsTable({
   hasFilter: boolean;
   onOpenItem: (repo: string, number: number) => void;
 }) {
+  const translateAction = actionI18n.useT();
+
   const links = useLinks();
 
   let body: React.ReactNode;
@@ -785,8 +788,12 @@ function ItemsTable({
       <EmptyState
         message={
           hasFilter
-            ? `No ${kind === "issue" ? "issues" : "pull requests"} match this filter.`
-            : `No ${kind === "issue" ? "issues" : "pull requests"} in the tracked repos.`
+            ? translateAction(
+                kind === "issue" ? "issuesFiltered" : "pullsFiltered",
+              )
+            : translateAction(
+                kind === "issue" ? "issuesTracked" : "pullsTracked",
+              )
         }
       />
     );
@@ -1610,7 +1617,7 @@ function PullDetailView({
   repo,
   number,
   onBack,
-  backLabel = "Pull requests",
+  backLabel,
   compact = false,
   workspaceEnvironmentId = null,
 }: {
@@ -1621,6 +1628,7 @@ function PullDetailView({
   compact?: boolean;
   workspaceEnvironmentId?: string | null;
 }) {
+  const actionText = actionI18n.useT();
   const rpc = useRpc<typeof githubRpcContract>();
   const links = useLinks();
   const { spawn, spawningKey } = useSpawn();
@@ -1706,7 +1714,7 @@ function PullDetailView({
             className="h-7 px-2"
             onClick={onBack}
           >
-            ← {backLabel}
+            ← {backLabel ?? actionText("pulls")}
           </Button>
         ) : null}
         <span className="min-w-0 truncate">
@@ -1825,8 +1833,8 @@ function scopeIncludes(
 }
 
 function scopeLabel(scope: string): string {
-  if (scope === ALL_REPOS) return "the tracked repos";
-  if (scope === PROJECT_REPOS) return "this project's repos";
+  if (scope === ALL_REPOS) return actionI18n.t("tracked");
+  if (scope === PROJECT_REPOS) return actionI18n.t("project");
   return scope;
 }
 
@@ -1923,13 +1931,17 @@ function PullPickerList({
   projectRepos: string[];
   onPick: (repo: string, number: number) => void;
 }) {
+  const translateAction = actionI18n.useT();
+
   const open = items.filter(
     (item) =>
       item.state === "OPEN" && scopeIncludes(scope, projectRepos, item.repo),
   );
   if (open.length === 0) {
     return (
-      <EmptyState message={`No open pull requests in ${scopeLabel(scope)}.`} />
+      <EmptyState
+        message={translateAction("empty", { scope: scopeLabel(scope) })}
+      />
     );
   }
   return (
@@ -1959,6 +1971,8 @@ function PullPickerList({
 }
 
 function PullPanelTab({ threadId }: ExperimentalThreadActionTabProps) {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof githubRpcContract>();
   const [resolved, setResolved] = useState(false);
   const [projectRepos, setProjectRepos] = useState<string[] | null>(null);
@@ -2017,7 +2031,7 @@ function PullPanelTab({ threadId }: ExperimentalThreadActionTabProps) {
       number={selected.number}
       compact
       workspaceEnvironmentId={selected.environmentId}
-      backLabel="All PRs"
+      backLabel={translateAction("all")}
       onBack={() => setSelected(null)}
     />
   );
@@ -2250,6 +2264,8 @@ function GithubPanelBody({
   query: string;
   setQuery: (query: string) => void;
 }) {
+  const translateAction = actionI18n.useT();
+
   const openItem = useCallback(
     (itemKind: "issue" | "pr", repo: string, number: number) => {
       navigate(
@@ -2263,21 +2279,19 @@ function GithubPanelBody({
   if (status !== null && status.ghState === "unavailable") {
     return (
       <EmptyState
-        message={`GitHub CLI could not reach GitHub. Check your network or keychain; the plugin retries by itself. (${status.ghError ?? ""})`}
+        message={translateAction("connection", { error: status.ghError ?? "" })}
       />
     );
   }
   if (status !== null && !status.ghOk) {
     return (
       <EmptyState
-        message={`GitHub CLI is not available or not authenticated. Install it from cli.github.com, run \`gh auth login\`, then reload the plugin. (${status.ghError ?? ""})`}
+        message={translateAction("cli", { error: status.ghError ?? "" })}
       />
     );
   }
   if (status !== null && status.repos.length === 0) {
-    return (
-      <EmptyState message="No GitHub repos tracked yet. Create an aina project whose checkout has a GitHub origin remote, or add repos via the extraRepos plugin setting." />
-    );
+    return <EmptyState message={translateAction("repos")} />;
   }
 
   if (route.view === "issue") {

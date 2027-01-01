@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 function runner(args, env = {}) {
@@ -55,3 +58,33 @@ await test("the Actions runner refuses an empty match instead of silently passin
   assert.equal(result.status, 1);
   assert.match(result.stderr, /No CI check matched/u);
 });
+
+await test(
+  "workspace checks verify the runtime regardless of runner provider",
+  {
+    skip: process.platform === "win32",
+  },
+  (t) => {
+    const bin = mkdtempSync(join(tmpdir(), "ci-tools-"));
+    t.after(() => rmSync(bin, { recursive: true, force: true }));
+    writeFileSync(join(bin, "pnpm"), "#!/bin/sh\necho 0.0.0\n", {
+      mode: 0o755,
+    });
+    for (const environment of ["github-hosted", "self-hosted"]) {
+      const result = runner(["--check", "bundle-budget", "--force"], {
+        GITHUB_ACTIONS: "true",
+        GITHUB_WORKSPACE: process.cwd(),
+        RUNNER_ENVIRONMENT: environment,
+        PATH: `${bin}:${process.env.PATH}`,
+      });
+      assert.equal(result.status, 1);
+      assert.match(
+        result.stderr,
+        process.platform === "linux" && process.getuid() !== 0
+          ? /Workspace checks require Node .* and pnpm .*, got .* and 0\.0\.0/u
+          : /Workspace checks require a non-root Linux runner/u,
+      );
+      assert.doesNotMatch(result.stderr, /\[ci-check\] bundle-budget/u);
+    }
+  },
+);

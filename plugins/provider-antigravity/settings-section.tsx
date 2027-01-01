@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useCallback, useEffect, useState } from "react";
 import {
   experimental_createPluginI18n,
@@ -23,10 +24,13 @@ function capabilityLabel(
   key: keyof AgyDiagnostic["capabilities"],
 ): string {
   const capability = diagnostic.capabilities[key];
-  return capability.available ? "Ready" : (capability.reason ?? "Unavailable");
+  return capability.available
+    ? actionI18n.t("ready")
+    : (capability.reason ?? actionI18n.t("unavailable"));
 }
 
 export function AntigravitySettings() {
+  actionI18n.useLocale();
   const { t } = antigravityI18n.useI18n();
   const rpc = useRpc<typeof antigravityRpcContract>();
   const settings = useSettings();

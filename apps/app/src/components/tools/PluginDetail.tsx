@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { PluginNameTag } from "@/components/plugin/management/PluginNameTag";
 import { PluginDetailLoading } from "@/components/plugin/PluginDetailLoading";
 import { splitPluginDisplayName } from "@bb/domain/plugin-display-name";
@@ -396,6 +397,8 @@ export function CatalogPluginDetailBanner({
   entry: PluginCatalogSearchEntry;
   onOpenPlugin: (pluginId: string) => void;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const { t } = pluginsI18n.useTranslate();
   if (entry.incompatibleReason !== null) {
     return (
@@ -413,7 +416,7 @@ export function CatalogPluginDetailBanner({
       tone="warning"
       icon="AlertTriangle"
       title={t("anotherPluginUsesId")}
-      detail={`remove the installed “${entry.pluginId}” to install this one.`}
+      detail={translatePanelActions("remove", { id: entry.pluginId })}
       action={
         <PluginBannerOpenButton
           label={t("viewInstalledPlugin")}

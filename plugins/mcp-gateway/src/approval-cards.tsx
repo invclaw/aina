@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { useMemo, useState } from "react";
 import {
   experimental_Icon as Icon,
@@ -114,12 +115,20 @@ export function ApprovalCard({
   submit,
   cancel,
 }: PluginPendingInteractionProps) {
+  const translateAction = actionI18n.useT();
+
   const parsed = useMemo(
     () => approvalPayloadSchema.safeParse(interaction.payload),
     [interaction.payload],
   );
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [errorState, setError] = useState<string | { key: "choice" } | null>(
+    null,
+  );
+  const error =
+    errorState && typeof errorState === "object"
+      ? translateAction(errorState.key)
+      : errorState;
   const [picked, setPicked] = useState<Picked>(() =>
     parsed.success
       ? initialPick(parsed.data.audience, parsed.data.digest)
@@ -138,7 +147,7 @@ export function ApprovalCard({
         )?.digest ?? null);
   const answer = async (decision: "approve" | "decline") => {
     if (decision === "approve" && approvedDigest === null) {
-      setError("That choice is not offered. Pick another one.");
+      setError({ key: "choice" });
       return;
     }
     setBusy(decision);

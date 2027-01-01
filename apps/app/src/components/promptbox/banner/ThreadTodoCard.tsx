@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import type {
   ThreadTimelinePendingTodoItem,
   ThreadTimelinePendingTodoItemStatus,
@@ -148,6 +149,8 @@ export function ThreadTodoCard({
   isExpanded,
   onToggle,
 }: ThreadTodoCardProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const { triggerRef, collapseRef, onTriggerClick, onCollapseClick } =
     useDisclosureFocusHandoff(isExpanded, onToggle);
   const items = pendingTodos?.items ?? [];
@@ -157,7 +160,7 @@ export function ThreadTodoCard({
   const summary = getTodoSummary(items);
   return (
     <PromptStackCard
-      ariaLabel="To-do list"
+      ariaLabel={translateComposerActions("todo")}
       className="overflow-hidden"
       style={{ minHeight: PROMPT_STACK_CARD_ROW_HEIGHT }}
     >
@@ -194,7 +197,7 @@ export function ThreadTodoCard({
         labelledBy={TOGGLE_ID}
         isExpanded={isExpanded}
         collapsedBorder="none"
-        collapseLabel="Collapse to-do list"
+        collapseLabel={translateComposerActions("collapseTodo")}
         collapseRef={collapseRef}
         onCollapse={onCollapseClick}
       >

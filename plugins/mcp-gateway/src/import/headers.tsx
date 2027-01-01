@@ -1,3 +1,4 @@
+import { actionI18n } from "../action-i18n.js";
 import { useEffect, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { Button } from "@/components/ui/button";
@@ -12,12 +13,20 @@ export function ImportHeaders({
   connection: Connection;
   onChanged(connection: Connection): void;
 }) {
+  const translateAction = actionI18n.useT();
+
   const rpc = useRpc<typeof rpcContract>();
   const [missing, setMissing] = useState<string[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [errorState, setError] = useState<string | { key: "check" | "save" }>(
+    "",
+  );
+  const error =
+    errorState && typeof errorState === "object"
+      ? translateAction(errorState.key)
+      : errorState;
   useEffect(() => {
     let active = true;
     void rpc
@@ -26,7 +35,7 @@ export function ImportHeaders({
         if (active) setMissing(names);
       })
       .catch(() => {
-        if (active) setError("Could not check which keys to re-enter.");
+        if (active) setError({ key: "check" });
       });
     return () => {
       active = false;
@@ -57,7 +66,7 @@ export function ImportHeaders({
       setValues({});
       onChanged(updated);
     } catch {
-      setError("Could not save the keys.");
+      setError({ key: "save" });
     } finally {
       setBusy(false);
     }

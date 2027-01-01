@@ -1,3 +1,4 @@
+import { actionI18n } from "../../action-i18n.js";
 import { useState } from "react";
 import type {
   Label,
@@ -406,6 +407,8 @@ function DispatchTargetMenu({
   onError: (message: string) => void;
   triggerClassName: string;
 }) {
+  const translateAction = actionI18n.useT();
+
   const rpc = useTasksRpc();
   const [open, setOpen] = useState(false);
   const [selection, setSelection] = useState<string | null>(null);
@@ -462,7 +465,11 @@ function DispatchTargetMenu({
           value={selection}
           onChange={setSelection}
           bbProjects={bbProjects}
-          noneLabel={linkedBbProjectId !== null ? "Unlink" : "Not linked"}
+          noneLabel={
+            linkedBbProjectId !== null
+              ? translateAction("unlink")
+              : translateAction("none")
+          }
         />
         <div className="mt-2.5 flex items-center justify-between gap-2">
           {linkedBbProjectId !== null ? (

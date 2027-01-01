@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useEffect } from "react";
 import { useAtom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
@@ -27,6 +28,8 @@ export function SidebarPluginAttentionGlyph({
   className: string;
   onNavigate?: () => void;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const pluginList = usePluginShellSummary().data;
   const settled =
     pluginList !== undefined &&
@@ -53,7 +56,7 @@ export function SidebarPluginAttentionGlyph({
   }, [settled, key, acknowledgedKey, setAcknowledgedKey]);
 
   if (key === null || key === acknowledgedKey) return null;
-  const label = pluginAttentionLabel(plugins);
+  const label = pluginAttentionLabel(plugins, translatePanelActions);
   return (
     <SidebarMenuItem className="shrink-0">
       <SidebarMenuButton

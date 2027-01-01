@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useState } from "react";
 import type { ThreadTimelineModelFallback } from "@bb/domain";
 import { Icon } from "@bb/shared-ui/icon";
@@ -37,6 +38,8 @@ export function ThreadModelFallbackCard({
   fallback,
   threadId,
 }: ThreadModelFallbackCardProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const occurrence = String(fallback.sourceSeq);
   const storageKey = dismissalStorageKey(threadId);
   const [dismissedOccurrence, setDismissedOccurrence] = useState(() =>
@@ -48,7 +51,10 @@ export function ThreadModelFallbackCard({
   }
 
   return (
-    <PromptStackCard ariaLabel="Model fallback" className="overflow-hidden">
+    <PromptStackCard
+      ariaLabel={translateComposerActions("fallback")}
+      className="overflow-hidden"
+    >
       <div
         role="status"
         aria-live="polite"

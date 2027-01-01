@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import {
   useCallback,
   useEffect,
@@ -314,6 +315,8 @@ function useSentMessageEditing({
   timelineLoading,
   timelineRows,
 }: UseSentMessageEditingArgs) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const editMessage = useEditThreadMessage();
   const [sentMessageEditSession, setSentMessageEditSession] =
     useState<SentMessageEditSession | null>(null);
@@ -456,12 +459,13 @@ function useSentMessageEditing({
           setSentMessageEditSubmitting(session.operationId, false);
           showMutationErrorToast({
             error,
-            fallbackMessage: "Failed to edit the message",
+            fallbackMessage: translateThreadActions("editError"),
             lifecycleOperation: "edit_message",
           });
         });
     },
     [
+      translateThreadActions,
       activeSentMessageEditSession,
       closeSentMessageEdit,
       editMessage,
@@ -535,6 +539,8 @@ function FailedTurnNotice({
   failedTurn: ThreadFailedTurn;
   threadId: string;
 }) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const retry = useRetryThreadTurn();
   const [dismissed, setDismissed] = useState(false);
   const { t } = threadScreenI18n.useTranslate();
@@ -544,7 +550,10 @@ function FailedTurnNotice({
   }
 
   return (
-    <PromptStackCard ariaLabel="Failed turn" className="mb-2 overflow-hidden">
+    <PromptStackCard
+      ariaLabel={translateThreadActions("turn")}
+      className="mb-2 overflow-hidden"
+    >
       <div
         role="status"
         className="flex min-h-8 items-center gap-1.5 py-1 pr-1 pl-3 text-xs"

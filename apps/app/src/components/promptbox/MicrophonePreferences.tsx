@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import { useEffect, useState } from "react";
 
 import { cn } from "@bb/shared-ui/lib/utils";
@@ -18,6 +19,8 @@ export function MicrophonePreferences({
   open: boolean;
   onCaptureReady?: () => void;
 }) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const [preferred, setPreferred] = useAudioInputDevicePreference();
   const { devices, refresh, isSupported, hasDeviceAccess } =
     useAudioInputDevices();
@@ -42,8 +45,8 @@ export function MicrophonePreferences({
         if (disposed) return;
         setError(
           cause instanceof DOMException && cause.name === "NotAllowedError"
-            ? "Allow mic access in your settings."
-            : "Can't open this mic. Choose another.",
+            ? translateComposerActions("allow")
+            : translateComposerActions("unavailable"),
         );
       });
     return () => {
@@ -52,7 +55,7 @@ export function MicrophonePreferences({
       setTestStream(null);
       setError(null);
     };
-  }, [open, preferred, refresh, isSupported]);
+  }, [translateComposerActions, open, preferred, refresh, isSupported]);
 
   useEffect(() => {
     if (open && testStream) onCaptureReady?.();

@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import {
   createContext,
   useCallback,
@@ -294,12 +295,16 @@ export function useComposerRendererApi(): ExperimentalComposerRendererApi {
 
 function composerVoice(
   voice: PromptVoiceConfig | undefined,
+  translateComposerActions: typeof composerActionsI18n.t,
 ): ExperimentalComposerVoice | undefined {
   if (voice === undefined) return undefined;
   const { unsupportedReason, ...rest } = voice;
   return {
     ...rest,
-    unsupportedMessage: voiceUnsupportedMessage(unsupportedReason ?? null),
+    unsupportedMessage: voiceUnsupportedMessage(
+      unsupportedReason ?? null,
+      translateComposerActions,
+    ),
   };
 }
 
@@ -451,6 +456,8 @@ function useComposerRendererHostApi({
   contributions: ExperimentalComposerContributions;
   typeahead: TypeaheadConfig;
 } {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const host = usePluginComposerHost();
   const syntheticKey = useId();
   const [layout, setLayout] = useState<ComposerView["layout"]>("expanded");
@@ -493,12 +500,15 @@ function useComposerRendererHostApi({
   }, [draftAttachments]);
   const inputSubmission = composerSubmission(submission, onSubmit);
   const hostState = useStableComposerHostState(
-    composerHostState({
-      submission: inputSubmission,
-      attachments: attachments ?? {},
-      voiceState: voice?.state ?? null,
-      hasInput: draft.text.trim().length > 0 || draft.attachments.length > 0,
-    }),
+    composerHostState(
+      {
+        submission: inputSubmission,
+        attachments: attachments ?? {},
+        voiceState: voice?.state ?? null,
+        hasInput: draft.text.trim().length > 0 || draft.attachments.length > 0,
+      },
+      translateComposerActions,
+    ),
   );
   const submitForPlugin =
     (state: ComposerHostState) =>
@@ -622,7 +632,7 @@ function useComposerRendererHostApi({
         ...(mountedInFocusedPane ? {} : { autoFocus: false }),
         ...(maxHeight === undefined ? {} : { maxHeight }),
         submission: inputSubmission,
-        voice: composerVoice(voice),
+        voice: composerVoice(voice, translateComposerActions),
         mentionTriggers,
         commandTriggers: typeahead.command.source.skillsTriggers.filter(
           (trigger) => !mentionTriggers.some((mention) => mention === trigger),
@@ -735,6 +745,8 @@ export function ComposerRendererHostProvider({
 }
 
 export function ComposerBox(props: ComposerBoxProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const replacement = useComposerReplacement();
   const bootSettled = usePluginFrontendsSettled();
   const loadFailed = usePluginFrontendLoadFailed();
@@ -754,11 +766,14 @@ export function ComposerBox(props: ComposerBoxProps) {
           fallback === null
             ? `The ${crashedPluginId} plugin's composer stopped working.`
             : `The ${crashedPluginId} plugin's composer stopped working; showing ${fallback.title} until you reload it.`,
-        action: { label: "Reload", onClick: handleReload },
+        action: {
+          label: translateComposerActions("reload"),
+          onClick: handleReload,
+        },
         duration: Number.POSITIVE_INFINITY,
       });
     },
-    [fallback, handleReload, registration?.title],
+    [translateComposerActions, fallback, handleReload, registration?.title],
   );
 
   if (registration === null) {

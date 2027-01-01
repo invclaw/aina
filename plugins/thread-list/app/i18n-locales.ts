@@ -1,5 +1,8 @@
 export const localeCatalogs = {
   "zh-CN": {
+    dragThreads: "{count} 个会话",
+    dragGroup: "{name}（{count} 个会话）",
+    dragFallback: "工作树组",
     threads: "会话",
     pinned: "置顶",
     projects: "项目",
@@ -110,6 +113,7 @@ export const localeCatalogs = {
     today: "今天",
     yesterday: "昨天",
     previous30Days: "过去 30 天",
+    automations: "自动化",
     separateAutomationThreads: "将自动化会话单独分组",
     checkingThreadAncestry: "正在检查会话层级…",
     groupingUnavailableShowingCustom:
@@ -128,6 +132,9 @@ export const localeCatalogs = {
     syncFailed: "同步会话失败。",
   },
   "zh-TW": {
+    dragThreads: "{count} 個對話",
+    dragGroup: "{name}（{count} 個對話）",
+    dragFallback: "工作樹組",
     threads: "對話",
     pinned: "釘選",
     projects: "專案",
@@ -238,6 +245,7 @@ export const localeCatalogs = {
     today: "今天",
     yesterday: "昨天",
     previous30Days: "過去 30 天",
+    automations: "自動化",
     separateAutomationThreads: "將自動化對話單獨分組",
     checkingThreadAncestry: "正在檢查對話層級…",
     groupingUnavailableShowingCustom:

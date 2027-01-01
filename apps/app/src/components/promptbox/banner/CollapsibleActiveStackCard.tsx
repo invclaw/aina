@@ -1,3 +1,4 @@
+import { composerActionsI18n } from "@/lib/i18n/composer-actions";
 import type { ReactNode } from "react";
 import {
   PROMPT_STACK_CARD_ROW_HEIGHT,
@@ -57,6 +58,8 @@ export function CollapsibleActiveStackCard({
   dismiss,
   children,
 }: CollapsibleActiveStackCardProps) {
+  const { t: translateComposerActions } = composerActionsI18n.useTranslate();
+
   const activity = isActive ? "active" : "pending";
   const { triggerRef, collapseRef, onTriggerClick, onCollapseClick } =
     useDisclosureFocusHandoff(isExpanded, onToggle);
@@ -120,7 +123,7 @@ export function CollapsibleActiveStackCard({
         labelledBy={toggleId}
         isExpanded={isExpanded}
         collapsedBorder="none"
-        collapseLabel={`Collapse ${title}`}
+        collapseLabel={translateComposerActions("collapse", { title })}
         collapseRef={collapseRef}
         onCollapse={onCollapseClick}
       >

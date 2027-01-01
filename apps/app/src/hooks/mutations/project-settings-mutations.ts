@@ -26,7 +26,7 @@ export function useReorderProject() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to reorder project.",
+      errorKey: "reorderProject",
     },
     mutationFn: ({ id, ...request }: ReorderProjectMutationRequest) =>
       sdk.projects.reorder({ projectId: id, ...request }),
@@ -41,7 +41,7 @@ export function useUpdateLocalProjectSource() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to update local source.",
+      errorKey: "updateSource",
     },
     mutationFn: ({
       projectId,
@@ -68,7 +68,7 @@ export function useDeleteLocalProjectSource() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to remove source.",
+      errorKey: "removeSource",
     },
     mutationFn: async ({
       projectId,
@@ -96,7 +96,7 @@ export function useAddProjectSourceFolder() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to add folder.",
+      errorKey: "addFolder",
     },
     mutationFn: (request: AddProjectSourceFolderRequest) =>
       sdk.projects.sources.experimental_folders.add(request),
@@ -121,7 +121,7 @@ export function useUpdateProjectSourceFolder() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to change folder.",
+      errorKey: "changeFolder",
     },
     mutationFn: (request: UpdateProjectSourceFolderRequest) =>
       sdk.projects.sources.experimental_folders.update(request),
@@ -145,7 +145,7 @@ export function useRemoveProjectSourceFolder() {
 
   return useMutation({
     meta: {
-      errorMessage: "Failed to remove folder.",
+      errorKey: "removeFolder",
     },
     mutationFn: async (
       request: RemoveProjectSourceFolderRequest,

@@ -2,5 +2,15 @@
   "manifest": {
     "name": "Pi 服务商",
     "description": "使用 Pi 运行 aina 会话。"
+  },
+  "settings": {
+    "promptCacheRetention": {
+      "label": "提示词缓存保留时间",
+      "description": "为新的 Pi 会话设置 PI_CACHE_RETENTION。“长”会请求模型提供商延长缓存时间，例如在 Anthropic 上从 5 分钟延长至 1 小时。仅部分提供商支持。“默认”保留主机现有的 PI_CACHE_RETENTION 设置。下次 Pi 会话生效。",
+      "optionLabels": {
+        "default": "默认",
+        "long": "长"
+      }
+    }
   }
 }

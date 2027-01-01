@@ -1,3 +1,4 @@
+import { actionI18n } from "./action-i18n.js";
 import { DiffStatsTally } from "@bb/shared-ui/diff-stats-tally";
 import { EmptyState } from "@bb/shared-ui/empty-state";
 import { FilePathLink } from "@bb/shared-ui/file-path-link";
@@ -83,8 +84,10 @@ export function WorkspaceChangesList<File extends WorkspaceChangedFile>({
   className = "max-h-32",
   onFileClick,
 }: WorkspaceChangesListProps<File>) {
+  const translateAction = actionI18n.useT();
+
   if (files.length === 0) {
-    return <EmptyState message="No changed files detected." />;
+    return <EmptyState message={translateAction("empty")} />;
   }
 
   const omittedFilesLabel = formatOmittedChangedFilesLabel({

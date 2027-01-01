@@ -1,3 +1,4 @@
+import { threadActionsI18n } from "@/lib/i18n/thread-actions";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import type { PromptMentionResource, PromptTextMention } from "@bb/domain";
@@ -101,9 +102,13 @@ export function MessageMentionPill({
   resource,
   threadId,
 }: MessageMentionPillProps) {
+  const { t: translateThreadActions } = threadActionsI18n.useTranslate();
+
   const threadRoutePath = useThreadRoutePath();
   const projectId = resource.kind === "thread" ? resource.projectId : undefined;
-  const title = `${promptMentionTooltipLabel(resource)} · message`;
+  const title = translateThreadActions("mention", {
+    label: promptMentionTooltipLabel(resource),
+  });
   const labelNode = (
     <>
       <PromptMentionIcon

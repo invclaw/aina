@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import type { ReactNode } from "react";
 import { PERSONAL_PROJECT_ID } from "@bb/domain";
 import { pluginCliCall } from "@bb/domain/plugin-cli";
@@ -830,6 +831,8 @@ export function PluginServices({ plugin }: { plugin: PluginListItem }) {
 }
 
 export function PluginSchedules({ plugin }: { plugin: PluginListItem }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   return (
     <PluginDetailTable>
       {plugin.schedules.map((schedule) => (
@@ -839,7 +842,9 @@ export function PluginSchedules({ plugin }: { plugin: PluginListItem }) {
           name={schedule.name}
           detail={
             schedule.lastError ??
-            `Next ${formatAbsoluteDate(schedule.nextRunAt)}`
+            translatePanelActions("next", {
+              time: formatAbsoluteDate(schedule.nextRunAt),
+            })
           }
         />
       ))}

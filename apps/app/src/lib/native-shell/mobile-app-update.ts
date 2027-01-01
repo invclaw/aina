@@ -3,8 +3,6 @@ import type { NativeShellHandshake } from "@bb/mobile-bridge";
 
 export const RECOMMENDED_MOBILE_APP = {
   bridgeVersion: 6,
-  updateReason: "This version of the bb app can't sign in to aina on its own.",
-  updateBenefit: "Update it to keep using aina when sign-in is required.",
 } as const;
 
 export interface MobileAppInstall {

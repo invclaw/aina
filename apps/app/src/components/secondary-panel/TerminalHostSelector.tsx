@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useMemo } from "react";
 import type { Host } from "@bb/domain";
 import { OptionDisplay } from "@bb/shared-ui/option-display";
@@ -49,6 +50,8 @@ export function TerminalHostSelector({
   onChange,
   selectedHostId,
 }: TerminalHostSelectorProps) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const options = useMemo<readonly PickerOption<string>[]>(
     () =>
       hosts.map((host) => ({
@@ -56,9 +59,12 @@ export function TerminalHostSelector({
         label: host.name,
         ...(host.status === "connected"
           ? {}
-          : { disabled: true, disabledReason: "Offline" }),
+          : {
+              disabled: true,
+              disabledReason: translatePanelActions("offline"),
+            }),
       })),
-    [hosts],
+    [translatePanelActions, hosts],
   );
 
   if (isLoading) {

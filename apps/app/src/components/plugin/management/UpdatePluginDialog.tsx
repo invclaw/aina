@@ -1,3 +1,4 @@
+import { panelActionsI18n } from "@/lib/i18n/panel-actions";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PluginApplyUpdateRequest } from "@bb/server-contract";
 import { UPDATE_ACTION_ICON } from "@bb/domain/update-state";
@@ -59,6 +60,8 @@ function UpdatePluginDialogContent({
   plugin: PluginListItem;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t: translatePanelActions } = panelActionsI18n.useTranslate();
+
   const queryClient = useQueryClient();
   const notificationAction = usePluginNotificationAction();
   const name = plugin.name ?? plugin.id;
@@ -110,7 +113,7 @@ function UpdatePluginDialogContent({
           {failure.detail.length > 0 ? (
             <DetailsDisclosure
               key="failure-details"
-              summary="Technical details"
+              summary={translatePanelActions("technical")}
               defaultExpanded
             >
               <p className="break-words font-mono text-foreground">
@@ -168,7 +171,7 @@ function UpdatePluginDialogContent({
             </span>
             <span>Compatible with your aina and plugin SDK</span>
           </div>
-          <DetailsDisclosure summary="Details — source, versions">
+          <DetailsDisclosure summary={translatePanelActions("source")}>
             <KeyValueGrid
               entries={[
                 { key: "Source", value: plugin.sourceDisplay },
@@ -240,7 +243,7 @@ function UpdatePluginDialogContent({
             </span>
             <span>Compatible with your aina and plugin SDK</span>
           </div>
-          <DetailsDisclosure summary="Details — source, versions, range">
+          <DetailsDisclosure summary={translatePanelActions("range")}>
             <KeyValueGrid
               entries={[
                 { key: "Source", value: plugin.sourceDisplay },
@@ -310,7 +313,10 @@ function UpdatePluginDialogContent({
             />
             <span>{blocked} isn&rsquo;t compatible with this aina</span>
           </div>
-          <DetailsDisclosure summary="Details" defaultExpanded>
+          <DetailsDisclosure
+            summary={translatePanelActions("details")}
+            defaultExpanded
+          >
             <div className="space-y-1.5">
               {state.blockedReasons.length > 0 ? (
                 <ul className="space-y-1">

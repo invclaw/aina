@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { useEffect, useId, useState } from "react";
 import { formatServerDataSize, type Host } from "@bb/domain";
 import type {
@@ -105,6 +106,8 @@ function MoveServerDialogContent({
   onCancel: () => void;
   onStarted: () => void;
 }) {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const checkMove = useCheckServerMove();
   const [result, setResult] = useState<ServerMoveCheckResponse | null>(null);
   const [checkedServerUrl, setCheckedServerUrl] = useState<string | null>(null);
@@ -193,7 +196,9 @@ function MoveServerDialogContent({
         checkMove.isError
           ? getMutationErrorMessage({
               error: checkMove.error,
-              fallbackMessage: `Couldn't check ${target.name}.`,
+              fallbackMessage: translateMachineActions("check", {
+                name: target.name,
+              }),
             })
           : null
       }
@@ -206,7 +211,7 @@ function MoveServerDialogContent({
         startMove.isError
           ? getMutationErrorMessage({
               error: startMove.error,
-              fallbackMessage: "Couldn't start the move.",
+              fallbackMessage: translateMachineActions("start"),
             })
           : null
       }

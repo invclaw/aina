@@ -1,3 +1,4 @@
+import { machineActionsI18n } from "@/lib/i18n/machine-actions";
 import { PluginSlotMount } from "@/components/plugin/PluginSlotMount";
 import {
   usePluginSlotKind,
@@ -18,7 +19,7 @@ export interface MachineProviderInputsDescriptor {
 interface ScopedMachineProviderInputsState {
   scopeKey: string;
   value: JsonValue | null;
-  blockedReason: string | null;
+  blockedReason: string | null | { crashed: true };
 }
 
 const EMPTY_MACHINE_PROVIDER_INPUTS: JsonValue = {};
@@ -48,6 +49,8 @@ export function useMachineProviderInputs({
   blockedReason: string | null;
   control: ReactNode;
 } {
+  const { t: translateMachineActions } = machineActionsI18n.useTranslate();
+
   const slots = usePluginSlotKind("machineProviderInputs");
   const registration = findRegistration(provider, slots);
   const scopeKey =
@@ -72,7 +75,7 @@ export function useMachineProviderInputs({
     setState({
       scopeKey,
       value,
-      blockedReason: `${provider.displayName} input control crashed.`,
+      blockedReason: { crashed: true },
     });
   }, [provider, scopeKey, value]);
   const handleChange = useCallback(
@@ -109,11 +112,18 @@ export function useMachineProviderInputs({
     provider === null || provider.inputs === null
       ? null
       : activeState?.blockedReason !== undefined
-        ? activeState.blockedReason
+        ? activeState.blockedReason &&
+          typeof activeState.blockedReason === "object"
+          ? translateMachineActions("crashed", { name: provider.displayName })
+          : activeState.blockedReason
         : registration === undefined && !provider.acceptsEmptyInputs
-          ? `${provider.displayName} needs its plugin's control.`
+          ? translateMachineActions("needsControl", {
+              name: provider.displayName,
+            })
           : value === null
-            ? `Configure ${provider.displayName}.`
+            ? translateMachineActions("configure", {
+                name: provider.displayName,
+              })
             : null;
   if (provider === null || registration === undefined) {
     return { value, blockedReason, control: null };

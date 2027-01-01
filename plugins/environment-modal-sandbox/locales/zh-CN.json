@@ -2,5 +2,23 @@
   "manifest": {
     "name": "Modal 云端沙盒 [Experimental]",
     "description": "在按需创建的隔离云端沙盒中运行 aina 会话。"
+  },
+  "settings": {
+    "tokenId": {
+      "label": "Modal 令牌 ID",
+      "description": "Modal API 令牌中的 ID。运行 modal token new 会将令牌写入 ~/.modal.toml。"
+    },
+    "tokenSecret": {
+      "label": "Modal 令牌密钥",
+      "description": "同一个 Modal API 令牌中的密钥。"
+    },
+    "appName": {
+      "label": "Modal 应用名称",
+      "description": "在此 Modal 应用中创建沙盒。"
+    },
+    "idleMinutes": {
+      "label": "空闲后休眠（分钟）",
+      "description": "沙盒空闲达到此时长后，创建快照并停止沙盒。设为 0 可让沙盒持续运行，直到达到 Modal 的 24 小时上限。"
+    }
   }
 }

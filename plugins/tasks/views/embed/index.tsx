@@ -1,3 +1,4 @@
+import { actionI18n } from "../../action-i18n.js";
 import { useCallback } from "react";
 import type {
   PluginMessageDirectiveProps,
@@ -14,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { tasksRpcContract, type Task } from "../../shared/contract.js";
 import { PANEL_PATH, tasksRouteToSubPath } from "../../shell/routes.js";
 import { DetailView } from "../detail/index.js";
-import { PRIORITY_LABELS, STATUS_LABELS } from "../list/lib.js";
+
 import { PriorityIcon, StatusIcon } from "../list/icons.js";
 
 const TASK_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]{0,9}-\d+$/;
@@ -107,20 +108,24 @@ function CardShell({
 }
 
 function embedAriaLabel(task: Task): string {
-  const parts = [
-    `${task.key} — ${task.title}`,
-    STATUS_LABELS[task.status].toLowerCase(),
-  ];
-  if (task.priority !== "none") {
-    parts.push(`${PRIORITY_LABELS[task.priority].toLowerCase()} priority`);
-  }
-  return `${parts.join(", ")} — open in side panel`;
+  const params = {
+    key: task.key,
+    title: task.title,
+    status: actionI18n.t(task.status),
+  };
+  return task.priority === "none"
+    ? actionI18n.t("side", params)
+    : actionI18n.t("sidePriority", {
+        ...params,
+        priority: actionI18n.t(task.priority),
+      });
 }
 
 export function TaskDirectiveCard({ attributes }: PluginMessageDirectiveProps) {
   const navigate = useBbNavigate();
   const panel = experimental_useAppPanel();
   const taskKey = attributes.key?.trim() ?? "";
+  actionI18n.useLocale();
   const fallbackTitle = attributes.title?.trim() || null;
   const validKey = TASK_KEY_PATTERN.test(taskKey);
   const { state, retry } = useTaskEmbed(validKey ? taskKey : "");
