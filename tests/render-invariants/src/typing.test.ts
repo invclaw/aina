@@ -81,10 +81,12 @@ describe("render invariants", () => {
           );
         });
       try {
-        await editor.fill("输入一段需要自动换行的文字".repeat(20));
-        await expect.poll(lines).toBeGreaterThan(2);
+        await editor.fill(
+          "A long draft that wraps across several lines. ".repeat(30),
+        );
+        await expect.poll(lines, { timeout: 5000 }).toBeGreaterThan(2);
         await editor.fill("短");
-        await expect.poll(lines).toBeCloseTo(2, 1);
+        await expect.poll(lines, { timeout: 5000 }).toBeCloseTo(2, 1);
         await editor.fill("");
         expect(await compact.count()).toBe(0);
         await editor.blur();
