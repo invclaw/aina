@@ -335,7 +335,7 @@ jobs:
       - name: Restore pnpm cache
         if: runner.os == 'macOS'
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
 
@@ -423,7 +423,7 @@ jobs:
       - name: Restore pnpm cache
         if: runner.os == 'macOS'
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
 
@@ -500,7 +500,7 @@ jobs:
       - name: Restore pnpm cache
         if: runner.os == 'macOS'
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
 
@@ -626,7 +626,7 @@ jobs:
       - name: Restore pnpm cache
         if: runner.os != 'Windows'
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
         with:
@@ -693,7 +693,7 @@ jobs:
       - name: Restore pnpm cache
         if: runner.os != 'Windows'
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
         with:
@@ -780,7 +780,7 @@ jobs:
       - name: Restore pnpm cache
         if: runner.os != 'Windows'
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
         with:
@@ -905,7 +905,7 @@ jobs:
 
       - name: Restore pnpm cache
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
         with:
@@ -1023,7 +1023,7 @@ jobs:
       - name: Restore pnpm cache
         if: runner.os != 'Windows'
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
         with:
@@ -1081,7 +1081,7 @@ jobs:
           pnpm-version: ${{ env.PNPM_VERSION }}
       - name: Restore pnpm cache
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
         with:
@@ -1130,7 +1130,7 @@ jobs:
       - name: Restore pnpm cache
         if: runner.os != 'Windows'
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
         with:
@@ -1206,7 +1206,7 @@ jobs:
 
       - name: Restore pnpm cache
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
         with:
@@ -1261,7 +1261,7 @@ jobs:
 
       - name: Restore pnpm cache
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
         with:
@@ -1326,7 +1326,7 @@ jobs:
       - name: Restore pnpm cache
         if: runner.os != 'Windows'
         id: pnpm-cache
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         uses: ./.github/actions/cache-pnpm
         with:
