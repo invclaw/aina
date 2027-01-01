@@ -21,11 +21,18 @@ if [[ "${RUNNER_OS:-}" == Linux ]]; then
   export pnpm_config_child_concurrency="${pnpm_config_child_concurrency:-2}"
 fi
 # pnpm-workspace.yaml lists arm64 and x64 so a local install can build either
-# machine. Actions only needs the runner's CPU. --cpu replaces that list for
-# this command and does not change the committed workspace file. Callers can
-# still pass their own --cpu after this.
+# machine. Actions only needs the runner's CPU. --cpu on this command is not
+# enough: a later `pnpm exec` sees the workspace list, treats the other CPU as
+# missing, and installs it into the same store before the cache is saved.
+# PNPM_CONFIG_SUPPORTED_ARCHITECTURES overrides that list for every pnpm
+# command in this job and does not change the committed workspace file.
+# Callers can still pass their own --cpu after this.
 cpu_args=()
 if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+  export PNPM_CONFIG_SUPPORTED_ARCHITECTURES='{"os":["current"],"cpu":["current"]}'
+  if [[ -n "${GITHUB_ENV:-}" ]]; then
+    printf '%s\n' "PNPM_CONFIG_SUPPORTED_ARCHITECTURES=${PNPM_CONFIG_SUPPORTED_ARCHITECTURES}" >> "$GITHUB_ENV"
+  fi
   cpu_args=(--cpu current)
 fi
 # pnpm 12 has no --fetch-retries* flags; --config.<setting> sets them for this command.
