@@ -1,6 +1,6 @@
 {
   "maintenance": [
-    ".github/workflows/linux-nightly.yml",
+    ".github/workflows/nightly.yml",
     "scripts/lib/ci-history.mjs",
     "scripts/lib/ci-shadow.mjs"
   ],

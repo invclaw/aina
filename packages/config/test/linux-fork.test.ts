@@ -54,6 +54,33 @@ it("distinguishes a tag, a published update and the installed runtime", () => {
   }
 });
 
+it("selects automated Nightlies by their title only", () => {
+  const tag = "fork-v1.0.0-20261231.1";
+  const nightly = {
+    tag_name: tag,
+    draft: false,
+    prerelease: true,
+    target_commitish: "b".repeat(40),
+    assets: [
+      {
+        name: `bb-${tag}-linux-x64.tar.gz`,
+        size: 10,
+        digest: "sha256:" + "a".repeat(64),
+      },
+      { name: "bb-1.0.0-fork.20261231.1-x64.exe", size: 10 },
+    ],
+  };
+  const title = (name: string) =>
+    parseLinuxRelease({ ...nightly, name }, "x64", "nightly")?.source ?? null;
+  expect(title("aina Nightly " + tag)).toBe("b".repeat(40));
+  expect(title("Linux Nightly " + tag)).toBeNull();
+  expect(title("Beta")).toBeNull();
+  expect(title("aina Nightly fork-v1.0.0-20261230.1")).toBeNull();
+  expect(
+    parseLinuxRelease({ ...nightly, name: "aina Nightly " + tag }, "x64"),
+  ).toBeNull();
+});
+
 it("uses the signed-in GitHub CLI only for rate limits on the fork feed", async () => {
   if (process.platform === "win32") return;
   const dir = mkdtempSync(join(tmpdir(), "fork-gh-"));

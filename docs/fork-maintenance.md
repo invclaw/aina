@@ -2,9 +2,9 @@
 
 ## Aina Nightly
 
-[Nightly](../.github/workflows/linux-nightly.yml) runs on GitHub-hosted
+[Nightly](../.github/workflows/nightly.yml) runs on GitHub-hosted
 runners at 18:00 UTC (02:00 the next day in Beijing). To run it on demand,
-use `gh workflow run linux-nightly.yml -R invclaw/aina --ref main`.
+use `gh workflow run nightly.yml -R invclaw/aina --ref main`.
 The workflow pins the event commit, skips an unchanged last Nightly and
 allocates one dated tag for every platform. It runs the Linux x64 release
 checks without the SDK or a service install, and packages and smoke-tests the
@@ -12,8 +12,10 @@ Windows x64 desktop installer in parallel. A dispatch from another branch
 builds both without publishing. To test Linux locally, fetch origin and run
 `node scripts/local-release.mjs --no-sdk`.
 
-Find **Linux Nightly** under [Releases](https://github.com/invclaw/aina/releases).
-The title stays Linux-specific because Linux updaters select Nightly releases by it.
+Find **aina Nightly** under [Releases](https://github.com/invclaw/aina/releases).
+Linux updaters select Nightly releases by this title. Installations from
+before the rename only recognize the retired **Linux Nightly** title, so update
+them once manually from the newest aina Nightly archive.
 Download the Linux x64 archive and matching checksum, run
 `sha256sum -c <archive>.sha256`, and extract the archive in a fresh directory.
 Follow README.txt in the extracted directory. Preview builds can migrate data,
@@ -22,7 +24,7 @@ and defaults to Stable. In Settings → Updates, enable the Nightly switch
 or run `bb settings general linuxUpdateChannel nightly`. Use `stable` to switch
 back without downgrading. The SDK accepts `linuxUpdateChannel` in
 `system.updateGeneralSettings` alongside the other general settings.
-The choice applies to manual and automatic updates. Linux Nightly updates
+The choice applies to manual and automatic updates. Nightly updates on Linux
 cover x64 only. If GitHub limits anonymous API calls, the updater tries
 `gh api` as the service user. Sign in with `gh auth login` as that user or
 wait for the limit to reset. No token is stored in application settings.

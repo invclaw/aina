@@ -457,7 +457,7 @@ describe("Linux archive updates", () => {
     const preview = {
       ...release(fork.tag),
       prerelease: true,
-      name: "Linux Nightly " + fork.tag,
+      name: "aina Nightly " + fork.tag,
       target_commitish: "d".repeat(40),
     };
     const calls: FetchCall[] = [];
