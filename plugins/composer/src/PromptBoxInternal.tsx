@@ -1363,11 +1363,11 @@ export function PromptBoxInternal({
   const fitDraft = compactWhen === "single-line";
   const [draftExpanded, setDraftExpanded] = useState(false);
   const submittedDraft = useRef(false);
-  const inlineChromeWidth = useRef(0);
+  const hasLineBreak = value.includes("\n");
   const singleLine =
     fitDraft &&
     mentionRanges.length === 0 &&
-    !value.includes("\n") &&
+    !hasLineBreak &&
     !attachments.length &&
     !pendingUploads?.length &&
     !attachmentError &&
@@ -2046,8 +2046,12 @@ export function PromptBoxInternal({
         syncTriggerStateRef.current(updatedEditor);
         scheduleRevealEditorSelection();
       },
+      onBlur({ editor: blurredEditor }) {
+        if (blurredEditor.isEmpty) setDraftExpanded(false);
+      },
       onUpdate({ editor: updatedEditor, transaction }) {
         if (skipEditorChangeRef.current) return;
+        if (transaction.docChanged) submittedDraft.current = false;
         const dismissedTrigger = dismissedTriggerRef.current;
         if (
           dismissedTrigger !== null &&
@@ -2251,66 +2255,47 @@ export function PromptBoxInternal({
   ]);
 
   useLayoutEffect(() => {
+    submittedDraft.current = false;
+    setDraftExpanded(false);
+  }, [composerKey, composerScopeKey, focusScopeKey]);
+
+  useLayoutEffect(() => {
     const sent = submittedDraft.current && !value;
     submittedDraft.current = false;
-    if (!fitDraft || sent) {
+    if (!fitDraft || sent || (!value && !editor?.isFocused)) {
       setDraftExpanded(false);
       return;
     }
-    if (!singleLine) {
+    if (hasLineBreak) {
       setDraftExpanded(true);
       return;
     }
-    const form = formRef.current;
-    if (!form || !editor || editor.isDestroyed || showVoiceActionGroup) return;
+    if (!showCompactLayout || !value || !editor || editor.isDestroyed) return;
     const root = editor.view.dom;
-    const measure = () => {
-      if (!root.clientWidth || !form.clientWidth) return false;
-      if (showCompactLayout) {
-        inlineChromeWidth.current = form.clientWidth - root.clientWidth;
-      }
-      if (!value) return false;
-      if (root.childElementCount > 1 || root.querySelector("blockquote"))
-        return true;
-      if (showCompactLayout) return root.scrollWidth > root.clientWidth;
-      const range = document.createRange();
-      range.selectNodeContents(root.firstElementChild ?? root);
-      const bounds = range.getBoundingClientRect();
-      return (
-        bounds.height > parseFloat(getComputedStyle(root).lineHeight) ||
-        Math.round(bounds.width) > form.clientWidth - inlineChromeWidth.current
-      );
-    };
-    let timer: number | undefined;
-    const update = (expanded: boolean) => {
-      if (expanded) {
-        window.clearTimeout(timer);
-        timer = undefined;
-        setDraftExpanded(true);
-      } else if (draftExpanded && timer === undefined) {
-        timer = window.setTimeout(
-          () => setDraftExpanded(false),
-          DRAFT_SHRINK_DELAY_MS,
-        );
-      }
-    };
-    update(measure());
-    const stop = observeSharedResize([form, root], {
-      read: measure,
-      write: update,
+    const overflows = () =>
+      root.clientWidth > 0 &&
+      (root.childElementCount > 1 ||
+        root.querySelector("blockquote") !== null ||
+        root.scrollWidth > root.clientWidth);
+    if (overflows()) {
+      setDraftExpanded(true);
+      return;
+    }
+    return observeSharedResize(root, {
+      read: overflows,
+      write: (overflow) => {
+        if (overflow) setDraftExpanded(true);
+      },
     });
-    return () => {
-      stop();
-      window.clearTimeout(timer);
-    };
   }, [
     editor,
     fitDraft,
-    draftExpanded,
+    hasLineBreak,
     showCompactLayout,
-    showVoiceActionGroup,
-    singleLine,
     value,
+    composerKey,
+    composerScopeKey,
+    focusScopeKey,
   ]);
 
   useLayoutEffect(() => {
@@ -2324,7 +2309,7 @@ export function PromptBoxInternal({
     let timer: number | undefined;
     const hold = (height: number) => {
       held = height;
-      content.style.minHeight = `min(${height}px, 6lh)`;
+      content.style.minHeight = `clamp(${draftExpanded ? "2lh" : "0px"}, ${height}px, 6lh)`;
     };
     const stop = observeSharedResize(root, {
       read: (entry) =>
@@ -2341,7 +2326,7 @@ export function PromptBoxInternal({
       window.clearTimeout(timer);
       content.style.removeProperty("min-height");
     };
-  }, [editor, fitDraft, showCompactLayout]);
+  }, [draftExpanded, editor, fitDraft, showCompactLayout]);
 
   useLayoutEffect(() => {
     scheduleRevealEditorSelection();
