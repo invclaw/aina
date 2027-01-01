@@ -3266,7 +3266,7 @@ describe("ComposerBox compact layout", () => {
     expect(latestChange(changes)).toEqual({ value: "review", mentions: [] });
   });
 
-  it("keeps a focused single line compact, expands for a newline and shrinks on deletion", async () => {
+  it("keeps a multiline draft expanded until empty and blurred", async () => {
     const props = createPromptBoxProps({
       compact: { when: "single-line", placeholder: "Follow up" },
       executionControls: <button type="button">Choose model</button>,
@@ -3286,13 +3286,17 @@ describe("ComposerBox compact layout", () => {
     expect(getPromptEditorElement()).toBe(editor);
     expect(screen.getByText("Choose model")).toBeTruthy();
     view.rerender(box("hello"));
-    await waitFor(() =>
-      expect(editor.closest("[data-promptbox-compact]")).not.toBeNull(),
-    );
+    act(() => editor.blur());
+    expect(editor.closest("[data-promptbox-compact]")).toBeNull();
+    act(() => editor.focus());
+    view.rerender(box(""));
+    expect(editor.closest("[data-promptbox-compact]")).toBeNull();
+    act(() => editor.blur());
+    expect(editor.closest("[data-promptbox-compact]")).not.toBeNull();
     expect(getPromptEditorElement()).toBe(editor);
   });
 
-  it("keeps the expanded editor through a dictation rewrite and shrinks only after a stable deletion", () => {
+  it("keeps the expanded editor through dictation, shortening and clearing while focused", () => {
     vi.useFakeTimers();
     try {
       const props = createPromptBoxProps({
@@ -3319,17 +3323,36 @@ describe("ComposerBox compact layout", () => {
       expect(document.activeElement).toBe(editor);
       view.rerender(box("short"));
       act(() => {
-        vi.advanceTimersByTime(299);
+        vi.advanceTimersByTime(1000);
       });
       expect(compact()).toBeNull();
-      act(() => {
-        vi.advanceTimersByTime(1);
-      });
-      expect(compact()).not.toBeNull();
       expect(editor.textContent).toBe("short");
+      view.rerender(box(""));
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(compact()).toBeNull();
+      expect(document.activeElement).toBe(editor);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("keeps a manual clear expanded when submission left the draft in place", () => {
+    const { onSubmit } = renderPromptBox("first\nsecond", {
+      props: { compact: { when: "single-line", placeholder: "Follow up" } },
+    });
+    const element = getPromptEditorElement() as TiptapEditorHTMLElement;
+    const editor = element.editor;
+    if (!editor) throw new Error("Editor was not mounted");
+    act(() => element.focus());
+    fireEvent.keyDown(element, { key: "Enter" });
+    expect(onSubmit).toHaveBeenCalledOnce();
+    act(() => {
+      editor.commands.clearContent();
+    });
+    expect(element.textContent).toBe("");
+    expect(element.closest("[data-promptbox-compact]")).toBeNull();
   });
 
   it("returns to compact immediately when sending clears the draft", () => {
@@ -3340,6 +3363,7 @@ describe("ComposerBox compact layout", () => {
       <ControlledComposerBox {...props} value={"first\nsecond"} />,
     );
     const editor = getPromptEditorElement();
+    act(() => editor.focus());
     fireEvent.keyDown(editor, { key: "Enter" });
     expect(props.onSubmit).toHaveBeenCalledOnce();
     expect(editor.closest("[data-promptbox-compact]")).toBeNull();
