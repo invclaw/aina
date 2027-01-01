@@ -1,9 +1,10 @@
 name: CI
 
-# Actions installs optional dependencies for the runner CPU only
+# Actions installs optional dependencies for the runner CPU only, and that
+# limit stays in effect for later pnpm commands in the job
 # (.github/actions/setup-workspace/install-dependencies.sh). The pnpm
-# store key starts with node-cache-cpu1- so an older dual-architecture
-# store is not restored.
+# store key starts with node-cache-cpu2- so an older store that also
+# contains the other CPU is not restored.
 
 on:
   push:

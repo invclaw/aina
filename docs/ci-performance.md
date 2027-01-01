@@ -29,11 +29,14 @@ quick checks, pre-push and local CI all apply this check.
 The CI matrix saves pnpm stores separately for full workspace, desktop
 (without mobile), app, demo and MCP installs. A filtered install can seed
 a larger install through a restore key, but cannot claim an exact cache hit
-for that larger selection. Actions installs pass `--cpu current`, so a saved
-store contains optional dependencies for the runner's CPU only.
-`pnpm-workspace.yaml` still lists arm64 and x64, and a local install is
-unchanged. The cache key starts with `node-cache-cpu1-` and does not restore
-a store built for both CPUs. Dependency installs share the job deadline.
+for that larger selection. On Actions, `PNPM_CONFIG_SUPPORTED_ARCHITECTURES`
+is `os: [current], cpu: [current]` for the whole job, and the install also
+passes `--cpu current`. A later `pnpm exec` would otherwise install the other
+CPU from `pnpm-workspace.yaml` into the same store before the cache is saved.
+A local install does not set that override, so it still installs arm64 and
+x64. The cache key starts with `node-cache-cpu2-` and does not restore a
+`node-cache-cpu1-` store or a store built for both CPUs. Dependency installs
+share the job deadline.
 Linux server test shards and standalone plugin builds have a 60-minute
 job budget including setup.
 
