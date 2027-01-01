@@ -14,7 +14,7 @@ import {
   readCursorSessionTranscript,
 } from "./native-session-import-cursor.js";
 
-const CURSOR_PROVIDER_IDS = new Set(["acp-cursor", "acp-cursor-sdk"]);
+const CURSOR_PROVIDER_IDS = new Set(["acp-cursor-sdk"]);
 const CODEBUDDY_PROVIDER_IDS = new Set(["acp-codebuddy-code", "acp-codebuddy"]);
 
 export async function listAcpSessionSources(args: {

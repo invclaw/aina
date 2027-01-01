@@ -162,14 +162,14 @@ describe("acp native session import (cursor & codebuddy)", () => {
 
     const env = { CURSOR_CONFIG_DIR: cursorDir };
     const sources = await listAcpSessionSources({
-      providerId: "acp-cursor",
+      providerId: "acp-cursor-sdk",
       env,
     });
     expect(sources.supported).toBe(true);
     expect(sources.sources).toHaveLength(1);
 
     const listed = await listAcpSessions({
-      providerId: "acp-cursor",
+      providerId: "acp-cursor-sdk",
       env,
     });
     expect(listed.available).toBe(true);
@@ -181,7 +181,7 @@ describe("acp native session import (cursor & codebuddy)", () => {
     });
 
     const transcript = await readAcpSessionTranscript({
-      providerId: "acp-cursor",
+      providerId: "acp-cursor-sdk",
       env,
       sessionId,
       cwd: projectDir,
@@ -219,7 +219,7 @@ describe("acp native session import (cursor & codebuddy)", () => {
     vi.stubEnv("CURSOR_CONFIG_DIR", cursorDir);
     const conformance = await experimental_runSessionImportConformance({
       hostEntry: acpHostEntry,
-      providerId: "acp-cursor",
+      providerId: "acp-cursor-sdk",
       expectedSessionId: sessionId,
       storeRootDir: cursorDir,
     });
