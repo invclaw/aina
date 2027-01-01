@@ -25,8 +25,11 @@ runs:
         SEGMENT_DOWNLOAD_TIMEOUT_MINS: "1"
       with:
         path: ${{ steps.store.outputs.path }}
-        key: node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-${{ inputs.scope }}-${{ hashFiles('pnpm-lock.yaml') }}
+        # cpu1: host CPU only. Do not drop this prefix. A restore key that
+        # still matches node-cache-<os>- would reload a store built for both
+        # arm64 and x64, and the next save would keep those unused binaries.
+        key: node-cache-cpu1-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-${{ inputs.scope }}-${{ hashFiles('pnpm-lock.yaml') }}
         restore-keys: |
-          node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-workspace-${{ hashFiles('pnpm-lock.yaml') }}
-          node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-${{ inputs.scope }}-
-          node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-
+          node-cache-cpu1-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-workspace-${{ hashFiles('pnpm-lock.yaml') }}
+          node-cache-cpu1-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-${{ inputs.scope }}-
+          node-cache-cpu1-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ steps.store.outputs.pnpm }}-
