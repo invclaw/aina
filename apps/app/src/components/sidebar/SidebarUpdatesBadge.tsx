@@ -493,15 +493,19 @@ function SidebarBbUpdateSection({
   return (
     <section aria-label="aina update">
       <div className="flex items-center gap-1.5 max-md:pointer-coarse:gap-2">
-        <BbLogo className={UPDATE_CARD_ICON_CLASS} />
-        <span className="text-sm font-medium max-md:pointer-coarse:text-base">
-          {bb.version === null ? "aina update" : `aina ${bb.version}`}
-        </span>
-        {bb.currentVersion === null || bb.version === null ? null : (
-          <span className="truncate text-muted-foreground tabular-nums">
-            from {bb.currentVersion}
+        <BbLogo
+          className={cn(UPDATE_CARD_ICON_CLASS, "shrink-0 self-start mt-0.5")}
+        />
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 wrap-anywhere">
+          <span className="text-sm font-medium max-md:pointer-coarse:text-base">
+            {bb.version === null ? "aina update" : `aina ${bb.version}`}
           </span>
-        )}
+          {bb.currentVersion === null || bb.version === null ? null : (
+            <span className="text-muted-foreground tabular-nums">
+              from {bb.currentVersion}
+            </span>
+          )}
+        </div>
       </div>
       <div className="mt-2 flex items-center gap-1.5 text-muted-foreground max-md:pointer-coarse:gap-2">
         <ActivityMotion
@@ -523,7 +527,7 @@ function SidebarBbUpdateSection({
         <Button
           variant="outline"
           size="sm"
-          className={UPDATE_CARD_BUTTON_CLASS}
+          className="mt-3 h-auto min-h-7 w-full py-1 text-balance whitespace-normal wrap-anywhere max-md:pointer-coarse:mt-4 max-md:pointer-coarse:min-h-9"
           disabled={restartPending}
           onClick={onRestart}
         >
