@@ -4,9 +4,15 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { BinaryWriter } from "@bufbuild/protobuf/wire";
 import { afterEach, expect, test } from "vitest";
 import { AgyAcpAgent } from "../../src/acp/agent";
-import { StepPayload } from "../../src/gen/steps";
+
+function encodeUserPrompt(text: string): Uint8Array {
+  const writer = new BinaryWriter();
+  writer.tag(19, 2).fork().tag(2, 2).string(text).join();
+  return writer.finish();
+}
 
 const roots: string[] = [];
 const agents: AgyAcpAgent[] = [];
@@ -91,11 +97,7 @@ if (process.argv[2] === "acp") {
     );
     db.prepare(
       "INSERT INTO steps (idx,step_type,status,step_payload) VALUES (0,14,3,?)",
-    ).run(
-      StepPayload.encode(
-        StepPayload.create({ userPrompt: { text: "prior-marker-139" } }),
-      ).finish(),
-    );
+    ).run(encodeUserPrompt("prior-marker-139"));
     db.close();
   }
   const agent = () => {

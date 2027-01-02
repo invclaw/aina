@@ -17,7 +17,6 @@ import {
   extraArgsFromEnv,
   spawnAgyAcp,
 } from "../agy/process";
-import type { ErrorDetails } from "../conversation/columns";
 import type { Session } from "../types/session";
 import type { AcpClient } from "./client";
 import {
@@ -26,6 +25,13 @@ import {
   SteerQueue,
   SubmittedSteerError,
 } from "./steering";
+
+export interface QuotaErrorDetails {
+  message: string;
+  detail: string;
+  stackTrace?: string;
+  id?: string;
+}
 
 const MAX_STDERR_BYTES = 8192;
 const UPSTREAM_INIT_TIMEOUT_MS = 15_000;
@@ -39,7 +45,10 @@ export function resetDelayMs(text: string): number | null {
   return (((d * 24 + h) * 60 + m) * 60 + s) * 1000;
 }
 
-export function formatQuotaError(e: ErrorDetails, now = Date.now()): string {
+export function formatQuotaError(
+  e: QuotaErrorDetails,
+  now = Date.now(),
+): string {
   const text = e.message || e.detail;
   let message = text.replace(/^.*\(code 429\):\s*/, "");
   const delay = resetDelayMs(text);
@@ -71,7 +80,7 @@ export interface AdapterConfig {
   binary: string;
   conversationsDir: string;
   workingDir: string;
-  skipNarration: boolean;
+  skipNarration?: boolean;
   env?: NodeJS.ProcessEnv;
 }
 

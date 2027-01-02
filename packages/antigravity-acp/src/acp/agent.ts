@@ -56,7 +56,6 @@ import {
   conversationDbPath,
   READ_ONLY_DB_OPTIONS,
 } from "../conversation/database";
-import { ReplayCache } from "../conversation/replay";
 import { SessionStore } from "../store/sessionStore";
 import { newSession, type Session } from "../types/session";
 import { Adapter, type PromptOutcome } from "./adapter";
@@ -67,7 +66,7 @@ export interface AgentConfig {
   binary: string;
   conversationsDir: string;
   workingDir: string;
-  skipNarration: boolean;
+  skipNarration?: boolean;
   version: string;
   stateDir?: string;
   hookBundleDir?: string;
@@ -92,7 +91,6 @@ export class AgyAcpAgent {
   private readonly sessions: SessionManager;
   private readonly adapter: Adapter;
   private readonly queueOnly = new WeakSet<Session>();
-  private readonly replayCache = new ReplayCache();
   private readonly stateDir: string;
   private readonly modelsCacheFile: string;
   private availableModels: DiscoveredModel[] = [];
@@ -119,7 +117,6 @@ export class AgyAcpAgent {
       binary: config.binary,
       conversationsDir: config.conversationsDir,
       workingDir: config.workingDir,
-      skipNarration: config.skipNarration,
       env: config.env,
     });
 
@@ -555,19 +552,6 @@ export class AgyAcpAgent {
         );
       } catch {}
       await this.sessions.persist(sessionId, session);
-    } else if (session.conversationId) {
-      const replay = this.replayCache.get(
-        this.config.conversationsDir,
-        session.conversationId,
-        { skipNarration: this.config.skipNarration, cwd: session.cwd },
-      );
-      if (replay && replay.updates.length > 0) {
-        for (const update of replay.updates) {
-          await client.update(sessionId, update);
-        }
-        session.lastStepIdx = replay.maxIdx;
-        await this.sessions.persist(sessionId, session);
-      }
     }
 
     this.activeClients.set(sessionId, client);

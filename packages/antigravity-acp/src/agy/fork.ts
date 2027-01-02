@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { client, RequestError } from "@agentclientprotocol/sdk";
+import { RequestError } from "@agentclientprotocol/sdk";
 import {
   conversationDbPath,
   READ_ONLY_DB_OPTIONS,
@@ -8,11 +8,8 @@ import {
 import {
   AGY_CHECKPOINT_KEY,
   AGY_FULL_SUPPORT_BASELINE,
-  buildAgyExecutionEnv,
-  evaluateAgyForkInitializeResult,
   meetsAgyBaseline,
 } from "./cli";
-import { spawnAgyAcp } from "./process";
 
 export const checkpointKey = AGY_CHECKPOINT_KEY;
 
@@ -160,72 +157,5 @@ export function turnCheckpoint(
     }
   } finally {
     db.close();
-  }
-}
-
-export async function forkConversation(
-  binary: string,
-  cwd: string,
-  sessionId: string,
-  messageId: AgyCheckpoint | unknown,
-  env?: NodeJS.ProcessEnv,
-) {
-  const checkpoint = parseAgyCheckpoint(messageId);
-  const proc = spawnAgyAcp(
-    binary,
-    cwd,
-    buildAgyExecutionEnv(env ?? process.env, binary),
-  );
-  const timeout = setTimeout(() => {
-    try {
-      proc.child.kill();
-    } catch {}
-  }, 30000);
-  try {
-    return await Promise.race([
-      proc.spawnFailed,
-      client({ name: "agy-acp" }).connectWith(proc.stream, async (ctx) => {
-        const info = await ctx.request("initialize", {
-          protocolVersion: 1,
-          clientCapabilities: {},
-        });
-        const forkEval = evaluateAgyForkInitializeResult(info, { binary });
-        if (!forkEval.supported) {
-          throw new Error(
-            forkEval.reason ??
-              `AGY does not advertise ACP session/fork support. Upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer.`,
-          );
-        }
-        if (checkpoint !== undefined && !forkEval.checkpointSupported) {
-          throw new Error(
-            forkEval.reason ??
-              `AGY does not support historical checkpoint forks. Upgrade agy to ${AGY_FULL_SUPPORT_BASELINE} or newer.`,
-          );
-        }
-        const result = await ctx.request("session/fork", {
-          sessionId,
-          cwd,
-          mcpServers: [],
-          ...(checkpoint === undefined
-            ? {}
-            : {
-                _meta: {
-                  jetbrains: { air: { fork: { messageId: checkpoint.id } } },
-                },
-              }),
-        });
-        if (!result.sessionId || result.sessionId === sessionId) {
-          throw new Error("AGY did not create an independent conversation");
-        }
-        return result.sessionId;
-      }),
-    ]);
-  } catch (err) {
-    const spawnError = proc.getSpawnError();
-    if (spawnError) throw spawnError;
-    throw err;
-  } finally {
-    clearTimeout(timeout);
-    proc.cleanup();
   }
 }

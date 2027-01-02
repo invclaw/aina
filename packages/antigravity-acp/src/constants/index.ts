@@ -14,11 +14,7 @@ export const SESSIONS_FILE = path.join(STATE_DIR, "sessions.json");
 
 export const MODELS_CACHE_FILE = path.join(STATE_DIR, "models.json");
 
-export const POLL_INTERVAL_MS = 200;
-
 export const MAX_SESSIONS = 64;
-
-export const MAX_REPLAY_CACHE = 32;
 
 export const MODEL_CONFIG_ID = "model";
 export const THOUGHT_LEVEL_CONFIG_ID = "thought_level";
