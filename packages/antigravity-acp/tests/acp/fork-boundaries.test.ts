@@ -162,7 +162,10 @@ if (args[0] === "acp") {
     protocolVersion: 1,
     agentInfo: { name: "Antigravity ACP Server", version: cfg.version },
     agentCapabilities: {
-      sessionCapabilities: forkCap === undefined ? {} : { fork: forkCap },
+      sessionCapabilities: {
+        resume: {},
+        ...(forkCap === undefined ? {} : { fork: forkCap }),
+      },
     },
   };
   for await (const line of createInterface({ input: process.stdin })) {
@@ -173,6 +176,71 @@ if (args[0] === "acp") {
     }
     if (msg.method === "initialize") {
       process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: initResult }) + "\\n");
+    } else if (msg.method === "session/new") {
+      const newId = "conv-" + randomUUID().slice(0, 8);
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { sessionId: newId } }) + "\\n");
+    } else if (msg.method === "session/resume" || msg.method === "session/load") {
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { sessionId: msg.params.sessionId } }) + "\\n");
+    } else if (msg.method === "session/set_config_option") {
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [] } }) + "\\n");
+    } else if (msg.method === "session/prompt") {
+      const cid = msg.params.sessionId;
+      const prompt = Array.isArray(msg.params.prompt)
+        ? msg.params.prompt.map((b) => (typeof b?.text === "string" ? b.text : "")).join("\\n")
+        : "";
+      mkdirSync(convDir, { recursive: true });
+      const db = new DatabaseSync(join(convDir, cid + ".db"));
+      db.exec("CREATE TABLE IF NOT EXISTS steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)");
+      const rowCount = db.prepare("SELECT COUNT(*) AS count FROM steps").get();
+      const nextIdx = Number(rowCount?.count ?? 0);
+
+      if (process.env.AGY_ACP_STEER_IPC) {
+        await new Promise((resolve) => {
+          const body = JSON.stringify({ conversationId: cid, initialNumSteps: nextIdx });
+          const req = httpRequest(
+            {
+              socketPath: process.env.AGY_ACP_STEER_IPC,
+              path: "/claim?event=pre",
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                "content-length": Buffer.byteLength(body).toString(),
+                "x-agy-acp-owner": process.env.AGY_ACP_STEER_OWNER || "",
+              },
+            },
+            (res) => {
+              res.resume();
+              res.on("end", resolve);
+            },
+          );
+          req.on("error", resolve);
+          req.end(body);
+        });
+      }
+
+      const existingMarkers = extractMarkersFromSteps(db);
+      const remember = prompt.match(/Remember marker ([A-Z0-9-]+)/);
+      let reply;
+      if (remember) {
+        reply = "ACK " + remember[1];
+      } else {
+        reply = existingMarkers.length > 0 ? "MARKERS:" + existingMarkers.join(",") : "MARKERS:NONE";
+      }
+
+      const insert = db.prepare("INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)");
+      insert.run(nextIdx, 14, 3, encodeUserPrompt(prompt));
+      insert.run(nextIdx + 1, 15, 3, encodeAgentText(reply));
+      db.close();
+
+      process.stdout.write(JSON.stringify({
+        jsonrpc: "2.0",
+        method: "session/update",
+        params: {
+          sessionId: cid,
+          update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } },
+        },
+      }) + "\\n");
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { stopReason: "end_turn" } }) + "\\n");
     } else if (msg.method === "session/fork") {
       const sourceId = msg.params.sessionId;
       const messageId = msg.params._meta?.jetbrains?.air?.fork?.messageId;
@@ -200,6 +268,8 @@ if (args[0] === "acp") {
       srcDb.close();
       dstDb.close();
       process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { sessionId: newId } }) + "\\n");
+    } else if (msg.id !== undefined) {
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: {} }) + "\\n");
     }
   }
   process.exit(0);

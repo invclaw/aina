@@ -46,29 +46,23 @@ lifecycle hooks, and tests.
   variants (such as Orchestrator or single-variant entries) omit `thought_level`
   and declare empty `supportedReasoningEfforts` so ineffective controls are not
   shown. Legacy concrete variant IDs remain accepted for existing sessions.
-- **Manual compaction (`/compact`)**: Because `agy -p "/compact"` sends
-  `/compact` as an ordinary user message rather than compacting history, the
-  adapter handles `/compact` by invoking the resolved `agy acp` binary
-  (`session/resume` + `session/prompt "/compact"`), forwarding `usage_update`
-  and `compaction_update` notifications and advancing `lastStepIdx`. Compaction
-  is refused cleanly before a conversation starts or when the CLI lacks ACP
-  `session/resume`.
+- **Persistent `agy acp` thin proxy & manual compaction (`/compact`)**:
+  Ordinary turns, `session/new`, `session/resume`, `session/load`, `session/fork`,
+  and `/compact` proxy through a persistent `agy acp --dangerously-skip-permissions`
+  subprocess with `AGY_ACP_STEER_IPC` configured for the `agy-acp-steer` hooks.
+  Per-session ACP `mcpServers` (including `bb-bridge` dynamic tools such as
+  `render_ui` and `AskUserQuestion`), `mcpCapabilities`,
+  `_meta.antigravity.systemPrompt.append`, `audio` prompt blocks, and streaming
+  `usage_update` / `compaction_update` notifications are forwarded directly.
+  `AGY_ACP_DIALECT` sets `deferBridgeTools: true` so BB lists bridge tools
+  behind `bb_search_tools` / `bb_call_tool` within `agy`'s global MCP tool
+  definition budget. Compaction is refused cleanly before any conversation turn
+  has run or when the CLI lacks ACP `session/resume`.
 - **Documented gaps and omitted controls**:
   - **Permission modes**: Full access (`["full"]`) only in this iteration;
     restricted permission modes are omitted until supported end to end.
   - **Service tiers**: Fast mode is omitted (`supportsServiceTier: false`)
     because `agy` does not expose a service-tier toggle.
-  - **Audio input**: `promptCapabilities` omits `audio` because `agy -p` runs
-    handle text, embedded context, and image attachments only.
-  - **Per-session ACP MCP servers & systemPrompt append**: Ordinary turns run
-    through `agy -p`, so per-session ACP MCP servers and
-    `_meta.antigravity.systemPrompt.append` are not forwarded; `deferBridgeTools`
-    is intentionally disabled for `acp-agy` so BB does not instruct the agent to
-    call unavailable proxy tools.
-  - **Streaming per-turn context usage**: Ordinary `agy -p` turns stream SQLite
-    conversation steps rather than native ACP `usage_update` events; `/compact`
-    forwards native `usage_update`, and account quota limits are collected via
-    `agy usage --json` (with `--print /usage` fallback for older CLIs).
 
 ## Hook management
 

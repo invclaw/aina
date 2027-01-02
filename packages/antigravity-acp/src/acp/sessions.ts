@@ -11,10 +11,14 @@ export class SessionManager {
   create(
     cwd: string,
     additionalDirs: string[] = [],
+    preferredSessionId?: string,
   ): { sessionId: string; session: Session } {
-    const sessionId = crypto.randomUUID();
+    const sessionId = preferredSessionId || crypto.randomUUID();
     this.evictIfNeeded();
     const session = newSession(cwd, additionalDirs);
+    if (preferredSessionId) {
+      session.conversationId = preferredSessionId;
+    }
     this.sessions.set(sessionId, session);
     return { sessionId, session };
   }

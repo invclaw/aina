@@ -973,10 +973,21 @@ function agyModelSupportFromSessionModels(
   return supportByModel;
 }
 
+const agySystemPromptAppendSchema = z.object({
+  antigravity: z.object({
+    systemPrompt: z.object({ append: z.literal(true) }),
+  }),
+});
+
 export const AGY_ACP_DIALECT: AcpDialect = {
   id: "agy",
+  deferBridgeTools: true,
   sessionModelDiscoveryTtlMs: 0,
   modelSupportFromSessionModels: agyModelSupportFromSessionModels,
+  systemPromptParams: (instructions, capabilities) =>
+    agySystemPromptAppendSchema.safeParse(capabilities.meta).success
+      ? { _meta: { antigravity: { systemPrompt: { append: instructions } } } }
+      : undefined,
 };
 
 export const DEVIN_ACP_DIALECT: AcpDialect = {

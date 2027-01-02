@@ -169,6 +169,8 @@ export function spawnAgy(
 export interface AgyAcpSubprocess {
   readonly child: ChildProcess;
   readonly stream: ReturnType<typeof ndJsonStream>;
+  readonly stderr: Readable | null;
+  readonly exited: Promise<number>;
   readonly spawnFailed: Promise<never>;
   getSpawnError(): Error | null;
   cleanup(): void;
@@ -178,11 +180,12 @@ export function spawnAgyAcp(
   binary: string,
   cwd: string,
   env: Record<string, string>,
+  extraArgs: readonly string[] = [],
 ): AgyAcpSubprocess {
-  const child = spawn(binary, ["acp"], {
+  const child = spawn(binary, ["acp", ...extraArgs], {
     cwd,
     env,
-    stdio: ["pipe", "pipe", "ignore"],
+    stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
   });
   let spawnError: Error | null = null;
@@ -191,8 +194,24 @@ export function spawnAgyAcp(
     rejectSpawn = reject;
   });
   spawnFailed.catch(() => {});
+  const exited = new Promise<number>((resolve) => {
+    let settled = false;
+    child.once("error", () => {
+      if (!settled) {
+        settled = true;
+        resolve(1);
+      }
+    });
+    child.once("close", (code, signal) => {
+      if (!settled) {
+        settled = true;
+        resolve(normalizeExitCode(code, signal));
+      }
+    });
+  });
   child.stdin.on("error", () => {});
   child.stdout.on("error", () => {});
+  child.stderr?.on("error", () => {});
   child.once("error", (err) => {
     spawnError = err;
     child.stdin.destroy();
@@ -206,6 +225,8 @@ export function spawnAgyAcp(
   return {
     child,
     stream,
+    stderr: child.stderr,
+    exited,
     spawnFailed,
     getSpawnError: () => spawnError,
     cleanup: () => {

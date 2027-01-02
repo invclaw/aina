@@ -60,10 +60,69 @@ if (args[0] === "--version") {
   process.exit(0);
 }
 
+function runFixtureTurn(cid, prompt) {
+  mkdirSync(convDir, { recursive: true });
+  const dbPath = join(convDir, `${cid}.db`);
+  const memoryPath = join(convDir, `${cid}.tokens.json`);
+
+  const db = new DatabaseSync(dbPath);
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
+  );
+
+  const countRow = db.prepare("SELECT COUNT(*) AS count FROM steps").get();
+  const initialNumSteps = Number(countRow?.count ?? 0);
+
+  const hooksPath = join(hookDir, "hooks.json");
+  if (existsSync(hooksPath) && process.env.AGY_ACP_STEER_IPC) {
+    const manifest = JSON.parse(readFileSync(hooksPath, "utf8"));
+    const preHook = manifest?.["agy-acp-steer"]?.PreInvocation?.[0]?.command;
+    if (typeof preHook === "string") {
+      execFileSync("/bin/sh", ["-c", preHook], {
+        cwd: hookDir,
+        input: JSON.stringify({ conversationId: cid, initialNumSteps }),
+        stdio: ["pipe", "pipe", "inherit"],
+      });
+    }
+  }
+
+  let tokens = [];
+  if (existsSync(memoryPath)) {
+    tokens = JSON.parse(readFileSync(memoryPath, "utf8"));
+  }
+  const rememberMatch = prompt.match(/Remember token ([A-Z0-9]+)/);
+  let reply;
+  if (rememberMatch) {
+    const token = rememberMatch[1];
+    if (!tokens.includes(token)) tokens.push(token);
+    writeFileSync(memoryPath, JSON.stringify(tokens));
+    reply = token;
+  } else {
+    reply = tokens.length > 0 ? tokens.join(" ") : "NONE";
+  }
+
+  const insert = db.prepare(
+    "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
+  );
+  insert.run(
+    initialNumSteps,
+    STEP_TYPE_USER_PROMPT,
+    STEP_STATUS_DONE,
+    encodeUserPromptStep(prompt),
+  );
+  insert.run(
+    initialNumSteps + 1,
+    STEP_TYPE_AGENT_TEXT,
+    STEP_STATUS_DONE,
+    encodeAgentTextStep(reply),
+  );
+  db.close();
+  return reply;
+}
+
 if (args[0] === "acp") {
-  const rl = createInterface({ input: process.stdin });
-  rl.on("line", (line) => {
-    if (!line.trim()) return;
+  for await (const line of createInterface({ input: process.stdin })) {
+    if (!line.trim()) continue;
     const message = JSON.parse(line);
     if (message.method === "initialize") {
       process.stdout.write(
@@ -73,15 +132,93 @@ if (args[0] === "acp") {
           result: {
             protocolVersion: 1,
             agentInfo: { name: "Antigravity ACP Server", version: "1.5.28" },
-            agentCapabilities: { sessionCapabilities: { fork: {} } },
+            agentCapabilities: {
+              mcpCapabilities: { http: true },
+              promptCapabilities: {
+                image: true,
+                audio: true,
+                embeddedContext: true,
+              },
+              sessionCapabilities: {
+                fork: {},
+                resume: {},
+                load: {},
+                close: {},
+              },
+              _meta: {
+                antigravity: {
+                  systemPrompt: { append: true },
+                  turnUsage: true,
+                },
+              },
+            },
           },
         })}\n`,
       );
-      rl.close();
-      process.exit(0);
+    } else if (message.method === "session/new") {
+      const newId = `conv-${randomUUID().slice(0, 8)}`;
+      process.stdout.write(
+        `${JSON.stringify({
+          jsonrpc: "2.0",
+          id: message.id,
+          result: { sessionId: newId },
+        })}\n`,
+      );
+    } else if (
+      message.method === "session/resume" ||
+      message.method === "session/load"
+    ) {
+      process.stdout.write(
+        `${JSON.stringify({
+          jsonrpc: "2.0",
+          id: message.id,
+          result: { sessionId: message.params.sessionId },
+        })}\n`,
+      );
+    } else if (message.method === "session/set_config_option") {
+      process.stdout.write(
+        `${JSON.stringify({
+          jsonrpc: "2.0",
+          id: message.id,
+          result: { configOptions: [] },
+        })}\n`,
+      );
+    } else if (message.method === "session/prompt") {
+      const cid = message.params.sessionId;
+      const promptBlocks = Array.isArray(message.params.prompt)
+        ? message.params.prompt
+        : [];
+      const promptText = promptBlocks
+        .map((block) => (typeof block?.text === "string" ? block.text : ""))
+        .join("\n");
+      const reply = runFixtureTurn(cid, promptText);
+      process.stdout.write(
+        `${JSON.stringify({
+          jsonrpc: "2.0",
+          method: "session/update",
+          params: {
+            sessionId: cid,
+            update: {
+              sessionUpdate: "agent_message_chunk",
+              content: { type: "text", text: reply },
+            },
+          },
+        })}\n`,
+      );
+      process.stdout.write(
+        `${JSON.stringify({
+          jsonrpc: "2.0",
+          id: message.id,
+          result: { stopReason: "end_turn" },
+        })}\n`,
+      );
+    } else if (message.id !== undefined) {
+      process.stdout.write(
+        `${JSON.stringify({ jsonrpc: "2.0", id: message.id, result: {} })}\n`,
+      );
     }
-  });
-  await new Promise(() => {});
+  }
+  process.exit(0);
 }
 
 if (args[0] === "models") {
@@ -126,60 +263,4 @@ if (!prompt) {
   process.exit(1);
 }
 
-mkdirSync(convDir, { recursive: true });
-const cid = conversationId || `conv-${randomUUID().slice(0, 8)}`;
-const dbPath = join(convDir, `${cid}.db`);
-const memoryPath = join(convDir, `${cid}.tokens.json`);
-
-const db = new DatabaseSync(dbPath);
-db.exec(
-  "CREATE TABLE IF NOT EXISTS steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
-);
-
-const countRow = db.prepare("SELECT COUNT(*) AS count FROM steps").get();
-const initialNumSteps = Number(countRow?.count ?? 0);
-
-const hooksPath = join(hookDir, "hooks.json");
-if (existsSync(hooksPath) && process.env.AGY_ACP_STEER_IPC) {
-  const manifest = JSON.parse(readFileSync(hooksPath, "utf8"));
-  const preHook = manifest?.["agy-acp-steer"]?.PreInvocation?.[0]?.command;
-  if (typeof preHook === "string") {
-    execFileSync("/bin/sh", ["-c", preHook], {
-      cwd: hookDir,
-      input: JSON.stringify({ conversationId: cid, initialNumSteps }),
-      stdio: ["pipe", "pipe", "inherit"],
-    });
-  }
-}
-
-let tokens = [];
-if (existsSync(memoryPath)) {
-  tokens = JSON.parse(readFileSync(memoryPath, "utf8"));
-}
-const rememberMatch = prompt.match(/Remember token ([A-Z0-9]+)/);
-let reply;
-if (rememberMatch) {
-  const token = rememberMatch[1];
-  if (!tokens.includes(token)) tokens.push(token);
-  writeFileSync(memoryPath, JSON.stringify(tokens));
-  reply = token;
-} else {
-  reply = tokens.length > 0 ? tokens.join(" ") : "NONE";
-}
-
-const insert = db.prepare(
-  "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
-);
-insert.run(
-  initialNumSteps,
-  STEP_TYPE_USER_PROMPT,
-  STEP_STATUS_DONE,
-  encodeUserPromptStep(prompt),
-);
-insert.run(
-  initialNumSteps + 1,
-  STEP_TYPE_AGENT_TEXT,
-  STEP_STATUS_DONE,
-  encodeAgentTextStep(reply),
-);
-db.close();
+runFixtureTurn(conversationId || `conv-${randomUUID().slice(0, 8)}`, prompt);
