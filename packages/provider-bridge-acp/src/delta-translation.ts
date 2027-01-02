@@ -1054,6 +1054,7 @@ export function createAcpDeltaTranslator(
           return suppressedUnhandled(rawEvent);
         }
         return [
+          closeAssistantStream(),
           {
             kind: "item.textDelta",
             key: { channel: THOUGHT_STREAM_KEY },

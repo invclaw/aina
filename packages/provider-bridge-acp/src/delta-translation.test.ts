@@ -989,6 +989,81 @@ describe("acp delta translation (moved from the legacy adapter suite)", () => {
     });
   });
 
+  it("closes an open assistant message before starting a new reasoning item so later text starts a fresh message after reasoning", () => {
+    const harness = startedHarness();
+    const turnId = harness.openTurnId();
+
+    const firstMsgEvents = harness.translate(
+      updateEvent({
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text: "Waiting on background merge..." },
+      }),
+    );
+    const firstMsgId =
+      firstMsgEvents[1]?.type === "item/agentMessage/delta"
+        ? firstMsgEvents[1].itemId
+        : "";
+    expect(firstMsgId).toMatch(ITEM_ID_PATTERN);
+
+    const thoughtEvents = harness.translate(
+      updateEvent({
+        sessionUpdate: "agent_thought_chunk",
+        content: { type: "text", text: "Merge completed, summarizing now." },
+      }),
+    );
+    expect(thoughtEvents.map((event) => event.type)).toEqual([
+      "item/completed",
+      "item/started",
+      "item/reasoning/textDelta",
+    ]);
+    expect(thoughtEvents[0]).toEqual({
+      type: "item/completed",
+      threadId: "",
+      providerThreadId: "",
+      scope: turnScope(turnId),
+      item: {
+        type: "agentMessage",
+        id: firstMsgId,
+        text: "Waiting on background merge...",
+      },
+    });
+    const reasoningId =
+      thoughtEvents[2]?.type === "item/reasoning/textDelta"
+        ? thoughtEvents[2].itemId
+        : "";
+    expect(reasoningId).toMatch(ITEM_ID_PATTERN);
+
+    const secondMsgEvents = harness.translate(
+      updateEvent({
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text: "All merged and cleaned up." },
+      }),
+    );
+    expect(secondMsgEvents.map((event) => event.type)).toEqual([
+      "item/completed",
+      "item/started",
+      "item/agentMessage/delta",
+    ]);
+    expect(secondMsgEvents[0]).toEqual({
+      type: "item/completed",
+      threadId: "",
+      providerThreadId: "",
+      scope: turnScope(turnId),
+      item: {
+        type: "reasoning",
+        id: reasoningId,
+        summary: [],
+        content: ["Merge completed, summarizing now."],
+      },
+    });
+    const secondMsgId =
+      secondMsgEvents[2]?.type === "item/agentMessage/delta"
+        ? secondMsgEvents[2].itemId
+        : "";
+    expect(secondMsgId).toMatch(ITEM_ID_PATTERN);
+    expect(secondMsgId).not.toBe(firstMsgId);
+  });
+
   it("translates execute tool calls into command executions", () => {
     const harness = startedHarness();
     const turnId = harness.openTurnId();
