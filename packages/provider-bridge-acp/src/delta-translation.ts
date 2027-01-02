@@ -784,6 +784,10 @@ export function createAcpDeltaTranslator(
     };
   }
 
+  function closeTextStreams(): ThreadDelta[] {
+    return [closeThoughtStream(), closeAssistantStream()];
+  }
+
   interface AcpCloseArgs {
     context: AcpDeltaTranslationContext | undefined;
     event: AcpToolCallUpdateEvent;
@@ -1131,6 +1135,7 @@ export function createAcpDeltaTranslator(
         }
         if (isTerminalAcpStatus(merged.status)) {
           mergedToolCalls.delete(key);
+          const flush = open === undefined ? closeTextStreams() : [];
           const closed = toolCallClose({
             context,
             event: merged,
@@ -1142,8 +1147,9 @@ export function createAcpDeltaTranslator(
           });
           const bgEvent = dialect.backgroundTaskFromToolCall?.(merged);
           return bgEvent === undefined
-            ? closed
+            ? [...flush, ...closed]
             : [
+                ...flush,
                 ...closed,
                 ...applyBackgroundTaskEvent(context, bgEvent, rawEvent),
               ];
@@ -1248,6 +1254,7 @@ export function createAcpDeltaTranslator(
           }),
         );
         return [
+          ...closeTextStreams(),
           {
             kind: "item.close",
             key: { channel: PLAN_STEPS_CHANNEL },
@@ -1529,6 +1536,7 @@ export function createAcpDeltaTranslator(
           params: params.data,
         };
         return [
+          ...closeTextStreams(),
           {
             kind: "item.close",
             key: { channel: "fs-write" },
@@ -1684,6 +1692,7 @@ export function createAcpDeltaTranslator(
   return {
     beginBackgroundTaskStop,
     cancelBackgroundTaskStop,
+    closeTextStreams,
     configureInjectedTools,
     getInjectedToolBinding,
     hasOpenToolCalls,

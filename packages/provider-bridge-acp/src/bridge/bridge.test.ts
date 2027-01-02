@@ -5255,6 +5255,34 @@ describe("acp bridge", () => {
     expect(agentMessageTexts().join("")).toBe(
       "echo:slow before first replyecho:steered",
     );
+    expect(agentMessageTexts()).toEqual([
+      "echo:slow before first reply",
+      "echo:steered",
+    ]);
+    const events = threadEvents();
+    const firstCompletedIdx = events.findIndex(
+      (event) =>
+        event["type"] === "item/completed" &&
+        (event["item"] as { type?: string; text?: string } | undefined)
+          ?.type === "agentMessage" &&
+        (event["item"] as { text?: string } | undefined)?.text ===
+          "echo:slow before first reply",
+    );
+    const steerAcceptedIdx = events.findIndex(
+      (event) =>
+        event["type"] === "turn/input/accepted" &&
+        event["clientRequestId"] === "creq_sterint222",
+    );
+    const secondStartedIdx = events.findIndex(
+      (event, index) =>
+        index > steerAcceptedIdx &&
+        event["type"] === "item/started" &&
+        (event["item"] as { type?: string } | undefined)?.type ===
+          "agentMessage",
+    );
+    expect(firstCompletedIdx).toBeGreaterThan(-1);
+    expect(steerAcceptedIdx).toBeGreaterThan(firstCompletedIdx);
+    expect(secondStartedIdx).toBeGreaterThan(steerAcceptedIdx);
     expect(
       loggedAcpRequests(requestLog).filter(
         (entry) => entry.method === "session/cancel",

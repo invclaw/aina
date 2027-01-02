@@ -1064,6 +1064,100 @@ describe("acp delta translation (moved from the legacy adapter suite)", () => {
     expect(secondMsgId).not.toBe(firstMsgId);
   });
 
+  it("closes open assistant messages before plan, standalone fs write, and unannounced terminal tool_call_update items", () => {
+    const cases: {
+      name: string;
+      interveningEvent: ProviderRuntimeEvent;
+      expectedInterveningType: string;
+    }[] = [
+      {
+        name: "plan update",
+        interveningEvent: updateEvent({
+          sessionUpdate: "plan",
+          entries: [{ content: "Verify output", status: "in_progress" }],
+        }),
+        expectedInterveningType: "planSteps",
+      },
+      {
+        name: "standalone fs write",
+        interveningEvent: {
+          jsonrpc: "2.0",
+          method: ACP_FS_WRITE_METHOD,
+          params: {
+            threadId: THREAD_ID,
+            path: "/workspace/notes.md",
+            kind: "add",
+            content: "hello\n",
+          },
+        },
+        expectedInterveningType: "fileChange",
+      },
+      {
+        name: "unannounced terminal tool_call_update",
+        interveningEvent: updateEvent({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call-orphan-1",
+          title: "Run check",
+          kind: "execute",
+          status: "completed",
+          rawInput: { command: "echo ok" },
+          rawOutput: { output: "ok\n", exitCode: 0 },
+        }),
+        expectedInterveningType: "commandExecution",
+      },
+    ];
+
+    for (const testCase of cases) {
+      const harness = startedHarness();
+      const firstMsgEvents = harness.translate(
+        updateEvent({
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: `Before ${testCase.name}.` },
+        }),
+      );
+      const firstMsgId =
+        firstMsgEvents[1]?.type === "item/agentMessage/delta"
+          ? firstMsgEvents[1].itemId
+          : "";
+      expect(firstMsgId).toMatch(ITEM_ID_PATTERN);
+
+      const middleEvents = harness.translate(testCase.interveningEvent);
+      expect(middleEvents.map((event) => event.type)).toEqual([
+        "item/completed",
+        "item/completed",
+      ]);
+      expect(middleEvents[0]).toMatchObject({
+        type: "item/completed",
+        item: {
+          type: "agentMessage",
+          id: firstMsgId,
+          text: `Before ${testCase.name}.`,
+        },
+      });
+      expect(middleEvents[1]).toMatchObject({
+        type: "item/completed",
+        item: { type: testCase.expectedInterveningType },
+      });
+
+      const secondMsgEvents = harness.translate(
+        updateEvent({
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: `After ${testCase.name}.` },
+        }),
+      );
+      expect(secondMsgEvents.map((event) => event.type)).toEqual([
+        "item/started",
+        "item/agentMessage/delta",
+      ]);
+      const secondMsgId =
+        secondMsgEvents[1]?.type === "item/agentMessage/delta"
+          ? secondMsgEvents[1].itemId
+          : "";
+      expect(secondMsgId).toMatch(ITEM_ID_PATTERN);
+      expect(secondMsgId).not.toBe(firstMsgId);
+    }
+  });
+
   it("translates execute tool calls into command executions", () => {
     const harness = startedHarness();
     const turnId = harness.openTurnId();
