@@ -62,6 +62,10 @@ if(args[0]==='api') {
  fs.mkdirSync(to,{recursive:true});
  for(let i=0;i<args.length;i++)if(args[i]==='--pattern')fs.copyFileSync(path.join(from,args[++i]),path.join(to,args[i]));
 } else if(args[1]==='create'){fs.mkdirSync(alias,{recursive:true})}
+ else if(args[1]==='delete-asset'){
+ const target=path.join(alias,args[3]);
+ if(fs.existsSync(target))fs.unlinkSync(target);
+}
 else if(args[1]==='upload'){
  if(process.env.FIXTURE_FAIL_WATERMARK==='1'){
   const files=args.filter(a=>a.includes('/bb-fork-windows-watermark'));
@@ -257,6 +261,60 @@ await test("a failed newer watermark upload preserves an earlier incomplete prom
       ).version,
       "1.0.0-fork.20261030.3",
     );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+await test("prunes versioned Windows feed assets older than the newest two versions", async () => {
+  const root = await mkdtemp(join(tmpdir(), "bb-windows-prune-"));
+  try {
+    await mkdir(join(root, "bin"));
+    await writeFile(join(root, "bin/gh"), ghFixture, { mode: 0o755 });
+    const runPromote = (revision) => {
+      const next = `fork-v1.0.0-20261030.${revision}`;
+      writeDesktopFixture(join(root, "local"), next, source);
+      writeDesktopFixture(join(root, "immutable"), next, source);
+      return spawnSync(
+        process.execPath,
+        [
+          resolve("scripts/fork-release/publish-windows-feed.mjs"),
+          join(root, "local"),
+          next,
+          source,
+        ],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            PATH: join(root, "bin") + ":" + process.env.PATH,
+            GH_REPO: "example/fork",
+            FIXTURE_ROOT: root,
+          },
+        },
+      );
+    };
+    assert.equal(runPromote(1).status, 0);
+    assert.equal(runPromote(2).status, 0);
+    assert.equal(runPromote(3).status, 0);
+
+    const { readdir } = await import("node:fs/promises");
+    const remaining = (await readdir(join(root, "alias"))).sort();
+    assert.ok(
+      !remaining.some((name) => name.includes("1.0.0-fork.20261030.1")),
+      `Expected oldest revision assets to be pruned, got: ${remaining.join(", ")}`,
+    );
+    assert.ok(
+      remaining.some((name) => name.includes("1.0.0-fork.20261030.2")),
+      "Expected previous revision assets to stay for in-flight downloads",
+    );
+    assert.ok(
+      remaining.some((name) => name.includes("1.0.0-fork.20261030.3")),
+      "Expected current revision assets to stay",
+    );
+    assert.ok(remaining.includes("latest.yml"));
+    assert.ok(remaining.includes("desktop-version-windows.json"));
+    assert.ok(remaining.includes("bb-fork-windows.json"));
   } finally {
     await rm(root, { recursive: true, force: true });
   }

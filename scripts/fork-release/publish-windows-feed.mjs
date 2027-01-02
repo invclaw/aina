@@ -10,6 +10,41 @@ import {
   verifyDesktopArtifacts,
 } from "./windows-desktop.mjs";
 
+const KEEP_FEED_VERSIONS = 2;
+const VERSION_IN_ASSET_PATTERN = /(\d+\.\d+\.\d+-fork\.\d{8}\.\d+)/u;
+
+function metadata(name) {
+  return name === "latest.yml" || name === "desktop-version-windows.json";
+}
+
+function assetVersion(name) {
+  if (typeof name !== "string") return null;
+  if (metadata(name) || name === desktopManifestName) return null;
+  const match = VERSION_IN_ASSET_PATTERN.exec(name);
+  return match ? match[1] : null;
+}
+
+function staleFeedAssets(existingNames, currentNames) {
+  const allNames = new Set([...existingNames, ...currentNames]);
+  const versions = new Set();
+  for (const name of allNames) {
+    const version = assetVersion(name);
+    if (version !== null) versions.add(version);
+  }
+  if (versions.size <= KEEP_FEED_VERSIONS) return [];
+  const kept = new Set(
+    [...versions]
+      .sort((left, right) => compareDesktopVersions(right, left))
+      .slice(0, KEEP_FEED_VERSIONS),
+  );
+  const currentSet = new Set(currentNames);
+  return [...allNames].filter((name) => {
+    if (currentSet.has(name)) return false;
+    const version = assetVersion(name);
+    return version !== null && !kept.has(version);
+  });
+}
+
 const [directoryArg, tag, source] = process.argv.slice(2);
 const repo = process.env.GH_REPO;
 assert.match(repo ?? "", /^[\w.-]+\/[\w.-]+$/u);
@@ -206,6 +241,19 @@ async function publish() {
       JSON.parse(await readFile(join(readback, watermarkName), "utf8")),
       watermark,
     );
+    const stale = staleFeedAssets(
+      (existing?.assets ?? []).map((asset) => asset.name),
+      [...assets, watermarkName],
+    );
+    for (const name of stale) {
+      try {
+        gh(["release", "delete-asset", alias, name, "--repo", repo, "--yes"]);
+      } catch (error) {
+        console.warn(
+          `Could not prune stale Windows feed asset ${name}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
     console.log(
       `Verified Windows update channel: https://github.com/${repo}/releases/tag/${alias}`,
     );
@@ -214,6 +262,3 @@ async function publish() {
   }
 }
 await publish();
-function metadata(name) {
-  return name === "latest.yml" || name === "desktop-version-windows.json";
-}
