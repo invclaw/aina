@@ -9,9 +9,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "vitest";
+import { Adapter } from "../../src/acp/adapter";
 import {
-  forkConversation,
+  forkCapability,
   forkLastStep,
+  parseAgyCheckpoint,
   supportsTurnFork,
   turnCheckpoint,
 } from "../../src/agy/fork";
@@ -68,6 +70,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   return binary;
 }
 
+const noopClient = { update: async () => {} };
+
 test("checkpoints use the final assistant step in the requested turn only", () => {
   const dir = mkdtempSync(join(tmpdir(), "agy-fork-"));
   try {
@@ -86,10 +90,8 @@ test("checkpoints use the final assistant step in the requested turn only", () =
   }
 });
 
-test("rejects malformed checkpoints instead of forking the tip", async () => {
-  await expect(
-    forkConversation("unused", ".", "source", "bad"),
-  ).rejects.toThrow("Invalid AGY checkpoint");
+test("rejects malformed checkpoints instead of forking the tip", () => {
+  expect(() => parseAgyCheckpoint("bad")).toThrow("Invalid AGY checkpoint");
 });
 
 test("does not advertise historical forks for older AGY releases", () => {
@@ -98,8 +100,7 @@ test("does not advertise historical forks for older AGY releases", () => {
   expect(supportsTurnFork("unknown")).toBe(false);
 });
 
-test("older ACP servers only report native tip forks", async () => {
-  const { forkCapability } = await import("../../src/agy/fork");
+test("older ACP servers only report native tip forks", () => {
   expect(forkCapability("1.5.22")).toBeUndefined();
   expect(forkCapability("1.5.23")).toEqual({});
   expect(forkCapability("1.5.28")).toEqual({
@@ -144,18 +145,25 @@ test.skipIf(process.platform === "win32")(
     ];
     for (const tc of cases) {
       const dir = mkdtempSync(join(tmpdir(), "agy-fork-refuse-"));
+      const logFile = join(dir, "rpc.jsonl");
+      const binary = writeFakeAgyForkCli(dir, {
+        version: tc.version,
+        forkCap: tc.forkCap,
+        logFile,
+      });
+      const adapter = new Adapter({
+        binary,
+        conversationsDir: dir,
+        workingDir: dir,
+        env: { HOME: dir, PATH: process.env.PATH },
+      });
       try {
-        const logFile = join(dir, "rpc.jsonl");
-        const binary = writeFakeAgyForkCli(dir, {
-          version: tc.version,
-          forkCap: tc.forkCap,
-          logFile,
-        });
         await expect(
-          forkConversation(binary, dir, "source-conv", "step-1", {
-            HOME: dir,
-            PATH: process.env.PATH,
-          }),
+          adapter.forkSession(
+            "source-conv",
+            { cwd: dir, checkpoint: parseAgyCheckpoint("step-1") },
+            noopClient,
+          ),
         ).rejects.toThrow(tc.expectedError);
         const calls = existsSync(logFile)
           ? readFileSync(logFile, "utf8")
@@ -167,6 +175,7 @@ test.skipIf(process.platform === "win32")(
           false,
         );
       } finally {
+        adapter.dispose();
         rmSync(dir, { recursive: true, force: true });
       }
     }
@@ -176,23 +185,43 @@ test.skipIf(process.platform === "win32")(
 test.skipIf(process.platform === "win32")(
   "preserves tip fork on old CLI 1.5.24 and translates checkpoint to jetbrains.air.fork.messageId on 1.5.28+",
   async () => {
-    const dir = mkdtempSync(join(tmpdir(), "agy-fork-protocol-"));
+    const oldDir = mkdtempSync(join(tmpdir(), "agy-fork-old-"));
+    const modernDir = mkdtempSync(join(tmpdir(), "agy-fork-modern-"));
+    const oldLog = join(oldDir, "old.jsonl");
+    const oldBin = writeFakeAgyForkCli(oldDir, {
+      version: "1.5.24",
+      forkCap: {},
+      logFile: oldLog,
+      forkedSessionId: "tip-fork-1",
+    });
+    const oldAdapter = new Adapter({
+      binary: oldBin,
+      conversationsDir: oldDir,
+      workingDir: oldDir,
+      env: { HOME: oldDir, PATH: process.env.PATH },
+    });
+
+    const modernLog = join(modernDir, "modern.jsonl");
+    const modernBin = writeFakeAgyForkCli(modernDir, {
+      version: "1.6.1",
+      forkCap: {},
+      logFile: modernLog,
+      forkedSessionId: "checkpoint-fork-1",
+    });
+    const modernAdapter = new Adapter({
+      binary: modernBin,
+      conversationsDir: modernDir,
+      workingDir: modernDir,
+      env: { HOME: modernDir, PATH: process.env.PATH },
+    });
+
     try {
-      const oldLog = join(dir, "old.jsonl");
-      const oldBin = writeFakeAgyForkCli(dir, {
-        version: "1.5.24",
-        forkCap: {},
-        logFile: oldLog,
-        forkedSessionId: "tip-fork-1",
-      });
-      const tipId = await forkConversation(
-        oldBin,
-        dir,
+      const tip = await oldAdapter.forkSession(
         "source-conv",
-        undefined,
-        { HOME: dir, PATH: process.env.PATH },
+        { cwd: oldDir },
+        noopClient,
       );
-      expect(tipId).toBe("tip-fork-1");
+      expect(tip.agySessionId).toBe("tip-fork-1");
       const oldCalls = readFileSync(oldLog, "utf8")
         .trim()
         .split("\n")
@@ -200,21 +229,12 @@ test.skipIf(process.platform === "win32")(
       const tipCall = oldCalls.find((call) => call.method === "session/fork");
       expect(tipCall?.params?._meta).toBeUndefined();
 
-      const modernLog = join(dir, "modern.jsonl");
-      const modernBin = writeFakeAgyForkCli(dir, {
-        version: "1.6.1",
-        forkCap: {},
-        logFile: modernLog,
-        forkedSessionId: "checkpoint-fork-1",
-      });
-      const checkpointId = await forkConversation(
-        modernBin,
-        dir,
+      const checkpointed = await modernAdapter.forkSession(
         "source-conv",
-        "step-1",
-        { HOME: dir, PATH: process.env.PATH },
+        { cwd: modernDir, checkpoint: parseAgyCheckpoint("step-1") },
+        noopClient,
       );
-      expect(checkpointId).toBe("checkpoint-fork-1");
+      expect(checkpointed.agySessionId).toBe("checkpoint-fork-1");
       const modernCalls = readFileSync(modernLog, "utf8")
         .trim()
         .split("\n")
@@ -224,7 +244,10 @@ test.skipIf(process.platform === "win32")(
         jetbrains: { air: { fork: { messageId: "step-1" } } },
       });
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      oldAdapter.dispose();
+      modernAdapter.dispose();
+      rmSync(oldDir, { recursive: true, force: true });
+      rmSync(modernDir, { recursive: true, force: true });
     }
   },
 );

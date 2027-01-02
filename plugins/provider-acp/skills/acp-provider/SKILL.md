@@ -265,9 +265,12 @@ only. Install and sign in to the official `agy` CLI on the execution host.
 `acp-agy` discovers account models from `agy models` with execution-context
 caching (refreshing on account or CLI changes, refusing unavailable selections
 without substitution), exposes per-model `thought_level` controls where
-supported, supports manual `/compact` compaction via `agy acp`, reads quota
-usage via `agy usage --json` (falling back to `--print /usage`), and indexes
-user and project native skill/plugin roots.
+supported, proxies ordinary turns, `/compact`, forks, and per-session MCP
+servers (including `bb-bridge` tools via `deferBridgeTools` and
+`systemPrompt.append`) through `agy acp` while preserving hook-based mid-turn
+steering and historical checkpoint forks, reads quota usage via
+`agy usage --json` (falling back to `--print /usage`), and indexes user and
+project native skill/plugin roots.
 Use `bb plugin enable bb--provider-antigravity` or `bb plugin disable
 bb--provider-antigravity` independently of ACP providers. The SDK equivalents
 are `bb.plugins.enable({ pluginId: "bb--provider-antigravity" })` and

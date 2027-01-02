@@ -4,7 +4,6 @@ import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
 import { text as readStreamText } from "node:stream/consumers";
-import type { StepRow } from "../types";
 import type { AcpClient } from "./client";
 
 export class SubmittedSteerError extends Error {}
@@ -38,15 +37,7 @@ export interface SteerMatch {
   text: string;
 }
 
-function rawUserPromptText(row: StepRow): string | null {
-  const prompt = row.stepPayload.userPrompt;
-  if (!prompt) return null;
-  const text = prompt.text || prompt.content?.text;
-  return typeof text === "string" ? text : null;
-}
-
 export class SteerQueue {
-  private lastConfirmedIndex = -1;
   private pending: SteerEntry[] = [];
   private claimed: SteerEntry[] = [];
   private chunkBuffer = "";
@@ -118,19 +109,6 @@ export class SteerQueue {
     }
     this.chunkBuffer = "";
     return null;
-  }
-
-  take(row: StepRow): SteerMatch | null {
-    const text = rawUserPromptText(row);
-    if (text === null) return null;
-    const entry = this.claimed[0];
-    if (!entry) return null;
-    const floor = Math.max(entry.initialNumSteps ?? 0, 1);
-    if (row.idx <= this.lastConfirmedIndex || row.idx < floor) return null;
-    if (text !== entry.text) return null;
-    this.lastConfirmedIndex = row.idx;
-    this.claimed.shift();
-    return { entry, text };
   }
 
   failAll(error: Error): void {

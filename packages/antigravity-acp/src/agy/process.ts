@@ -1,12 +1,9 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import * as fs from "node:fs";
 import * as os from "node:os";
-import * as path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { ndJsonStream } from "@agentclientprotocol/sdk";
 import { parseAgyModelsOutput, toStringEnv } from "./cli";
 
-export const MAX_PROMPT_ARG_LENGTH = 64 * 1024;
 export const STEER_PLUGIN_NAME = "agy-acp-steer";
 
 export function normalizeExitCode(
@@ -19,12 +16,6 @@ export function normalizeExitCode(
     return typeof sigNum === "number" ? 128 + sigNum : 1;
   }
   return 1;
-}
-
-export interface AgyChildProcess {
-  readonly stderr: Readable | null;
-  readonly exited: Promise<number>;
-  kill(signal?: NodeJS.Signals | number): boolean;
 }
 
 function execStdout(
@@ -69,21 +60,6 @@ function execStdout(
   });
 }
 
-export function preparePromptArg(
-  prompt: string,
-  sessionId?: string,
-): { promptArg: string; tempFilePath?: string } {
-  if (prompt.length <= MAX_PROMPT_ARG_LENGTH) {
-    return { promptArg: prompt };
-  }
-  const tempDir = os.tmpdir();
-  const filename = `agy-prompt-${sessionId ?? "turn"}-${Date.now()}.md`;
-  const tempFilePath = path.join(tempDir, filename);
-  fs.writeFileSync(tempFilePath, prompt, "utf-8");
-  const promptArg = `Please read the prompt and context in ${tempFilePath} using view_file and follow the instructions in it.`;
-  return { promptArg, tempFilePath };
-}
-
 export interface DiscoveredModel {
   value: string;
   name: string;
@@ -96,74 +72,6 @@ export async function discoverModels(
   const result = await execStdout(binary, ["models"], { env });
   if (!result || result.exitCode !== 0) return [];
   return parseAgyModelsOutput(result.stdout);
-}
-
-export interface AgyArgsOptions {
-  workingDir: string;
-  additionalDirs?: string[];
-  conversationId: string | null;
-  modelId: string | null;
-  permissionMode: string | null;
-  sandbox?: boolean;
-  prompt: string;
-  extraArgs?: string[];
-}
-
-export function buildAgyArgs(opts: AgyArgsOptions): string[] {
-  const args = ["--add-dir", opts.workingDir];
-  for (const dir of opts.additionalDirs ?? []) {
-    args.push("--add-dir", dir);
-  }
-  if (opts.conversationId) args.push("--conversation", opts.conversationId);
-  if (opts.modelId) args.push("--model", opts.modelId);
-  if (opts.permissionMode === "plan") {
-    args.push("--mode", "plan");
-  } else {
-    args.push("--mode", "accept-edits");
-  }
-  args.push("--dangerously-skip-permissions");
-  if (opts.sandbox) {
-    args.push("--sandbox");
-  }
-  args.push("--print-timeout", "0");
-  if (opts.extraArgs?.length) args.push(...opts.extraArgs);
-  args.push("-p", opts.prompt);
-  return args;
-}
-
-export function spawnAgy(
-  binary: string,
-  args: string[],
-  cwd: string,
-  env?: Record<string, string>,
-): AgyChildProcess {
-  const child = spawn(binary, args, {
-    cwd,
-    stdio: ["ignore", "ignore", "pipe"],
-    windowsHide: true,
-    ...(env ? { env } : {}),
-  });
-  const exited = new Promise<number>((resolve, reject) => {
-    let settled = false;
-    child.once("error", (err) => {
-      if (!settled) {
-        settled = true;
-        reject(err);
-      }
-    });
-    child.once("close", (code, signal) => {
-      if (!settled) {
-        settled = true;
-        resolve(normalizeExitCode(code, signal));
-      }
-    });
-  });
-  exited.catch(() => {});
-  return {
-    stderr: child.stderr,
-    exited,
-    kill: (signal) => child.kill(signal),
-  };
 }
 
 export interface AgyAcpSubprocess {

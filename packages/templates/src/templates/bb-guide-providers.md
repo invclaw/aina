@@ -135,10 +135,12 @@ aina's Node runtime, so neither aina nor the CLI needs Bun. Use
 `bb provider enable acp-agy` or `bb provider disable acp-agy` to change its
 availability. Antigravity discovers account models from `agy models`
 (refreshing on account or CLI changes without a hardcoded whitelist), exposes
-per-model reasoning controls where supported, supports manual `/compact`
-compaction via `agy acp`, reads quota usage via `agy usage --json` (falling
-back to `--print /usage`), and indexes both user and project native
-skill/plugin roots. Antigravity requires Full access.
+per-model reasoning controls where supported, proxies turns, `/compact`, forks,
+and per-session MCP servers (including `bb-bridge` tools via `deferBridgeTools`
+and `systemPrompt.append`) through `agy acp` while preserving hook-based
+mid-turn steering and historical checkpoint forks, reads quota usage via
+`agy usage --json` (falling back to `--print /usage`), and indexes both user
+and project native skill/plugin roots. Antigravity requires Full access.
 
 On an upgraded thread, inspect `bb thread options <id>` and use
 `bb thread options <id> --set antigravity-access=full` to grant Full access or

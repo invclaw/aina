@@ -40,7 +40,6 @@ function resolveHookBundleDir(): string {
 }
 
 export function runAcp() {
-  const skipNarration = process.argv.includes("--skip-narration");
   const binary = resolveAgyBinary();
   const env = buildAgyExecutionEnv(process.env, binary);
   const { conversationsDir, stateDir } = resolveAgyAccountPaths(env);
@@ -49,7 +48,6 @@ export function runAcp() {
     binary,
     conversationsDir,
     workingDir: process.cwd(),
-    skipNarration,
     version: pkg.version ?? "0.0.0",
     stateDir,
     hookBundleDir: resolveHookBundleDir(),
