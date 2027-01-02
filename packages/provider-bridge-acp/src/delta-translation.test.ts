@@ -989,6 +989,175 @@ describe("acp delta translation (moved from the legacy adapter suite)", () => {
     });
   });
 
+  it("closes an open assistant message before starting a new reasoning item so later text starts a fresh message after reasoning", () => {
+    const harness = startedHarness();
+    const turnId = harness.openTurnId();
+
+    const firstMsgEvents = harness.translate(
+      updateEvent({
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text: "Waiting on background merge..." },
+      }),
+    );
+    const firstMsgId =
+      firstMsgEvents[1]?.type === "item/agentMessage/delta"
+        ? firstMsgEvents[1].itemId
+        : "";
+    expect(firstMsgId).toMatch(ITEM_ID_PATTERN);
+
+    const thoughtEvents = harness.translate(
+      updateEvent({
+        sessionUpdate: "agent_thought_chunk",
+        content: { type: "text", text: "Merge completed, summarizing now." },
+      }),
+    );
+    expect(thoughtEvents.map((event) => event.type)).toEqual([
+      "item/completed",
+      "item/started",
+      "item/reasoning/textDelta",
+    ]);
+    expect(thoughtEvents[0]).toEqual({
+      type: "item/completed",
+      threadId: "",
+      providerThreadId: "",
+      scope: turnScope(turnId),
+      item: {
+        type: "agentMessage",
+        id: firstMsgId,
+        text: "Waiting on background merge...",
+      },
+    });
+    const reasoningId =
+      thoughtEvents[2]?.type === "item/reasoning/textDelta"
+        ? thoughtEvents[2].itemId
+        : "";
+    expect(reasoningId).toMatch(ITEM_ID_PATTERN);
+
+    const secondMsgEvents = harness.translate(
+      updateEvent({
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text: "All merged and cleaned up." },
+      }),
+    );
+    expect(secondMsgEvents.map((event) => event.type)).toEqual([
+      "item/completed",
+      "item/started",
+      "item/agentMessage/delta",
+    ]);
+    expect(secondMsgEvents[0]).toEqual({
+      type: "item/completed",
+      threadId: "",
+      providerThreadId: "",
+      scope: turnScope(turnId),
+      item: {
+        type: "reasoning",
+        id: reasoningId,
+        summary: [],
+        content: ["Merge completed, summarizing now."],
+      },
+    });
+    const secondMsgId =
+      secondMsgEvents[2]?.type === "item/agentMessage/delta"
+        ? secondMsgEvents[2].itemId
+        : "";
+    expect(secondMsgId).toMatch(ITEM_ID_PATTERN);
+    expect(secondMsgId).not.toBe(firstMsgId);
+  });
+
+  it("closes open assistant messages before plan, standalone fs write, and unannounced terminal tool_call_update items", () => {
+    const cases: {
+      name: string;
+      interveningEvent: ProviderRuntimeEvent;
+      expectedInterveningType: string;
+    }[] = [
+      {
+        name: "plan update",
+        interveningEvent: updateEvent({
+          sessionUpdate: "plan",
+          entries: [{ content: "Verify output", status: "in_progress" }],
+        }),
+        expectedInterveningType: "planSteps",
+      },
+      {
+        name: "standalone fs write",
+        interveningEvent: {
+          jsonrpc: "2.0",
+          method: ACP_FS_WRITE_METHOD,
+          params: {
+            threadId: THREAD_ID,
+            path: "/workspace/notes.md",
+            kind: "add",
+            content: "hello\n",
+          },
+        },
+        expectedInterveningType: "fileChange",
+      },
+      {
+        name: "unannounced terminal tool_call_update",
+        interveningEvent: updateEvent({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call-orphan-1",
+          title: "Run check",
+          kind: "execute",
+          status: "completed",
+          rawInput: { command: "echo ok" },
+          rawOutput: { output: "ok\n", exitCode: 0 },
+        }),
+        expectedInterveningType: "commandExecution",
+      },
+    ];
+
+    for (const testCase of cases) {
+      const harness = startedHarness();
+      const firstMsgEvents = harness.translate(
+        updateEvent({
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: `Before ${testCase.name}.` },
+        }),
+      );
+      const firstMsgId =
+        firstMsgEvents[1]?.type === "item/agentMessage/delta"
+          ? firstMsgEvents[1].itemId
+          : "";
+      expect(firstMsgId).toMatch(ITEM_ID_PATTERN);
+
+      const middleEvents = harness.translate(testCase.interveningEvent);
+      expect(middleEvents.map((event) => event.type)).toEqual([
+        "item/completed",
+        "item/completed",
+      ]);
+      expect(middleEvents[0]).toMatchObject({
+        type: "item/completed",
+        item: {
+          type: "agentMessage",
+          id: firstMsgId,
+          text: `Before ${testCase.name}.`,
+        },
+      });
+      expect(middleEvents[1]).toMatchObject({
+        type: "item/completed",
+        item: { type: testCase.expectedInterveningType },
+      });
+
+      const secondMsgEvents = harness.translate(
+        updateEvent({
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: `After ${testCase.name}.` },
+        }),
+      );
+      expect(secondMsgEvents.map((event) => event.type)).toEqual([
+        "item/started",
+        "item/agentMessage/delta",
+      ]);
+      const secondMsgId =
+        secondMsgEvents[1]?.type === "item/agentMessage/delta"
+          ? secondMsgEvents[1].itemId
+          : "";
+      expect(secondMsgId).toMatch(ITEM_ID_PATTERN);
+      expect(secondMsgId).not.toBe(firstMsgId);
+    }
+  });
+
   it("translates execute tool calls into command executions", () => {
     const harness = startedHarness();
     const turnId = harness.openTurnId();

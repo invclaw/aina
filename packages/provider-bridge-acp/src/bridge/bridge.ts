@@ -4509,6 +4509,9 @@ function acceptTurnInput(
   }
   pending.accepted = true;
   sendThreadDeltas(session.bbThreadId, [
+    ...(pending.source === "steer"
+      ? session.translator.closeTextStreams()
+      : []),
     { kind: "input.accepted", clientRequestId: pending.clientRequestId },
   ]);
   const requestId = takeTurnInputRequestId(pending);
