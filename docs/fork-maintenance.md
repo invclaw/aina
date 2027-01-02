@@ -29,11 +29,17 @@ cover x64 only. If GitHub limits anonymous API calls, the updater tries
 `gh api` as the service user. Sign in with `gh auth login` as that user or
 wait for the limit to reset. No token is stored in application settings.
 
-The Windows installer and its checksum are for manual installation only. The
-installer is unsigned, so expect a SmartScreen warning. It uses the stable
-desktop identity and install location, and its update feed is
-`fork-desktop-latest`, so it never follows later Nightlies or upstream feeds.
-Nightly does not publish Windows update metadata or a macOS build.
+When the Windows build succeeds, Nightly attaches the installer, checksum,
+`.blockmap`, `latest.yml`, `desktop-version-windows.json`, and
+`bb-fork-windows.json` to the dated release and promotes the mutable
+`fork-desktop-latest` feed via `scripts/fork-release/publish-windows-feed.mjs`
+(keeping the newest two versions' assets on `fork-desktop-latest` so in-flight
+downloads stay valid while bounding asset count). Windows desktop installations
+use `fork-desktop-latest` for automatic differential (blockmap) updates and
+never follow upstream feeds. Unless `WINDOWS_CERTIFICATE_PFX` and
+`WINDOWS_CERTIFICATE_PASSWORD` are configured, the installer is unsigned, so
+expect a SmartScreen warning on initial manual installation. Nightly does not
+publish a macOS build.
 
 Only the publish job has write access. It requires the Linux build, checks the
 archive again and attaches the Windows installer only when that build passed,

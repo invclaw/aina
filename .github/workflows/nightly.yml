@@ -145,13 +145,10 @@ jobs:
         run: pnpm --dir apps/desktop run desktop:version-feed
       - name: Stage and verify Windows assets
         run: node scripts/fork-release/windows-desktop.mjs stage . "$env:RELEASE_TAG" "$env:GITHUB_SHA" release
-      # Only the installer and its checksum: the update metadata stays out of Nightly.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: nightly-windows-x64
-          path: |
-            release/*.exe
-            release/*.exe.sha256
+          path: release/*
           compression-level: 0
           if-no-files-found: error
           retention-days: 1
@@ -165,13 +162,27 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: needs.windows.result == 'success'
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/fork-release
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        if: needs.windows.result == 'success'
+        with:
+          node-version: 24.15.0
+          package-manager-cache: false
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
           name: nightly-linux-x64
+          path: linux
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         if: needs.windows.result == 'success'
         with:
           name: nightly-windows-x64
+          path: windows
       - name: Publish verified pre-release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -183,17 +194,16 @@ jobs:
           set -euo pipefail
           [[ "$TAG" =~ ^fork-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]{8}\.[1-9][0-9]*$ ]]
           archive="bb-$TAG-linux-x64.tar.gz"
-          sha256sum "$archive" | diff - "$archive.sha256"
-          assets=("$archive" "$archive.sha256")
+          (cd linux && sha256sum "$archive" | diff - "$archive.sha256")
+          assets=("linux/$archive" "linux/$archive.sha256")
           # Linux updaters read the source from this first sentence.
           notes="Nightly preview from $GITHUB_SHA. Download the Linux x64 runtime manually and verify the SHA-256 checksum. Stable updates skip this build."
           if [[ "$WINDOWS" == success ]]; then
-            installers=(*.exe)
-            test "${#installers[@]}" = 1
-            installer="${installers[0]}"
-            sha256sum -c "$installer.sha256"
-            assets+=("$installer" "$installer.sha256")
-            notes+=$'\n\n'"Windows x64 desktop installer from the same commit: unsigned, manual install only. It shares the install location of the stable desktop app and does not update itself to later Nightlies."
+            mapfile -t win_assets < <(node scripts/fork-release/windows-desktop.mjs verify windows "$TAG" "$GITHUB_SHA")
+            for name in "${win_assets[@]}"; do
+              assets+=("windows/$name")
+            done
+            notes+=$'\n\n'"Windows x64 desktop installer and blockmap update metadata from the same commit are attached and promoted to the \`fork-desktop-latest\` auto-update feed (unsigned unless signing secrets are configured, so initial manual installs may show a SmartScreen warning)."
           else
             notes+=$'\n\n'"No Windows installer: the Windows build did not succeed for this commit."
           fi
@@ -203,6 +213,9 @@ jobs:
           gh api 'repos/{owner}/{repo}/git/refs' -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
           gh release create "$TAG" "${assets[@]}" --verify-tag --target "$GITHUB_SHA" \
             --title "aina Nightly $TAG" --notes "$notes" --prerelease --latest=false
+          if [[ "$WINDOWS" == success ]]; then
+            node scripts/fork-release/publish-windows-feed.mjs windows "$TAG" "$GITHUB_SHA"
+          fi
       - name: Keep the newest 14 Nightly releases
         env:
           GH_TOKEN: ${{ github.token }}
