@@ -23,43 +23,78 @@ interface FakeAgyOptions {
 
 function writeFakeAgy(opts: FakeAgyOptions): string {
   const binary = path.join(opts.dir, opts.name ?? "agy");
+  const script = path.join(opts.dir, `${opts.name ?? "agy"}.fake.mjs`);
   const version = opts.version ?? "1.6.1";
   const modelsFile = path.join(opts.dir, `${opts.name ?? "agy"}.models.out`);
   const stderrFile = path.join(opts.dir, `${opts.name ?? "agy"}.models.err`);
   fs.writeFileSync(modelsFile, opts.modelsOutput ?? "", "utf8");
   fs.writeFileSync(stderrFile, opts.modelsStderr ?? "", "utf8");
   const modelsExitCode = opts.modelsExitCode ?? 0;
-  const logLine = opts.logFile
-    ? `printf '%s|%s\\n' "$0" "$*" >> ${JSON.stringify(opts.logFile)}`
-    : "";
+  fs.writeFileSync(
+    script,
+    `
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { createInterface } from "node:readline";
+
+const args = process.argv.slice(2);
+const logFile = ${JSON.stringify(opts.logFile ?? null)};
+if (logFile) appendFileSync(logFile, process.argv[1] + "|" + args.join(" ") + "\\n");
+
+if (args[0] === "--version") {
+  console.log(${JSON.stringify(version)});
+  process.exit(0);
+}
+if (args[0] === "models") {
+  if (existsSync(${JSON.stringify(stderrFile)})) {
+    const err = readFileSync(${JSON.stringify(stderrFile)}, "utf8");
+    if (err) process.stderr.write(err);
+  }
+  if (existsSync(${JSON.stringify(modelsFile)})) {
+    const out = readFileSync(${JSON.stringify(modelsFile)}, "utf8");
+    if (out) process.stdout.write(out);
+  }
+  process.exit(${modelsExitCode});
+}
+if (args[0] === "plugin" && args[1] === "list") {
+  console.log("[]");
+  process.exit(0);
+}
+if (args[0] === "acp") {
+  const rl = createInterface({ input: process.stdin });
+  rl.on("line", (line) => {
+    if (!line.trim()) return;
+    const msg = JSON.parse(line);
+    if (logFile) appendFileSync(logFile, "rpc:" + msg.method + ":" + JSON.stringify(msg.params ?? {}) + "\\n");
+    if (msg.method === "initialize") {
+      console.log(JSON.stringify({
+        jsonrpc: "2.0",
+        id: msg.id,
+        result: {
+          protocolVersion: 1,
+          agentInfo: { name: "Antigravity ACP Server", version: ${JSON.stringify(version)} },
+          agentCapabilities: { sessionCapabilities: { fork: {}, resume: {} } },
+        },
+      }));
+    } else if (msg.method === "session/new") {
+      console.log(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { sessionId: "conv-" + randomUUID().slice(0, 8) } }));
+    } else if (msg.method === "session/resume" || msg.method === "session/load") {
+      console.log(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { sessionId: msg.params.sessionId } }));
+    } else if (msg.method === "session/set_config_option") {
+      console.log(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [] } }));
+    } else if (msg.method === "session/prompt") {
+      console.log(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { stopReason: "end_turn" } }));
+    } else if (msg.id !== undefined) {
+      console.log(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: {} }));
+    }
+  });
+}
+`,
+    "utf8",
+  );
   fs.writeFileSync(
     binary,
-    `#!/bin/sh
-${logLine}
-if [ "$1" = "--version" ]; then
-  echo ${JSON.stringify(version)}
-  exit 0
-fi
-if [ "$1" = "models" ]; then
-  if [ -s ${JSON.stringify(stderrFile)} ]; then
-    /bin/cat ${JSON.stringify(stderrFile)} >&2
-  fi
-  if [ -s ${JSON.stringify(modelsFile)} ]; then
-    /bin/cat ${JSON.stringify(modelsFile)}
-  fi
-  exit ${modelsExitCode}
-fi
-if [ "$1" = "plugin" ] && [ "$2" = "list" ]; then
-  echo '[]'
-  exit 0
-fi
-if [ "$1" = "acp" ]; then
-  read -r _line
-  printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"%s"},"agentCapabilities":{"sessionCapabilities":{"fork":{},"resume":{}}}}}\\n' ${JSON.stringify(version)}
-  exit 0
-fi
-exit 0
-`,
+    `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(script)} "$@"\n`,
     { mode: 0o755 },
   );
   return binary;
@@ -427,7 +462,10 @@ describe.skipIf(process.platform === "win32")(
         client as never,
       );
       const logLines = fs.readFileSync(logFile, "utf8");
-      expect(logLines).toContain("--model claude-opus-5-5-high");
+      expect(logLines).toContain(
+        '"configId":"model","value":"claude-opus-5-5"',
+      );
+      expect(logLines).toContain('"configId":"thought_level","value":"high"');
 
       const legacySet = await agentA.setConfigOption({
         sessionId: created.sessionId,
@@ -474,7 +512,9 @@ describe.skipIf(process.platform === "win32")(
         .trim()
         .split("\n")
         .slice(logCountBefore);
-      expect(callsAfter.some((line) => line.includes("-p"))).toBe(false);
+      expect(
+        callsAfter.some((line) => line.includes("rpc:session/prompt")),
+      ).toBe(false);
 
       const freshB = await agentB.newSession({ cwd: work }, client as never);
       await expect(

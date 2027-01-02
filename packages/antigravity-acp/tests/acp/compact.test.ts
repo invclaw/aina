@@ -64,6 +64,12 @@ if (args[0] === "acp") {
           },
         },
       }));
+    } else if (msg.method === "session/new") {
+      console.log(JSON.stringify({
+        jsonrpc: "2.0",
+        id: msg.id,
+        result: { sessionId: "conv-new-empty" },
+      }));
     } else if (msg.method === "session/resume") {
       if (${authError}) {
         console.log(JSON.stringify({
@@ -79,6 +85,7 @@ if (args[0] === "acp") {
         result: { sessionId: msg.params.sessionId },
       }));
     } else if (msg.method === "session/prompt") {
+      appendFileSync(${JSON.stringify(opts.logFile)}, "rpc:session/prompt\\n");
       const dbPath = join(${JSON.stringify(opts.conversationsDir)}, msg.params.sessionId + ".db");
       if (existsSync(dbPath)) {
         const db = new DatabaseSync(dbPath);
@@ -223,7 +230,8 @@ describe.skipIf(process.platform === "win32")(
 
       const calls = fs.readFileSync(logFile, "utf8");
       expect(calls).toContain("acp");
-      expect(calls).not.toContain("-p");
+      expect(calls).not.toMatch(/(?:^|\s)-p(?:\s|$)/);
+      agent.dispose();
     });
 
     test("refuses /compact before any conversation has started without invoking agy", async () => {
@@ -266,8 +274,9 @@ describe.skipIf(process.platform === "win32")(
       ).rejects.toThrow(/conversation/i);
 
       const calls = fs.readFileSync(logFile, "utf8");
-      expect(calls).not.toContain("acp");
-      expect(calls).not.toContain("-p");
+      expect(calls).not.toContain("rpc:session/prompt");
+      expect(calls).not.toMatch(/(?:^|\s)-p(?:\s|$)/);
+      agent.dispose();
     });
 
     test("refuses /compact cleanly when the resolved CLI lacks ACP resume support", async () => {
@@ -327,7 +336,8 @@ describe.skipIf(process.platform === "win32")(
       ).rejects.toThrow(/compaction/i);
 
       const calls = fs.readFileSync(logFile, "utf8");
-      expect(calls).not.toContain("-p");
+      expect(calls).not.toMatch(/(?:^|\s)-p(?:\s|$)/);
+      agent.dispose();
     });
 
     test("preserves -32000 Authentication required errors during compaction", async () => {
@@ -389,6 +399,7 @@ describe.skipIf(process.platform === "win32")(
       }
       expect(caught?.code).toBe(-32000);
       expect(String(caught?.message)).toMatch(/Authentication required/i);
+      agent.dispose();
     });
   },
 );

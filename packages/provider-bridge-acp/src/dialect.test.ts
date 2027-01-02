@@ -439,3 +439,42 @@ describe("grok session context _meta", () => {
     ).toBeUndefined();
   });
 });
+
+describe("AGY_ACP_DIALECT", () => {
+  it("defers bridge tools and forwards antigravity systemPrompt.append when advertised", () => {
+    expect(AGY_ACP_DIALECT.deferBridgeTools).toBe(true);
+    const baseCaps = {
+      protocolVersion: 1,
+      agentInfo: null,
+      prompt: { image: true, audio: false, embeddedContext: true },
+      mcp: { http: true, sse: false },
+      session: {
+        load: true,
+        resume: true,
+        list: true,
+        close: true,
+        delete: true,
+        fork: true,
+        checkpointFork: true,
+        additionalDirectories: true,
+        systemPrompt: false,
+      },
+      logout: true,
+      steering: false,
+      authMethods: [],
+      meta: { antigravity: { systemPrompt: { append: true } } },
+      initializeMeta: {},
+    };
+    expect(
+      AGY_ACP_DIALECT.systemPromptParams?.("BB instructions", baseCaps),
+    ).toEqual({
+      _meta: { antigravity: { systemPrompt: { append: "BB instructions" } } },
+    });
+    expect(
+      AGY_ACP_DIALECT.systemPromptParams?.("BB instructions", {
+        ...baseCaps,
+        meta: {},
+      }),
+    ).toBeUndefined();
+  });
+});

@@ -9,7 +9,9 @@ import { AgyAcpAgent } from "../../src/acp/agent";
 import { StepPayload } from "../../src/gen/steps";
 
 const roots: string[] = [];
+const agents: AgyAcpAgent[] = [];
 afterEach(async () => {
+  for (const a of agents.splice(0)) a.dispose();
   for (const dir of roots.splice(0))
     await rm(dir, {
       recursive: true,
@@ -29,35 +31,53 @@ async function fixture() {
   writeFileSync(
     script,
     `import { DatabaseSync } from "node:sqlite";
-function encodeVarint(value) {
-  const bytes = [];
-  let v = value >>> 0;
-  while (v >= 0x80) {
-    bytes.push((v & 0x7f) | 0x80);
-    v >>>= 7;
-  }
-  bytes.push(v);
-  return Buffer.from(bytes);
-}
-function encodeBytes(tag, payload) {
-  return Buffer.concat([encodeVarint(tag), encodeVarint(payload.length), payload]);
-}
-function encodeAgentText(text) {
-  return encodeBytes(162, encodeBytes(10, Buffer.from(text, "utf8")));
-}
+import { createInterface } from "node:readline";
+import { join } from "node:path";
+
 if (process.argv.includes("models")) {
   console.log("fixture-model Fixture Model");
   process.exit(0);
 }
-if (process.argv.includes("--conversation")) {
-  const convId = process.argv[process.argv.indexOf("--conversation") + 1];
-  const db = new DatabaseSync(convId + ".db");
-  const first = db.prepare("SELECT step_payload FROM steps ORDER BY idx LIMIT 1").get();
-  const raw = Buffer.from(first.step_payload).toString("utf8");
-  const match = raw.match(/prior-marker-\\d+/);
-  const text = match ? match[0] : "";
-  db.prepare("INSERT INTO steps (idx,step_type,status,step_payload) VALUES (1,15,3,?)").run(encodeAgentText(text));
-  db.close();
+if (process.argv[2] === "acp") {
+  const rl = createInterface({ input: process.stdin });
+  rl.on("line", (line) => {
+    if (!line.trim()) return;
+    const msg = JSON.parse(line);
+    if (msg.method === "initialize") {
+      console.log(JSON.stringify({
+        jsonrpc: "2.0",
+        id: msg.id,
+        result: {
+          protocolVersion: 1,
+          agentInfo: { name: "Antigravity ACP Server", version: "1.6.1" },
+          agentCapabilities: { sessionCapabilities: { fork: {}, resume: {}, load: {} } },
+        },
+      }));
+    } else if (msg.method === "session/resume" || msg.method === "session/load") {
+      console.log(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { sessionId: msg.params.sessionId } }));
+    } else if (msg.method === "session/set_config_option") {
+      console.log(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [] } }));
+    } else if (msg.method === "session/prompt") {
+      const convId = msg.params.sessionId;
+      const db = new DatabaseSync(join(process.cwd(), convId + ".db"));
+      const first = db.prepare("SELECT step_payload FROM steps ORDER BY idx LIMIT 1").get();
+      const raw = Buffer.from(first.step_payload).toString("utf8");
+      const match = raw.match(/prior-marker-\\d+/);
+      const text = match ? match[0] : "";
+      db.close();
+      console.log(JSON.stringify({
+        jsonrpc: "2.0",
+        method: "session/update",
+        params: {
+          sessionId: convId,
+          update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } },
+        },
+      }));
+      console.log(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { stopReason: "end_turn" } }));
+    } else if (msg.id !== undefined) {
+      console.log(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: {} }));
+    }
+  });
 }
 `,
   );
@@ -78,8 +98,8 @@ if (process.argv.includes("--conversation")) {
     );
     db.close();
   }
-  const agent = () =>
-    new AgyAcpAgent({
+  const agent = () => {
+    const a = new AgyAcpAgent({
       binary,
       workingDir: dir,
       conversationsDir: dir,
@@ -87,6 +107,9 @@ if (process.argv.includes("--conversation")) {
       skipNarration: true,
       version: "1",
     });
+    agents.push(a);
+    return a;
+  };
   return { agent, seed, dir, file, history };
 }
 

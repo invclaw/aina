@@ -3,14 +3,13 @@ import * as fs from "node:fs";
 import { Agent as HttpAgent, request } from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { PassThrough, Readable, Writable } from "node:stream";
+import { ndJsonStream } from "@agentclientprotocol/sdk";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Adapter } from "../../src/acp/adapter";
 import type { AcpClient } from "../../src/acp/client";
 import { SteerIpc, SteerQueue, steerIpcPath } from "../../src/acp/steering";
 import * as processUtils from "../../src/agy/process";
-import { conversationDbPath } from "../../src/conversation/database";
-import { StepPayload } from "../../src/gen/steps";
 import { newSession } from "../../src/types/session";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -22,7 +21,7 @@ async function waitFor(
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     if (predicate()) return;
-    await sleep(20);
+    await sleep(15);
   }
   throw new Error("timed out");
 }
@@ -41,27 +40,6 @@ function within<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
       },
     );
   });
-}
-
-function createConversation(dir: string, id: string): void {
-  const sqlite = new DatabaseSync(conversationDbPath(dir, id));
-  sqlite.exec(
-    "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB, error_details BLOB, permissions BLOB, task_details BLOB)",
-  );
-  sqlite.close();
-}
-
-function appendUser(dir: string, id: string, idx: number, text: string): void {
-  const payload = StepPayload.encode(
-    StepPayload.create({ userPrompt: { text } }),
-  ).finish();
-  const sqlite = new DatabaseSync(conversationDbPath(dir, id));
-  sqlite
-    .prepare(
-      "INSERT INTO steps (idx, step_type, status, step_payload) VALUES (?, ?, ?, ?)",
-    )
-    .run(idx, 14, 3, payload);
-  sqlite.close();
 }
 
 function claimRawBody(
@@ -125,35 +103,178 @@ async function claim(
   return JSON.parse(result.body);
 }
 
-function fakeAgy() {
-  const calls: Array<{
-    args: string[];
-    opts: { cwd: string; env?: Record<string, string> };
-    child: any;
-  }> = [];
-  vi.spyOn(processUtils, "spawnAgy").mockImplementation(((
+interface FakePromptCall {
+  id: unknown;
+  sessionId: string;
+  prompt: unknown[];
+  finish(stopReason?: "end_turn" | "cancelled"): void;
+  fail(message: string): void;
+}
+
+interface FakeAcpHarness {
+  env: Record<string, string>;
+  prompts: FakePromptCall[];
+  cancels: string[];
+  emitUserChunk(sessionId: string, text: string): void;
+  emitAgentChunk(sessionId: string, text: string): void;
+  crash(code?: number): void;
+}
+
+function fakeAgyAcp() {
+  const instances: FakeAcpHarness[] = [];
+  vi.spyOn(processUtils, "spawnAgyAcp").mockImplementation(((
     _binary: string,
-    args: string[],
-    cwd: string,
-    env?: Record<string, string>,
+    _cwd: string,
+    env: Record<string, string>,
   ) => {
-    let exit: (code: number) => void = () => {};
+    const clientToAgent = new PassThrough();
+    const agentToClient = new PassThrough();
+    const stderr = new PassThrough();
+    let resolveExit!: (code: number) => void;
     const exited = new Promise<number>((resolve) => {
-      exit = resolve;
+      resolveExit = resolve;
     });
-    const child: any = {
-      stderr: null,
-      exited,
-      kill: () => {
-        exit(130);
-        return true;
-      },
-      finish: (code = 0) => exit(code),
+
+    const write = (payload: unknown) => {
+      agentToClient.write(`${JSON.stringify(payload)}\n`);
     };
-    calls.push({ args, opts: { cwd, env }, child });
-    return child;
+
+    const prompts: FakePromptCall[] = [];
+    const cancels: string[] = [];
+    let sessionSeq = 0;
+
+    const harness: FakeAcpHarness = {
+      env,
+      prompts,
+      cancels,
+      emitUserChunk(sessionId, text) {
+        write({
+          jsonrpc: "2.0",
+          method: "session/update",
+          params: {
+            sessionId,
+            update: {
+              sessionUpdate: "user_message_chunk",
+              content: { type: "text", text },
+            },
+          },
+        });
+      },
+      emitAgentChunk(sessionId, text) {
+        write({
+          jsonrpc: "2.0",
+          method: "session/update",
+          params: {
+            sessionId,
+            update: {
+              sessionUpdate: "agent_message_chunk",
+              content: { type: "text", text },
+            },
+          },
+        });
+      },
+      crash(code = 1) {
+        stderr.end("crashed");
+        agentToClient.end();
+        clientToAgent.end();
+        resolveExit(code);
+      },
+    };
+    instances.push(harness);
+
+    let buf = "";
+    clientToAgent.on("data", (chunk: Buffer | string) => {
+      buf += chunk.toString();
+      let idx: number;
+      while ((idx = buf.indexOf("\n")) !== -1) {
+        const line = buf.slice(0, idx).trim();
+        buf = buf.slice(idx + 1);
+        if (!line) continue;
+        const msg = JSON.parse(line);
+        if (msg.method === "initialize") {
+          write({
+            jsonrpc: "2.0",
+            id: msg.id,
+            result: {
+              protocolVersion: 1,
+              agentInfo: { name: "Antigravity ACP Server", version: "1.6.7" },
+              agentCapabilities: {
+                mcpCapabilities: { http: true },
+                sessionCapabilities: { fork: {}, resume: {}, load: {} },
+              },
+            },
+          });
+        } else if (msg.method === "session/new") {
+          sessionSeq += 1;
+          write({
+            jsonrpc: "2.0",
+            id: msg.id,
+            result: { sessionId: `c${sessionSeq}` },
+          });
+        } else if (
+          msg.method === "session/resume" ||
+          msg.method === "session/load"
+        ) {
+          write({
+            jsonrpc: "2.0",
+            id: msg.id,
+            result: { sessionId: msg.params.sessionId },
+          });
+        } else if (msg.method === "session/set_config_option") {
+          write({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [] } });
+        } else if (msg.method === "session/cancel") {
+          cancels.push(msg.params.sessionId);
+          for (const p of prompts) {
+            if (p.sessionId === msg.params.sessionId) {
+              p.finish("cancelled");
+            }
+          }
+        } else if (msg.method === "session/prompt") {
+          let settled = false;
+          prompts.push({
+            id: msg.id,
+            sessionId: msg.params.sessionId,
+            prompt: msg.params.prompt,
+            finish(stopReason = "end_turn") {
+              if (settled) return;
+              settled = true;
+              write({ jsonrpc: "2.0", id: msg.id, result: { stopReason } });
+            },
+            fail(message: string) {
+              if (settled) return;
+              settled = true;
+              write({
+                jsonrpc: "2.0",
+                id: msg.id,
+                error: { code: -32603, message },
+              });
+            },
+          });
+        } else if (msg.id !== undefined) {
+          write({ jsonrpc: "2.0", id: msg.id, result: {} });
+        }
+      }
+    });
+
+    const stream = ndJsonStream(
+      Writable.toWeb(clientToAgent) as WritableStream<Uint8Array>,
+      Readable.toWeb(agentToClient) as unknown as ReadableStream<Uint8Array>,
+    );
+    return {
+      child: { kill: () => true } as never,
+      stream,
+      stderr,
+      exited,
+      spawnFailed: new Promise<never>(() => {}),
+      getSpawnError: () => null,
+      cleanup: () => {
+        agentToClient.end();
+        clientToAgent.end();
+        resolveExit(0);
+      },
+    };
   }) as any);
-  return calls;
+  return instances;
 }
 
 function clientFor(updates: any[]): AcpClient {
@@ -171,8 +292,21 @@ function tempSetup(): string {
 }
 
 let dirs: string[] = [];
+let adapters: Adapter[] = [];
+
+function createAdapter(dir: string): Adapter {
+  const adapter = new Adapter({
+    workingDir: dir,
+    binary: "agy",
+    conversationsDir: dir,
+    skipNarration: false,
+  });
+  adapters.push(adapter);
+  return adapter;
+}
 
 afterEach(() => {
+  for (const a of adapters.splice(0)) a.dispose();
   vi.restoreAllMocks();
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
   dirs = [];
@@ -241,757 +375,358 @@ describe("SteerIpc lifecycle", () => {
   });
 });
 
+describe("SteerQueue chunk confirmation", () => {
+  test("confirms exact and split user_message_chunk sequences in FIFO order", async () => {
+    const queue = new SteerQueue();
+    const p1 = queue.enqueue("FIRST STEER", clientFor([]));
+    const p2 = queue.enqueue("SECOND STEER", clientFor([]));
+    const claimed = queue.claim(0);
+    expect(claimed.map((e) => e.text)).toEqual(["FIRST STEER", "SECOND STEER"]);
+    expect(queue.confirmChunk("FIRST ")).toBeNull();
+    const m1 = queue.confirmChunk("STEER");
+    expect(m1?.text).toBe("FIRST STEER");
+    m1?.entry.resolve("confirmed");
+    expect(await p1).toBe("confirmed");
+
+    const m2 = queue.confirmChunk("SECOND STEER");
+    expect(m2?.text).toBe("SECOND STEER");
+    m2?.entry.resolve("confirmed");
+    expect(await p2).toBe("confirmed");
+  });
+});
+
 describe.skipIf(process.platform === "win32")(
-  "Adapter mid-turn steering",
+  "Adapter mid-turn steering over agy acp",
   () => {
-    test("does not spawn a second agy and resolves only after the SQLite user row", async () => {
+    test("does not spawn a second agy acp and resolves only after user_message_chunk confirmation", async () => {
       const dir = tempSetup();
-      createConversation(dir, "c1");
-      const calls = fakeAgy();
-      const adapter = new Adapter({
-        workingDir: dir,
-        binary: "agy",
-        conversationsDir: dir,
-        skipNarration: false,
-      });
+      const instances = fakeAgyAcp();
+      const adapter = createAdapter(dir);
       adapter.setSteerAvailable(true);
       const session = newSession(dir);
       session.conversationId = "c1";
-      const firstUpdates: any[] = [];
-      const steerUpdates: any[] = [];
+      const updates: any[] = [];
+
       const first = adapter.runPrompt(
         "s1",
         session,
         "FIRST",
-        clientFor(firstUpdates),
+        clientFor(updates),
       );
-      await waitFor(() => calls.length === 1);
-      const socketPath = calls[0]!.opts.env.AGY_ACP_STEER_IPC as string;
-      const owner = calls[0]!.opts.env.AGY_ACP_STEER_OWNER as string;
+      await waitFor(() => instances[0]?.prompts.length === 1);
+
+      const socketPath = instances[0]!.env.AGY_ACP_STEER_IPC as string;
+      const owner = instances[0]!.env.AGY_ACP_STEER_OWNER as string;
       const steer = adapter.runPrompt(
         "s1",
         session,
         "STEER_ONE",
-        clientFor(steerUpdates),
+        clientFor(updates),
       );
+
       const stale = await claimRaw(socketPath, "c1", 1, "stale-owner");
       expect(stale.status).toBe(409);
+
       const claimed = await claim(socketPath, "c1", 1, owner);
       expect(claimed.messages).toHaveLength(1);
+      expect(claimed.messages[0].text).toBe("STEER_ONE");
+
       const duplicateClaim = await claim(socketPath, "c1", 1, owner);
       expect(duplicateClaim.messages).toHaveLength(0);
-      appendUser(dir, "c1", 1, "STEER_ONE");
-      const steerOutcome = await steer;
+
+      let settled = false;
+      void steer.then(() => {
+        settled = true;
+      });
+      await sleep(50);
+      expect(settled).toBe(false);
+
+      instances[0]!.emitUserChunk("c1", "STEER_ONE");
+      const steerOutcome = await within(steer, 1500, "steer confirmation");
       expect(steerOutcome.steered).toBe(true);
       expect(steerOutcome.error).toBeUndefined();
-      expect(calls).toHaveLength(1);
+      expect(instances).toHaveLength(1);
       expect(
-        steerUpdates.some(
-          (update) =>
-            update.sessionUpdate === "user_message_chunk" &&
-            update.messageId === "1",
+        updates.some(
+          (u) =>
+            u.sessionUpdate === "user_message_chunk" &&
+            u.content?.text === "STEER_ONE",
         ),
       ).toBe(true);
-      expect(firstUpdates).toHaveLength(0);
-      let firstDone = false;
-      void first.then(() => {
-        firstDone = true;
-      });
-      await sleep(250);
-      expect(firstDone).toBe(false);
-      calls[0]!.child.finish();
+
+      instances[0]!.prompts[0]!.finish("end_turn");
       const firstOutcome = await first;
       expect(firstOutcome.stopReason).toBe("end_turn");
     });
 
     test("injects every queued steer from one claim in FIFO order", async () => {
       const dir = tempSetup();
-      createConversation(dir, "c1");
-      const calls = fakeAgy();
-      const adapter = new Adapter({
-        workingDir: dir,
-        binary: "agy",
-        conversationsDir: dir,
-        skipNarration: false,
-      });
+      const instances = fakeAgyAcp();
+      const adapter = createAdapter(dir);
       adapter.setSteerAvailable(true);
       const session = newSession(dir);
       session.conversationId = "c1";
+
       const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
-      await waitFor(() => calls.length === 1);
-      const socketPath = calls[0]!.opts.env.AGY_ACP_STEER_IPC as string;
-      const owner = calls[0]!.opts.env.AGY_ACP_STEER_OWNER as string;
-      const firstUpdates: any[] = [];
-      const secondUpdates: any[] = [];
-      const firstSteer = adapter.runPrompt(
-        "s1",
-        session,
-        "STEER_ONE",
-        clientFor(firstUpdates),
-      );
-      const secondSteer = adapter.runPrompt(
-        "s1",
-        session,
-        "STEER_TWO",
-        clientFor(secondUpdates),
-      );
+      await waitFor(() => instances[0]?.prompts.length === 1);
+
+      const socketPath = instances[0]!.env.AGY_ACP_STEER_IPC as string;
+      const owner = instances[0]!.env.AGY_ACP_STEER_OWNER as string;
+      const steerOne = adapter.runPrompt("s1", session, "ONE", clientFor([]));
+      const steerTwo = adapter.runPrompt("s1", session, "TWO", clientFor([]));
+
       const claimed = await claim(socketPath, "c1", 1, owner);
-      expect(claimed.messages.map((message: any) => message.text)).toEqual([
-        "STEER_ONE",
-        "STEER_TWO",
-      ]);
-      appendUser(dir, "c1", 1, "STEER_ONE");
-      appendUser(dir, "c1", 2, "STEER_TWO");
-      const outcomes = await Promise.all([firstSteer, secondSteer]);
-      expect(outcomes.every((outcome) => outcome.error === undefined)).toBe(
-        true,
+      expect(claimed.messages.map((m: any) => m.text)).toEqual(["ONE", "TWO"]);
+
+      instances[0]!.emitUserChunk("c1", "ONE");
+      instances[0]!.emitUserChunk("c1", "TWO");
+
+      const [r1, r2] = await within(
+        Promise.all([steerOne, steerTwo]),
+        1500,
+        "fifo steers",
       );
-      expect(calls).toHaveLength(1);
-      expect(firstUpdates[0]?.messageId).toBe("1");
-      expect(secondUpdates[0]?.messageId).toBe("2");
-      calls[0]!.child.finish();
+      expect(r1.error).toBeUndefined();
+      expect(r2.error).toBeUndefined();
+
+      instances[0]!.prompts[0]!.finish("end_turn");
       await first;
     });
 
-    test.each([0, 7])(
-      "hands only unclaimed input back to the bridge after success (exit %d)",
-      async (exitCode) => {
-        const dir = tempSetup();
-        createConversation(dir, "c1");
-        const calls = fakeAgy();
-        const adapter = new Adapter({
-          workingDir: dir,
-          binary: "agy",
-          conversationsDir: dir,
-          skipNarration: false,
-        });
-        adapter.setSteerAvailable(true);
-        const session = newSession(dir);
-        session.conversationId = "c1";
-        const first = adapter.runPrompt(
-          "s1",
-          session,
-          "FIRST",
-          clientFor([]),
-          true,
-        );
-        await waitFor(() => calls.length === 1);
-        const { AGY_ACP_STEER_IPC: socket, AGY_ACP_STEER_OWNER: owner } =
-          calls[0]!.opts.env;
-        appendUser(dir, "c1", 0, "FIRST");
-        appendUser(dir, "c1", 1, "one");
-        const texts = ["one", "two", "two", "four", "five"];
-        const updates = [];
-        const confirmed = [];
-        const steers = texts.map((text, index) =>
-          adapter
-            .runPrompt("s1", session, text, clientFor(updates))
-            .then((result) => {
-              confirmed.push(index);
-              return result;
-            }),
-        );
-        expect(
-          (await claim(socket, "c1", 1, owner)).messages.map(
-            (message) => message.text,
-          ),
-        ).toEqual(texts);
-        expect(confirmed).toEqual([]);
-        appendUser(dir, "c1", 2, "one");
-        appendUser(dir, "c1", 3, "two");
-        await waitFor(() => confirmed.length >= 2);
-        expect(confirmed).toEqual([0, 1]);
-        expect(updates.map((update) => update.messageId)).toEqual(["2", "3"]);
-        texts
-          .slice(2)
-          .forEach((text, index) => appendUser(dir, "c1", index + 4, text));
-        await Promise.all(steers);
-        expect(confirmed).toEqual([0, 1, 2, 3, 4]);
-        expect(updates.map((update) => update.content.text)).toEqual(texts);
-        const late = adapter.runPrompt("s1", session, "late", clientFor([]));
-        calls[0].child.finish(exitCode);
-        const result = await late;
-        if (exitCode === 0) expect(result.queueRequired).toBe(true);
-        else expect(result.error).toBeDefined();
-        await first;
-        expect(calls).toHaveLength(1);
-      },
-    );
-
-    test("keeps concurrent session queues isolated", async () => {
+    test("hands unclaimed late input back as queueRequired when bridgeQueuesLateInputs is true", async () => {
       const dir = tempSetup();
-      createConversation(dir, "c1");
-      createConversation(dir, "c2");
-      const calls = fakeAgy();
-      const adapter = new Adapter({
-        workingDir: dir,
-        binary: "agy",
-        conversationsDir: dir,
-        skipNarration: false,
-      });
-      adapter.setSteerAvailable(true);
-      const sessionOne = newSession(dir);
-      sessionOne.conversationId = "c1";
-      const sessionTwo = newSession(dir);
-      sessionTwo.conversationId = "c2";
-      const firstOne = adapter.runPrompt(
-        "s1",
-        sessionOne,
-        "FIRST_ONE",
-        clientFor([]),
-      );
-      const firstTwo = adapter.runPrompt(
-        "s2",
-        sessionTwo,
-        "FIRST_TWO",
-        clientFor([]),
-      );
-      await waitFor(() => calls.length === 2);
-      const callOne = calls.find((call) => call.args.includes("FIRST_ONE"))!;
-      const callTwo = calls.find((call) => call.args.includes("FIRST_TWO"))!;
-      const socketOne = callOne.opts.env.AGY_ACP_STEER_IPC as string;
-      const socketTwo = callTwo.opts.env.AGY_ACP_STEER_IPC as string;
-      const ownerOne = callOne.opts.env.AGY_ACP_STEER_OWNER as string;
-      const ownerTwo = callTwo.opts.env.AGY_ACP_STEER_OWNER as string;
-      const updatesOne: any[] = [];
-      const updatesTwo: any[] = [];
-      const steerOne = adapter.runPrompt(
-        "s1",
-        sessionOne,
-        "STEER_ONE",
-        clientFor(updatesOne),
-      );
-      const steerTwo = adapter.runPrompt(
-        "s2",
-        sessionTwo,
-        "STEER_TWO",
-        clientFor(updatesTwo),
-      );
-      await claim(socketOne, "c1", 1, ownerOne);
-      await claim(socketTwo, "c2", 1, ownerTwo);
-      appendUser(dir, "c1", 1, "STEER_ONE");
-      appendUser(dir, "c2", 1, "STEER_TWO");
-      await Promise.all([steerOne, steerTwo]);
-      expect(updatesOne[0]?.content?.text).toBe("STEER_ONE");
-      expect(updatesTwo[0]?.content?.text).toBe("STEER_TWO");
-      for (const call of calls) call.child.finish();
-      await Promise.all([firstOne, firstTwo]);
-    });
-
-    test("rejects a steer and keeps the active run when no hook is available", async () => {
-      const dir = tempSetup();
-      createConversation(dir, "c1");
-      const calls = fakeAgy();
-      const adapter = new Adapter({
-        workingDir: dir,
-        binary: "agy",
-        conversationsDir: dir,
-        skipNarration: false,
-      });
-      const session = newSession(dir);
-      session.conversationId = "c1";
-      const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
-      await waitFor(() => calls.length === 1);
-      expect(adapter.hasActiveRun("s1")).toBe(true);
-      const outcomePromise = adapter.runPrompt(
-        "s1",
-        session,
-        "STEER_ONE",
-        clientFor([]),
-      );
-      await sleep(250);
-      expect(calls).toHaveLength(1);
-      const outcome = await outcomePromise;
-      expect(outcome.steered).toBe(true);
-      expect(outcome.error).toContain("not accepting");
-      for (const call of calls) call.child.finish();
-      await first;
-      expect(adapter.hasActiveRun("s1")).toBe(false);
-    });
-
-    test("cancels pending steers and allows a fresh run after the child exits", async () => {
-      const dir = tempSetup();
-      createConversation(dir, "c1");
-      const calls = fakeAgy();
-      const adapter = new Adapter({
-        workingDir: dir,
-        binary: "agy",
-        conversationsDir: dir,
-        skipNarration: false,
-      });
-      adapter.setSteerAvailable(true);
-      const session = newSession(dir);
-      session.conversationId = "c1";
-      const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
-      await waitFor(() => calls.length === 1);
-      const steer = adapter.runPrompt(
-        "s1",
-        session,
-        "STEER_ONE",
-        clientFor([]),
-      );
-      const env = calls[0].opts.env;
-      await claim(env.AGY_ACP_STEER_IPC, "c1", 1, env.AGY_ACP_STEER_OWNER);
-      const waiting = adapter.runPrompt(
-        "s1",
-        session,
-        "STEER_TWO",
-        clientFor([]),
-      );
-      expect(
-        (await claim(env.AGY_ACP_STEER_IPC, "c1", 1, env.AGY_ACP_STEER_OWNER))
-          .messages,
-      ).toEqual([]);
-      adapter.cancel("s1");
-      expect((await waiting).steerSubmitted).not.toBe(true);
-      const steerOutcome = await steer;
-      expect(steerOutcome.error).toContain("cancelled");
-      expect(steerOutcome.steerSubmitted).toBe(true);
-      const firstOutcome = await first;
-      expect(firstOutcome.stopReason).toBe("cancelled");
-      expect(adapter.hasActiveRun("s1")).toBe(false);
-      const fresh = adapter.runPrompt("s1", session, "FRESH", clientFor([]));
-      await waitFor(() => calls.length === 2);
-      const freshEnv = calls[1].opts.env;
-      expect(
-        (
-          await claim(
-            freshEnv.AGY_ACP_STEER_IPC,
-            "c1",
-            1,
-            freshEnv.AGY_ACP_STEER_OWNER,
-          )
-        ).messages,
-      ).toEqual([]);
-      calls[1]!.child.finish();
-      await fresh;
-    });
-
-    test.each([0, 7])(
-      "continues the same conversation with a late steer (exit %d)",
-      async (exitCode) => {
-        const dir = tempSetup();
-        createConversation(dir, "c1");
-        const calls = fakeAgy();
-        const adapter = new Adapter({
-          workingDir: dir,
-          binary: "agy",
-          conversationsDir: dir,
-          skipNarration: false,
-        });
-        adapter.setSteerAvailable(true);
-        const session = newSession(dir);
-        const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
-        await waitFor(() => calls.length === 1);
-        const { AGY_ACP_STEER_IPC: socket, AGY_ACP_STEER_OWNER: owner } =
-          calls[0]!.opts.env;
-        appendUser(dir, "c1", 0, "FIRST");
-        await claim(socket, "c1", 1, owner);
-
-        const steer = adapter.runPrompt("s1", session, "LATE", clientFor([]));
-        expect(calls).toHaveLength(1);
-        calls[0]!.child.finish();
-
-        try {
-          const firstSettled = first.then(
-            async () => (await steer).error ?? "original prompt settled",
-          );
-          const resumed = waitFor(() => calls.length === 2, 1500).then(
-            () => "follow-up started",
-          );
-          const result = await Promise.race([
-            firstSettled,
-            resumed,
-            steer.then((outcome) => outcome.error),
-          ]);
-          expect(result).toBe("follow-up started");
-          expect(calls[1]!.args).toContain("--conversation");
-          expect(calls[1]!.args).toContain("c1");
-          expect(calls[1]!.args.slice(-2)).toEqual(["-p", "LATE"]);
-          appendUser(dir, "c1", 3, "LATE");
-          calls[1]!.child.finish(exitCode);
-          const outcome = await steer;
-          if (exitCode === 0) expect(outcome.error).toBeUndefined();
-          else
-            expect(outcome).toMatchObject({
-              error: expect.stringContaining("agy"),
-              steerSubmitted: true,
-            });
-          expect(await first).toMatchObject({
-            conversationId: "c1",
-            lastStepIdx: 3,
-            stopReason: "end_turn",
-          });
-          expect(calls).toHaveLength(2);
-        } finally {
-          adapter.cancel("s1");
-          await Promise.allSettled([first, steer]);
-        }
-      },
-    );
-
-    test("fails claimed steers when the child exits without a matching row", async () => {
-      const dir = tempSetup();
-      createConversation(dir, "c1");
-      const calls = fakeAgy();
-      const adapter = new Adapter({
-        workingDir: dir,
-        binary: "agy",
-        conversationsDir: dir,
-        skipNarration: false,
-      });
-      adapter.setSteerAvailable(true);
-      const session = newSession(dir);
-      session.conversationId = "c1";
-      const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
-      await waitFor(() => calls.length === 1);
-      const owner = calls[0]!.opts.env.AGY_ACP_STEER_OWNER as string;
-      const socketPath = calls[0]!.opts.env.AGY_ACP_STEER_IPC as string;
-      const steer = adapter.runPrompt(
-        "s1",
-        session,
-        "STEER_ONE",
-        clientFor([]),
-      );
-      await claim(socketPath, "c1", 1, owner);
-      const later = adapter.runPrompt(
-        "s1",
-        session,
-        "STEER_TWO",
-        clientFor([]),
-      );
-      calls[0]!.child.finish();
-      const [steerOutcome, laterOutcome] = await Promise.all([steer, later]);
-      expect(steerOutcome.error).toContain("turn ended");
-      expect(steerOutcome.steerSubmitted).toBe(true);
-      expect(laterOutcome.steerSubmitted).not.toBe(true);
-      expect(laterOutcome.error).toContain("turn ended");
-      expect(calls).toHaveLength(1);
-      const firstOutcome = await first;
-      expect(firstOutcome.stopReason).toBe("end_turn");
-      expect(adapter.hasActiveRun("s1")).toBe(false);
-    });
-
-    test("rejects malformed or mismatched IPC payloads without claiming", async () => {
-      const dir = tempSetup();
-      createConversation(dir, "c1");
-      const calls = fakeAgy();
-      const adapter = new Adapter({
-        workingDir: dir,
-        binary: "agy",
-        conversationsDir: dir,
-        skipNarration: false,
-      });
-      adapter.setSteerAvailable(true);
-      const session = newSession(dir);
-      session.conversationId = "c1";
-      const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
-      await waitFor(() => calls.length === 1);
-      const socketPath = calls[0]!.opts.env.AGY_ACP_STEER_IPC as string;
-      const owner = calls[0]!.opts.env.AGY_ACP_STEER_OWNER as string;
-      const steer = adapter.runPrompt(
-        "s1",
-        session,
-        "STEER_ONE",
-        clientFor([]),
-      );
-      await sleep(20);
-      const nullPayload = await claimRawBody(socketPath, "null", owner);
-      expect(nullPayload.status).toBe(400);
-      const missingConversation = await claimRawBody(
-        socketPath,
-        JSON.stringify({ initialNumSteps: 1 }),
-        owner,
-      );
-      expect(missingConversation.status).toBe(400);
-      const badInitial = await claimRawBody(
-        socketPath,
-        JSON.stringify({ conversationId: "c1", initialNumSteps: "1" }),
-        owner,
-      );
-      expect(badInitial.status).toBe(400);
-      const mismatch = await claimRawBody(
-        socketPath,
-        JSON.stringify({ conversationId: "c2", initialNumSteps: 1 }),
-        owner,
-      );
-      expect(mismatch.status).toBe(409);
-      const claimed = await claim(socketPath, "c1", 1, owner);
-      expect(claimed.messages).toHaveLength(1);
-      appendUser(dir, "c1", 1, "STEER_ONE");
-      const outcome = await steer;
-      expect(outcome.error).toBeUndefined();
-      calls[0]!.child.finish();
-      await first;
-    });
-
-    test("binds each fresh run to its hook conversation without cross-confirmation", async () => {
-      const dir = tempSetup();
-      const calls = fakeAgy();
-      const adapter = new Adapter({
-        workingDir: dir,
-        binary: "agy",
-        conversationsDir: dir,
-        skipNarration: false,
-      });
-      adapter.setSteerAvailable(true);
-      const sessionOne = newSession(dir);
-      const sessionTwo = newSession(dir);
-      const firstOne = adapter.runPrompt(
-        "s1",
-        sessionOne,
-        "FIRST_ONE",
-        clientFor([]),
-      );
-      const firstTwo = adapter.runPrompt(
-        "s2",
-        sessionTwo,
-        "FIRST_TWO",
-        clientFor([]),
-      );
-      await waitFor(() => calls.length === 2);
-      createConversation(dir, "c1");
-      await sleep(350);
-      createConversation(dir, "c2");
-      const callOne = calls.find((call) => call.args.includes("FIRST_ONE"))!;
-      const callTwo = calls.find((call) => call.args.includes("FIRST_TWO"))!;
-      const updatesOne: any[] = [];
-      const updatesTwo: any[] = [];
-      const steerOne = adapter.runPrompt(
-        "s1",
-        sessionOne,
-        "SAME_TEXT",
-        clientFor(updatesOne),
-      );
-      const steerTwo = adapter.runPrompt(
-        "s2",
-        sessionTwo,
-        "SAME_TEXT",
-        clientFor(updatesTwo),
-      );
-      const claimedOne = await claim(
-        callOne.opts.env.AGY_ACP_STEER_IPC as string,
-        "c1",
-        1,
-        callOne.opts.env.AGY_ACP_STEER_OWNER as string,
-      );
-      const claimedTwo = await claim(
-        callTwo.opts.env.AGY_ACP_STEER_IPC as string,
-        "c2",
-        1,
-        callTwo.opts.env.AGY_ACP_STEER_OWNER as string,
-      );
-      expect(claimedOne.messages).toHaveLength(1);
-      expect(claimedTwo.messages).toHaveLength(1);
-      let secondSettled = false;
-      void steerTwo.then(
-        () => {
-          secondSettled = true;
-        },
-        () => {
-          secondSettled = true;
-        },
-      );
-      let firstOutcome: any;
-      let secondOutcome: any;
-      try {
-        appendUser(dir, "c1", 1, "SAME_TEXT");
-        const outcomeOne = await within(steerOne, 1200, "first steer");
-        expect(outcomeOne.error).toBeUndefined();
-        expect(updatesOne[0]?.content?.text).toBe("SAME_TEXT");
-        expect(updatesOne[0]?.messageId).toBe("1");
-        await sleep(300);
-        expect(updatesTwo).toHaveLength(0);
-        expect(secondSettled).toBe(false);
-        appendUser(dir, "c2", 1, "SAME_TEXT");
-        const outcomeTwo = await within(steerTwo, 1200, "second steer");
-        expect(outcomeTwo.error).toBeUndefined();
-        expect(updatesTwo[0]?.content?.text).toBe("SAME_TEXT");
-        expect(updatesTwo[0]?.messageId).toBe("1");
-        callOne.child.finish();
-        callTwo.child.finish();
-        firstOutcome = await firstOne;
-        secondOutcome = await firstTwo;
-        expect(firstOutcome.conversationId).toBe("c1");
-        expect(secondOutcome.conversationId).toBe("c2");
-      } finally {
-        callOne.child.finish();
-        callTwo.child.finish();
-        await Promise.allSettled([firstOne, firstTwo, steerOne, steerTwo]);
-      }
-    });
-
-    test("matches and echoes literal XML and resource text without display parsing", async () => {
-      const dir = tempSetup();
-      createConversation(dir, "c1");
-      const calls = fakeAgy();
-      const adapter = new Adapter({
-        workingDir: dir,
-        binary: "agy",
-        conversationsDir: dir,
-        skipNarration: false,
-      });
-      adapter.setSteerAvailable(true);
-      const session = newSession(dir);
-      session.conversationId = "c1";
-      const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
-      await waitFor(() => calls.length === 1);
-      const socketPath = calls[0]!.opts.env.AGY_ACP_STEER_IPC as string;
-      const owner = calls[0]!.opts.env.AGY_ACP_STEER_OWNER as string;
-      const literal =
-        '<user_text>\nliteral <resource_link uri="file:///tmp/a" title="A"/>\n</user_text>';
-      const plain = "PLAIN_AFTER_LITERAL";
-      const literalUpdates: any[] = [];
-      const plainUpdates: any[] = [];
-      const literalSteer = adapter.runPrompt(
-        "s1",
-        session,
-        literal,
-        clientFor(literalUpdates),
-      );
-      const plainSteer = adapter.runPrompt(
-        "s1",
-        session,
-        plain,
-        clientFor(plainUpdates),
-      );
-      const claimed = await claim(socketPath, "c1", 1, owner);
-      expect(claimed.messages.map((message: any) => message.text)).toEqual([
-        literal,
-        plain,
-      ]);
-      try {
-        appendUser(dir, "c1", 1, literal);
-        appendUser(dir, "c1", 2, plain);
-        const outcomes = await within(
-          Promise.all([literalSteer, plainSteer]),
-          1500,
-          "literal steer",
-        );
-        expect(outcomes.every((outcome) => outcome.error === undefined)).toBe(
-          true,
-        );
-        expect(literalUpdates[0]).toMatchObject({
-          sessionUpdate: "user_message_chunk",
-          content: { type: "text", text: literal },
-          messageId: "1",
-        });
-        expect(plainUpdates[0]).toMatchObject({
-          sessionUpdate: "user_message_chunk",
-          content: { type: "text", text: plain },
-          messageId: "2",
-        });
-      } finally {
-        calls[0]!.child.finish();
-        await Promise.allSettled([literalSteer, plainSteer]);
-        await first;
-      }
-    });
-
-    test("does not bind a fresh run from invalid or mismatched IPC payloads", async () => {
-      const dir = tempSetup();
-      createConversation(dir, "c1");
-      const calls = fakeAgy();
-      const adapter = new Adapter({
-        workingDir: dir,
-        binary: "agy",
-        conversationsDir: dir,
-        skipNarration: false,
-      });
-      adapter.setSteerAvailable(true);
-      const session = newSession(dir);
-      const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
-      await waitFor(() => calls.length === 1);
-      const socketPath = calls[0]!.opts.env.AGY_ACP_STEER_IPC as string;
-      const owner = calls[0]!.opts.env.AGY_ACP_STEER_OWNER as string;
-      const updatesOne: any[] = [];
-      const firstSteer = adapter.runPrompt(
-        "s1",
-        session,
-        "STEER_ONE",
-        clientFor(updatesOne),
-      );
-      const invalid = await claimRawBody(
-        socketPath,
-        JSON.stringify({ conversationId: "c2", initialNumSteps: "bad" }),
-        owner,
-      );
-      expect(invalid.status).toBe(400);
-      const claimed = await claim(socketPath, "c1", 1, owner);
-      expect(claimed.messages).toHaveLength(1);
-      appendUser(dir, "c1", 1, "STEER_ONE");
-      const firstOutcome = await firstSteer;
-      expect(firstOutcome.error).toBeUndefined();
-      expect(updatesOne[0]?.content?.text).toBe("STEER_ONE");
-      const secondSteer = adapter.runPrompt(
-        "s1",
-        session,
-        "STEER_TWO",
-        clientFor([]),
-      );
-      await sleep(20);
-      const mismatch = await claimRaw(socketPath, "c2", 1, owner);
-      expect(mismatch.status).toBe(409);
-      const claimedAgain = await claim(socketPath, "c1", 1, owner);
-      expect(claimedAgain.messages).toHaveLength(1);
-      appendUser(dir, "c1", 2, "STEER_TWO");
-      const secondOutcome = await secondSteer;
-      expect(secondOutcome.error).toBeUndefined();
-      calls[0]!.child.finish();
-      await first;
-    });
-
-    test("cancelling while SteerIpc.create is pending closes the socket and does not spawn agy", async () => {
-      const dir = tempSetup();
-      createConversation(dir, "c1");
-      const calls = fakeAgy();
-      let releaseIpc!: () => void;
-      const gate = new Promise<void>((resolve) => {
-        releaseIpc = resolve;
-      });
-      const realCreate = SteerIpc.create.bind(SteerIpc);
-      let createdIpc: SteerIpc | null = null;
-      vi.spyOn(SteerIpc, "create").mockImplementation(
-        async (owner, queue, onConversation, nextStepIndex) => {
-          const ipc = await realCreate(
-            owner,
-            queue,
-            onConversation,
-            nextStepIndex,
-          );
-          createdIpc = ipc;
-          await gate;
-          return ipc;
-        },
-      );
-
-      const adapter = new Adapter({
-        workingDir: dir,
-        binary: "agy",
-        conversationsDir: dir,
-        skipNarration: false,
-      });
+      const instances = fakeAgyAcp();
+      const adapter = createAdapter(dir);
       adapter.setSteerAvailable(true);
       const session = newSession(dir);
       session.conversationId = "c1";
 
-      const runPromise = adapter.runPrompt(
+      const first = adapter.runPrompt(
         "s1",
         session,
         "FIRST",
         clientFor([]),
+        true,
       );
-      await waitFor(() => createdIpc !== null);
+      await waitFor(() => instances[0]?.prompts.length === 1);
 
-      const closeSpy = vi.spyOn(createdIpc!, "close");
+      const lateSteer = adapter.runPrompt("s1", session, "LATE", clientFor([]));
+      instances[0]!.prompts[0]!.finish("end_turn");
+
+      const [firstOutcome, lateOutcome] = await Promise.all([first, lateSteer]);
+      expect(firstOutcome.stopReason).toBe("end_turn");
+      expect(lateOutcome.steered).toBe(true);
+      expect(lateOutcome.queueRequired).toBe(true);
+      expect(lateOutcome.error).toBeUndefined();
+    });
+
+    test("continues the same conversation with a follow-up prompt when bridgeQueuesLateInputs is false", async () => {
+      const dir = tempSetup();
+      const instances = fakeAgyAcp();
+      const adapter = createAdapter(dir);
+      adapter.setSteerAvailable(true);
+      const session = newSession(dir);
+      session.conversationId = "c1";
+
+      const first = adapter.runPrompt(
+        "s1",
+        session,
+        "FIRST",
+        clientFor([]),
+        false,
+      );
+      await waitFor(() => instances[0]?.prompts.length === 1);
+
+      const lateSteer = adapter.runPrompt("s1", session, "LATE", clientFor([]));
+      instances[0]!.prompts[0]!.finish("end_turn");
+
+      await waitFor(() => instances[0]?.prompts.length === 2);
+      expect(instances[0]!.prompts[1]!.prompt).toEqual([
+        { type: "text", text: "LATE" },
+      ]);
+      instances[0]!.prompts[1]!.finish("end_turn");
+
+      const [firstOutcome, lateOutcome] = await Promise.all([first, lateSteer]);
+      expect(firstOutcome.stopReason).toBe("end_turn");
+      expect(lateOutcome.steered).toBe(true);
+      expect(lateOutcome.queueRequired).toBe(false);
+      expect(lateOutcome.error).toBeUndefined();
+    });
+
+    test("keeps concurrent session queues isolated across conversations", async () => {
+      const dir = tempSetup();
+      const instances = fakeAgyAcp();
+      const adapter = createAdapter(dir);
+      adapter.setSteerAvailable(true);
+      const s1 = newSession(dir);
+      s1.conversationId = "c1";
+      const s2 = newSession(dir);
+      s2.conversationId = "c2";
+
+      const run1 = adapter.runPrompt("s1", s1, "FIRST_1", clientFor([]));
+      const run2 = adapter.runPrompt("s2", s2, "FIRST_2", clientFor([]));
+      await waitFor(() => instances[0]?.prompts.length === 2);
+
+      const socketPath = instances[0]!.env.AGY_ACP_STEER_IPC as string;
+      const owner = instances[0]!.env.AGY_ACP_STEER_OWNER as string;
+
+      const steer1 = adapter.runPrompt("s1", s1, "SAME_TEXT", clientFor([]));
+      const steer2 = adapter.runPrompt("s2", s2, "SAME_TEXT", clientFor([]));
+
+      const claim1 = await claim(socketPath, "c1", 1, owner);
+      const claim2 = await claim(socketPath, "c2", 1, owner);
+      expect(claim1.messages).toHaveLength(1);
+      expect(claim2.messages).toHaveLength(1);
+
+      let twoDone = false;
+      void steer2.then(() => {
+        twoDone = true;
+      });
+      instances[0]!.emitUserChunk("c1", "SAME_TEXT");
+      const out1 = await within(steer1, 1200, "steer1");
+      expect(out1.error).toBeUndefined();
+      await sleep(50);
+      expect(twoDone).toBe(false);
+
+      instances[0]!.emitUserChunk("c2", "SAME_TEXT");
+      const out2 = await within(steer2, 1200, "steer2");
+      expect(out2.error).toBeUndefined();
+
+      for (const p of instances[0]!.prompts) p.finish("end_turn");
+      await Promise.all([run1, run2]);
+    });
+
+    test("rejects a steer and keeps the active run when no hook is available", async () => {
+      const dir = tempSetup();
+      const instances = fakeAgyAcp();
+      const adapter = createAdapter(dir);
+      adapter.setSteerAvailable(false);
+      const session = newSession(dir);
+      session.conversationId = "c1";
+
+      const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
+      await waitFor(() => instances[0]?.prompts.length === 1);
+
+      const steerOutcome = await adapter.runPrompt(
+        "s1",
+        session,
+        "STEER",
+        clientFor([]),
+      );
+      expect(steerOutcome.steered).toBe(true);
+      expect(steerOutcome.error).toMatch(/not accepting/i);
+      expect(adapter.hasActiveRun("s1")).toBe(true);
+
+      instances[0]!.prompts[0]!.finish("end_turn");
+      const firstOutcome = await first;
+      expect(firstOutcome.stopReason).toBe("end_turn");
+    });
+
+    test("cancels pending steers, notifies session/cancel, and allows a fresh run", async () => {
+      const dir = tempSetup();
+      const instances = fakeAgyAcp();
+      const adapter = createAdapter(dir);
+      adapter.setSteerAvailable(true);
+      const session = newSession(dir);
+      session.conversationId = "c1";
+
+      const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
+      await waitFor(() => instances[0]?.prompts.length === 1);
+
+      const steer = adapter.runPrompt("s1", session, "PENDING", clientFor([]));
       adapter.cancel("s1");
-      releaseIpc();
 
-      const outcome = await runPromise;
-      expect(outcome.stopReason).toBe("cancelled");
-      expect(calls).toHaveLength(0);
-      expect(closeSpy).toHaveBeenCalledTimes(1);
-      expect(fs.existsSync(createdIpc!.socketPath)).toBe(false);
+      const [firstOutcome, steerOutcome] = await Promise.all([first, steer]);
+      expect(firstOutcome.stopReason).toBe("cancelled");
+      expect(steerOutcome.error).toMatch(/cancelled/i);
+      expect(instances[0]!.cancels).toContain("c1");
+
+      const second = adapter.runPrompt("s1", session, "SECOND", clientFor([]));
+      await waitFor(() => instances[0]?.prompts.length === 2);
+      instances[0]!.prompts[1]!.finish("end_turn");
+      const secondOutcome = await second;
+      expect(secondOutcome.stopReason).toBe("end_turn");
+    });
+
+    test("marks claimed steers as steerSubmitted when turn finishes without user_message_chunk confirmation", async () => {
+      const dir = tempSetup();
+      const instances = fakeAgyAcp();
+      const adapter = createAdapter(dir);
+      adapter.setSteerAvailable(true);
+      const session = newSession(dir);
+      session.conversationId = "c1";
+
+      const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
+      await waitFor(() => instances[0]?.prompts.length === 1);
+
+      const socketPath = instances[0]!.env.AGY_ACP_STEER_IPC as string;
+      const owner = instances[0]!.env.AGY_ACP_STEER_OWNER as string;
+      const steer = adapter.runPrompt("s1", session, "CLAIMED", clientFor([]));
+
+      await claim(socketPath, "c1", 1, owner);
+      instances[0]!.prompts[0]!.finish("end_turn");
+
+      const [, steerOutcome] = await Promise.all([first, steer]);
+      expect(steerOutcome.error).toBeDefined();
+      expect(steerOutcome.steerSubmitted).toBe(true);
+    });
+
+    test("rejects malformed IPC payloads and returns empty messages for unknown conversations", async () => {
+      const dir = tempSetup();
+      const instances = fakeAgyAcp();
+      const adapter = createAdapter(dir);
+      adapter.setSteerAvailable(true);
+      const session = newSession(dir);
+      session.conversationId = "c1";
+
+      const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
+      await waitFor(() => instances[0]?.prompts.length === 1);
+
+      const socketPath = instances[0]!.env.AGY_ACP_STEER_IPC as string;
+      const owner = instances[0]!.env.AGY_ACP_STEER_OWNER as string;
+
+      const badJson = await claimRawBody(socketPath, "{not-json", owner);
+      expect(badJson.status).toBe(400);
+
+      const badStep = await claimRawBody(
+        socketPath,
+        JSON.stringify({ conversationId: "c1", initialNumSteps: "bad" }),
+        owner,
+      );
+      expect(badStep.status).toBe(400);
+
+      const otherConv = await claim(socketPath, "c-other", 1, owner);
+      expect(otherConv.messages).toEqual([]);
+
+      instances[0]!.prompts[0]!.finish("end_turn");
+      await first;
+    });
+
+    test("matches literal XML and resource text without display parsing", async () => {
+      const dir = tempSetup();
+      const instances = fakeAgyAcp();
+      const adapter = createAdapter(dir);
+      adapter.setSteerAvailable(true);
+      const session = newSession(dir);
+      session.conversationId = "c1";
+
+      const first = adapter.runPrompt("s1", session, "FIRST", clientFor([]));
+      await waitFor(() => instances[0]?.prompts.length === 1);
+
+      const socketPath = instances[0]!.env.AGY_ACP_STEER_IPC as string;
+      const owner = instances[0]!.env.AGY_ACP_STEER_OWNER as string;
+      const literal =
+        '<user_text>\nliteral <resource_link uri="file:///tmp/a" title="A"/>\n</user_text>';
+      const steer = adapter.runPrompt("s1", session, literal, clientFor([]));
+      const claimed = await claim(socketPath, "c1", 1, owner);
+      expect(claimed.messages.map((m: any) => m.text)).toEqual([literal]);
+
+      instances[0]!.emitUserChunk("c1", literal);
+      const outcome = await within(steer, 1500, "literal steer");
+      expect(outcome.error).toBeUndefined();
+
+      instances[0]!.prompts[0]!.finish("end_turn");
+      await first;
     });
   },
 );

@@ -324,6 +324,11 @@ describe("AgyAcpAgent", () => {
       vi.spyOn(SessionManager.prototype, "ensure").mockResolvedValue(
         createdSession,
       );
+      vi.spyOn(Adapter.prototype, "newSession").mockResolvedValue({
+        agySessionId: "c-bound",
+        result: { sessionId: "c-bound" },
+      });
+      vi.spyOn(Adapter.prototype, "syncSessionConfig").mockResolvedValue();
       const runPromptSpy = vi
         .spyOn(Adapter.prototype, "runPrompt")
         .mockResolvedValue({

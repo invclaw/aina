@@ -585,6 +585,7 @@ export function evaluateAgyForkInitializeResult(
 
 interface AgyForkProbeResult extends AgyForkCapabilityEvaluation {
   acpReachable: boolean;
+  initializeResult?: Record<string, unknown>;
 }
 
 export async function probeAgyFork(
@@ -669,6 +670,7 @@ export async function probeAgyFork(
       finish({
         ...evaluation,
         acpReachable: true,
+        initializeResult: parsed.result,
       });
     });
 

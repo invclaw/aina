@@ -276,6 +276,15 @@ describe("buildAcpSessionParams bb tool deferral", () => {
     });
   }
 
+  it("defers non-alwaysListed bb tools for Antigravity (bb-agy and agy dialect)", () => {
+    for (const params of [paramsFor("bb-agy"), paramsFor("node", "agy")]) {
+      expect(params.deferBridgeTools).toBe(true);
+      expect(params.instructions).toContain("bb_search_tools");
+      expect(params.instructions).toContain("bb_call_tool");
+      expect(params.instructions).toContain("probe_19");
+    }
+  });
+
   it("lists every bb tool for other agents", () => {
     const params = paramsFor("opencode");
     expect(params.deferBridgeTools).toBe(false);

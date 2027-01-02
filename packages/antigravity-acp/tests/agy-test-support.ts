@@ -77,13 +77,30 @@ switch (process.argv[2]) {
   case "plugin": console.log("[]"); break;
   case "acp":
     for await (const line of createInterface({input: process.stdin})) {
-      console.log(JSON.stringify({jsonrpc: "2.0", id: JSON.parse(line).id, result: {
-        protocolVersion: 1, agentInfo: {name: "Antigravity ACP Server", version: "1.5.28"},
-        agentCapabilities: {sessionCapabilities: {fork: {}}}
-      }}));
-      break;
+      if (!line.trim()) continue;
+      const msg = JSON.parse(line);
+      if (msg.method === "initialize") {
+        console.log(JSON.stringify({jsonrpc: "2.0", id: msg.id, result: {
+          protocolVersion: 1, agentInfo: {name: "Antigravity ACP Server", version: "1.5.28"},
+          agentCapabilities: {
+            mcpCapabilities: { http: true },
+            promptCapabilities: { image: true, audio: true, embeddedContext: true },
+            sessionCapabilities: { fork: {}, resume: {}, load: {}, close: {} },
+            _meta: { antigravity: { systemPrompt: { append: true } } },
+          },
+        }}));
+      } else if (msg.method === "session/new") {
+        console.log(JSON.stringify({jsonrpc: "2.0", id: msg.id, result: { sessionId: "agy-fake-session-1" }}));
+      } else if (msg.method === "session/resume" || msg.method === "session/load") {
+        console.log(JSON.stringify({jsonrpc: "2.0", id: msg.id, result: { sessionId: msg.params.sessionId }}));
+      } else if (msg.method === "session/set_config_option") {
+        console.log(JSON.stringify({jsonrpc: "2.0", id: msg.id, result: { configOptions: [] }}));
+      } else if (msg.method === "session/close") {
+        console.log(JSON.stringify({jsonrpc: "2.0", id: msg.id, result: {}}));
+      } else if (msg.id !== undefined) {
+        console.log(JSON.stringify({jsonrpc: "2.0", id: msg.id, result: {}}));
+      }
     }
-    process.stdin.pause();
     break;
   default: process.exitCode = 1;
 }

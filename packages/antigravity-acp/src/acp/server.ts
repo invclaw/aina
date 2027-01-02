@@ -62,14 +62,21 @@ export function runAcp() {
   );
 
   const connection = agent({ name: "agy-acp" })
-    .onRequest(methods.agent.initialize, () => agentImpl.initialize())
+    .onRequest(methods.agent.initialize, (ctx) =>
+      agentImpl.initialize(ctx.params as Record<string, unknown> | undefined),
+    )
     .onRequest(methods.agent.authenticate, (ctx) =>
       agentImpl.authenticate(ctx.params as { methodId?: string }),
     )
     .onRequest(methods.agent.logout, () => agentImpl.logout())
     .onRequest(methods.agent.session.new, (ctx) =>
       agentImpl.newSession(
-        ctx.params as { cwd?: string; additionalDirectories?: string[] },
+        ctx.params as {
+          cwd?: string;
+          mcpServers?: unknown[];
+          additionalDirectories?: string[];
+          _meta?: Record<string, unknown>;
+        },
         new AcpClient(ctx.client),
       ),
     )
@@ -81,6 +88,7 @@ export function runAcp() {
         ctx.params as {
           sessionId?: string;
           cwd?: string;
+          mcpServers?: unknown[];
           additionalDirectories?: string[];
         },
         new AcpClient(ctx.client),
@@ -91,6 +99,7 @@ export function runAcp() {
         ctx.params as {
           sessionId?: string;
           cwd?: string;
+          mcpServers?: unknown[];
           additionalDirectories?: string[];
         },
         new AcpClient(ctx.client),
@@ -141,6 +150,10 @@ export function runAcp() {
       agentImpl.cancel(ctx.params),
     )
     .connect(stream);
+
+  void connection.closed.finally(() => {
+    agentImpl.dispose();
+  });
 
   return { connection, agent: agentImpl };
 }

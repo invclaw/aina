@@ -20,7 +20,6 @@ import type {
 import { RequestError } from "@agentclientprotocol/sdk";
 import { BinaryReader } from "@bufbuild/protobuf/wire";
 import { formatAgyLoginCommand, probeAgyCapabilities } from "../agy/cli";
-import { compactConversation } from "../agy/compact";
 import {
   type AgyModelCatalog,
   type AgyModelLoadResult,
@@ -36,7 +35,6 @@ import { type DiscoveredModel, runNonInteractivePrompt } from "../agy/process";
 import {
   assertForkCheckpointBoundary,
   checkpointKey,
-  forkConversation,
   forkLastStep,
   parseAgyCheckpoint,
   turnCheckpoint,
@@ -104,7 +102,6 @@ export class AgyAcpAgent {
   private modelRefreshInFlight: Promise<AgyModelLoadResult> | null = null;
   private readonly activeClients = new Map<string, AcpClient>();
   private checkpointForkSupported: boolean | null = null;
-  private readonly activeCompactions = new Map<string, AbortController>();
 
   constructor(private readonly config: AgentConfig) {
     this.stateDir = config.stateDir ?? STATE_DIR;
@@ -244,7 +241,18 @@ export class AgyAcpAgent {
     };
   }
 
-  async initialize(): Promise<InitializeResponse> {
+  async initialize(
+    params?: Record<string, unknown>,
+  ): Promise<InitializeResponse> {
+    const clientCaps =
+      params &&
+      typeof params.clientCapabilities === "object" &&
+      params.clientCapabilities !== null &&
+      !Array.isArray(params.clientCapabilities)
+        ? (params.clientCapabilities as Record<string, unknown>)
+        : undefined;
+    this.adapter.setClientCapabilities(clientCaps);
+
     const [probed] = await Promise.all([
       this.config.binary
         ? probeAgyCapabilities(this.config.binary, {
@@ -262,13 +270,51 @@ export class AgyAcpAgent {
     this.checkpointForkSupported = probed
       ? probed.forkProbe.checkpointSupported
       : null;
+
+    const upstreamInit = probed?.forkProbe.initializeResult;
+    const upstreamAgentCaps =
+      upstreamInit &&
+      typeof upstreamInit.agentCapabilities === "object" &&
+      upstreamInit.agentCapabilities !== null &&
+      !Array.isArray(upstreamInit.agentCapabilities)
+        ? (upstreamInit.agentCapabilities as Record<string, unknown>)
+        : null;
+    const upstreamPromptCaps =
+      upstreamAgentCaps &&
+      typeof upstreamAgentCaps.promptCapabilities === "object" &&
+      upstreamAgentCaps.promptCapabilities !== null &&
+      !Array.isArray(upstreamAgentCaps.promptCapabilities)
+        ? (upstreamAgentCaps.promptCapabilities as Record<string, unknown>)
+        : null;
+    const upstreamMcpCaps =
+      upstreamAgentCaps &&
+      typeof upstreamAgentCaps.mcpCapabilities === "object" &&
+      upstreamAgentCaps.mcpCapabilities !== null &&
+      !Array.isArray(upstreamAgentCaps.mcpCapabilities)
+        ? (upstreamAgentCaps.mcpCapabilities as Record<string, unknown>)
+        : null;
+    const upstreamAgentMeta =
+      upstreamAgentCaps &&
+      typeof upstreamAgentCaps._meta === "object" &&
+      upstreamAgentCaps._meta !== null &&
+      !Array.isArray(upstreamAgentCaps._meta)
+        ? (upstreamAgentCaps._meta as Record<string, unknown>)
+        : null;
+
     const loginCommand = this.loginCommand();
     const response: InitializeResponse = {
       protocolVersion: 1,
       agentInfo: { name: "Antigravity", version: this.config.version },
       agentCapabilities: {
         loadSession: true,
-        promptCapabilities: { image: true, embeddedContext: true },
+        promptCapabilities: {
+          image: true,
+          ...(upstreamPromptCaps?.audio === true ? { audio: true } : {}),
+          embeddedContext: true,
+        },
+        ...(upstreamMcpCaps
+          ? { mcpCapabilities: upstreamMcpCaps as never }
+          : {}),
         sessionCapabilities: {
           fork: probed?.forkCapability,
           list: {},
@@ -278,6 +324,7 @@ export class AgyAcpAgent {
           additionalDirectories: {},
         },
         auth: { logout: {} },
+        ...(upstreamAgentMeta ? { _meta: upstreamAgentMeta } : {}),
       },
       authMethods: [
         {
@@ -297,6 +344,10 @@ export class AgyAcpAgent {
       : response;
   }
 
+  dispose(): void {
+    this.adapter.dispose();
+  }
+
   authenticate(params: { methodId?: string }): AuthenticateResponse {
     if (params.methodId && params.methodId !== AUTH_METHOD_ID) {
       throw RequestError.invalidParams(
@@ -312,16 +363,55 @@ export class AgyAcpAgent {
   }
 
   async newSession(
-    params: { cwd?: string; additionalDirectories?: string[] },
+    params: {
+      cwd?: string;
+      mcpServers?: unknown[];
+      additionalDirectories?: string[];
+      _meta?: Record<string, unknown>;
+    },
     client: AcpClient,
   ): Promise<NewSessionResponse> {
     await this.ensureAuthenticatedModels();
     const cwd = params.cwd || this.config.workingDir;
     const additionalDirs = params.additionalDirectories ?? [];
-    const { sessionId, session } = this.sessions.create(cwd, additionalDirs);
+    const mcpServers = params.mcpServers ?? [];
+
+    let agySessionId: string | undefined;
+    if (this.adapter.hasBinary()) {
+      const created = await this.adapter.newSession(
+        {
+          cwd,
+          mcpServers,
+          additionalDirectories: additionalDirs,
+          ...(params._meta ? { _meta: params._meta } : {}),
+        },
+        client,
+      );
+      agySessionId = created.agySessionId;
+    }
+
+    const { sessionId, session } = this.sessions.create(
+      cwd,
+      additionalDirs,
+      agySessionId,
+    );
+    if (agySessionId) {
+      session.conversationId = agySessionId;
+      this.adapter.registerRoute(
+        sessionId,
+        agySessionId,
+        client,
+        { cwd, mcpServers, additionalDirectories: additionalDirs },
+        true,
+      );
+    }
+
     const defaultFamily = this.modelCatalog.families[0] ?? null;
     session.modelId = defaultFamily?.id ?? null;
     session.thoughtLevel = defaultFamily?.defaultEffort ?? null;
+    if (agySessionId) {
+      await this.sessions.persist(sessionId, session);
+    }
     this.activeClients.set(sessionId, client);
     this.announceSession(client, sessionId, session);
     return { sessionId, ...this.configResult(session) };
@@ -345,7 +435,10 @@ export class AgyAcpAgent {
     return session;
   }
 
-  async forkSession(params: ForkSessionRequest, client: AcpClient) {
+  async forkSession(
+    params: ForkSessionRequest & { mcpServers?: unknown[] },
+    client: AcpClient,
+  ) {
     await this.ensureAuthenticatedModels();
     const source = await this.restoreVerifiedSession(
       params.sessionId,
@@ -354,14 +447,23 @@ export class AgyAcpAgent {
     if (!source?.conversationId)
       throw RequestError.resourceNotFound(params.sessionId);
     const cwd = params.cwd || source.cwd;
+    const additionalDirs =
+      params.additionalDirectories ?? source.additionalDirs;
+    const mcpServers = Array.isArray(params.mcpServers)
+      ? params.mcpServers
+      : [];
     const checkpoint = parseAgyCheckpoint(params._meta?.[checkpointKey]);
-    const conversationId = await forkConversation(
-      this.config.binary,
-      cwd,
+    const forked = await this.adapter.forkSession(
       source.conversationId,
-      checkpoint,
-      this.config.env,
+      {
+        cwd,
+        mcpServers,
+        additionalDirectories: additionalDirs,
+        checkpoint,
+      },
+      client,
     );
+    const conversationId = forked.agySessionId;
     if (checkpoint !== undefined) {
       assertForkCheckpointBoundary(
         this.config.conversationsDir,
@@ -370,13 +472,22 @@ export class AgyAcpAgent {
         checkpoint,
       );
     }
-    const lastStepIdx = forkLastStep(
-      this.config.conversationsDir,
-      conversationId,
-    );
+    let lastStepIdx = -1;
+    try {
+      lastStepIdx = forkLastStep(this.config.conversationsDir, conversationId);
+    } catch {
+      if (
+        fs.existsSync(
+          conversationDbPath(this.config.conversationsDir, conversationId),
+        )
+      ) {
+        throw new Error("Missing forked AGY history");
+      }
+    }
     const { sessionId, session } = this.sessions.create(
       cwd,
-      params.additionalDirectories ?? source.additionalDirs,
+      additionalDirs,
+      conversationId,
     );
     session.conversationId = conversationId;
     session.lastStepIdx = lastStepIdx;
@@ -385,6 +496,13 @@ export class AgyAcpAgent {
     session.permissionMode = source.permissionMode;
     session.sandbox = source.sandbox;
     await this.sessions.persist(sessionId, session);
+    this.adapter.registerRoute(
+      sessionId,
+      conversationId,
+      client,
+      { cwd, mcpServers, additionalDirectories: additionalDirs },
+      true,
+    );
     this.activeClients.set(sessionId, client);
     this.announceSession(client, sessionId, session);
     return { sessionId, ...this.configResult(session) };
@@ -394,6 +512,7 @@ export class AgyAcpAgent {
     params: {
       sessionId?: string;
       cwd?: string;
+      mcpServers?: unknown[];
       additionalDirectories?: string[];
     },
     client: AcpClient,
@@ -418,7 +537,25 @@ export class AgyAcpAgent {
       session.thoughtLevel = defaultFamily.defaultEffort;
     }
 
-    if (session.conversationId) {
+    if (this.adapter.hasBinary() && session.conversationId) {
+      await this.adapter.loadSession(
+        sessionId,
+        session.conversationId,
+        {
+          cwd: session.cwd || this.config.workingDir,
+          mcpServers: params.mcpServers ?? [],
+          additionalDirectories: session.additionalDirs,
+        },
+        client,
+      );
+      try {
+        session.lastStepIdx = forkLastStep(
+          this.config.conversationsDir,
+          session.conversationId,
+        );
+      } catch {}
+      await this.sessions.persist(sessionId, session);
+    } else if (session.conversationId) {
       const replay = this.replayCache.get(
         this.config.conversationsDir,
         session.conversationId,
@@ -442,6 +579,7 @@ export class AgyAcpAgent {
     params: {
       sessionId?: string;
       cwd?: string;
+      mcpServers?: unknown[];
       additionalDirectories?: string[];
     },
     client: AcpClient,
@@ -469,6 +607,20 @@ export class AgyAcpAgent {
       session.thoughtLevel = defaultFamily.defaultEffort;
       dirty = true;
     }
+
+    if (this.adapter.hasBinary() && session.conversationId) {
+      await this.adapter.resumeSession(
+        sessionId,
+        session.conversationId,
+        {
+          cwd: session.cwd || this.config.workingDir,
+          mcpServers: params.mcpServers ?? [],
+          additionalDirectories: session.additionalDirs,
+        },
+        client,
+      );
+    }
+
     if (dirty) await this.sessions.persist(sessionId, session);
 
     this.activeClients.set(sessionId, client);
@@ -493,7 +645,7 @@ export class AgyAcpAgent {
     sessionId?: string;
   }): Promise<DeleteSessionResponse> {
     const sessionId = this.requireSessionId(params.sessionId);
-    this.adapter.cancel(sessionId);
+    this.adapter.closeSession(sessionId);
     const deleted = await this.sessions.delete(sessionId);
     if (!deleted) throw RequestError.resourceNotFound(sessionId);
     this.activeClients.delete(sessionId);
@@ -503,7 +655,7 @@ export class AgyAcpAgent {
   closeSession(params: { sessionId?: string }): CloseSessionResponse {
     const sessionId = params.sessionId;
     if (sessionId) {
-      this.adapter.cancel(sessionId);
+      this.adapter.closeSession(sessionId);
       this.sessions.evict(sessionId);
       this.activeClients.delete(sessionId);
     }
@@ -574,7 +726,7 @@ export class AgyAcpAgent {
       !active &&
       (userText === "/compact" || userText.startsWith("/compact "))
     ) {
-      if (!session.conversationId) {
+      if (!session.conversationId || session.lastStepIdx < 0) {
         throw RequestError.invalidParams(
           undefined,
           "Cannot compact before a conversation has started.",
@@ -586,47 +738,38 @@ export class AgyAcpAgent {
           "Manual compaction requires an executable AGY CLI.",
         );
       }
-      const controller = new AbortController();
-      this.activeCompactions.set(sessionId, controller);
-      try {
-        const result = await compactConversation({
-          binary: this.config.binary,
-          cwd: session.cwd || this.config.workingDir,
-          conversationId: session.conversationId,
-          promptText: userText,
-          env: this.config.env,
-          signal: controller.signal,
-          onUpdate: async (update) => {
-            await client.update(sessionId, update);
-          },
-        });
-        try {
-          session.lastStepIdx = forkLastStep(
-            this.config.conversationsDir,
-            session.conversationId,
-          );
-          session.updatedAt = new Date().toISOString();
-          await this.sessions.persist(sessionId, session);
-        } catch {}
-        return result;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        const code =
-          typeof error === "object" &&
-          error !== null &&
-          "code" in error &&
-          typeof error.code === "number"
-            ? error.code
-            : null;
-        if (code === -32000 || isAgyAuthError(message)) {
+      const compactOutcome = await this.adapter.runPrompt(
+        sessionId,
+        session,
+        {
+          blocks: [{ type: "text", text: userText }],
+          steerText: userText,
+        },
+        client,
+        false,
+        { skipConfigSync: true, requireResumeCapability: true },
+      );
+      if (compactOutcome.error) {
+        if (
+          compactOutcome.errorCode === -32000 ||
+          isAgyAuthError(compactOutcome.error)
+        ) {
           throw this.authRequiredError();
         }
-        throw RequestError.internalError(undefined, message);
-      } finally {
-        if (this.activeCompactions.get(sessionId) === controller) {
-          this.activeCompactions.delete(sessionId);
-        }
+        throw RequestError.internalError(undefined, compactOutcome.error);
       }
+      try {
+        session.lastStepIdx = forkLastStep(
+          this.config.conversationsDir,
+          session.conversationId,
+        );
+        session.updatedAt = new Date().toISOString();
+        await this.sessions.persist(sessionId, session);
+      } catch {}
+      return {
+        stopReason: compactOutcome.stopReason,
+        ...(compactOutcome.usage ? { usage: compactOutcome.usage } : {}),
+      } as PromptResponse;
     }
 
     const previousStep = session.lastStepIdx;
@@ -661,7 +804,8 @@ export class AgyAcpAgent {
         requestedConcreteModelId = resolved.concreteModelId;
         executionSession = {
           ...session,
-          modelId: resolved.concreteModelId,
+          modelId: resolved.family.id,
+          thoughtLevel: resolved.effort,
         };
       } else if (this.config.binary) {
         const detail = loaded.ok ? "empty catalog" : loaded.reason;
@@ -678,14 +822,22 @@ export class AgyAcpAgent {
     const imagePaths: string[] = [];
     let outcome: PromptOutcome | undefined;
     try {
-      const rawText =
-        active && isPlainTextPrompt(params.prompt)
+      const promptInput = active
+        ? isPlainTextPrompt(params.prompt)
           ? userText
+          : promptText(params.prompt, imagePaths)
+        : this.adapter.hasBinary()
+          ? {
+              blocks: Array.isArray(params.prompt)
+                ? params.prompt
+                : [{ type: "text", text: userText }],
+              steerText: userText,
+            }
           : promptText(params.prompt, imagePaths);
       outcome = await this.adapter.runPrompt(
         sessionId,
         executionSession,
-        rawText,
+        promptInput,
         client,
         receipt === "primary",
       );
@@ -730,7 +882,14 @@ export class AgyAcpAgent {
       session.conversationId = outcome.conversationId;
     }
     if (outcome.conversationId !== null) {
-      session.lastStepIdx = outcome.lastStepIdx;
+      let latestStepIdx = outcome.lastStepIdx;
+      try {
+        latestStepIdx = forkLastStep(
+          this.config.conversationsDir,
+          outcome.conversationId,
+        );
+      } catch {}
+      session.lastStepIdx = latestStepIdx;
       session.updatedAt = new Date().toISOString();
       const observedModel = readObservedTurnModel(
         this.config.conversationsDir,
@@ -769,8 +928,12 @@ export class AgyAcpAgent {
       await this.sessions.persist(sessionId, session);
     }
 
-    if (outcome.error)
+    if (outcome.error) {
+      if (outcome.errorCode === -32000 || isAgyAuthError(outcome.error)) {
+        throw this.authRequiredError();
+      }
       throw RequestError.internalError(undefined, outcome.error);
+    }
 
     const point =
       this.checkpointForkSupported !== false &&
@@ -781,17 +944,18 @@ export class AgyAcpAgent {
             this.config.conversationsDir,
             outcome.conversationId,
             previousStep,
-            outcome.lastStepIdx,
+            session.lastStepIdx,
           )
         : undefined;
-    return point
-      ? { stopReason: outcome.stopReason, _meta: { [checkpointKey]: point } }
-      : { stopReason: outcome.stopReason };
+    return {
+      stopReason: outcome.stopReason,
+      ...(outcome.usage ? { usage: outcome.usage } : {}),
+      ...(point ? { _meta: { [checkpointKey]: point } } : {}),
+    } as PromptResponse;
   }
 
   cancel(params: { sessionId?: string }): void {
     if (params.sessionId) {
-      this.activeCompactions.get(params.sessionId)?.abort();
       this.adapter.cancel(params.sessionId);
     }
   }
@@ -866,6 +1030,29 @@ export class AgyAcpAgent {
       }
     }
     await this.sessions.persist(sessionId, session);
+    if (
+      params.configId === MODEL_CONFIG_ID ||
+      params.configId === THOUGHT_LEVEL_CONFIG_ID ||
+      params.configId === MODE_CONFIG_ID
+    ) {
+      const resolvedForSync =
+        session.modelId && this.modelCatalog.families.length > 0
+          ? resolveModelSelection(
+              this.modelCatalog,
+              session.modelId,
+              session.thoughtLevel,
+            )
+          : null;
+      await this.adapter.syncSessionConfig(sessionId, {
+        modelId: resolvedForSync?.ok
+          ? resolvedForSync.family.id
+          : session.modelId,
+        thoughtLevel: resolvedForSync?.ok
+          ? resolvedForSync.effort
+          : (session.thoughtLevel ?? null),
+        mode: session.permissionMode,
+      });
+    }
     return { configOptions: this.configOptions(session) };
   }
 

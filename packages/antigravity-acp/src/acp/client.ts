@@ -21,4 +21,15 @@ export class AcpClient {
       signal ? { cancellationSignal: signal } : undefined,
     );
   }
+
+  async createElicitation(
+    params: Parameters<AgentContext["request"]>[1],
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    return this.ctx.request(
+      methods.client.elicitation.create,
+      params,
+      signal ? { cancellationSignal: signal } : undefined,
+    );
+  }
 }

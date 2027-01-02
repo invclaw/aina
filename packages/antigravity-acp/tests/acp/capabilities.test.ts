@@ -137,5 +137,43 @@ describe.skipIf(process.platform === "win32")(
       ).toBeUndefined();
       expect((result as any)._meta?.midTurnSteering).toBe(true);
     });
+    test("forwards upstream mcpCapabilities, audio prompt capability, and antigravity systemPrompt.append metadata", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-capability-mcp-"));
+      dirs.push(dir);
+      const binary = path.join(dir, "agy");
+      fs.writeFileSync(
+        binary,
+        `#!/bin/sh
+if [ "$1" = "--version" ]; then echo "1.6.7"; exit 0; fi
+if [ "$1" = "plugin" ] && [ "$2" = "list" ]; then
+  printf '%s\\n' '[{"name":"agy-acp-steer","enabled":true,"hooks":["agy-acp-steer"]}]'
+  exit 0
+fi
+if [ "$1" = "models" ]; then printf 'gemini-4-neon-high\\tGemini Neon (High)\\n'; exit 0; fi
+if [ "$1" = "acp" ]; then
+  read -r _line
+  printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"1.6.7"},"agentCapabilities":{"loadSession":true,"promptCapabilities":{"image":true,"audio":true,"embeddedContext":true},"mcpCapabilities":{"http":true},"sessionCapabilities":{"fork":{},"resume":{}},"_meta":{"antigravity":{"systemPrompt":{"append":true},"turnUsage":true}}}}}\\n'
+  exit 0
+fi
+exit 0
+`,
+        { mode: 0o755 },
+      );
+      const result = await agentFor(binary, dir).initialize();
+      expect((result.agentCapabilities as any)?.mcpCapabilities).toEqual({
+        http: true,
+      });
+      expect(result.agentCapabilities?.promptCapabilities?.audio).toBe(true);
+      expect(
+        (result.agentCapabilities as any)?._meta?.antigravity?.systemPrompt
+          ?.append,
+      ).toBe(true);
+      expect((result as any)._meta?.midTurnSteering).toBe(true);
+      expect(
+        (result.agentCapabilities?.sessionCapabilities?.fork as any)?._meta?.[
+          "cursor-acp/checkpoint"
+        ],
+      ).toBe(true);
+    });
   },
 );

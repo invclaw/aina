@@ -49,6 +49,7 @@ export class SteerQueue {
   private lastConfirmedIndex = -1;
   private pending: SteerEntry[] = [];
   private claimed: SteerEntry[] = [];
+  private chunkBuffer = "";
   private closed = false;
 
   enqueue(
@@ -70,10 +71,16 @@ export class SteerQueue {
     });
   }
 
-  claim(initialNumSteps: number, nextStepIndex: () => number): SteerEntry[] {
+  hasClaimed(): boolean {
+    return this.claimed.length > 0;
+  }
+
+  claim(initialNumSteps: number, nextStepIndex?: () => number): SteerEntry[] {
     if (this.closed || this.claimed.length > 0 || !this.pending.length)
       return [];
-    const floor = Math.max(initialNumSteps, nextStepIndex());
+    const floor = nextStepIndex
+      ? Math.max(initialNumSteps, nextStepIndex())
+      : initialNumSteps;
     const batch = this.pending.splice(0);
     for (const entry of batch) {
       entry.initialNumSteps = floor;
@@ -85,6 +92,32 @@ export class SteerQueue {
   takeUnclaimed(): SteerEntry | undefined {
     if (this.closed || this.claimed.length > 0) return undefined;
     return this.pending.shift();
+  }
+
+  confirmChunk(chunk: string): SteerMatch | null {
+    const entry = this.claimed[0];
+    if (!entry) return null;
+    if (chunk === entry.text || chunk.trim() === entry.text.trim()) {
+      this.chunkBuffer = "";
+      this.claimed.shift();
+      return { entry, text: entry.text };
+    }
+    const combined = this.chunkBuffer + chunk;
+    if (combined === entry.text || combined.trim() === entry.text.trim()) {
+      this.chunkBuffer = "";
+      this.claimed.shift();
+      return { entry, text: entry.text };
+    }
+    if (entry.text.startsWith(combined)) {
+      this.chunkBuffer = combined;
+      return null;
+    }
+    if (entry.text.startsWith(chunk)) {
+      this.chunkBuffer = chunk;
+      return null;
+    }
+    this.chunkBuffer = "";
+    return null;
   }
 
   take(row: StepRow): SteerMatch | null {
@@ -103,6 +136,7 @@ export class SteerQueue {
   failAll(error: Error): void {
     if (this.closed) return;
     this.closed = true;
+    this.chunkBuffer = "";
     for (const entry of this.claimed)
       entry.reject(new SubmittedSteerError(error.message));
     const entries = this.pending;
@@ -111,6 +145,13 @@ export class SteerQueue {
     for (const entry of entries) entry.reject(error);
   }
 }
+
+export type SteerClaimHandler = (
+  conversationId: string,
+  initialNumSteps: number,
+) =>
+  | { ok: true; entries: SteerEntry[] }
+  | { ok: false; status: number; message: string };
 
 export class SteerIpc {
   readonly socketPath: string;
@@ -133,6 +174,35 @@ export class SteerIpc {
     queue: SteerQueue,
     onConversation: (id: string) => boolean,
     nextStepIndex: () => number,
+  ): Promise<SteerIpc> {
+    return SteerIpc.createRouter(owner, (conversationId, initialNumSteps) => {
+      let bound = false;
+      try {
+        bound = onConversation(conversationId);
+      } catch {
+        bound = false;
+      }
+      if (!bound) {
+        return { ok: false, status: 409, message: "conversation mismatch" };
+      }
+      try {
+        return {
+          ok: true,
+          entries: queue.claim(initialNumSteps, nextStepIndex),
+        };
+      } catch {
+        return {
+          ok: false,
+          status: 503,
+          message: "conversation history unavailable",
+        };
+      }
+    });
+  }
+
+  static async createRouter(
+    owner: string,
+    onClaim: SteerClaimHandler,
   ): Promise<SteerIpc> {
     const unlinkOnClose = process.platform !== "win32";
     const socketPath = steerIpcPath();
@@ -205,24 +275,12 @@ export class SteerIpc {
           send(409, "stale owner");
           return;
         }
-        let bound = false;
-        try {
-          bound = onConversation(payload.conversationId);
-        } catch {
-          bound = false;
-        }
-        if (!bound) {
-          send(409, "conversation mismatch");
+        const result = onClaim(payload.conversationId, payload.initialNumSteps);
+        if (!result.ok) {
+          send(result.status, result.message);
           return;
         }
-        let batch: SteerEntry[];
-        try {
-          batch = queue.claim(payload.initialNumSteps, nextStepIndex);
-        } catch {
-          send(503, "conversation history unavailable");
-          return;
-        }
-        const messages = batch.map(({ id, text }) => ({ id, text }));
+        const messages = result.entries.map(({ id, text }) => ({ id, text }));
         send(200, JSON.stringify({ owner, messages }), "application/json");
       })().catch(() => {
         if (!res.writableEnded && !res.destroyed) {
